@@ -8,8 +8,10 @@ This repository contains no game code, data or assets. To play, you need
 your own copy of the game: Alphaville reads its files from your disc image
 at run time.
 
-**Status:** planning. Nothing runs yet. See the [roadmap](docs/roadmap.md)
-and the [architecture](docs/architecture.md).
+**Status:** the game's C compiles and links (in the 32-bit builds) and its
+boot program starts, then stops where it looks for its files on the disc,
+which the port does not read yet. See the [roadmap](docs/roadmap.md) and the
+[architecture](docs/architecture.md).
 
 ## Goals
 
@@ -45,9 +47,10 @@ C and C++ compiler and SDL2:
 | Web | [Emscripten](https://emscripten.org/) brings its own | `emcmake cmake -S . -B build-web && cmake --build build-web` |
 
 The game's C assumes 32-bit pointers, so the 32-bit builds (Linux with
-`-DALPHAVILLE_M32=ON`, Windows Win32, the web) are the ones it will run in
-first. `build/alphaville` opens a window and clears it until you close it;
-`--frames N` stops it after N frames.
+`-DALPHAVILLE_M32=ON`, Windows Win32, the web) are the ones that link it; a
+64-bit build compiles it, and is the window alone. `build/alphaville` opens
+a window and starts the game; `--frames N` instead clears the window for N
+frames and stops, without the game.
 
 Native builds have no sound yet: PsyCross's OpenAL
 backend is replaced by a silent one, since OpenAL Soft is LGPL.
