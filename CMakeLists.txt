@@ -1,0 +1,35 @@
+cmake_minimum_required(VERSION 3.20)
+
+# The game's C assumes 32-bit pointers (docs/architecture.md, "Memory"), so
+# the first builds are 32-bit: -m32 on Linux, Win32 on Windows (-A Win32),
+# and wasm32 on the web, which is 32-bit already. Set before project() so
+# that compiler checks and library searches see it.
+option(ALPHAVILLE_M32 "Build 32-bit with -m32 (Linux)" OFF)
+if(ALPHAVILLE_M32)
+    set(CMAKE_C_FLAGS_INIT "-m32")
+    set(CMAKE_CXX_FLAGS_INIT "-m32")
+    set(CMAKE_EXE_LINKER_FLAGS_INIT "-m32")
+    set(CMAKE_SHARED_LINKER_FLAGS_INIT "-m32")
+endif()
+
+project(Alphaville C CXX)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 11)
+
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+include(cmake/PsyCross.cmake)
+
+add_executable(alphaville src/main.c)
+target_link_libraries(alphaville PRIVATE psycross)
+
+if(EMSCRIPTEN)
+    set_target_properties(alphaville PROPERTIES SUFFIX ".html")
+endif()
+
+# Not built by default: Bellissima's C against PsyCross's headers, to measure
+# what stands between the two (survey/CMakeLists.txt).
+add_subdirectory(survey EXCLUDE_FROM_ALL)

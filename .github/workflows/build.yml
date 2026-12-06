@@ -1,0 +1,106 @@
+name: build
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    name: Linux ${{ matrix.arch }}
+    runs-on: ubuntu-24.04
+    # A clean system: the runner's own amd64 development packages keep the
+    # i386 ones from installing.
+    container: ubuntu:24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            m32: OFF
+            packages: libsdl2-dev xvfb xauth libgl1-mesa-dri
+          # The game's C assumes 32-bit pointers (docs/architecture.md).
+          - arch: x86
+            m32: ON
+            packages: gcc-multilib g++-multilib libsdl2-dev:i386
+    steps:
+      - name: Install packages
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          if [ "${{ matrix.m32 }}" = ON ]; then dpkg --add-architecture i386; fi
+          apt-get update
+          apt-get install -y git cmake ninja-build build-essential ${{ matrix.packages }}
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      # The checkout belongs to another user than the container's root.
+      - run: git config --global --add safe.directory '*'
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DALPHAVILLE_M32=${{ matrix.m32 }}
+      - name: Build
+        run: cmake --build build
+      - name: Open the window
+        if: matrix.arch == 'x64'
+        run: xvfb-run -a -s "-screen 0 1024x768x24" ./build/alphaville --frames 60
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alphaville-linux-${{ matrix.arch }}
+          path: build/alphaville
+
+  windows:
+    name: Windows ${{ matrix.arch }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            platform: Win32
+            triplet: x86-windows
+          - arch: x64
+            platform: x64
+            triplet: x64-windows
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install SDL2
+        run: vcpkg install sdl2:${{ matrix.triplet }}
+      - name: Configure
+        run: >
+          cmake -S . -B build -A ${{ matrix.platform }}
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }}
+      - name: Build
+        run: cmake --build build --config Release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alphaville-windows-${{ matrix.arch }}
+          path: |
+            build/Release/alphaville.exe
+            build/Release/*.dll
+
+  web:
+    name: Web
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 7.0.2
+      - name: Install packages
+        run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - name: Configure
+        run: emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+      - name: Build
+        run: cmake --build build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alphaville-web
+          path: |
+            build/alphaville.html
+            build/alphaville.js
+            build/alphaville.wasm
