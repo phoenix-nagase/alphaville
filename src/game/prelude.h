@@ -83,6 +83,13 @@ typedef struct DIRENTRY DIRENTRY;
    call. C99's inline would leave them none. */
 #define inline
 
+/* GCC's built-in copy, which the game uses where the console's compiler
+   expands it inline; MSVC has no such built-in. */
+#ifdef _MSC_VER
+#include <string.h>
+#define __builtin_memcpy memcpy
+#endif
+
 /* The BIOS calls whose names the host has, and the program switch, renamed
    to the port's. */
 #include "../bios.h"
