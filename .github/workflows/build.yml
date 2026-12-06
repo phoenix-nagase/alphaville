@@ -38,6 +38,8 @@ jobs:
       - run: git config --global --add safe.directory '*'
       - name: Configure
         run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DALPHAVILLE_M32=${{ matrix.m32 }}
+      # The game compiles in every job and links in the 32-bit ones (x86 and
+      # the web); there is no disc here, so it is built, not run.
       - name: Build
         run: cmake --build build
       - name: Open the window

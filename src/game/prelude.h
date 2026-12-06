@@ -1,0 +1,94 @@
+/* Forced into every unit of the game (cmake/Game.cmake), before the unit's
+   own first line: what Bellissima's C needs to compile for the host instead
+   of the console (docs/architecture.md, "Compiling the game").
+
+   - PsyCross's SDK headers in place of Bellissima's include/psyq/ ones;
+   - the forms Bellissima keeps for a host (its docs/port.md): SCRATCHPAD and
+     FIXED_RAM mapped to memory the port allocates (memory.c);
+   - the forms only the matching build uses, defined away: INCLUDE_ASM, the
+     section and alignment attributes, the assembler's symbol names;
+   - the BIOS calls the port gives the game under other names (bios.h,
+     programs.h);
+   - last, the program's own renames (game_renames.h, written by the build
+     for each of the three programs). */
+#ifndef ALPHAVILLE_PRELUDE_H
+#define ALPHAVILLE_PRELUDE_H
+
+/* Bellissima's types.h and PsyCross's share the guard TYPES_H, so both are
+   taken in here, Bellissima's first. Bellissima's psyq/ headers are then
+   marked as already included by their guards: the forced include comes
+   first, so none of them is ever read (dat00/structs.h and dat01/structs.h
+   reach them as "../psyq/...", which no include path could redirect).
+   Bellissima's libapi.h is the exception, kept: the game declares some of
+   the SDK's calls in its own headers, and one of them (SendPAD) as
+   PsyCross's libapi.h does not. */
+#include "types.h"
+#undef TYPES_H
+
+#include <kernel.h>
+#include <libetc.h>
+#include <libgte.h>
+#include <libgpu.h>
+#include <libcd.h>
+#include <libspu.h>
+#include <libpress.h>
+#include <inline_c.h>
+
+/* rand and srand as the BIOS's (PsyCross's psx_rand, psx_srand). */
+#include <rand.h>
+
+#define PSYQ_INLINE_C_H
+#define PSYQ_KERNEL_H
+#define PSYQ_LIBCD_H
+#define PSYQ_LIBETC_H
+#define PSYQ_LIBGPU_H
+#define PSYQ_LIBGTE_H
+#define PSYQ_LIBPRESS_H
+#define PSYQ_LIBSPU_H
+
+/* Bellissima's kernel.h names these two without "struct"; the SDK's, and
+   PsyCross's, define the structs only. */
+typedef struct EXEC EXEC;
+typedef struct DIRENTRY DIRENTRY;
+
+/* The SDK the game was built with returns a result from SpuSetVoiceAttr,
+   which one function keeps (snd_set_note); PsyCross's returns nothing. 0
+   here. */
+#define SpuSetVoiceAttr(attr) (SpuSetVoiceAttr(attr), 0)
+
+/* The console's memory the game reaches by address (memory.c). */
+#include "memory.h"
+#define SCRATCHPAD(off) ((char *)alphaville_scratchpad + (off))
+#define FIXED_RAM(addr) ALPHAVILLE_FIXED_RAM(addr)
+
+/* The hand-written assembly is not built (docs/architecture.md, "Hand-written
+   assembly"): INCLUDE_ASM includes nothing, and include_asm.h, which would
+   include the assembler's macros, is marked as included. INCLUDE_REGION_ASM
+   is INCLUDE_ASM (common.h). */
+#define INCLUDE_ASM_H
+#define INCLUDE_ASM(FOLDER, NAME)
+#define INCLUDE_RODATA(FOLDER, NAME)
+
+/* What only the console's link uses, after every header above, which may
+   use both: section and alignment attributes (where the retail linker put
+   an object), and __asm__ in its two forms here, a statement that sets an
+   assembler symbol (commons.c's ALIAS_AT and others) and a declaration's
+   assembler name (`extern int x __asm__("y")`). Without them an alias or a
+   second name is an object of its own (stubs.c). */
+#define __attribute__(x)
+#define __asm__(...)
+
+/* inline as the console's compiler (GNU C89) read it: a function defined
+   `inline` in a unit is also an external definition, which other units
+   call. C99's inline would leave them none. */
+#define inline
+
+/* The BIOS calls whose names the host has, and the program switch, renamed
+   to the port's. */
+#include "../bios.h"
+#include "programs.h"
+
+/* The program's names that another program defines too (cmake/Game.cmake). */
+#include "game_renames.h"
+
+#endif /* ALPHAVILLE_PRELUDE_H */
