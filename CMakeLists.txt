@@ -30,3 +30,6 @@ if(EMSCRIPTEN)
     set_target_properties(alphaville PROPERTIES SUFFIX ".html")
 endif()
 
+# Not built by default: Bellissima's C against PsyCross's headers, to measure
+# what stands between the two (survey/CMakeLists.txt).
+add_subdirectory(survey EXCLUDE_FROM_ALL)
