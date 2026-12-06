@@ -1,0 +1,159 @@
+# The game: Bellissima's C for the USA release (REGION_USA), compiled for the
+# host against PsyCross's headers (docs/architecture.md, "Compiling the
+# game"). Three object libraries, one per program: game_boot (the boot
+# program), game_dat00 (the game program) and game_dat01 (the movie player).
+#
+# Not built: the SDK's own units (src/lib*.c and their copies in dat00/ and
+# dat01/), for which PsyCross stands, and the hand-written assembly, which
+# INCLUDE_ASM leaves out (src/game/prelude.h).
+
+set(BELLISSIMA_DIR ${PROJECT_SOURCE_DIR}/extern/bellissima)
+set(BELLISSIMA_CONFIG ${BELLISSIMA_DIR}/config/usa)
+set(GAME_DIR ${PROJECT_SOURCE_DIR}/src/game)
+set(GAME_BINARY_DIR ${PROJECT_BINARY_DIR}/game)
+
+# Each program: its folder of C in Bellissima and its symbol file.
+set(GAME_PROGRAMS boot dat00 dat01)
+set(GAME_boot_SRC ${BELLISSIMA_DIR}/src)
+set(GAME_boot_SYMBOLS ${BELLISSIMA_CONFIG}/symbol_addrs.txt)
+set(GAME_dat00_SRC ${BELLISSIMA_DIR}/src/dat00)
+set(GAME_dat00_SYMBOLS ${BELLISSIMA_CONFIG}/symbol_addrs.dat00.txt)
+set(GAME_dat01_SRC ${BELLISSIMA_DIR}/src/dat01)
+set(GAME_dat01_SYMBOLS ${BELLISSIMA_CONFIG}/symbol_addrs.dat01.txt)
+
+# Names the game calls that the host's C library defines: never renamed.
+set(GAME_HOST_NAMES
+    exit printf sprintf puts putchar memchr memcmp memcpy memmove memset
+    strcat strchr strcmp strcpy strlen strncmp strncpy strrchr tolower toupper
+    setjmp longjmp abs rand srand)
+
+# ---------------------------------------------------------------------------
+# Three programs, one executable (docs/architecture.md). The programs were
+# linked apart, and some names are defined in more than one: the copies of
+# the CD loader, the CD queue and the card code each program links, and its
+# main. Each program's units are compiled with a header that renames those
+# names with the program's name and two underscores (boot__main,
+# dat00__cdq_state), written here from Bellissima's symbol files: a name in
+# the symbol files of two programs or more is renamed in each, unless the
+# SDK (PsyCross's headers) or the host's C library has it. No name is at the
+# same address in two programs, so none of them is shared.
+#
+# The SDK's own internal names in those files (CD_status, _spu_RQ, ...) are
+# renamed too where they occur, so each program keeps its own as on the
+# console.
+
+foreach(program ${GAME_PROGRAMS})
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${GAME_${program}_SYMBOLS})
+    file(STRINGS ${GAME_${program}_SYMBOLS} lines
+        REGEX "^[A-Za-z_][A-Za-z0-9_]* = 0x[0-9A-Fa-f]+;")
+    set(GAME_${program}_NAMES "")
+    foreach(line ${lines})
+        string(REGEX MATCH "^([A-Za-z_][A-Za-z0-9_]*) = (0x[0-9A-Fa-f]+)" _ "${line}")
+        set(name ${CMAKE_MATCH_1})
+        if(NOT DEFINED _game_seen_${program}_${name})
+            set(_game_seen_${program}_${name} 1)
+            list(APPEND GAME_${program}_NAMES ${name})
+            if(DEFINED _game_count_${name})
+                math(EXPR _game_count_${name} "${_game_count_${name}} + 1")
+            else()
+                set(_game_count_${name} 1)
+            endif()
+        endif()
+        if(name STREQUAL "_start")
+            set(GAME_${program}_START ${CMAKE_MATCH_2})
+        endif()
+    endforeach()
+    if(NOT GAME_${program}_START)
+        message(FATAL_ERROR "No _start in ${GAME_${program}_SYMBOLS}")
+    endif()
+endforeach()
+
+# The SDK's names: every identifier in PsyCross's SDK headers.
+file(GLOB _game_sdk_headers ${PSYCROSS_DIR}/include/psx/*.h)
+foreach(header ${_game_sdk_headers})
+    file(READ ${header} text)
+    string(REGEX MATCHALL "[A-Za-z_][A-Za-z0-9_]*" ids "${text}")
+    foreach(id ${ids})
+        set(_game_keep_${id} 1)
+    endforeach()
+endforeach()
+foreach(id ${GAME_HOST_NAMES})
+    set(_game_keep_${id} 1)
+endforeach()
+# Each program's main is its own whatever the SDK says.
+unset(_game_keep_main)
+
+foreach(program ${GAME_PROGRAMS})
+    set(text "/* Written by cmake/Game.cmake from ${program}'s symbol file and the\n")
+    string(APPEND text "   others: the names ${program} defines that another program defines\n")
+    string(APPEND text "   too, renamed for the units of ${program}. */\n")
+    set(count 0)
+    foreach(name ${GAME_${program}_NAMES})
+        if(_game_count_${name} GREATER 1 AND NOT _game_keep_${name})
+            string(APPEND text "#define ${name} ${program}__${name}\n")
+            math(EXPR count "${count} + 1")
+        endif()
+    endforeach()
+    file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/${program}/game_renames.h
+        CONTENT "${text}" @ONLY)
+    message(STATUS "Game: ${program} renames ${count} names")
+endforeach()
+
+# The programs' entry points, which the EXEC records the game passes to Exec
+# name (src/game/programs.c).
+set(text "/* Written by cmake/Game.cmake: each program's entry point (_start). */\n")
+foreach(program ${GAME_PROGRAMS})
+    string(TOUPPER ${program} upper)
+    string(APPEND text "#define ALPHAVILLE_${upper}_START ${GAME_${program}_START}u\n")
+endforeach()
+file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/game_programs.h CONTENT "${text}" @ONLY)
+
+# ---------------------------------------------------------------------------
+# The programs' units.
+#
+# The game's C assumes 32-bit pointers (docs/architecture.md, "Memory"). A
+# 64-bit host compiles all of it but the units below, which it rejects, and
+# links none of it (GAME_LINKED): alphaville is then the window alone.
+#   dat00/80B7C.c: debrief_ace_types, an int table, holds string addresses.
+set(GAME_32BIT_UNITS ${GAME_dat00_SRC}/80B7C.c)
+if(CMAKE_SIZEOF_VOID_P GREATER 4)
+    set(GAME_LINKED OFF)
+    message(STATUS "Game: 64-bit host: compiled, not linked")
+else()
+    set(GAME_LINKED ON)
+endif()
+
+foreach(program ${GAME_PROGRAMS})
+    file(GLOB sources CONFIGURE_DEPENDS ${GAME_${program}_SRC}/*.c)
+    list(FILTER sources EXCLUDE REGEX "/lib[^/]*\\.c$")
+    if(NOT GAME_LINKED)
+        list(REMOVE_ITEM sources ${GAME_32BIT_UNITS})
+    endif()
+
+    add_library(game_${program} OBJECT ${sources})
+    # src/game first: prelude.h and the empty assets/ (boot.c). Then the
+    # program's renames, Bellissima's include/ and, from psycross, the SDK's.
+    target_include_directories(game_${program} PRIVATE
+        ${GAME_DIR}
+        ${GAME_BINARY_DIR}/${program}
+        ${BELLISSIMA_DIR}/include)
+    target_compile_definitions(game_${program} PRIVATE REGION_USA)
+    target_link_libraries(game_${program} PRIVATE psycross)
+
+    if(MSVC)
+        # C4716, an error by default: a function with a result returns
+        # none, which the console's compiler let pass (the callers ignore
+        # it).
+        target_compile_options(game_${program} PRIVATE
+            /FI${GAME_DIR}/prelude.h /W0 /wd4716)
+    else()
+        # -fcommon: the game declares its commons in more than one unit as
+        # the console's compiler allowed (int x; with no extern), which GCC 10
+        # and Clang 11 no longer merge by default. The others keep the
+        # console compiler's meaning where the host's would differ: signed
+        # char (MIPS), wrapping signed arithmetic, no type-based aliasing.
+        target_compile_options(game_${program} PRIVATE
+            "SHELL:-include ${GAME_DIR}/prelude.h"
+            -fcommon -fsigned-char -fwrapv -fno-strict-aliasing -w)
+    endif()
+endforeach()

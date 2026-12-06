@@ -23,10 +23,24 @@ endif()
 
 include(cmake/PsyCross.cmake)
 
-# bios.c: the BIOS calls PsyCross cannot give the game under their own names
-# (src/bios.h); nothing calls them until the game is built in (roadmap step 3).
+include(cmake/Game.cmake)
+
+# main.c starts PsyCross and the game's programs (src/game/programs.c);
+# bios.c has the BIOS calls PsyCross cannot give the game under their own
+# names (src/bios.h).
 add_executable(alphaville src/main.c src/bios.c)
+target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
+
+# The game, where it links (32-bit hosts, cmake/Game.cmake): memory.c has
+# the console's memory the game reaches by address, stubs.c what the game
+# still lacks.
+if(GAME_LINKED)
+    target_sources(alphaville PRIVATE
+        src/game/memory.c src/game/programs.c src/game/stubs.c)
+    target_compile_definitions(alphaville PRIVATE ALPHAVILLE_GAME)
+    target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
+endif()
 
 if(EMSCRIPTEN)
     set_target_properties(alphaville PROPERTIES SUFFIX ".html")

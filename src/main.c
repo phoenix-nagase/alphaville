@@ -1,11 +1,14 @@
-/* Alphaville: opens PsyCross's window and clears it each frame until the
-   window is closed. The game comes later (docs/roadmap.md).
+/* Alphaville: starts PsyCross's window, then the game's boot program, which
+   starts the others (src/game/programs.c).
 
-   --frames N exits after N frames, for a smoke test in CI. */
+   --frames N opens the window and clears it for N frames instead, without
+   the game: the smoke test CI runs, which has no disc. A 64-bit build has no
+   game yet (cmake/Game.cmake) and clears the window until it is closed. */
 
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -15,27 +18,18 @@
 
 #include "PsyX/PsyX_public.h"
 
+#include "programs.h"
+
 #define OT_LEN 8
 
-int main(int argc, char **argv)
+/* The window test: clears the window each frame for the given number. */
+static void clear_frames(long frames)
 {
     DRAWENV draw;
     DISPENV disp;
     /* An entry is an OT_TAG: with PsyCross's wider tags (a host pointer and
        a length) that is more than the console's one word. */
     OT_TAG ot[OT_LEN];
-    long frames = -1;
-    int i;
-
-    for (i = 1; i < argc - 1; i++)
-    {
-        if (strcmp(argv[i], "--frames") == 0)
-            frames = strtol(argv[i + 1], NULL, 10);
-    }
-
-    /* main() is ours, not SDL_main: tell SDL so (needed on Windows). */
-    SDL_SetMainReady();
-    PsyX_Initialise("Alphaville", 640, 480, 0);
 
     ResetGraph(0);
     SetVideoMode(MODE_NTSC);
@@ -49,7 +43,7 @@ int main(int argc, char **argv)
 
     /* PsyCross polls the window's events while drawing and exits when it is
        closed. */
-    while (frames != 0)
+    while (frames > 0)
     {
         ClearOTagR((u_long *)ot, OT_LEN);
         PutDrawEnv(&draw);
@@ -57,10 +51,33 @@ int main(int argc, char **argv)
         DrawSync(0);
         VSync(0);
         PutDispEnv(&disp);
-
-        if (frames > 0)
-            frames--;
+        frames--;
     }
+}
+
+int main(int argc, char **argv)
+{
+    long frames = -1;
+    int i;
+
+    for (i = 1; i < argc - 1; i++)
+    {
+        if (strcmp(argv[i], "--frames") == 0)
+            frames = strtol(argv[i + 1], NULL, 10);
+    }
+
+    /* main() is ours, not SDL_main: tell SDL so (needed on Windows). */
+    SDL_SetMainReady();
+    PsyX_Initialise("Alphaville", 640, 480, 0);
+
+#ifdef ALPHAVILLE_GAME
+    if (frames >= 0)
+        clear_frames(frames);
+    else
+        alphaville_run_programs();
+#else
+    clear_frames(frames >= 0 ? frames : LONG_MAX);
+#endif
 
     PsyX_Shutdown();
     return 0;
