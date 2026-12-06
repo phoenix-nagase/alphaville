@@ -1,0 +1,21 @@
+diff --git a/include/psx/libgpu.h b/include/psx/libgpu.h
+index 35f76d9..d3acfcf 100644
+--- a/include/psx/libgpu.h
++++ b/include/psx/libgpu.h
+@@ -2,6 +2,7 @@
+ #define LIBGPU_H
+ 
+ #include "types.h"
++#include <assert.h> /* static_assert, in C before C23 */
+ #include "PsyX/common/pgxp_defs.h"
+ 
+ extern	int (*GPU_printf)(const char *fmt, ...);
+@@ -329,7 +330,7 @@ typedef struct _RECT16 {
+ 
+ #if USE_EXTENDED_PRIM_POINTERS
+ 
+-#if defined(_M_X64) || defined(__amd64__)
++#if UINTPTR_MAX > 0xFFFFFFFFu
+ 
+ #define DECLARE_P_ADDR \
+ 		uintptr_t addr; \

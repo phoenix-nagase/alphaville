@@ -1,0 +1,25 @@
+# Build output
+/build*/
+/out/
+*.log
+
+# The game's files are never part of this repository: disc images and
+# anything extracted from them.
+*.bin
+*.cue
+*.iso
+*.img
+*.chd
+*.ccd
+*.sub
+*.mdf
+*.mds
+*.ecm
+*.pbp
+*.exe
+*.DAT
+*.STR
+*.XA
+*.TIM
+*.VAG
+*.MCD

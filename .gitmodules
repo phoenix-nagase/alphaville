@@ -1,0 +1,7 @@
+[submodule "extern/PsyCross"]
+	path = extern/PsyCross
+	url = https://github.com/OpenDriver2/PsyCross.git
+	ignore = dirty
+[submodule "extern/bellissima"]
+	path = extern/bellissima
+	url = https://github.com/phoenix-nagase/bellissima.git
