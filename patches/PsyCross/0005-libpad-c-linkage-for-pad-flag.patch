@@ -1,0 +1,14 @@
+diff --git a/src/psx/LIBPAD.C b/src/psx/LIBPAD.C
+index 92ebf88..5824e06 100644
+--- a/src/psx/LIBPAD.C
++++ b/src/psx/LIBPAD.C
+@@ -8,6 +8,9 @@
+ 
+ #include <string.h>
+ 
++#ifdef __cplusplus
++extern "C" /* declared so in PsyX_pad.cpp; MSVC decorates C++ variables */
++#endif
+ int g_padCommEnable = 0;
+ 
+ void PadInitDirect(unsigned char* pad1, unsigned char* pad2)

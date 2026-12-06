@@ -11,3 +11,4 @@ request, and is deleted once the submodule points at a commit that has it.
 | 0002-libpress-match-prototypes | `DecDCTin`/`DecDCTout` defined with `u_long *`, declared with `u_int *`: conflicting `extern "C"` declarations |
 | 0003-libetc-pointer-casts | `ResetCallback`/`VSyncCallback` cast a function pointer to `int`, an error at 64 bits in C++ |
 | 0004-libcd-no-malloc-h-on-macos | `<malloc.h>` does not exist on macOS |
+| 0005-libpad-c-linkage-for-pad-flag | `g_padCommEnable` is defined with C++ linkage and declared `extern "C"`; MSVC decorates C++ variables, so Windows does not link |
