@@ -1,0 +1,40 @@
+# Roadmap
+
+Two horizons: **now** is the work under way and next, **soon** follows once
+the game runs. Items move up as they start; each becomes an issue when it
+does.
+
+## Now: the game runs, unchanged
+
+| Step | What | Done when |
+|---|---|---|
+| 1. Scaffold | CMake project; Bellissima and PsyCross as submodules; CI building Windows, Linux and web | PsyCross's window opens on all three in CI |
+| 2. Disc | read the game's files from the player's disc image (`.bin`/`.cue`, `.iso`, `.chd`) behind PsyCross's CD library | the boot module's file list loads |
+| 3. Compile the game | Bellissima's C built for the host against PsyCross's headers; the three programs (boot, game, movie player) linked into one executable | it links and reaches `main` |
+| 4. Graphics | the game's primitives through PsyCross at the original 320x240; fixes where this game needs them | title screen and menus look right |
+| 5. Geometry | the game's geometry through PsyCross's GTE | a mission's terrain and aircraft draw |
+| 6. Input and saves | controllers and keyboard, memory cards as files | a mission plays start to end; progress saves |
+| 7. Sound and movies | sound through PsyCross's SPU, streamed CD audio, the movie decoder (MDEC) | music, effects and the intro play |
+| 8. Release 0.1 | Windows, Linux and web builds a player can run with their disc | the whole campaign completes |
+
+Enhancements in this horizon, because the renderer gives them almost free:
+
+- **High resolution:** render at the window's resolution, with vertex
+  positions kept at sub-pixel precision.
+- **Widescreen:** a wider projection and the culling that goes with it.
+- **Analog throttle and yaw:** the game already reads analog sticks and the
+  neGcon; map triggers or a second axis to them.
+
+## Soon: the game, improved
+
+- **Android** (and the 64-bit build it needs), then macOS and other
+  platforms.
+- **High refresh rate:** the game's logic stays at its own rate; drawing
+  interpolates between its frames.
+- **Camera on the right stick**, and **holding △ to keep the camera on the
+  target**.
+- **Wingman orders in flight.**
+- **Level select** and **model viewer:** the game has a debug menu and an
+  aircraft viewer of its own to build on.
+- **The other releases** (Europe, France, Germany, Japan), which Bellissima
+  builds from the same source.
