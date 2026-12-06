@@ -33,11 +33,10 @@ target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
 
 # The game, where it links (32-bit hosts, cmake/Game.cmake): memory.c has
-# the console's memory the game reaches by address, stubs.c what the game
-# still lacks.
+# the console's memory the game reaches by address.
 if(GAME_LINKED)
     target_sources(alphaville PRIVATE
-        src/game/memory.c src/game/programs.c src/game/stubs.c)
+        src/game/memory.c src/game/programs.c)
     target_compile_definitions(alphaville PRIVATE ALPHAVILLE_GAME)
     target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
 endif()

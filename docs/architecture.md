@@ -98,13 +98,11 @@ for the game's units) and replaces each kind:
 - **Link tricks** (`commons.c`): its definitions only place the commons
   where the retail linker did. The port keeps the definitions and drops the
   placement (the section and alignment attributes, defined away in
-  `src/game/prelude.h`). Its aliases (`ALIAS_AT`, a name for an offset into
-  another variable) and the `__asm__` symbol names in a few units have no
-  portable form: the prelude defines `__asm__` away, which leaves each of
-  those names an object of its own, and `src/game/stubs.c` defines them.
-  The game links, but what it keeps under those names is not where the
-  code that uses the other name looks. Bellissima turns them into C (a
-  member of a struct, or the variable and an offset), and each stub goes.
+  `src/game/prelude.h`). A name for part of another object (an offset into
+  it, or a second name the assembler gave it) is C in Bellissima: a member,
+  the object and an offset, or `PART_NAME`, which is a pointer into the
+  object for a host (Bellissima's `docs/port.md`). The port needs nothing of
+  its own for them.
 
 ## Compiling the game
 
