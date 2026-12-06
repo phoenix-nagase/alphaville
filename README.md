@@ -22,6 +22,12 @@ The game's code comes from Bellissima, whose C still builds byte-identical
 to the retail game. Alphaville supplies what the PlayStation did: graphics,
 sound, the CD drive, controllers, memory cards and the console's libraries.
 
+## License
+
+Alphaville's own code is under the [MIT License](LICENSE). It covers none
+of the game: *Ace Combat 2* and its code, data and assets belong to their
+owners, and you need your own copy to play.
+
 ## Acknowledgements
 
 Built on [Bellissima](https://github.com/phoenix-nagase/bellissima),

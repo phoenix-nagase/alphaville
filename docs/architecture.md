@@ -41,8 +41,9 @@ that code and as few hooks into it as it can.
 
 Fixes to PsyCross that are not specific to this game go upstream as pull
 requests; the submodule points at upstream or at a fork carrying only those
-fixes. Each new dependency's license is checked before it is added: the
-project stays under permissive licenses unless there is a reason to change.
+fixes. Each new dependency's license is checked before it is added: Alphaville is
+MIT-licensed, so its dependencies must be too, or under another permissive
+license.
 
 Static recompilers for PlayStation executables exist; Alphaville does not
 need one, since the game is C. Their runtimes may still serve as references
