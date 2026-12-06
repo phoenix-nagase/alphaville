@@ -23,7 +23,9 @@ endif()
 
 include(cmake/PsyCross.cmake)
 
-add_executable(alphaville src/main.c)
+# bios.c: the BIOS calls PsyCross cannot give the game under their own names
+# (src/bios.h); nothing calls them until the game is built in (roadmap step 3).
+add_executable(alphaville src/main.c src/bios.c)
 target_link_libraries(alphaville PRIVATE psycross)
 
 if(EMSCRIPTEN)

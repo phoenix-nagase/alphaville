@@ -28,4 +28,22 @@
 #define PSYQ_LIBGTE_H
 #define PSYQ_LIBSPU_H
 
+/* Bellissima's kernel.h names these two without "struct"; the SDK's, and
+   PsyCross's, define the structs only. */
+typedef struct EXEC EXEC;
+typedef struct DIRENTRY DIRENTRY;
+
+/* rand and srand as the BIOS's (PsyCross's psx_rand, psx_srand). */
+#include <rand.h>
+
+/* The hand-written assembly is not built (docs/architecture.md, "Hand-written
+   assembly"): INCLUDE_ASM includes nothing, and include_asm.h, which would
+   include the assembler's macros, is marked as included. */
+#define INCLUDE_ASM_H
+#define INCLUDE_ASM(FOLDER, NAME)
+#define INCLUDE_RODATA(FOLDER, NAME)
+
+/* The BIOS calls whose names the host has, renamed to Alphaville's. */
+#include "../../src/bios.h"
+
 #endif

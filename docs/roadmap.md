@@ -10,7 +10,7 @@ does.
 |---|---|---|
 | 1. Scaffold | CMake project; Bellissima and PsyCross as submodules; CI building Windows, Linux and web | PsyCross's window opens on all three in CI |
 | 2. Disc | read the game's files from the player's disc image (`.bin`/`.cue`, `.iso`, `.chd`) behind PsyCross's CD library | the boot module's file list loads |
-| 3. Compile the game | Bellissima's C built for the host against PsyCross's headers; the three programs (boot, game, movie player) linked into one executable | it links and reaches `main` |
+| 3. Compile the game | Bellissima's C built for the host against PsyCross's headers; its hand-written assembly (program start, BIOS calls) replaced by C ([architecture](architecture.md#hand-written-assembly)); the three programs (boot, game, movie player) linked into one executable | it links and reaches `main` |
 | 4. Graphics | the game's primitives through PsyCross at the original 320x240; fixes where this game needs them | title screen and menus look right |
 | 5. Geometry | the game's geometry through PsyCross's GTE | a mission's terrain and aircraft draw |
 | 6. Input and saves | controllers and keyboard, memory cards as files | a mission plays start to end; progress saves |

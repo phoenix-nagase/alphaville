@@ -68,3 +68,37 @@ for hardware details (the movie decoder, CD audio).
   executable and switches between them where the game called the BIOS.
 - **Game data:** read from the player's disc image at run time; nothing
   from the game is in this repository, its builds or its CI.
+
+## Hand-written assembly
+
+Bellissima keeps some of the retail code as assembly, pulled in with
+`INCLUDE_ASM`. The port builds none of it (`INCLUDE_ASM` is defined empty
+for the game's units) and replaces each kind:
+
+- **Program start** (`_start` in each program: the C runtime start, which
+  clears the program's cleared data, sets the stack and calls `main`): the
+  host's C runtime does this. Alphaville's `main` starts PsyCross and calls
+  the boot module's `main`. `Exec`, where the retail game starts another
+  program, returns to a loop in Alphaville's `main` (a `longjmp`, so the
+  stack does not grow with each switch), which restores that program's
+  initialised data, clears its cleared data, as loading it from the disc
+  did, and calls its `main`.
+- **BIOS calls** (the stubs that jump into the BIOS's A0, B0 and C0 tables,
+  in `save_card.c` and the programs' `libapi.c`): C functions. PsyCross has
+  most of them, some as stubs that do nothing yet (the events the memory
+  card code waits on are step 6). Those whose names the host has (`open`,
+  `read`, `write`, `close`; Windows' `EnterCriticalSection` and
+  `ExitCriticalSection`) and the card's other file calls are in
+  `src/bios.c`; `src/bios.h`, included in the game's units, renames the
+  calls to them. The memory card's files are kept in PsyCross's card images.
+- **The SDK's own code** (Bellissima's `lib*.c` units: libgpu, libgte, libcd,
+  libspu, libetc, libapi and the C library's printf): not built; PsyCross
+  is the SDK, and the host's C library has printf.
+- **Link tricks** (`commons.c`): its definitions only place the commons
+  where the retail linker did. The port keeps the definitions and drops the
+  placement (the section and alignment attributes, which Bellissima makes
+  empty outside its own build). Its aliases (`ALIAS_AT`, a name for an
+  offset into another variable) and the `__asm__` symbol names in a few
+  units have no portable form; Bellissima turns them into C (a member of a
+  struct, or the variable and an offset) before the port compiles those
+  units.
