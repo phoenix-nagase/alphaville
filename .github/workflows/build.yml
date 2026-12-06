@@ -62,8 +62,6 @@ jobs:
             platform: x64
             triplet: x64-windows
     steps:
-      # PsyCross's patches are applied with git: keep line endings as stored.
-      - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
           submodules: true

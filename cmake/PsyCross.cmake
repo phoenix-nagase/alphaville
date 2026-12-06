@@ -6,23 +6,8 @@
 
 set(PSYCROSS_DIR ${PROJECT_SOURCE_DIR}/extern/PsyCross)
 
-# Fixes not yet upstream (patches/PsyCross/README.md), applied to the
-# submodule's checkout once; a patch already applied is skipped.
-find_package(Git REQUIRED)
-file(GLOB PSYCROSS_PATCHES ${PROJECT_SOURCE_DIR}/patches/PsyCross/*.patch)
-list(SORT PSYCROSS_PATCHES)
-foreach(patch ${PSYCROSS_PATCHES})
-    execute_process(COMMAND ${GIT_EXECUTABLE} apply --ignore-whitespace --reverse --check ${patch}
-        WORKING_DIRECTORY ${PSYCROSS_DIR} RESULT_VARIABLE already OUTPUT_QUIET ERROR_QUIET)
-    if(NOT already EQUAL 0)
-        execute_process(COMMAND ${GIT_EXECUTABLE} apply --ignore-whitespace ${patch}
-            WORKING_DIRECTORY ${PSYCROSS_DIR} RESULT_VARIABLE failed)
-        if(failed)
-            message(FATAL_ERROR "PsyCross: ${patch} does not apply")
-        endif()
-        message(STATUS "PsyCross: applied ${patch}")
-    endif()
-endforeach()
+# The submodule is a fork of PsyCross carrying only portability fixes that
+# are offered upstream (docs/architecture.md); nothing is patched here.
 
 file(GLOB_RECURSE PSYCROSS_SRCS
     ${PSYCROSS_DIR}/src/*.c ${PSYCROSS_DIR}/src/*.C ${PSYCROSS_DIR}/src/*.cpp)
@@ -38,9 +23,11 @@ if(NOT EMSCRIPTEN)
     list(APPEND PSYCROSS_SRCS ${PROJECT_SOURCE_DIR}/src/spu_silent.cpp)
 endif()
 
-# All of it as C++, as REDRIVER2's Linux build compiles it (GCC takes ".C"
-# for C++). Its headers declare the SDK extern "C", so the game's C links
-# to it.
+# All of it as C++. REDRIVER2's build leaves the language to the compiler:
+# GCC and Clang (Linux, web) take ".C" for C++, MSVC for C. One language on
+# every platform keeps the builds alike; PsyCross's own sources need C++
+# (LIBAPI.C does not compile as C), and its headers declare the SDK
+# extern "C", so the game's C links to it.
 set_source_files_properties(${PSYCROSS_SRCS} PROPERTIES LANGUAGE CXX)
 
 add_library(psycross STATIC ${PSYCROSS_SRCS})

@@ -49,8 +49,7 @@ The game's C assumes 32-bit pointers, so the 32-bit builds (Linux with
 first. `build/alphaville` opens a window and clears it until you close it;
 `--frames N` stops it after N frames.
 
-Configuring applies the fixes in [`patches/PsyCross`](patches/PsyCross) to
-the PsyCross submodule. Native builds have no sound yet: PsyCross's OpenAL
+Native builds have no sound yet: PsyCross's OpenAL
 backend is replaced by a silent one, since OpenAL Soft is LGPL.
 
 ## License
