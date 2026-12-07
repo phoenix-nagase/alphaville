@@ -1,7 +1,7 @@
 [submodule "extern/PsyCross"]
 	path = extern/PsyCross
 	url = https://github.com/phoenix-nagase/PsyCross.git
-	branch = chd
+	branch = sound-movies
 [submodule "extern/bellissima"]
 	path = extern/bellissima
 	url = https://github.com/phoenix-nagase/bellissima.git
