@@ -63,7 +63,8 @@ a window and starts the game (see [Playing](#playing)); `--frames N` instead
 clears the window for N frames and stops, without the game or a disc.
 `cpack`, in the build folder, makes the archive a player downloads, and
 `-DALPHAVILLE_DEVELOPMENT=ON` a development build, which can start any
-mission (`--mission N`); see [Releases and development
+mission (`--mission N`), end one as won or lost (F7, F8, `--finish`) and
+play the campaign unattended (`--press`); see [Releases and development
 builds](docs/release.md).
 
 ## Playing

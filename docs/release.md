@@ -80,6 +80,60 @@ It is the game's own path to a mission, with the free mission flag set:
 a failed mission goes back to the title's FREE MISSION screen, as from the
 list.
 
+### Ending a mission: F7, F8 and `--finish`
+
+In the flight, F7 ends the mission as won and F8 as lost, through the
+game's own end of it (`src/game/develop/dat00/flt_main.c`): won is what the
+flight does when its last target falls (the phase accomplished), lost what
+a mission's events do when its failures reach the mission's limit (the
+phase failed, the result not ok). Only while the player flies: not in the
+take-off, a pause, the replay or the landing. What follows is the game's:
+the message, the replay (Start ends it), the debrief, the rank, the money
+and new aircraft, the next briefing, the endings.
+
+```
+alphaville --finish won:5
+```
+
+does the same to every flight, once the player has flown it so many
+seconds, pauses aside (5 when not given; `?finish=won:5` on the web). Each
+end is printed with the mission's number, as `--mission` numbers it, and
+the seconds since the start.
+
+### Pressing buttons: `--press`
+
+```
+alphaville --finish won --press cross:3,start:5
+```
+
+presses the controller's ✕ every 3 seconds and Start every 5, for a tenth
+of a second each time (buttons named as in `controls.cfg`, at most eight,
+each a quarter of a second apart or more; `?press=cross:3,start:5` on the
+web). With `--finish won`, that plays the campaign from the title to its
+end with nobody at the keys: the first choice of every menu, the briefings
+read through, each flight won after five seconds of flying, the replay
+ended, the next mission chosen. The keys and a controller still work
+between the presses, to choose otherwise (a branch, a save).
+
+`--script FILE` presses buttons at given times, for a run that has to
+choose: each line is `SECONDS BUTTON` (pressed once, so many seconds after
+the start) or `SECONDS every BUTTON:S,...` (those pressed every so often
+from then on, in the place of `--press`; `every off` for none), the times
+in order, `#` starting a comment. The game's loads take no time on the
+port, so a run plays the same from one start to the next, near enough for
+a script written from the frames of an earlier run (`--shots`). Not on
+the web.
+
+### Pictures and crashes
+
+`--shots DIR` (`DIR:SECONDS`; every second when not given) writes the frame
+shown to `DIR` as a BMP every so many seconds, named by its number and the
+milliseconds since the start: to see afterwards where an unattended run
+went. Not on the web, where the page is the picture.
+
+A development build that crashes on macOS or Linux prints where before it
+stops: the address, the function it was in and the stack.
+
 Checked on the web build (headless Chrome, ✕ pressed every three seconds,
 nobody flying): all 30 missions start, show their briefing, take-off menu
 (wingman choice where there is one) and aircraft selection, and reach the

@@ -1,6 +1,7 @@
 /* A development build's options (ALPHAVILLE_DEVELOPMENT; docs/release.md,
    "Development builds"), read by develop.c and acted on by the port's
-   development versions of game code (develop/<program>/). */
+   development versions of game code (develop/<program>/), its input
+   (src/input.c) and its frame (frame.c). */
 #ifndef ALPHAVILLE_DEVELOP_H
 #define ALPHAVILLE_DEVELOP_H
 
@@ -17,9 +18,36 @@ extern int alphaville_develop_mission;
    the host's stdio, whose declarations clash with the game's. */
 void alphaville_develop_started(int n, const char *name);
 
+/* How the flight is to end: asked once a frame of it
+   (develop/dat00/flt_main.c), with flying 1 while the player flies (the
+   game's flight phase 1), 0 while that is paused and -1 in the other
+   phases. 0: as it goes; ALPHAVILLE_FINISH_WON or ALPHAVILLE_FINISH_LOST:
+   so, now. F7 asks for won and F8 for lost, while the player flies;
+   --finish won|lost[:SECONDS] for every flight, once the player has flown
+   it so many seconds. */
+enum
+{
+    ALPHAVILLE_FINISH_WON = 1,
+    ALPHAVILLE_FINISH_LOST
+};
+int alphaville_develop_finish(int flying);
+
+/* Says that the flight of mission n (the flight's own number, as --mission
+   numbers it) ends so. */
+void alphaville_develop_finished(int how, int n);
+
+/* --press BUTTON:SECONDS[,...]: the controller's buttons (their bits in
+   the pad record, src/input.h) that the clock holds now, each pressed for a
+   moment every so many seconds. */
+unsigned int alphaville_develop_pressed(void);
+
+/* Once a frame, when it has been shown (frame.c): --shots DIR[:SECONDS]
+   writes the frame to DIR every so many seconds. */
+void alphaville_develop_frame(void);
+
 /* Reads the options from the command line (on the web, from the page's
-   address: ?mission=N). Returns 0, having said why, for one it cannot
-   take. */
+   address: ?mission=N, ?finish=won, ?press=cross:3). Returns 0, having
+   said why, for one it cannot take. */
 int alphaville_develop_args(int argc, char **argv);
 
 #ifdef __cplusplus

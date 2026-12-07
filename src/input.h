@@ -36,6 +36,10 @@ void alphaville_input_flight(int *throttle, int *yaw);
    the game controller rumbles with it. */
 void alphaville_input_rumble(int on);
 
+/* The bit of the controller's button named so in controls.cfg ("cross",
+   "start"; case aside) in the record's two bytes, or 0. */
+unsigned int alphaville_input_bit(const char *name);
+
 #ifdef __cplusplus
 }
 #endif
