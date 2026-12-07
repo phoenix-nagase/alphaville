@@ -2,8 +2,11 @@
 #include <string.h>
 
 #include <libcd.h>
+#include <libgte.h>
+#include <libgpu.h>
 
 #include "PsyX/PsyX_audio.h"
+#include "PsyX/PsyX_public.h"
 
 #include "movie.h"
 
@@ -73,10 +76,60 @@ int alphaville_movie_ended(void)
     return movie_video >= movie_sectors;
 }
 
+/* The pictures' textures, made when the first is shown, and the pixels
+   of one half of a picture on its way to one. */
+static unsigned int movie_textures[2];
+static unsigned char movie_rgba[ALPHAVILLE_MOVIE_TEXTURE * ALPHAVILLE_MOVIE_TEXTURE * 4];
+
 void alphaville_movie_close(void)
 {
+    int i;
+
     movie_sectors = 0;
     PsyX_SPU_CDAudioClear();
+
+    for (i = 0; i < 2; i++) {
+        if (movie_textures[i])
+            PsyX_DestroyRGBATexture(movie_textures[i]);
+        movie_textures[i] = 0;
+    }
+}
+
+void alphaville_movie_picture(const unsigned char *rgb, int width, int height,
+                              int half, unsigned int tex[2])
+{
+    int i, x, y;
+
+    for (i = 0; i < 2; i++) {
+        int from = i == 0 ? 0 : half;
+        int w = i == 0 ? half : width - half;
+        unsigned char *out = movie_rgba;
+
+        if (!movie_textures[i])
+            movie_textures[i] = PsyX_CreateRGBATexture(ALPHAVILLE_MOVIE_TEXTURE,
+                                                       ALPHAVILLE_MOVIE_TEXTURE);
+        tex[i] = movie_textures[i];
+
+        /* A column and a row more than the half: the edge of a quad may
+           sample the texel past its last, which is then the picture's next
+           (or its last again), not what the texture held before. */
+        if (w <= 0 || height <= 0 || w + 1 > ALPHAVILLE_MOVIE_TEXTURE ||
+            height + 1 > ALPHAVILLE_MOVIE_TEXTURE)
+            continue;
+        for (y = 0; y <= height; y++) {
+            const unsigned char *row = rgb + (y < height ? y : height - 1) * width * 3;
+
+            for (x = 0; x <= w; x++, out += 4) {
+                const unsigned char *in = row + (from + x < width ? from + x : width - 1) * 3;
+
+                out[0] = in[0];
+                out[1] = in[1];
+                out[2] = in[2];
+                out[3] = 255;
+            }
+        }
+        PsyX_UpdateRGBATexture(movie_textures[i], w + 1, height + 1, movie_rgba);
+    }
 }
 
 int alphaville_movie_read(int upto, AlphavilleMovieFrame *frame)
