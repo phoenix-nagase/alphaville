@@ -36,13 +36,6 @@ static const struct
     { "dat01", ALPHAVILLE_DAT01_START, dat01__main },
 };
 
-/* save_card.c's pointer to the game's state, which Bellissima initialises
-   with the state's console address, 0x80010000, rather than through
-   FIXED_RAM (its docs/port.md): until it does, the port points it at its
-   copy of that memory before the boot program runs. Declared without the
-   game's type, which only the game's units know. */
-extern void *sys_data;
-
 /* Where Exec returns to: the loop in alphaville_run_programs, so that the
    stack does not grow with each switch. */
 static jmp_buf program_switch;
@@ -53,8 +46,6 @@ void alphaville_run_programs(void)
     /* volatile: kept across longjmp */
     volatile int program = ALPHAVILLE_BOOT;
     int next;
-
-    sys_data = ALPHAVILLE_FIXED_RAM_0x80010000;
 
     next = setjmp(program_switch);
     program_switch_set = 1;

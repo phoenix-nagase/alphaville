@@ -51,6 +51,21 @@
 typedef struct EXEC EXEC;
 typedef struct DIRENTRY DIRENTRY;
 
+/* The game's own two types for a TIM file's blocks, which Bellissima
+   declares in its libgpu.h, not read here. To go once Bellissima keeps them
+   in a header of its own. */
+typedef struct {
+    u_long len;
+    RECT rect;
+    u_long data[1];
+} TimBlock;
+
+typedef struct {
+    u_long id;
+    u_long flags;
+    TimBlock clut;
+} TimHead;
+
 /* The SDK the game was built with returns a result from SpuSetVoiceAttr,
    which one function keeps (snd_set_note); PsyCross's returns nothing. 0
    here. */
