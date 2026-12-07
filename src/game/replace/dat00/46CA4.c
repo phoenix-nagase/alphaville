@@ -1,7 +1,10 @@
 /* The game program's pad reading: the host's keyboard and game controllers
    (src/input.h) are the controller in the first port, decoded as the pad
-   driver's buffer was; the other ports, and a multitap's, are empty. */
+   driver's buffer was; the other ports, and a multitap's, are empty. The
+   vibration the game sends the first port's controller rumbles the game
+   controller. */
 REPLACES(pad_decode_all)
+REPLACES(pad_set_act)
 
 #include "../../../input.h"
 
@@ -14,7 +17,16 @@ void pad_decode_all(void)
 
     alphaville_input_read((unsigned char *)record);
     pad_multitap = 0;
-    pad_decode((char *)record, 0);
+    pad_decode(record, 0);
     for (i = 1; i < 8; i++)
-        pad_decode((char *)none, i);
+        pad_decode(none, i);
+}
+
+/* The actuator bytes, low first: the game sends 0x140 (the motor on) and
+   0x40 (off) to the first port (pad_vib_set_motor). */
+void pad_set_act(int port, unsigned int v)
+{
+    BELLISSIMA(pad_set_act)(port, v);
+    if (port == 0)
+        alphaville_input_rumble((v >> 8) & 1);
 }

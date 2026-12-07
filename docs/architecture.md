@@ -222,11 +222,16 @@ Replaced now:
 |---|---|
 | `cdq_update` in each program's `cd_queue.c` | files are read from the image at once, not through the drive ([The disc](#the-disc)) |
 | `pad_decode_all` in the game program's `46CA4.c` and the movie player's `pad.c` | the keyboard and game controllers, not the pad driver's buffers ([Input](#input)) |
+| `pad_set_act` in the game program's `46CA4.c` | the vibration rumbles the game controller ([Input](#input)) |
+| `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller ([Input](#input)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
-| `menu_init_async` in the game program's `65F84.c` | it fills in two commons, `menu_entry_ac` and `menu_entry_mission`, as one array, which they are on the console but not on the host; the debrief then loaded nothing and crashed |
-| `save_menu_load` in the game program's `menu_select.c` | it ends without a return, and the title's load screen uses its value: on the host undefined, and the screen restarted every frame |
+
+Bellissima fixes in its own C what a host runs differently from the
+console when the fix keeps the console's bytes (its docs/port.md): two
+workarounds the port carried, for the debrief's menu entries and the title's
+load screen, went once it did.
 
 ## Primitives
 
@@ -447,12 +452,29 @@ first game controller (SDL's GameController, so any controller SDL has a
 mapping for, the browser's on the web), and the other ports are empty. The
 game's own controls and options stay as they were.
 
-The controller is digital while only the keyboard is used, and analog
-while a game controller is connected, its sticks the analog pad's: the
-game flies on the left stick then. Which keys and controller inputs press
-which buttons is in `controls.cfg`, in the player's folder beside
-`alphaville.cfg`, written with the defaults (README) when it is not there;
-`mode` there fixes the kind of controller instead.
+The controller is analog while the game controller is the one played
+with (a button pressed, or a stick or trigger moved past half way, last
+on it, or it was just connected), its sticks the analog pad's: the game
+flies on the left stick then; it is digital while the keyboard is. The
+buttons of both are pressed at all times. A controller connected while
+the game runs is opened when SDL reports it (from the events PsyCross
+reads each frame), and one disconnected is closed. Which keys and
+controller inputs press which buttons is in `controls.cfg`, in the
+player's folder beside `alphaville.cfg`, written with the defaults
+(README) when it is not there; `mode` there fixes the kind of controller
+instead.
+
+The game reads an analog throttle and rudder (`pad_axes[0]` and
+`pad_axes[3]`, flagged in `pad_axis_mask`) only from the analog joystick;
+the analog pad gives it the left stick alone. `pad_read` in the game
+program's `47220.c` is replaced by the game's own followed by the game
+controller's throttle and yaw (`controls.cfg`, the right stick by
+default), set while they are out of their dead zone, so that the buttons
+for both still work at rest. `pad_set_act` in `46CA4.c` passes the
+vibration the game sends the first port (the motor on or off, each frame,
+on an analog pad) to the game controller: the share of the last eight
+frames it was on is the strength, through SDL's rumble, or the browser's
+Gamepad API on the web, where SDL has none.
 
 PsyCross still fills the buffers the game gave its pad driver, which the
 game no longer reads.

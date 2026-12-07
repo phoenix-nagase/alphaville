@@ -89,10 +89,13 @@ its memory; nothing is uploaded.
 ### Controls
 
 The keyboard, or a game controller (any SDL knows: Xbox, PlayStation,
-Switch and most others), is the console's controller. With the keyboard
-the game sees a digital pad; while a game controller is connected, an
-analog one, flown with the left stick. The game's own controls are
-chosen in OPTION, KEY CONFIG; with its defaults:
+Switch and most others; on the web, any the browser knows), is the
+console's controller. Both work at once: the game sees an analog pad,
+flown with the left stick, while the game controller is the one played
+with (it was used last, or was just connected), and a digital pad while
+the keyboard is. A controller can be connected and disconnected while
+the game runs. The game's own controls are chosen in OPTION, KEY CONFIG;
+with its defaults:
 
 | Controller | Keyboard | Game controller | In flight | In menus |
 |---|---|---|---|---|
@@ -105,14 +108,25 @@ chosen in OPTION, KEY CONFIG; with its defaults:
 | □ | J | X (left) | map | |
 | Select | V | Back | view | |
 | Start | Enter, Escape | Start | pause | start |
+| | | right stick up / down | throttle, analog: more / less thrust, at rest the cruising speed | |
+| | | right stick left / right | yaw, analog (expert controls) | |
+
+The game reads an analog throttle and rudder only from an analog
+joystick; the port gives them to any game controller, on the right stick,
+while it is moved (the shoulder buttons and triggers still work at rest).
+The controller rumbles with the game's vibration (on in KEY CONFIG, which
+has it as VIBRATION), in the browser too where it can.
 
 Hold △ and press Start or ✕ to pass the opening briefing, as on the
 console.
 
 The keys and controller inputs are set in `controls.cfg`, in the same
 folder as `alphaville.cfg`; it is written with these defaults the first
-time Alphaville runs, and says how to change them. Delete it to have the
-defaults back.
+time Alphaville runs, and says how to change them: `throttle` and `yaw`
+take the controller's axes (`throttle = righttrigger, -lefttrigger` puts
+the throttle on the triggers; move `pad.l2` and `pad.r2` then), `rumble =
+off` stops the rumble, and `mode = digital` or `analog` fixes the kind of
+controller the game sees. Delete it to have the defaults back.
 
 ### Saves
 
