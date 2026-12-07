@@ -163,15 +163,16 @@ endif()
 # src/game/replace/<program>/<unit>.c, named as the unit of Bellissima's it
 # stands for, which says what it replaces in lines of its own:
 #
-#   REPLACES(name)   the function `name` of that unit. The unit is compiled
-#                    with its definition renamed away (bellissima__<name>,
-#                    which the file may still call as BELLISSIMA(name)) and
-#                    the file after it, in one unit: the file sees the unit's
-#                    types and statics, and defines `name`.
+#   REPLACES(name)   the function `name` of that unit. A copy of the unit is
+#                    compiled with that function's definition renamed
+#                    (bellissima__<name>, which the file may still call as
+#                    BELLISSIMA(name)) and the file after it, in one unit:
+#                    the file sees the unit's types and statics, and defines
+#                    `name`, which every call reaches, the unit's own too.
 #   REPLACES_UNIT    the whole unit: the file is compiled in its place.
 #
 # A replacement of something Bellissima no longer has stops the build: here
-# when the unit is gone or no longer mentions the function, and at the
+# when the unit is gone or no longer defines the function, and at the
 # REPLACES line (replace.h) when the compiler or the link finds no such
 # function.
 function(game_replacements program sources_var)
@@ -210,34 +211,43 @@ function(game_replacements program sources_var)
             continue()
         endif()
 
-        file(READ ${original} original_text)
-        set(text "/* Written by cmake/Game.cmake: Bellissima's ${original_shown} with the\n")
-        string(APPEND text "   functions ${shown} replaces renamed away,\n")
-        string(APPEND text "   then that file. */\n")
+        # A copy of the unit with the definitions of the functions replaced
+        # renamed, each after a declaration of its own name, and nothing
+        # else: a definition is a line that starts with
+        # its type (no parenthesis, brace, semicolon, = or # before the
+        # name), then the name, its parameters and the brace that opens its
+        # body. Calls keep the name, so every caller reaches the
+        # replacement, the unit's own included.
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${original})
+        file(READ ${original} text)
+        set(text "\n${text}")
         set(names "")
-        set(undefs "")
         foreach(mark ${marks})
             string(REGEX REPLACE "^REPLACES\\(([A-Za-z0-9_]+)\\).*$" "\\1" name ${mark})
-            if(NOT original_text MATCHES "(^|[^A-Za-z0-9_])${name}[ \t]*\\(")
+            set(definition "\n([A-Za-z_][^\n;{}=#()]*[ \t*])${name}([ \t]*\\([^;{}]*\\))([ \t\r\n]*{)")
+            if(NOT text MATCHES "${definition}")
                 message(FATAL_ERROR
                     "${shown} replaces ${name}, which Bellissima's "
-                    "${original_shown} no longer has (renamed, moved or "
+                    "${original_shown} does not define (renamed, moved or "
                     "removed?): update the replacement.")
             endif()
-            # The name the function has after the program's renames.
-            if(_game_renamed_${program}_${name})
-                set(final ${program}__${name})
-            else()
-                set(final ${name})
-            endif()
-            string(APPEND text "#define ${final} bellissima__${final}\n")
-            string(APPEND undefs "#undef ${final}\n")
+            # Declared under its name, for the unit's callers that follow,
+            # then defined as BELLISSIMA(name), which the program's renames
+            # reach first (replace.h).
+            string(REGEX REPLACE "${definition}"
+                "\n\\1${name}\\2; \\1BELLISSIMA(${name})\\2\\3" text "${text}")
             list(APPEND names ${name})
         endforeach()
-        string(APPEND text "#include \"${original}\"\n${undefs}")
-        string(APPEND text "#include \"${replacement}\"\n")
-        file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/${program}/replace/${unit}
-            CONTENT "${text}" @ONLY)
+        string(SUBSTRING "${text}" 1 -1 text)
+        set(output ${GAME_BINARY_DIR}/${program}/replace/${unit})
+        file(WRITE ${output}.in
+            "/* Written by cmake/Game.cmake: Bellissima's ${original_shown} with the\n"
+            "   definitions of the functions ${shown} replaces renamed,\n"
+            "   then that file. */\n"
+            "#line 1 \"${original}\"\n${text}\n"
+            "#include \"${replacement}\"\n")
+        # Rewritten only when it changes, so that the unit is not rebuilt.
+        configure_file(${output}.in ${output} COPYONLY)
         list(APPEND sources ${GAME_BINARY_DIR}/${program}/replace/${unit})
         list(JOIN names ", " names)
         message(STATUS "Game: ${program}/${unit}: ${names} replaced")
