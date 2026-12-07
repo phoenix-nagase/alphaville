@@ -67,6 +67,34 @@ jobs:
           path: build/package/*.tar.gz
           if-no-files-found: error
 
+  # A development build's checks, which need no disc (docs/testing.md):
+  # the port's unit tests, and Bellissima's hostlint against the findings
+  # read before (tests/hostlint-baseline.txt). The game's runs are skipped:
+  # there is no disc here.
+  checks:
+    name: Checks
+    if: ${{ !inputs.version }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install packages
+        run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build libsdl2-dev
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Bellissima's tools
+        run: git -C extern/bellissima submodule update --init tools
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          -DALPHAVILLE_DEVELOPMENT=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+      - name: Build
+        run: cmake --build build
+      - name: hostlint
+        run: python3 extern/bellissima/tools/hostlint.py --baseline tests/hostlint-baseline.txt build
+      - name: Tests
+        run: cd build && ctest --output-on-failure
+
   windows:
     name: Windows ${{ matrix.arch }}
     runs-on: windows-latest

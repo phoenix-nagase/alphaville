@@ -54,7 +54,8 @@ Windows Win32, the web) and 64-bit (Linux and Windows x64, macOS) alike
 tested on Apple silicon. `-DALPHAVILLE_DEVELOPMENT=ON` makes a development
 build, which can start any mission (`build/alphaville --mission N`, 1 to
 33 in the order of the game's FREE MISSION list), end one as won or lost
-(F7, F8, `--finish`) and play the campaign unattended (`--press`,
-`--script`); `cpack`, in the build folder, makes the archive a player
-downloads. See [Releases and development builds](release.md).
+(F7, F8, `--finish`), play the campaign unattended (`--press`,
+`--script`), as fast as the computer can (`--fast`), and has the tests
+([testing](testing.md)); `cpack`, in the build folder, makes the archive a
+player downloads. See [Releases and development builds](release.md).
 

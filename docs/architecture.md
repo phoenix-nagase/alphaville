@@ -345,6 +345,14 @@ blank, the flight and the demo for two since the last wait (30 frames a
 second). PsyCross counts the blanks from the host's clock, so the game
 keeps its rate whatever the window's.
 
+A development build's `--fast` ([testing](testing.md)) turns on the fork's
+virtual time instead: no blank follows the clock, and a wait makes the
+blanks it waits for at once, with what each does on the console (the
+drive's interrupts, the game's vertical-blank callback, the sound's share
+of samples, mixed and dropped). The game then runs as fast as the host
+draws it, on its own time. A loop that reads the counter or the drive
+without waiting gets a blank every 64 reads.
+
 **The screen keeps its frames**, as the console's frame buffer does: on
 the fork, PsyCross draws what is on screen to a render target the size of
 video memory (times a scale that gives the window a pixel or more for each

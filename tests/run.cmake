@@ -1,0 +1,55 @@
+# Runs the game once for a test (tests/CMakeLists.txt), on the game's own
+# time (--fast), in a folder of its own, and checks what it printed.
+#
+#   cmake -DALPHAVILLE=... -DWORK=... -DARGS="--mission;5;..." -DEXPECT=...
+#         [-DSEQUENCE=...] -P run.cmake
+#
+# The disc image is ALPHAVILLE_TEST_DISC's; without one the test is skipped.
+# EXPECT is a regular expression the output must match. SEQUENCE, if given,
+# is the list of mission ends ("1", "15L" for a landing) the output must
+# start with, in that order. Any crash or AddressSanitizer report fails.
+
+if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUAL "")
+    message("alphaville-test: skipped: ALPHAVILLE_TEST_DISC names no disc image")
+    return()
+endif()
+
+file(REMOVE_RECURSE ${WORK})
+file(MAKE_DIRECTORY ${WORK})
+set(ENV{ALPHAVILLE_PREFS} ${WORK}/prefs)
+
+execute_process(
+    COMMAND ${ALPHAVILLE} --fast --disc $ENV{ALPHAVILLE_TEST_DISC} ${ARGS}
+    OUTPUT_VARIABLE out ERROR_VARIABLE err RESULT_VARIABLE rc)
+file(WRITE ${WORK}/output.txt "${out}${err}")
+
+if(NOT rc EQUAL 0)
+    message(FATAL_ERROR "the game ended with ${rc} (${WORK}/output.txt):\n${err}")
+endif()
+if("${out}${err}" MATCHES "AddressSanitizer|develop: crashed")
+    message(FATAL_ERROR "a crash or a memory error (${WORK}/output.txt):\n${err}")
+endif()
+if(NOT out MATCHES "${EXPECT}")
+    message(FATAL_ERROR "the output does not match \"${EXPECT}\" (${WORK}/output.txt)")
+endif()
+
+if(DEFINED SEQUENCE)
+    string(REGEX MATCHALL "mission [0-9]+('s landing)? ends" ends "${out}")
+    set(got "")
+    foreach(e IN LISTS ends)
+        string(REGEX REPLACE "mission ([0-9]+)('s landing)? ends" "\\1" n "${e}")
+        if(e MATCHES "landing")
+            string(APPEND n "L")
+        endif()
+        list(APPEND got ${n})
+    endforeach()
+    list(LENGTH SEQUENCE want_n)
+    list(LENGTH got got_n)
+    if(got_n LESS want_n)
+        message(FATAL_ERROR "mission ends ${got}, not ${SEQUENCE} (${WORK}/output.txt)")
+    endif()
+    list(SUBLIST got 0 ${want_n} head)
+    if(NOT head STREQUAL SEQUENCE)
+        message(FATAL_ERROR "mission ends ${got}, not ${SEQUENCE} (${WORK}/output.txt)")
+    endif()
+endif()

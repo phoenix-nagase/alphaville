@@ -1,0 +1,191 @@
+/* The port's own code, without the game or a disc (tests/CMakeLists.txt):
+   the player's folder, the memory card's files, the console's addresses and
+   controls.cfg.
+
+       alphaville_unit WORK
+
+   WORK is an empty folder for the settings (ctest empties it first). Prints
+   each check that fails; exits 1 if any did. */
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+/* The parser is static: the test reads input.c's own variables. */
+#include "../src/input.c"
+
+#include "card.h"
+#include "memory.h"
+#include "prefs.h"
+
+static int failed;
+
+#define CHECK(cond)                                                       \
+    do                                                                    \
+    {                                                                     \
+        if (!(cond))                                                      \
+        {                                                                 \
+            printf("%s:%d: failed: %s\n", __FILE__, __LINE__, #cond);     \
+            failed++;                                                     \
+        }                                                                 \
+    } while (0)
+
+static void write_file(const char *dir, const char *name, const char *text)
+{
+    char path[1024];
+    FILE *f;
+
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    f = fopen(path, "w");
+    if (f)
+    {
+        fputs(text, f);
+        fclose(f);
+    }
+}
+
+/* ALPHAVILLE_PREFS names the folder, made if it is not there. */
+static void test_prefs(const char *work)
+{
+    char *path = alphaville_prefs_path("controls.cfg");
+    char want[1024];
+
+    snprintf(want, sizeof want, "%s/controls.cfg", work);
+    CHECK(path && strcmp(path, want) == 0);
+    free(path);
+}
+
+/* A card is a folder; a file is written whole, read back, listed in whole
+   blocks; a missing file is neither read nor rewritten. */
+static void test_card(void)
+{
+    static unsigned char out[ALPHAVILLE_CARD_BLOCK * 2], in[sizeof out];
+    AlphavilleCardFile files[4];
+    int i, n;
+
+    for (i = 0; i < (int)sizeof out; i++)
+        out[i] = (unsigned char)(i * 7);
+
+    CHECK(alphaville_card_check(0, 0) == 1);
+    CHECK(alphaville_card_dir(0, 0, files, 4) == 0);
+    CHECK(alphaville_card_write(0, 0, "BASLUS-00404ACECMBT2", out, sizeof out, 0) == -1);
+    CHECK(alphaville_card_write(0, 0, "BASLUS-00404ACECMBT2", out, sizeof out, 1) == 0);
+    CHECK(alphaville_card_read(0, 0, "BASLUS-00404ACECMBT2", in, sizeof in) == 0);
+    CHECK(memcmp(in, out, sizeof out) == 0);
+
+    n = alphaville_card_dir(0, 0, files, 4);
+    CHECK(n == 1);
+    if (n == 1)
+    {
+        CHECK(strcmp(files[0].name, "BASLUS-00404ACECMBT2") == 0);
+        CHECK(files[0].size == (int)sizeof out);
+    }
+
+    out[0] ^= 0xFF;
+    CHECK(alphaville_card_write(0, 0, "BASLUS-00404ACECMBT2", out, sizeof out, 0) == 0);
+    CHECK(alphaville_card_read(0, 0, "BASLUS-00404ACECMBT2", in, sizeof in) == 0);
+    CHECK(in[0] == out[0]);
+
+    CHECK(alphaville_card_read(0, 0, "BASLUS-00404NOSUCH", in, 16) == -1);
+    CHECK(alphaville_card_read(0, 0, "BASLUS-00404ACECMBT2", in, sizeof in + 1) == -1);
+    CHECK(alphaville_card_dir(1, 0, files, 4) == 0);
+}
+
+static int probe = 0x5A5A; /* in the executable's data, the arena */
+
+/* The console's addresses the game keeps in 32 bits: its main memory, and
+   the low 32 bits of an address in the arena. */
+static void test_memory(void)
+{
+    alphaville_memory_init();
+    CHECK(alphaville_ptr32(0) == NULL);
+    CHECK(alphaville_ptr32(0x80000000u) == (void *)alphaville_ram);
+    CHECK(alphaville_ptr32(0x80010000u) == (void *)ALPHAVILLE_FIXED_RAM(0x80010000));
+    CHECK(alphaville_ptr32(0x801FFFFCu) == (void *)(alphaville_ram + 0x1FFFFC));
+    CHECK(alphaville_ptr32((unsigned int)(uintptr_t)&probe) == (void *)&probe);
+    CHECK(alphaville_ptr32((unsigned int)(uintptr_t)alphaville_ram) == (void *)alphaville_ram);
+}
+
+/* controls.cfg: what a player writes replaces the defaults, and the file
+   written when there is none reads back as the defaults. */
+static void test_controls(const char *work)
+{
+    InputButton *cross, *l2;
+    InputButton defaults[INPUT_BUTTONS];
+    int i;
+
+    write_file(work, "controls.cfg",
+               "# a player's\n"
+               "mode = digital\n"
+               "key.cross = J, Space   # two keys\n"
+               "pad.cross = -lefty, a\n"
+               "key.l2 = none\n"
+               "throttle = none\n"
+               "yaw = rightx, -leftx\n"
+               "rumble = off\n"
+               "no.such = 1\n");
+    alphaville_input_init();
+    cross = input_button("cross");
+    l2 = input_button("l2");
+    CHECK(input_mode == INPUT_DIGITAL);
+    CHECK(input_rumble_on == 0);
+    CHECK(cross && cross->key_count == 2 && cross->key[0] == SDL_SCANCODE_J &&
+          cross->key[1] == SDL_SCANCODE_SPACE);
+    CHECK(cross && cross->pad_count == 2 && cross->padbind[0].axis == 1 &&
+          cross->padbind[0].index == SDL_CONTROLLER_AXIS_LEFTY && cross->padbind[0].sign == -1 &&
+          cross->padbind[1].axis == 0 && cross->padbind[1].index == SDL_CONTROLLER_BUTTON_A);
+    CHECK(l2 && l2->key_count == 0);
+    CHECK(input_throttle.count == 0);
+    CHECK(input_yaw.count == 2 && input_yaw.axis[1] == SDL_CONTROLLER_AXIS_LEFTX &&
+          input_yaw.sign[1] == -1);
+    CHECK(alphaville_input_bit("cross") == 0x4000 && alphaville_input_bit("Start") == 0x0008 &&
+          alphaville_input_bit("nothing") == 0);
+
+    /* No file: the defaults, written out; read back, the same. */
+    {
+        char path[1024];
+
+        snprintf(path, sizeof path, "%s/controls.cfg", work);
+        remove(path);
+    }
+    input_mode = INPUT_AUTO;
+    input_rumble_on = 1;
+    alphaville_input_init();
+    memcpy(defaults, input_buttons, sizeof defaults);
+    CHECK(input_button("cross")->key_count == 2 && input_button("cross")->pad_count == 1);
+    alphaville_input_init();
+    for (i = 0; i < INPUT_BUTTONS; i++)
+    {
+        CHECK(input_buttons[i].key_count == defaults[i].key_count);
+        CHECK(memcmp(input_buttons[i].key, defaults[i].key, sizeof defaults[i].key) == 0);
+        CHECK(input_buttons[i].pad_count == defaults[i].pad_count);
+        CHECK(memcmp(input_buttons[i].padbind, defaults[i].padbind,
+                     defaults[i].pad_count * sizeof(InputPadBind)) == 0);
+    }
+    CHECK(input_mode == INPUT_AUTO && input_rumble_on == 1);
+}
+
+int main(int argc, char **argv)
+{
+    if (argc < 2)
+    {
+        fprintf(stderr, "usage: alphaville_unit WORK\n");
+        return 2;
+    }
+#ifdef _WIN32
+    _putenv_s("ALPHAVILLE_PREFS", argv[1]);
+#else
+    setenv("ALPHAVILLE_PREFS", argv[1], 1);
+#endif
+
+    test_prefs(argv[1]);
+    test_card();
+    test_memory();
+    test_controls(argv[1]);
+
+    if (failed)
+        printf("%d check(s) failed\n", failed);
+    else
+        printf("all checks passed\n");
+    return failed ? 1 : 0;
+}

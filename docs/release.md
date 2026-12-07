@@ -134,6 +134,22 @@ port, so a run plays the same from one start to the next, near enough for
 a script written from the frames of an earlier run (`--shots`). Not on
 the web.
 
+### Running fast: `--fast` and `--quit`
+
+`--fast` runs the game on its own time, as fast as the computer can: the
+window hidden, no sound device, a vertical blank made at each wait instead
+of by the clock ([architecture](architecture.md#the-frame)). The times the
+switches take and print are the game's (its vertical blanks, sixty a
+second), as in a normal run, where they follow the clock. On an Apple M1 a
+run goes about ten times faster than real time: the campaign, from the
+title through its ending, in some ninety seconds. Not on the web.
+
+`--quit SECONDS` ends the program, with status 0, once the game's time
+reaches `SECONDS`: for a test, which has to stop.
+
+The environment variable `ALPHAVILLE_PREFS` names another folder for the
+settings and saves, made if it is not there, instead of the player's.
+
 ### Pictures and crashes
 
 `--shots DIR` (`DIR:SECONDS`; every second when not given) writes the frame
@@ -187,6 +203,15 @@ Bellissima fixed the last three (its #68). A first playtest on another Mac
 found one more there, also fixed (its #69): the mission menu's Campaign
 Data and Personal Data reached their fifth window by the console's window
 size.
+
+The game played under AddressSanitizer ([testing](testing.md)) and
+Bellissima's checker for console offsets (`tools/hostlint.py`) found four
+more reads that are wrong on a host. The fonts read two fields at the
+console's word offsets. The rank gauge and the rank screen's bonus aircraft
+name read the word before their tables, as the console does. Menu text with
+`}` or `~` read a glyph's width past its font's table. All four are fixed
+there (its #71 and #72), and the campaign and every mission now play under
+AddressSanitizer without a report.
 
 Missions with a landing after them wait in it, unattended, until its
 approach runs out of time (the landing failed, then the debrief); `--finish`
