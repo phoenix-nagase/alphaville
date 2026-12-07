@@ -90,6 +90,11 @@ defaults:
                                  left/right           controls)
 
 The controller rumbles with the game's vibration (VIBRATION in KEY CONFIG).
+Yaw is in the game's EXPERT controls only: in NOVICE, the game's default,
+L2, R2 and the right stick's yaw do nothing. Choose EXPERT in OPTION, KEY
+CONFIG, MODE. After MODE is changed with a game controller, the game asks
+to calibrate its sticks: move both to the top, the bottom, the left and the
+right, release them, and press Start.
 Hold Triangle and press Start or Cross to pass the opening briefing, as on
 the console.
 

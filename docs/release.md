@@ -179,11 +179,14 @@ the console's 32-bit addresses and sizes):
 - The save screen crashed: `save_menu_layout` in Bellissima's
   `src/dat00/menu_select.c` steps through its windows by 0x2C, the size of
   a window on the console, not by `sizeof`.
-- Found by reading, not met: `keycfg_calib_update` in Bellissima's
-  `src/dat00/keycfg.c` casts `menu_tile_prims` to an `int`.
+- KEY CONFIG's stick calibration, after MODE is changed with an analog
+  controller, crashed: `keycfg_calib_update` in Bellissima's
+  `src/dat00/keycfg.c` stepped through `menu_tile_prims` by 4 bytes.
 
-The last three are for Bellissima to fix; the checks above ran with them
-patched locally.
+Bellissima fixed the last three (its #68). A first playtest on another Mac
+found one more there, also fixed (its #69): the mission menu's Campaign
+Data and Personal Data reached their fifth window by the console's window
+size.
 
 Missions with a landing after them wait in it, unattended, until its
 approach runs out of time (the landing failed, then the debrief); `--finish`
