@@ -7,6 +7,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #include "input.h"
 #include "prefs.h"
 
@@ -70,6 +74,40 @@ enum
 
 static int input_mode = INPUT_AUTO;
 static SDL_GameController *input_pad;
+
+/* In auto: the game controller was used last (a button, or a stick or
+   trigger past half way), not the keyboard; so the game sees the kind of
+   controller that is played with when both are there. */
+static int input_pad_used;
+static unsigned int input_keys_prev;
+static unsigned int input_pad_prev;
+
+/* An analog input made of the controller's axes, added: each one's value
+   times its sign (1 or -1). */
+#define INPUT_AXES 4
+
+typedef struct
+{
+    const char *name;
+    const char *pad; /* the default: SDL's axis names, signed */
+    int axis[INPUT_AXES];
+    int sign[INPUT_AXES];
+    int count;
+} InputAxis;
+
+/* The throttle and the rudder the game reads from an analog joystick,
+   which the port adds to any controller: more thrust and the nose to the
+   right are positive. */
+static InputAxis input_throttle = { "throttle", "-righty" };
+static InputAxis input_yaw = { "yaw", "rightx" };
+
+/* Rumble: the game's motor, on or off each frame, played at the share of
+   the last eight frames it was on. */
+static int input_rumble_on = 1;
+static int input_motor;
+static unsigned char input_motor_frames;
+static int input_motor_sent;
+static Uint32 input_motor_time;
 
 static char *input_trim(char *s)
 {
@@ -141,6 +179,41 @@ static void input_bind_list(InputButton *b, int pad, const char *list)
         input_bind(b, pad, input_trim(name));
 }
 
+/* A list of a controller's axes, comma-separated and signed, for an
+   analog input: in place of what it had. */
+static void input_axis_list(InputAxis *a, const char *list)
+{
+    char copy[256];
+    char *name;
+
+    a->count = 0;
+    SDL_strlcpy(copy, list, sizeof(copy));
+    for (name = strtok(copy, ","); name; name = strtok(NULL, ","))
+    {
+        int sign = 1;
+        SDL_GameControllerAxis axis;
+
+        name = input_trim(name);
+        if (!name[0] || SDL_strcasecmp(name, "none") == 0)
+            continue;
+        if (name[0] == '+' || name[0] == '-')
+        {
+            sign = name[0] == '-' ? -1 : 1;
+            name++;
+        }
+        axis = SDL_GameControllerGetAxisFromString(name);
+        if (axis == SDL_CONTROLLER_AXIS_INVALID)
+            fprintf(stderr, "alphaville: " INPUT_CONFIG ": no controller axis is called \"%s\"\n",
+                    name);
+        else if (a->count < INPUT_AXES)
+        {
+            a->axis[a->count] = axis;
+            a->sign[a->count] = sign;
+            a->count++;
+        }
+    }
+}
+
 static InputButton *input_button(const char *name)
 {
     int i;
@@ -152,7 +225,8 @@ static InputButton *input_button(const char *name)
 }
 
 /* A line of controls.cfg: "mode = auto", "key.cross = K, Space",
-   "pad.cross = a"; # starts a comment. */
+   "pad.cross = a", "throttle = -righty", "rumble = on"; # starts a
+   comment. */
 static void input_config_line(char *line, int number)
 {
     char *eq;
@@ -183,6 +257,12 @@ static void input_config_line(char *line, int number)
         else
             input_mode = INPUT_AUTO;
     }
+    else if (SDL_strcasecmp(name, input_throttle.name) == 0)
+        input_axis_list(&input_throttle, value);
+    else if (SDL_strcasecmp(name, input_yaw.name) == 0)
+        input_axis_list(&input_yaw, value);
+    else if (SDL_strcasecmp(name, "rumble") == 0)
+        input_rumble_on = SDL_strcasecmp(value, "off") != 0 && SDL_strcasecmp(value, "0") != 0;
     else if (SDL_strncasecmp(name, "key.", 4) == 0 && (b = input_button(name + 4)) != NULL)
         input_bind_list(b, 0, value);
     else if (SDL_strncasecmp(name, "pad.", 4) == 0 && (b = input_button(name + 4)) != NULL)
@@ -213,15 +293,28 @@ static void input_config_write(const char *path)
             "#   righttrigger, leftx, lefty, rightx, righty). An axis presses the\n"
             "#   button past half way; -lefty is the left stick up.\n"
             "# mode = auto, digital or analog: the controller the game sees. auto is\n"
-            "#   analog while a game controller is connected, its sticks the\n"
-            "#   controller's, and digital without one. In digital the left stick\n"
-            "#   moves the direction pad too.\n"
+            "#   analog while the game controller is the one played with (it was\n"
+            "#   used last, or just connected), its sticks the controller's, and\n"
+            "#   digital while the keyboard is. In digital the left stick moves the\n"
+            "#   direction pad too.\n"
+            "# throttle, yaw = a game controller's axes, by SDL's names, signed and\n"
+            "#   comma-separated, added; or none. Analog throttle (up is more thrust,\n"
+            "#   at rest the cruising speed) and rudder (right is the nose right; the\n"
+            "#   game's expert controls), as the game reads them from an analog\n"
+            "#   joystick; for the throttle on the triggers, righttrigger,\n"
+            "#   -lefttrigger (and the l2 and r2 buttons elsewhere).\n"
+            "# rumble = on or off: the game's vibration (its KEY CONFIG has it too)\n"
+            "#   on the game controller.\n"
             "#\n"
             "# The game's own controls menu (OPTION, KEY CONFIG) chooses what each\n"
             "# button does; the comments give its defaults.\n"
             "\n"
             "mode = auto\n"
-            "\n");
+            "throttle = %s\n"
+            "yaw = %s\n"
+            "rumble = on\n"
+            "\n",
+            input_throttle.pad, input_yaw.pad);
     for (i = 0; i < INPUT_BUTTONS; i++)
     {
         const InputButton *b = &input_buttons[i];
@@ -246,6 +339,8 @@ void alphaville_input_init(void)
         input_bind_list(&input_buttons[i], 0, input_buttons[i].keys);
         input_bind_list(&input_buttons[i], 1, input_buttons[i].pad);
     }
+    input_axis_list(&input_throttle, input_throttle.pad);
+    input_axis_list(&input_yaw, input_yaw.pad);
 
     path = alphaville_prefs_path(INPUT_CONFIG);
     if (path)
@@ -271,7 +366,9 @@ void alphaville_input_init(void)
         fprintf(stderr, "alphaville: no game controllers: %s\n", SDL_GetError());
 }
 
-/* The first game controller connected, opened; NULL if there is none. */
+/* The first game controller connected, opened; NULL if there is none. One
+   connected while running (SDL sees it with the events PsyCross reads each
+   frame) is opened then, and is the one played with. */
 static SDL_GameController *input_controller(void)
 {
     int i;
@@ -280,6 +377,9 @@ static SDL_GameController *input_controller(void)
     {
         SDL_GameControllerClose(input_pad);
         input_pad = NULL;
+        input_pad_used = 0;
+        input_motor_sent = 0;
+        printf("alphaville: game controller disconnected\n");
     }
     if (!input_pad && SDL_WasInit(SDL_INIT_GAMECONTROLLER))
     {
@@ -287,6 +387,12 @@ static SDL_GameController *input_controller(void)
         {
             if (SDL_IsGameController(i))
                 input_pad = SDL_GameControllerOpen(i);
+        }
+        if (input_pad)
+        {
+            input_pad_used = 1;
+            input_pad_prev = ~0u; /* what is held now is not a new press */
+            printf("alphaville: game controller: %s\n", SDL_GameControllerName(input_pad));
         }
     }
     return input_pad;
@@ -301,6 +407,106 @@ static int input_pad_pressed(SDL_GameController *pad, const InputPadBind *bind)
            16384;
 }
 
+/* An analog input of the controller's axes: -32767 to 32767. */
+static int input_axis_value(SDL_GameController *pad, const InputAxis *a)
+{
+    int v = 0;
+    int i;
+
+    for (i = 0; i < a->count; i++)
+        v += SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)a->axis[i]) * a->sign[i];
+    return v > 32767 ? 32767 : v < -32767 ? -32767 : v;
+}
+
+/* The game's scale, -4096 to 4096, with a dead zone of an eighth around
+   rest, where it is 0. */
+static int input_axis_game(SDL_GameController *pad, const InputAxis *a)
+{
+    int v = input_axis_value(pad, a);
+    int dead = 4096;
+
+    if (v > dead)
+        return (v - dead) * 4096 / (32767 - dead);
+    if (v < -dead)
+        return (v + dead) * 4096 / (32767 - dead);
+    return 0;
+}
+
+void alphaville_input_flight(int *throttle, int *yaw)
+{
+    SDL_GameController *pad = input_pad;
+
+    *throttle = 0;
+    *yaw = 0;
+    if (!pad)
+        return;
+    *throttle = input_axis_game(pad, &input_throttle);
+    *yaw = input_axis_game(pad, &input_yaw);
+}
+
+#ifdef __EMSCRIPTEN__
+/* SDL has no rumble on the web: the browser's gamepad of the same name,
+   else the first, plays it (the Gamepad API's vibrationActuator, where the
+   browser has it). */
+EM_JS(void, input_web_rumble, (const char *name, int strong, int weak, int ms), {
+    var pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    var id = UTF8ToString(name);
+    var pad = null;
+    for (var i = 0; i < pads.length; i++)
+        if (pads[i] && pads[i].connected && (pads[i].id === id || !pad))
+            pad = pads[i];
+    if (!pad || !pad.vibrationActuator)
+        return;
+    if (ms > 0)
+        pad.vibrationActuator.playEffect("dual-rumble", { duration: ms, strongMagnitude: strong / 65535,
+                                                          weakMagnitude: weak / 65535 }).catch(function() {});
+    else if (pad.vibrationActuator.reset)
+        pad.vibrationActuator.reset().catch(function() {});
+});
+#endif
+
+static void input_controller_rumble(SDL_GameController *pad, int strength, int ms)
+{
+    if (SDL_GameControllerRumble(pad, (Uint16)strength, (Uint16)strength, (Uint32)ms) == 0)
+        return;
+#ifdef __EMSCRIPTEN__
+    input_web_rumble(SDL_JoystickName(SDL_GameControllerGetJoystick(pad)), strength, strength, ms);
+#endif
+}
+
+void alphaville_input_rumble(int on)
+{
+    input_motor = on != 0;
+}
+
+/* Once a frame: the motor's last eight frames as a strength, sent when it
+   changes and again before the last one sent runs out. */
+static void input_rumble_update(SDL_GameController *pad)
+{
+    int frames = 0;
+    int strength;
+    int i;
+    Uint32 now = SDL_GetTicks();
+
+    input_motor_frames = (unsigned char)(input_motor_frames << 1 | input_motor);
+    for (i = 0; i < 8; i++)
+        frames += input_motor_frames >> i & 1;
+    strength = input_rumble_on ? frames * 0xFFFF / 8 : 0;
+
+    if (!pad)
+        return;
+    if (strength && (strength != input_motor_sent || now - input_motor_time >= 100))
+    {
+        input_controller_rumble(pad, strength, 200);
+        input_motor_time = now;
+    }
+    else if (!strength && input_motor_sent)
+    {
+        input_controller_rumble(pad, 0, 0);
+    }
+    input_motor_sent = strength;
+}
+
 /* A stick's axis as the console's controller gives it: 0 to 255. */
 static unsigned char input_axis(SDL_GameController *pad, SDL_GameControllerAxis axis)
 {
@@ -312,7 +518,9 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
     const Uint8 *keys = SDL_GetKeyboardState(NULL);
     SDL_GameController *pad = input_controller();
     unsigned int held = 0;
-    int analog = input_mode == INPUT_ANALOG || (input_mode == INPUT_AUTO && pad);
+    unsigned int key_held = 0;
+    unsigned int pad_held = 0;
+    int analog;
     unsigned char lx = 128, ly = 128, rx = 128, ry = 128;
     int i, j;
 
@@ -322,11 +530,38 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
 
         for (j = 0; j < b->key_count; j++)
             if (keys[b->key[j]])
-                held |= b->bit;
+                key_held |= b->bit;
         for (j = 0; pad && j < b->pad_count; j++)
             if (input_pad_pressed(pad, &b->padbind[j]))
-                held |= b->bit;
+                pad_held |= b->bit;
     }
+    held = key_held | pad_held;
+
+    /* Which one is played with: the one a button was pressed on last (on
+       the controller, a stick or trigger moved past half way counts). */
+    if (pad)
+    {
+        unsigned int moved = pad_held;
+
+        for (i = 0; i < SDL_CONTROLLER_AXIS_MAX; i++)
+        {
+            int v = SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)i);
+
+            if (v > 16384)
+                moved |= 0x10000u << (2 * i);
+            if (v < -16384)
+                moved |= 0x20000u << (2 * i);
+        }
+        if (moved & ~input_pad_prev)
+            input_pad_used = 1;
+        input_pad_prev = moved;
+    }
+    if (key_held & ~input_keys_prev)
+        input_pad_used = 0;
+    input_keys_prev = key_held;
+
+    analog = input_mode == INPUT_ANALOG || (input_mode == INPUT_AUTO && pad && input_pad_used);
+    input_rumble_update(pad);
 
     if (pad)
     {
