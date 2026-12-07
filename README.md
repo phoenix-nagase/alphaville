@@ -65,11 +65,10 @@ clears the window for N frames and stops, without the game or a disc.
 ## Playing
 
 You need your own *Ace Combat 2* disc, the USA release (SLUS-00404), as a
-disc image: a `.cue` with its `.bin`, a `.bin` alone, or an `.iso`. A dump
-made with a tool such as the ones emulators recommend gives a `.cue` and a
-`.bin`; keep them in the same folder. CHD images (`.chd`) are not read yet:
-`chdman extractcd -i game.chd -o game.cue` (from MAME) turns one back into a
-`.cue` and `.bin`.
+disc image: a `.cue` with its `.bin`, a `.bin` alone, an `.iso`, or a CHD
+image (`.chd`, MAME's compressed format, as `chdman createcd` makes it). A
+dump made with a tool such as the ones emulators recommend gives a `.cue` and
+a `.bin`; keep them in the same folder.
 
 Start Alphaville with the image once:
 
@@ -84,7 +83,7 @@ again replaces it. An image that is not Ace Combat 2 (USA), another release
 included, is refused with the reason.
 
 On the web, the page asks for the image: choose the `.cue` and the `.bin`
-together, or the `.bin` or `.iso`. The browser reads it from your disk into
+together, or the `.bin`, `.iso` or `.chd`. The browser reads it from your disk into
 its memory; nothing is uploaded.
 
 ### Controls
@@ -134,4 +133,5 @@ owners, and you need your own copy to play.
 ## Acknowledgements
 
 Built on [Bellissima](https://github.com/phoenix-nagase/bellissima),
-[PsyCross](https://github.com/OpenDriver2/PsyCross) and [SDL](https://libsdl.org/).
+[PsyCross](https://github.com/OpenDriver2/PsyCross), [SDL](https://libsdl.org/)
+and [libchdr](https://github.com/rtissera/libchdr).
