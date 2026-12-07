@@ -32,8 +32,19 @@ int alphaville_movie_read(int upto, AlphavilleMovieFrame *frame);
 /* Whether the movie's last sector has been read. */
 int alphaville_movie_ended(void);
 
-/* Ends the movie: what sound is still queued is dropped. */
+/* Ends the movie: what sound is still queued is dropped, and the textures
+   of its pictures are let go. */
 void alphaville_movie_close(void);
+
+/* The pictures' textures: square, of this many pixels. */
+#define ALPHAVILLE_MOVIE_TEXTURE 256
+
+/* Puts a decoded picture of width by height, 24 bits a pixel (red, green,
+   blue; rows of width), in two textures of the host's in true colour: its
+   left `half` columns in the first, the rest in the second, each at the
+   texture's top left. Their names go in tex, for SetPsyXTexture. */
+void alphaville_movie_picture(const unsigned char *rgb, int width, int height,
+                              int half, unsigned int tex[2]);
 
 #ifdef __cplusplus
 }

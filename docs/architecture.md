@@ -282,28 +282,39 @@ by itself (`frame.h`, included through the prelude, renames the calls):
 - `VSync`, when it waits: PsyCross takes the window's events, which
   includes the keys and game controllers the game then reads
   ([Input](#input)), as the BIOS read the pads at each vertical blank;
-- `PutDispEnv`: PsyCross's scene ends, which puts what was drawn in the
-  window. A game written for PsyCross calls `PsyX_EndScene` itself;
-- `DrawOTag` of an empty ordering table, when the drawing environment does
-  not clear: left undrawn, so that the window keeps the last frame as the
-  console's frame buffer does.
+- `PutDispEnv`: PsyCross's scene ends, which shows what was drawn in the
+  window. A game written for PsyCross calls `PsyX_EndScene` itself.
 
 The game paces itself with `VSync`: the menus wait for the next vertical
 blank, the flight and the demo for two since the last wait (30 frames a
 second). PsyCross counts the blanks from the host's clock, so the game
 keeps its rate whatever the window's.
 
-The title screen and the menus are 320x480, interlaced: both buffers are
-the display area, and the SDK leaves "draw on the display" off there.
-PsyCross took drawing without it for off-screen drawing; the fork draws it
-on screen when the display is interlaced and the drawing area lies in it.
+**The screen keeps its frames**, as the console's frame buffer does: on
+the fork, PsyCross draws what is on screen to a render target the size of
+video memory (times a scale that gives the window a pixel or more for each
+line of a 240-line display), each display area at its place in video
+memory, and the scene's end shows the display's area in the window. A frame
+that draws over part of the last one, or draws nothing, shows the rest as
+it was, and each buffer of a double-buffered display keeps its own. The
+boot program counts on it: its second screen is drawn piece by piece and
+then held for as long as the loading takes, and its fades lay a
+subtracting tile over the held picture each frame. (PsyCross drew straight
+to the window before, which keeps nothing between frames, and the port
+left empty frames undrawn to hold the last.)
 
-Not right yet: PsyCross draws straight to the window, which does not keep
-a frame, so a frame that draws over part of the last one shows only that
-part. The boot program's second screen is built that way and goes black
-once it is complete; its fades to black are cuts. The game program clears
-or redraws its whole frame. Keeping the frame (drawing to a texture the
-size of the window, shown at the scene's end) belongs in PsyCross.
+**Fades.** The game fades in three ways, all the console's drawing:
+the boot program subtracts a dark tile from its held screen each frame,
+or draws its sprites darker; the title and menus draw their pictures with
+a lower brightness (the polygons' colour); the flight and the demo lay a
+semi-transparent quad over the whole frame, subtracting (to black at a
+mission's end) or adding (haze). Those quads, and labels such as the
+demo's, come after a texture-page packet with "draw on the display" off,
+which only matters on the field shown of an interlaced display; PsyCross
+took any drawing without it for off-screen drawing, and they never
+reached the screen. The fork draws on screen whatever lies in the
+display area (the title screen and the menus, 320x480 and interlaced,
+where the SDK leaves it off, were the first case of it).
 
 ## Sound
 
@@ -346,13 +357,15 @@ from the image by the drive's clock (150 a second, counted in vertical
 blanks), queues the sound a fifth of a second ahead of the pictures, and
 hands over each frame's bitstream when its last sector is due; the loop
 decodes it with PsyCross's MDEC (software on the fork: the bitstream's
-versions 2 and 3, the inverse transform, 15 or 24 bits a pixel), loads it
-into video memory and draws it as a texture, centred. What ends a movie is
-the game's: its last frame, the watchdog's time limit, or Start.
-
-PsyCross draws video memory at 15 bits a pixel, so the frames are dithered
-down from the decoder's 24 for now; showing them at 24 needs a way to draw
-a true-colour image in PsyCross.
+versions 2 and 3, the inverse transform, 15 or 24 bits a pixel) to 24 bits
+and draws it centred, as the console showed it. Video memory, which
+PsyCross draws from at 15 bits a pixel, is not used for the pictures:
+`src/game/movie.c` puts each in two textures of the host's in true colour
+(`PsyX_CreateRGBATexture`, `PsyX_UpdateRGBATexture` on the fork), a half
+each since texture coordinates are bytes, which the loop draws with
+PsyCross's texture packet (`DR_PSYX_TEX`) in front of its two quads. What
+ends a movie is the game's: its last frame, the watchdog's time limit, or
+Start.
 
 ## Geometry
 
