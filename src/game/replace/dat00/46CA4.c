@@ -14,7 +14,7 @@ void pad_decode_all(void)
 
     alphaville_input_read((unsigned char *)record);
     pad_multitap = 0;
-    pad_decode((char *)record, 0);
+    pad_decode(record, 0);
     for (i = 1; i < 8; i++)
-        pad_decode((char *)none, i);
+        pad_decode(none, i);
 }

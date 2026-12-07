@@ -225,8 +225,11 @@ Replaced now:
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
-| `menu_init_async` in the game program's `65F84.c` | it fills in two commons, `menu_entry_ac` and `menu_entry_mission`, as one array, which they are on the console but not on the host; the debrief then loaded nothing and crashed |
-| `save_menu_load` in the game program's `menu_select.c` | it ends without a return, and the title's load screen uses its value: on the host undefined, and the screen restarted every frame |
+
+Bellissima fixes in its own C what a host runs differently from the
+console when the fix keeps the console's bytes (its docs/port.md): two
+workarounds the port carried, for the debrief's menu entries and the title's
+load screen, went once it did.
 
 ## Primitives
 
