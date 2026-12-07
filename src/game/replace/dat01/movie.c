@@ -12,14 +12,15 @@
    its sound, and keeps the drive's clock: 150 sectors a second, five every
    two vertical blanks, so a frame is shown when the drive would have
    delivered it (30 a second here). A frame is decoded at once (DecDCTvlc,
-   DecDCTin, DecDCTout: PsyCross's software MDEC), loaded
-   into video memory where the movie's frames went, and drawn from there
-   as a texture, centred as the original centred it.
+   DecDCTin, DecDCTout: PsyCross's software MDEC) to 24 bits a pixel, put
+   in textures of the host's in true colour (../../movie.h), and drawn
+   from there, centred as the original centred it.
 
    The same for the player: what ends the movie (its last frame, the
    watchdog's time limit in mov_watchdog_cb, the buttons of `mask`), the
-   screen offset, and mov_frame_no for the watchdog. The pictures have 15
-   bits of colour, dithered, for now, where the console showed 24.
+   screen offset, and mov_frame_no for the watchdog. The pictures have
+   their 24 bits of colour, as the console showed them; video memory,
+   which PsyCross draws from at 15, is not used for them.
 
    main is here because it calls mov_play from the same unit, where a call
    still reaches Bellissima's: it is Bellissima's main in the port's words,
@@ -34,31 +35,34 @@ void mov_play(intptr_t a, unsigned int end, short mask);
 /* The movie file's sectors, from main. */
 static int mov_port_sectors;
 
-/* The frame in video memory: where the movie's 24-bit frames were (x 512
-   on), which main keeps clear of what it saved. */
-#define MOV_VRAM_X 512
-#define MOV_VRAM_Y 0
+/* The largest frame. */
 #define MOV_MAX_W 320
 #define MOV_MAX_H 240
 
 /* Drawn by PsyCross from the port's data (its primitives' tags hold
-   addresses near the executable's own): not on the stack. */
+   addresses near the executable's own): not on the stack. Each half of
+   the picture is a quad with the packet that names its texture before it;
+   the last packet names none, so that what is drawn after samples video
+   memory again. */
 static POLY_FT4 mov_port_quads[2];
+static DR_PSYX_TEX mov_port_textures[3];
 static OT_TAG mov_port_ot[2];
 static unsigned char mov_port_slice[16 * MOV_MAX_H * 3];
-static unsigned short mov_port_image[MOV_MAX_W * MOV_MAX_H];
+static unsigned char mov_port_image[MOV_MAX_W * MOV_MAX_H * 3];
+static unsigned int mov_port_tex[2];
 
-/* Decodes a frame into video memory; its size in *w and *h. The decoder
-   gives 24 bits a pixel, as the console showed; video memory here is drawn
-   from at 15, so the rest is spread over the neighbouring pixels (ordered
-   dither) instead of dropped. */
+/* Texture coordinates are bytes, so the picture is drawn in two halves,
+   each from a texture of its own: the first half's width. */
+static int mov_port_half(int w)
+{
+    return (w + 1) / 2;
+}
+
+/* Decodes a frame, 24 bits a pixel, into the textures; its size in *w and
+   *h. */
 static void mov_port_decode(AlphavilleMovieFrame *frame, int *w, int *h)
 {
-    static const unsigned char dither[4][4] = {
-        { 0, 4, 1, 5 }, { 6, 2, 7, 3 }, { 1, 5, 0, 4 }, { 7, 3, 6, 2 }
-    };
-    RECT rect;
-    int rows, x, y, i, c;
+    int rows, x, y, i;
 
     *w = frame->width > MOV_MAX_W ? MOV_MAX_W : frame->width;
     *h = frame->height > MOV_MAX_H ? MOV_MAX_H : frame->height;
@@ -72,42 +76,23 @@ static void mov_port_decode(AlphavilleMovieFrame *frame, int *w, int *h)
     for (x = 0; x < *w; x += 16) {
         DecDCTout((u_int *)mov_port_slice, 16 * rows * 3 / 4);
         for (y = 0; y < *h; y++) {
-            for (i = 0; i < 16 && x + i < *w; i++) {
-                const unsigned char *rgb = &mov_port_slice[(y * 16 + i) * 3];
-                /* The top bit set: black is not the transparent colour. */
-                unsigned int pixel = 0x8000;
-
-                for (c = 0; c < 3; c++) {
-                    unsigned int v = rgb[c] + dither[y & 3][(x + i) & 3];
-
-                    pixel |= ((v > 255 ? 255 : v) >> 3) << (c * 5);
-                }
-                mov_port_image[y * *w + x + i] = (unsigned short)pixel;
-            }
+            for (i = 0; i < 16 && x + i < *w; i++)
+                memcpy(&mov_port_image[(y * *w + x + i) * 3], &mov_port_slice[(y * 16 + i) * 3], 3);
         }
     }
 
-    rect.x = MOV_VRAM_X;
-    rect.y = MOV_VRAM_Y;
-    rect.w = *w;
-    rect.h = *h;
-    LoadImage(&rect, (u_long *)mov_port_image);
+    alphaville_movie_picture(mov_port_image, *w, *h, mov_port_half(*w), mov_port_tex);
 }
 
-/* Draws the frame in video memory, centred in 320 by 240 on black, and
-   shows it. Texture coordinates are bytes, so it is two halves, each from
-   a texture page of its own. */
+/* Draws the frame, centred in 320 by 240 on black, and shows it. */
 static void mov_port_show(int w, int h)
 {
     DRAWENV draw;
     DISPENV disp;
     int x0 = (320 - w) / 2;
     int y0 = (240 - h) / 2;
-    int half = (w / 2 + 63) & ~63;
+    int half = mov_port_half(w);
     int i;
-
-    if (half > w)
-        half = w;
 
     SetDefDrawEnv(&draw, 0, 0, 320, 240);
     draw.isbg = 1;
@@ -118,8 +103,11 @@ static void mov_port_show(int w, int h)
     disp.screen.w = 0x100;
     disp.screen.h = 0xF0;
 
+    /* Drawn from the second entry: the halves, then the last packet. */
     ClearOTagR((u_long *)mov_port_ot, 2);
-    for (i = 0; i < 2; i++) {
+    SetPsyXTexture(&mov_port_textures[2], 0, 0, 0);
+    AddPrim(&mov_port_ot[0], &mov_port_textures[2]);
+    for (i = 1; i >= 0; i--) {
         POLY_FT4 *p = &mov_port_quads[i];
         int x = i == 0 ? 0 : half;
         int width = i == 0 ? half : w - half;
@@ -129,11 +117,11 @@ static void mov_port_show(int w, int h)
         setPolyFT4(p);
         setShadeTex(p, 1);
         setXYWH(p, x0 + x, y0, width, h);
-        /* The second page starts where the first half ends: half is a
-           multiple of 64, as a page's place must be. */
-        setUVWH(p, 0, MOV_VRAM_Y, width, h);
-        p->tpage = getTPage(2, 0, MOV_VRAM_X + x, 0);
-        AddPrim(mov_port_ot, p);
+        setUVWH(p, 0, 0, width, h);
+        AddPrim(&mov_port_ot[1], p);
+        SetPsyXTexture(&mov_port_textures[i], mov_port_tex[i],
+                       ALPHAVILLE_MOVIE_TEXTURE, ALPHAVILLE_MOVIE_TEXTURE);
+        AddPrim(&mov_port_ot[1], &mov_port_textures[i]);
     }
 
     PutDrawEnv(&draw);
