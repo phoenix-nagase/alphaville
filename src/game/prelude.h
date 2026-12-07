@@ -8,7 +8,7 @@
    - the forms only the matching build uses, defined away: INCLUDE_ASM, the
      section and alignment attributes, the assembler's symbol names;
    - the BIOS calls the port gives the game under other names (bios.h,
-     programs.h), and the CD calls it adapts (cd.h);
+     programs.h), and the CD calls it adapts and the frame's end (cd.h, frame.h);
    - last, the program's own renames (game_renames.h, written by the build
      for each of the three programs). */
 #ifndef ALPHAVILLE_PRELUDE_H
@@ -91,10 +91,11 @@ typedef struct DIRENTRY DIRENTRY;
 #endif
 
 /* The BIOS calls whose names the host has, and the program switch, renamed
-   to the port's; the CD calls the port adapts. */
+   to the port's; the CD calls the port adapts, the frame's end. */
 #include "../bios.h"
 #include "programs.h"
 #include "cd.h"
+#include "frame.h"
 
 /* The program's names that another program defines too (cmake/Game.cmake). */
 #include "game_renames.h"

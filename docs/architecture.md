@@ -57,7 +57,9 @@ for hardware details (the movie decoder, CD audio).
 - **Precision:** the geometry coprocessor's results are integers, which is
   what makes polygons jitter at high resolution. PsyCross keeps a
   higher-precision copy of projected vertices (as the PGXP technique in
-  emulators does) and the renderer uses it.
+  emulators does) and the renderer uses it. Off for now: it rides on
+  PsyCross's wider primitive tags, which the game cannot use
+  ([Primitives](#primitives)).
 - **Memory:** the game reaches some memory by absolute address (the
   scratchpad, buffers below the programs, packs loaded at fixed places).
   The platform maps those addresses to host memory (`src/game/memory.c`).
@@ -83,7 +85,8 @@ for the game's units) and replaces each kind:
   stack does not grow with each switch), which calls that program's `main`
   (`src/game/programs.c`; the EXEC record's entry point says which). It is
   to restore the program's initialised data and clear its cleared data
-  too, as loading it from the disc did; until then each program runs once.
+  too, as loading it from the disc did; until then a program started a
+  second time finds its data as it left them.
 - **BIOS calls** (the stubs that jump into the BIOS's A0, B0 and C0 tables,
   in `save_card.c` and the programs' `libapi.c`): C functions. PsyCross has
   most of them, among them the events the memory card code waits on and
@@ -160,6 +163,73 @@ itself, so it is one object with what `FIXED_RAM` reaches.
 `src/game/programs.c` holds the programs' `main` functions by their new
 names, with their entry points (`_start` in the symbol files), which is what
 the EXEC record the game passes to `Exec` gives.
+
+## Primitives
+
+On the console a primitive starts with one word, its tag: the address of
+the next primitive in 24 bits and its own length in 8. PsyCross by default
+widens the tag (`USE_EXTENDED_PRIM_POINTERS`: a host pointer, a length and
+an index for its precision correction), so that a game recompiled against
+its headers gets larger primitives and ordering table entries.
+
+This game cannot take the wider tag. Its packets sit inside structures of
+fixed size, it steps through packet buffers and ordering tables by the
+console's sizes (four bytes an entry, 20 a sprite), reads and writes tags
+as words, and keeps drawing environments inside its own records. With the
+wider tag an ordering table it cleared ran over what followed it.
+
+So the port builds PsyCross with `USE_EXTENDED_PRIM_POINTERS=0`
+(`cmake/PsyCross.cmake`), for the game and for PsyCross alike: tags,
+primitives and environments have the console's layout, and nothing in
+Bellissima changes. On the fork's `graphics` branch that layout works on
+any host:
+
+- a tag holds the low 24 bits of the next primitive's address, and the
+  next primitive is the address with those bits in the 16 MB from a base
+  the port gives PsyCross (`PsyX_SetPrimBase`, from
+  `alphaville_memory_init` in `src/game/memory.c`). The game's primitives
+  and ordering tables are all in the executable's own data, the game's
+  and the port's copy of the console's memory, about 10 MB with
+  PsyCross's: the base is 0 on the web, where that data is at the bottom
+  of memory, the start of the executable on Windows and of its data on
+  Linux (those two not run yet). The game's own copies of tags
+  (`setaddr(p, getaddr(ot))`, a tag masked with `0xFFFFFF`) stay right,
+  and nothing depends on the size of a pointer;
+- a packet is read as the console's GPU reads it, a run of commands after
+  the tag;
+- `DRAWENV` is the SDK's 92 bytes.
+
+`src/game/frame.c` checks the sizes at compile time. What is given up is
+PsyCross's precision correction, which finds a vertex's precise copy by the
+index in the wider tag. When the port wants it (high resolution, roadmap
+step 5 on), the index can be kept beside the primitive instead, in a table
+keyed by its address.
+
+## The frame
+
+`src/game/frame.c` does, where the game ends a frame, what the console did
+by itself (`frame.h`, included through the prelude, renames the calls):
+
+- `VSync`, when it waits: PsyCross reads the controllers into the game's
+  pad buffers and takes the window's events, as the BIOS read the pads at
+  each vertical blank;
+- `PutDispEnv`: PsyCross's scene ends, which puts what was drawn in the
+  window. A game written for PsyCross calls `PsyX_EndScene` itself;
+- `DrawOTag` of an empty ordering table, when the drawing environment does
+  not clear: left undrawn, so that the window keeps the last frame as the
+  console's frame buffer does.
+
+The title screen and the menus are 320x480, interlaced: both buffers are
+the display area, and the SDK leaves "draw on the display" off there.
+PsyCross took drawing without it for off-screen drawing; the fork draws it
+on screen when the display is interlaced and the drawing area lies in it.
+
+Not right yet: PsyCross draws straight to the window, which does not keep
+a frame, so a frame that draws over part of the last one shows only that
+part. The boot program's second screen is built that way and goes black
+once it is complete; its fades to black are cuts. The game program clears
+or redraws its whole frame. Keeping the frame (drawing to a texture the
+size of the window, shown at the scene's end) belongs in PsyCross.
 
 ## The disc
 

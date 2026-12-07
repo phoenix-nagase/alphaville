@@ -40,6 +40,12 @@ target_include_directories(psycross
     INTERFACE ${PSYCROSS_DIR}/include/psx
     PRIVATE ${PSYCROSS_DIR}/src)
 
+# Primitives with the console's one-word tags, not PsyCross's wider ones (a
+# host pointer, a length and a PGXP index): the game builds its tags and
+# packets by the console's sizes and offsets (docs/architecture.md,
+# "Primitives"). PGXP needs the wider tags, so it is off too.
+target_compile_definitions(psycross PUBLIC USE_EXTENDED_PRIM_POINTERS=0 USE_PGXP=0)
+
 if(EMSCRIPTEN)
     # SDL2 from Emscripten's ports; OpenAL is built into Emscripten.
     target_compile_options(psycross PUBLIC "SHELL:-s USE_SDL=2")
