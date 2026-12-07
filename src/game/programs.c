@@ -61,9 +61,9 @@ void alphaville_run_programs(void)
     if (next)
         program = next - 1;
 
-    /* TODO (roadmap step 2, the disc): what loading the program did on the
-       console, restore its initialised data and clear its cleared data. Each
-       program runs once until then. */
+    /* TODO: what loading the program did on the console, restore its
+       initialised data and clear its cleared data. Until then a program
+       started a second time finds its data as it left them. */
     printf("alphaville: %s: main\n", programs[program].name);
     programs[program].main();
     printf("alphaville: %s: main returned\n", programs[program].name);
