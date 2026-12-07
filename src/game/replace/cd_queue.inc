@@ -58,14 +58,14 @@ void cdq_update(void)
    cdq_area_base, a host address, which Bellissima's counts in 32 bits
    (unsigned int, as the console's addresses are) and compares with the
    area's limit, a host address too. On a 64-bit host those 32 bits are
-   not the address. The places are counted here at full width; what the
-   game is given back stays 32 bits, as it keeps it (each id replaced by
-   its file's address, and the request's destination): the low bits of the
-   address, which alphaville_ptr32 (memory.h) finds the address from. On a
-   32-bit host it is Bellissima's. */
-int cdq_load_list(int *ids, unsigned int n, intptr_t arg)
+   not the address. The places are counted here at full width, and each id
+   is replaced by its file's whole address, which the game reads back as a
+   pointer. The request's destination stays 32 bits, as the CD loader keeps
+   it: the low bits of the address, which alphaville_ptr32 (memory.h) finds
+   the address from. On a 32-bit host it is Bellissima's. */
+int cdq_load_list(intptr_t *ids, unsigned int n, intptr_t arg)
 {
-    int *p;
+    intptr_t *p;
     CdldRequest rec[60];
     CdldRequest *ptrs[60];
     unsigned int i;
@@ -113,7 +113,7 @@ int cdq_load_list(int *ids, unsigned int n, intptr_t arg)
         }
         rec[i].mode = 0;
         rec[i].dest = (int)pos;
-        *p = (int)pos;
+        *p = (intptr_t)pos;
     }
     cdq_sort(ptrs, 0, n - 1);
     for (i = 0; i < n; i++)
