@@ -47,8 +47,9 @@ file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/alphaville_version.h
     @ONLY)
 
 # A development build: what a player does not need, for those who test the
-# port (docs/release.md, "Development builds"): --mission N.
-option(ALPHAVILLE_DEVELOPMENT "Development build (--mission N)" OFF)
+# port (docs/release.md, "Development builds"): --mission, --finish, F7
+# and F8, --press, --shots.
+option(ALPHAVILLE_DEVELOPMENT "Development build (--mission, --finish, --press, --shots)" OFF)
 
 include(cmake/PsyCross.cmake)
 

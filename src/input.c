@@ -13,6 +13,9 @@
 
 #include "input.h"
 #include "prefs.h"
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
 
 #define INPUT_CONFIG "controls.cfg"
 
@@ -222,6 +225,13 @@ static InputButton *input_button(const char *name)
         if (SDL_strcasecmp(input_buttons[i].name, name) == 0)
             return &input_buttons[i];
     return NULL;
+}
+
+unsigned int alphaville_input_bit(const char *name)
+{
+    const InputButton *b = input_button(name);
+
+    return b ? b->bit : 0;
 }
 
 /* A line of controls.cfg: "mode = auto", "key.cross = K, Space",
@@ -536,6 +546,10 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
                 pad_held |= b->bit;
     }
     held = key_held | pad_held;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    /* --press: a development build's buttons pressed by the clock. */
+    held |= alphaville_develop_pressed();
+#endif
 
     /* Which one is played with: the one a button was pressed on last (on
        the controller, a stick or trigger moved past half way counts). */

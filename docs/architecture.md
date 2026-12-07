@@ -226,7 +226,7 @@ Replaced now:
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
-| `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `flt_link_mission` (`2CF84.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
+| `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `menu_link_parts` (`65F84.c`), `flt_link_mission` (`2CF84.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
 | `menu_print_typed` in the game program's `menu_widgets.c` | it writes into the game's string constants, which a native host keeps read-only ([64-bit hosts](#64-bit-hosts)) |
 
 A development build (`-DALPHAVILLE_DEVELOPMENT=ON`) also takes the files of
@@ -298,7 +298,7 @@ differs is handled where it lives:
 - **Addresses in 32-bit words.** The game keeps some addresses in `int`
   fields: the file table's entries, the load list `cdq_load_list` fills,
   the boot program's file offsets, the mission block's sections, which it
-  relocates in place. All of them point into the arena or the console's
+  relocates in place, the menus' two entries after a flight. All of them point into the arena or the console's
   memory, so `alphaville_ptr32` (`src/game/memory.c`) gets the address
   back from its low 32 bits; the replacements in
   [Replacing game code](#replacing-game-code) use it. On a 32-bit host it

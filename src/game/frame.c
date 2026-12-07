@@ -32,6 +32,9 @@ static void sound_log(int vblanks)
 #endif
 
 #include "frame.h"
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
 
 /* The game builds its packets and environments by the console's sizes and
    offsets, inside structures of its own (docs/architecture.md,
@@ -62,5 +65,8 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
     /* What was drawn since the last frame goes to the window, and to the
        part of PsyCross's video memory that was being displayed. */
     PsyX_EndScene();
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_develop_frame();
+#endif
     return PutDispEnv(env);
 }

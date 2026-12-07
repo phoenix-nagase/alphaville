@@ -57,7 +57,12 @@ void alphaville_run_programs(void)
 
     /* TODO: what loading the program did on the console, restore its
        initialised data and clear its cleared data. Until then a program
-       started a second time finds its data as it left them. */
+       started a second time finds its data as it left them. The game
+       program starts again after the intro the title replays and after
+       each ending, and plays on as on the console without it
+       (docs/release.md, "The campaign"): it sets up what it reads, though
+       some 280 of its variables then differ from a fresh start (two of
+       them initialised: the CD streams' fade). */
     printf("alphaville: %s: main\n", programs[program].name);
     programs[program].main();
     printf("alphaville: %s: main returned\n", programs[program].name);

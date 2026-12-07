@@ -49,6 +49,14 @@ static const char usage[] =
 #ifdef ALPHAVILLE_DEVELOPMENT
     "  --mission N    (development build) start mission N, 1 to 33 in the\n"
     "                 order of the game's FREE MISSION list\n"
+    "  --finish won|lost[:S]  (development build) end every flight so once\n"
+    "                 flown S seconds (5); F7 and F8 end one now\n"
+    "  --press BUTTON:S[,...]  (development build) press the controller's\n"
+    "                 button (as controls.cfg names it) every S seconds\n"
+    "  --script FILE  (development build) press buttons at the times FILE\n"
+    "                 gives (docs/release.md)\n"
+    "  --shots DIR[:S]  (development build) write the frame shown to DIR\n"
+    "                 every S seconds (1)\n"
 #endif
     "  --version      print the version\n"
     "  --help         print this\n";

@@ -85,4 +85,135 @@ nobody flying): all 30 missions start, show their briefing, take-off menu
 (wingman choice where there is one) and aircraft selection, and reach the
 flight, which draws its terrain, sky, targets and instruments; left
 unflown, some crash into the ground or sea (MISSION FAILED), as on the
-console. None has yet been flown to its end with the port.
+console. Their ends: [the campaign, checked](#the-campaign-checked).
+
+### Ending a mission: F7, F8 and `--finish`
+
+In the flight, F7 ends the mission as won and F8 as lost, through the
+game's own end of it (`src/game/develop/dat00/flt_main.c`): won is what the
+flight does when its last target falls (the phase accomplished), lost what
+a mission's events do when its failures reach the mission's limit (the
+phase failed, the result not ok). Only while the player flies: not in the
+take-off, a pause or the replay. What follows is the game's: the message,
+the replay (Start ends it), the debrief, the rank, the money and new
+aircraft, the next briefing, the endings. The landing a few missions offer
+once won ends either way as when its approach runs out of time (the
+landing failed, the mission still won), which the game itself takes a minute and
+a half to do.
+
+```
+alphaville --finish won:5
+```
+
+does the same to every flight, and to every landing, once the player has
+flown it so many seconds, pauses aside (5 when not given; `?finish=won:5`
+on the web). Each end is printed with the mission's number, as `--mission`
+numbers it, and the seconds since the start.
+
+### Pressing buttons: `--press`
+
+```
+alphaville --finish won --press cross:3,start:5
+```
+
+presses the controller's ✕ every 3 seconds and Start every 5, for a tenth
+of a second each time (buttons named as in `controls.cfg`, at most eight,
+each a quarter of a second apart or more; `?press=cross:3,start:5` on the
+web). With `--finish won`, that plays the campaign from the title to its
+end with nobody at the keys: the first choice of every menu, the briefings
+read through, each flight won after five seconds of flying, the replay
+ended, the next mission chosen. The keys and a controller still work
+between the presses, to choose otherwise (a branch, a save).
+
+`--script FILE` presses buttons at given times, for a run that has to
+choose: each line is `SECONDS BUTTON` (pressed once, so many seconds after
+the start) or `SECONDS every BUTTON:S,...` (those pressed every so often
+from then on, in the place of `--press`; `every off` for none), the times
+in order, `#` starting a comment. The game's loads take no time on the
+port, so a run plays the same from one start to the next, near enough for
+a script written from the frames of an earlier run (`--shots`). Not on
+the web.
+
+### Pictures and crashes
+
+`--shots DIR` (`DIR:SECONDS`; every second when not given) writes the frame
+shown to `DIR` as a BMP every so many seconds, named by its number and the
+milliseconds since the start: to see afterwards where an unattended run
+went. Not on the web, where the page is the picture.
+
+A development build that crashes on macOS or Linux prints where before it
+stops: the address, the function it was in and the stack.
+
+## The campaign, checked
+
+On macOS (Apple silicon: the 64-bit native build), with a development
+build, every mission was started, flown five seconds and ended as won, and
+what followed watched in frames taken every few seconds (`--shots`).
+
+The campaign: `--finish won:5 --press cross:3,start:5` from a fresh start
+plays it through its first choices, nineteen missions from the opening
+briefing to an ending, in about eighteen minutes; each debrief, the rank,
+the money and the aircraft unlocked, and the next briefing follow as on the
+console. A second run took the other side of a branch (mission 8 for 7, by
+a press of down at the choice). The eleven missions the first choices pass
+by were started with `--mission N`, with the same presses: won, each goes
+through its debrief back to the FREE MISSION list, as the game does for a
+free mission.
+
+| Missions | Reached by | Ends cleanly |
+|---|---|---|
+| 1 2 3 4 6 7 9 10 12 13 15 16 17 19 22 25 28 30 31 | the campaign, first choices | yes, since the debrief's fix below |
+| 8 | the campaign, the other branch | yes |
+| 32 33 | the campaign, toward the other endings | yes |
+| 5 11 21 23 24 26 27 29 32 33 | `--mission N` | yes, with the FREE MISSION list's fix below |
+
+What broke on the way, all on a 64-bit host only (the game assumes
+the console's 32-bit addresses and sizes):
+
+- The debrief after every won mission of the campaign crashed: the menus'
+  two entries were found from their 32 bits. Fixed in the port
+  (`src/game/replace/dat00/65F84.c`, `menu_link_parts`).
+- Back on the FREE MISSION list, the mission's picture crashed: the
+  ordering table's address is cut to 32 bits by `OTP` in Bellissima's
+  `src/dat00/5AF00.c`.
+- The save screen crashed: `save_menu_layout` in Bellissima's
+  `src/dat00/menu_select.c` steps through its windows by 0x2C, the size of
+  a window on the console, not by `sizeof`.
+- Found by reading, not met: `keycfg_calib_update` in Bellissima's
+  `src/dat00/keycfg.c` casts `menu_tile_prims` to an `int`.
+
+The last three are for Bellissima to fix; the checks above ran with them
+patched locally.
+
+Missions with a landing after them wait in it, unattended, until its
+approach runs out of time (the landing failed, then the debrief); `--finish`
+now ends the landing too.
+
+The three endings each play: the closing scenes in the game, the ending
+movie (the movie program, with its sound), and the game program started
+again for what follows. After the ending the first choices reach: the
+rank, the offer to save and a new game from the opening briefing. After
+the one that fails the campaign: CONTINUE, back to its last mission. After
+the third: the campaign's record and the closing words, where that run
+stopped. The other two endings hang on something done in the flight, which
+the game records as an event, so for them a run set that record at the
+mission's end (a change made for the check, not kept).
+
+Saves: after the first mission, saved from the menu's System page; the
+program quit and started again, the file loaded from the title (LOAD), and
+START GAME, CONTINUE goes on to the second mission's briefing, as
+saved. After an ending, the game's offer to save
+writes the file the same way.
+
+Exec restarts the game program after the intro the title replays when
+left alone and after each ending, without what loading it did on the
+console (`src/game/programs.c`). Compared with a fresh start, some 280 of
+the program's variables still hold their old values, two of them
+initialised ones (the fade of the CD streams); the game sets up what it
+reads before it reads it, and nothing seen differs: the title, its demo,
+what follows each ending, a new game and a loaded one play as after a
+fresh start. So nothing is restored yet; the TODO stays for a
+program that would need it.
+
+Not compared with the console yet: a frame of horizontal stripes in the
+change from a briefing to the menu.
