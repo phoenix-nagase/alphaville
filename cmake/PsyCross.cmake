@@ -4,7 +4,9 @@
 # "*.c", which misses its ".C" files where globbing is case-sensitive (Linux),
 # and requires OpenAL, so it is not used.
 
-set(PSYCROSS_DIR ${PROJECT_SOURCE_DIR}/extern/PsyCross)
+# PSYCROSS_DIR may name another checkout, to try changes to PsyCross before
+# the submodule points at them.
+set(PSYCROSS_DIR ${PROJECT_SOURCE_DIR}/extern/PsyCross CACHE PATH "PsyCross's source")
 
 # The submodule is a fork of PsyCross carrying only portability fixes that
 # are offered upstream (docs/architecture.md); nothing is patched here.
