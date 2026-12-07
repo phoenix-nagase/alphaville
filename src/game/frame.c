@@ -36,3 +36,28 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
     PsyX_EndScene();
     return PutDispEnv(env);
 }
+
+/* Whether the drawing environment the game put last clears its area. */
+static int draw_clears;
+
+DRAWENV *alphaville_PutDrawEnv(DRAWENV *env)
+{
+    draw_clears = env->isbg;
+    return PutDrawEnv(env);
+}
+
+void alphaville_DrawOTag(u_long *ot)
+{
+    if (!draw_clears)
+    {
+        u_long *p = ot;
+
+        /* Entries and primitives of no length draw nothing. */
+        while (getlen(p) == 0 && !isendprim(p))
+            p = (u_long *)nextPrim(p);
+        if (getlen(p) == 0)
+            return;
+    }
+
+    DrawOTag(ot);
+}
