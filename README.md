@@ -9,8 +9,9 @@ your own copy of the game: Alphaville reads its files from your disc image
 at run time.
 
 **Status:** the game reads your disc image and runs into its missions:
-the boot program loads its files, the movie player streams the intro (not
-shown yet: press Start, the Enter key, to pass it), and the game program
+the boot program loads its files (at once, straight from the image), the
+movie player streams the intro (not shown yet: press Start, the Enter key,
+to pass it), and the game program
 draws the title, the demo that follows it, the opening briefing, the
 mission menu, the mission briefing, the aircraft selection and the flight
 itself, with its terrain, aircraft and instruments. Controls and saves are
@@ -19,14 +20,18 @@ the [roadmap](docs/roadmap.md) and the [architecture](docs/architecture.md).
 
 ## Goals
 
-1. Play the original game, unchanged, on Windows, Linux, the web and
+1. Play the original game, as it played, on Windows, Linux, the web and
    Android, then more platforms.
 2. Then improve it where the hardware held it back: resolution, aspect
    ratio, frame rate, controls.
 
-The game's code comes from Bellissima, whose C still builds byte-identical
-to the retail game. Alphaville supplies what the PlayStation did: graphics,
-sound, the CD drive, controllers, memory cards and the console's libraries.
+Alphaville is a port, not an emulator. The game's logic is Bellissima's C,
+which still builds byte-identical to the retail game there. The platform
+under it is native: the disc's files, timing, drawing, sound, input and
+saves are the host's, with PsyCross where it saves work (drawing). Where
+the game's own code is written around the console, as its file loading is
+around a CD drive, Alphaville replaces that code with its own: the game
+plays as the original, and its code is free to change.
 
 ## Building
 

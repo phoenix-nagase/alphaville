@@ -1,9 +1,22 @@
 # Architecture
 
-Alphaville follows the path other PlayStation decompilations took to native
-ports (REDRIVER2 for *Driver 2*, the *Silent Hill* port): the game's own C,
-compiled for the host against a reimplementation of Sony's SDK, rather than
-an emulator or a recompiled binary.
+Alphaville follows the path other decompilations took to native ports (the
+*Super Mario 64* port, Ship of Harkinian, REDRIVER2 for *Driver 2*): the
+game's own C compiled for the host, rather than an emulator or a recompiled
+binary.
+
+It is a port, not an emulator in pieces. The game's logic is kept. The
+platform under it is native: the disc's files, timing, drawing, sound,
+input and saves are done the host's way, with PsyCross (Sony's SDK on SDL
+and OpenGL) where it saves work, which is drawing above all. Game code
+changes where that is simpler or better than imitating the console for it
+([Replacing game code](#replacing-game-code)). What stays unchanged is how
+the game plays, not its code.
+
+Some of what is described below still imitates the console to run the
+game's C as it is (drive commands for the streams, the BIOS's events for
+the memory card). That was the first way through, and is replaced step by
+step ([roadmap](roadmap.md)).
 
 ## One source for the game
 
@@ -11,7 +24,8 @@ The game's code is Bellissima's C, used as a git submodule, not copied.
 Bellissima keeps building the retail executables byte-identical; changes the
 port needs that keep that true (types instead of raw offsets, no pointers
 cast to `int`, names) are made there. Alphaville adds the platform under
-that code and as few hooks into it as it can.
+that code, and its own versions of the functions and units it replaces,
+which sit beside Bellissima's and not in it.
 
 ```
   game C (Bellissima: boot module, game program, movie player)
@@ -21,7 +35,9 @@ that code and as few hooks into it as it can.
         │  with Psy-Q-compatible headers and a web build
         ▼
   Alphaville: what PsyCross does not cover, or what this game needs
-    disc      → the player's disc image (.bin/.cue, .iso, .chd)
+    disc      → the player's disc image (.bin/.cue, .iso, .chd); files
+                read at once
+    replace   → the port's own versions of game functions and units
     programs  → the three programs linked as one, switched where the game
                 called the BIOS
     memory    → the absolute addresses the game uses, mapped to host memory
@@ -164,6 +180,41 @@ itself, so it is one object with what `FIXED_RAM` reaches.
 names, with their entry points (`_start` in the symbol files), which is what
 the EXEC record the game passes to `Exec` gives.
 
+## Replacing game code
+
+The port can supply its own version of a function of the game, or of a
+whole unit, while the rest still comes from Bellissima and follows its
+renames and types. The replacements are in `src/game/replace/`, one file
+for each unit of Bellissima's that has any, under the program's name and
+the unit's (`src/game/replace/dat00/cd_queue.c` for the game program's
+`src/dat00/cd_queue.c`). Each starts with a note on why, and says what it
+replaces in lines `cmake/Game.cmake` reads:
+
+- `REPLACES(name)`: the function `name`. The build writes a unit that
+  includes Bellissima's with the function's definition renamed away (to
+  `bellissima__name`, by a `#define` as in `game_renames.h`) and then the
+  replacement, and compiles that in place of Bellissima's. So the
+  replacement is in the same unit: it uses the unit's types and statics,
+  defines `name` for every caller in other units, and may call the
+  original as `BELLISSIMA(name)`. Calls from inside Bellissima's unit
+  still reach the original; where that matters the callers are replaced
+  too.
+- `REPLACES_UNIT`: the whole unit. The file is compiled in its place, with
+  the prelude and the program's renames like any unit of the game.
+
+A replacement must not outlive what it replaces. When Bellissima renames
+or removes the unit, or the unit no longer mentions the function, CMake
+stops with the replacement's name and what is missing. The `REPLACES`
+line itself refers to the original (`src/game/replace/replace.h`), so a
+function that is still mentioned but no longer defined there fails to
+compile or to link. A file with no `REPLACES` line is an error as well.
+
+Replaced now:
+
+| What | Why |
+|---|---|
+| `cdq_update` in each program's `cd_queue.c` | files are read from the image at once, not through the drive ([The disc](#the-disc)) |
+
 ## Primitives
 
 On the console a primitive starts with one word, its tag: the address of
@@ -263,28 +314,45 @@ Ace Combat 2 (USA): the volume name in the primary volume descriptor
 Another disc or release is refused with the reason, as is a `.chd` for now
 (it says how to turn one into a `.cue` and `.bin`).
 
-PsyCross's CD library reads the image, with fixes on the fork's `cd-image`
-branch: a cue sheet's first data track, or a `.bin` or `.iso` whose sector
-size (2352 bytes raw, 2048 without the headers) it tells from the first
-sector. The game's calls are the SDK's:
+PsyCross's CD library reads the image, with fixes on the fork: a cue
+sheet's first data track, or a `.bin` or `.iso` whose sector size (2352
+bytes raw, 2048 without the headers) it tells from the first sector.
 
-- `CdSearchFile` from the disc's directory records, `CdRead` and
-  `CdControl`/`CdControlB` at once, as the boot program's file table reader
-  uses them;
-- `CdControlF`'s commands complete later, from the vertical blank, through
-  the `CdSyncCallback`; `CdlReadN` delivers sectors at the drive's speed
-  (75 or 150 a second) through the `CdReadyCallback`, each read with
-  `CdGetSector`: the game's CD loader (`cd_loader.c`, `cd_queue.c`) is
-  written against these, and loads the programs and the `ACE2.DAT` entries
-  with them;
-- the `St` calls stream the movie player's sectors.
+**Files load at once.** The game loads its programs and the `ACE2.DAT`
+entries through its CD queue and loader (`cd_queue.c`, `cd_loader.c`, a
+copy in each program): a state machine of drive commands, their
+interrupts, and one sector an interrupt at the drive's 150 a second. The
+port replaces the queue's update, `cdq_update`
+(`src/game/replace/cd_queue.inc`; [Replacing game code](#replacing-game-code)):
+when a load is waiting it reads every file of the list straight from the
+image (`alphaville_cd_load` in `src/game/cd.c`, over PsyCross's
+`PsyX_CD_ReadSectors`, which reads sectors by number with no drive) and
+calls the load's callback, all in one vertical blank. The game sees a load
+that took one. Measured on the web build: from the start to the title,
+without the intro, 8.5 s before and 5.4 s now (the 6.5 s of loading are
+gone; what is left is mostly the boot program's two screens, which it
+holds for a time of its own); from the aircraft selection to the mission,
+3.2 s before and 0.1 s now.
 
-Two adaptations are the game's (`src/game/cd.c`, included through the
-prelude): its CD callbacks take one argument where the SDK's `CdlCB` takes
-two, which WebAssembly's checked calls refuse, so PsyCross is given
-functions of its type that call the game's; and the loader reads programs
-to their console addresses (0x80018000, 0x80160000), which `CdGetSector`
-maps to the port's memory.
+**What still goes through the drive** (PsyCross's, which imitates the
+console's), until the port has sound and movies (roadmap step 7):
+
+- the XA streams the queue plays (music and speech): `CdControlF`'s
+  commands, which complete later, from the vertical blank, through the
+  `CdSyncCallback`, and `CdlReadN` at the drive's speed. The loader's own
+  data read (sectors through the `CdReadyCallback` and `CdGetSector`) is
+  still compiled, and no longer runs;
+- the movie player's sectors, through the `St` calls;
+- two small reads that use the calls that finish at once (`CdSearchFile`,
+  `CdControl`/`CdControlB`, `CdRead`): the file table, and a program's
+  header.
+
+Two adaptations of those calls are in `src/game/cd.c`, included through
+the prelude: the game's CD callbacks take one argument where the SDK's
+`CdlCB` takes two, which WebAssembly's checked calls refuse, so PsyCross is
+given functions of its type that call the game's; and the game reads
+programs to their console addresses (0x80018000, 0x80160000), which the
+port maps to its memory, in `alphaville_cd_load` as in `CdGetSector`.
 
 The boot program's two title images come from the boot program on the disc
 (`src/game/assets.c`): the build writes the addresses of `boot_image0`,
