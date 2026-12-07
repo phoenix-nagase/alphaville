@@ -22,7 +22,7 @@ port's own where that is simpler or better
 | 5. Geometry | the game's geometry through PsyCross's GTE | a mission's terrain and aircraft draw (done: the demo after the title and the first mission draw and run at the game's rate) |
 | 6. Input and saves | the host's controllers and keyboard; saves as files | a mission plays start to end; progress saves (done on the web build: mission 1 to its debrief, the menu and mission 2, saved, and loaded after a restart; a scripted flight did not win the mission, so a local test build ended it as won) |
 | 7. Sound and movies | sound, streamed music and the movies on the host's audio, read from the image directly rather than through an emulated drive | music, effects and the intro play (done on the web build: the sound effects, the streamed music with the game's volumes and fades, and the movies with their sound; and the movies in their 24 bits of colour; reverb is not done) |
-| 8. Release 0.1 | Windows, Linux and web builds a player can run with their disc | the whole campaign completes |
+| 8. Release 0.1 | Windows, Linux and web builds a player can run with their disc | the whole campaign completes (under way: CI packages Windows, Linux and the web, and a `v*` tag drafts a release with them ([releases](release.md)); a development build starts any mission (`--mission N`), and all 30 reach their flight on the web build, drawn; none has yet been flown to its end with the port) |
 
 Enhancements in this horizon, because the renderer gives them almost free:
 
@@ -44,6 +44,7 @@ Enhancements in this horizon, because the renderer gives them almost free:
   target**.
 - **Wingman orders in flight.**
 - **Level select** and **model viewer:** the game has a debug menu and an
-  aircraft viewer of its own to build on.
+  aircraft viewer of its own to build on. (A development build already
+  starts any mission: `--mission N`, [releases](release.md#development-builds).)
 - **The other releases** (Europe, France, Germany, Japan), which Bellissima
   builds from the same source.

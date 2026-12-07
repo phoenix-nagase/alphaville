@@ -228,6 +228,13 @@ Replaced now:
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
 
+A development build (`-DALPHAVILLE_DEVELOPMENT=ON`) also takes the files of
+`src/game/develop/`, written the same way, for what only those who test the
+port use: `title_screen_update` in the game program's `title_screens.c`
+starts the mission `--mission N` names ([Releases and development
+builds](release.md#development-builds)). A unit replaced there and in
+`src/game/replace/` stops the build.
+
 Bellissima fixes in its own C what a host runs differently from the
 console when the fix keeps the console's bytes (its docs/port.md): two
 workarounds the port carried, for the debrief's menu entries and the title's

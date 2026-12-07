@@ -7,8 +7,8 @@
    1, 2 and 4, with the defaults title_game_init gives): the mission, its
    stage and route as title_free_mission_step sets them, the middle of the
    three levels and the first aircraft line-up, the free mission's own slot
-   record and flag. The free mission also lets the player fly any mission
-   the record at save_sys_rec has not yet unlocked. */
+   record and flag. Unlike the list, it starts a mission the save has not
+   unlocked too (the list offers those save_sys_rec flags). */
 REPLACES(title_screen_update)
 
 #include "develop.h"

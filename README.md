@@ -61,8 +61,22 @@ The game's C assumes 32-bit pointers, so the 32-bit builds (Linux with
 64-bit build compiles it, and is the window alone. `build/alphaville` opens
 a window and starts the game (see [Playing](#playing)); `--frames N` instead
 clears the window for N frames and stops, without the game or a disc.
+`cpack`, in the build folder, makes the archive a player downloads, and
+`-DALPHAVILLE_DEVELOPMENT=ON` a development build, which can start any
+mission (`--mission N`); see [Releases and development
+builds](docs/release.md).
 
 ## Playing
+
+From release 0.1, downloads are on the [releases page](https://github.com/phoenix-nagase/alphaville/releases):
+an archive for Windows (32-bit), Linux (32-bit) and the web, each with a
+`README.txt` that says how to start it. The 64-bit builds follow once the
+game runs on 64-bit hosts. The Linux build takes SDL2 and OpenGL from the
+system (on Debian and Ubuntu, `libsdl2-2.0-0:i386`, `libgl1:i386` and
+`libgl1-mesa-dri:i386`, the i386 architecture added), and needs glibc 2.35
+or newer. The web build is a page to serve from a web server, not to open
+from the disk: `python3 -m http.server` in its folder, then
+`http://localhost:8000/`.
 
 You need your own *Ace Combat 2* disc, the USA release (SLUS-00404), as a
 disc image: a `.cue` with its `.bin`, a `.bin` alone, an `.iso`, or a CHD
@@ -75,6 +89,8 @@ Start Alphaville with the image once:
 ```
 alphaville --disc "path/to/Ace Combat 2 (USA).cue"
 ```
+
+or, on Windows, drop the image on `alphaville.exe`.
 
 It is remembered for the next runs, in `alphaville.cfg` in your settings
 folder (`~/.local/share/Alphaville/` on Linux, `%APPDATA%\Alphaville\` on

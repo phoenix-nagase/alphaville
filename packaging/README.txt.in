@@ -25,7 +25,8 @@ Windows: drop the image's .cue (or .bin, .iso, .chd) on alphaville.exe, or
       alphaville.exe --disc "C:\path\to\Ace Combat 2 (USA).cue"
   The image is remembered: after that, start alphaville.exe as any program.
 
-Linux: Alphaville uses the system's SDL2 and OpenGL. On Debian or Ubuntu:
+Linux: Alphaville needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and
+  later), and takes SDL2 and OpenGL from the system. On Debian or Ubuntu:
       sudo apt install libsdl2-2.0-0          (the 64-bit build)
       sudo dpkg --add-architecture i386 && sudo apt update
       sudo apt install libsdl2-2.0-0:i386 libgl1:i386 libgl1-mesa-dri:i386
