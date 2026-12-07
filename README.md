@@ -14,8 +14,9 @@ movie player streams the intro (not shown yet: press Start, the Enter key,
 to pass it), and the game program
 draws the title, the demo that follows it, the opening briefing, the
 mission menu, the mission briefing, the aircraft selection and the flight
-itself, with its terrain, aircraft and instruments. Controls and saves are
-next (the keyboard stands in for a controller), and there is no sound. See
+itself, with its terrain, aircraft and instruments. It plays with the
+keyboard or a game controller ([Controls](#controls)) and saves to files
+([Saves](#saves)); there is no sound yet. See
 the [roadmap](docs/roadmap.md) and the [architecture](docs/architecture.md).
 
 ## Goals
@@ -86,8 +87,40 @@ On the web, the page asks for the image: choose the `.cue` and the `.bin`
 together, or the `.bin` or `.iso`. The browser reads it from your disk into
 its memory; nothing is uploaded.
 
-Memory card images (`0.MCD`, `1.MCD`) are kept in the folder Alphaville is
-started from.
+### Controls
+
+The keyboard, or a game controller (any SDL knows: Xbox, PlayStation,
+Switch and most others), is the console's controller. With the keyboard
+the game sees a digital pad; while a game controller is connected, an
+analog one, flown with the left stick. The game's own controls are
+chosen in OPTION, KEY CONFIG; with its defaults:
+
+| Controller | Keyboard | Game controller | In flight | In menus |
+|---|---|---|---|---|
+| direction pad | arrow keys | d-pad (left stick when digital) | pitch and roll (up: nose down) | move |
+| R1 / L1 | W / S | right / left shoulder | throttle up / down | |
+| L2 / R2 | A / D | left / right trigger | yaw (expert controls) | |
+| ✕ | K, Space | A (bottom) | machine gun | choose |
+| ○ | L | B (right) | missile | |
+| △ | I | Y (top) | next target | back |
+| □ | J | X (left) | map | |
+| Select | V | Back | view | |
+| Start | Enter, Escape | Start | pause | start |
+
+Hold △ and press Start or ✕ to pass the opening briefing, as on the
+console.
+
+The keys and controller inputs are set in `controls.cfg`, in the same
+folder as `alphaville.cfg`; it is written with these defaults the first
+time Alphaville runs, and says how to change them. Delete it to have the
+defaults back.
+
+### Saves
+
+The game saves as on the console, to its memory card, which is a folder
+here: `card1` in the same folder as `alphaville.cfg`, with the save in
+it (`BASLUS-00404ACECMBT2`, the game's file on the card, as the game wrote
+it). On the web the save is kept in the browser's storage for the page.
 
 Native builds have no sound yet: PsyCross's OpenAL
 backend is replaced by a silent one, since OpenAL Soft is LGPL.
