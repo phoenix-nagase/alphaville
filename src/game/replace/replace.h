@@ -4,11 +4,10 @@
 
    REPLACES(name), on a line of its own: this file defines the function
    `name` in place of the one in Bellissima's unit of the same file name.
-   The unit is compiled first, in the same translation unit, with its own
-   definition renamed to BELLISSIMA(name), so the file sees the unit's types
-   and statics and may call the original. Calls from inside Bellissima's
-   unit still reach the original: replace the callers too where that
-   matters.
+   A copy of the unit is compiled first, in the same translation unit, with
+   that function's definition renamed to BELLISSIMA(name) and nothing else,
+   so the file sees the unit's types and statics and may call the original,
+   and every call of `name`, from inside the unit too, reaches the file's.
 
    The line also refers to the original, so that a replacement of a function
    Bellissima has renamed, moved or removed does not compile (the name is
