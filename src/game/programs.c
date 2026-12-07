@@ -12,6 +12,9 @@
 #include "programs.h"
 #include "game_programs.h"
 #include "memory.h"
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
 
 /* As the game defines them: boot.c's main is void, 47220.c's (dat00) int
    and movie.c's (dat01) void. The types must agree with the definitions'
@@ -71,6 +74,12 @@ int alphaville_Exec(struct EXEC *exec, int argc, char **argv)
     {
         if (exec && exec->pc0 == programs[i].start)
         {
+#ifdef ALPHAVILLE_DEVELOPMENT
+            /* On the way to a mission (--mission), the intro movie is
+               passed: the game program starts in its place. */
+            if (i == ALPHAVILLE_DAT01 && alphaville_develop_mission)
+                i = ALPHAVILLE_DAT00;
+#endif
             printf("alphaville: Exec %s\n", programs[i].name);
             if (program_switch_set)
                 longjmp(program_switch, i + 1);

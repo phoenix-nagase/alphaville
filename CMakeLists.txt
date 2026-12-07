@@ -19,6 +19,37 @@ if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
 
+# The version --version prints and the window's title shows. A release
+# build is given it from its tag (-DALPHAVILLE_VERSION=0.1.0, by the release
+# workflow); otherwise it is git's description of the checkout at configure
+# time (dev-<commit>, or the tag's), or "dev" without git.
+set(ALPHAVILLE_VERSION "" CACHE STRING "Version (default: from git)")
+if(ALPHAVILLE_VERSION)
+    set(ALPHAVILLE_VERSION_TEXT ${ALPHAVILLE_VERSION})
+else()
+    set(ALPHAVILLE_VERSION_TEXT dev)
+    find_package(Git QUIET)
+    if(GIT_FOUND)
+        execute_process(COMMAND ${GIT_EXECUTABLE} describe --tags --always --dirty
+            WORKING_DIRECTORY ${PROJECT_SOURCE_DIR}
+            OUTPUT_VARIABLE described OUTPUT_STRIP_TRAILING_WHITESPACE
+            RESULT_VARIABLE failed ERROR_QUIET)
+        if(NOT failed AND described MATCHES "^v([0-9].*)$")
+            set(ALPHAVILLE_VERSION_TEXT ${CMAKE_MATCH_1})
+        elseif(NOT failed AND described)
+            set(ALPHAVILLE_VERSION_TEXT dev-${described})
+        endif()
+    endif()
+endif()
+message(STATUS "Alphaville ${ALPHAVILLE_VERSION_TEXT}")
+file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/alphaville_version.h
+    CONTENT "/* Written by CMakeLists.txt. */\n#define ALPHAVILLE_VERSION \"@ALPHAVILLE_VERSION_TEXT@\"\n"
+    @ONLY)
+
+# A development build: what a player does not need, for those who test the
+# port (docs/release.md, "Development builds"): --mission N.
+option(ALPHAVILLE_DEVELOPMENT "Development build (--mission N)" OFF)
+
 include(cmake/PsyCross.cmake)
 
 include(cmake/Game.cmake)
@@ -29,8 +60,16 @@ include(cmake/Game.cmake)
 # prefs.c has the player's folder, input.c the controls and card.c the
 # saves, which the game's replaced pad and card code calls.
 add_executable(alphaville src/main.c src/bios.c src/disc.c src/prefs.c src/input.c src/card.c)
-target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR})
+target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
+
+if(MSVC)
+    # A window, without a console beside it, keeping main() (not WinMain);
+    # main.c attaches to the console it was started from, if any, for its
+    # messages and --version.
+    set_target_properties(alphaville PROPERTIES WIN32_EXECUTABLE ON)
+    target_link_options(alphaville PRIVATE /ENTRY:mainCRTStartup)
+endif()
 
 # The game (cmake/Game.cmake): memory.c has the console's memory the game
 # reaches by address, cd.c the CD calls the port adapts, frame.c what it
@@ -39,6 +78,13 @@ target_sources(alphaville PRIVATE
     src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c
     src/game/assets.c src/game/music.c src/game/movie.c)
 target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
+# develop.c reads a development build's options, which the port's
+# development versions of game code (src/game/develop/, cmake/Game.cmake)
+# act on.
+if(ALPHAVILLE_DEVELOPMENT)
+    target_sources(alphaville PRIVATE src/game/develop.c)
+    target_compile_definitions(alphaville PRIVATE ALPHAVILLE_DEVELOPMENT)
+endif()
 
 # For tests, which cannot listen: a line of the sound's levels once a second.
 option(ALPHAVILLE_SOUND_LOG "Print the sound's levels once a second" OFF)
@@ -51,6 +97,9 @@ if(EMSCRIPTEN)
     # IDBFS: the player's folder kept in the browser's IndexedDB (src/prefs.c).
     target_link_options(alphaville PRIVATE -lidbfs.js)
 endif()
+
+# What a player downloads: install rules and the archive (cmake/Package.cmake).
+include(cmake/Package.cmake)
 
 # Not built by default: Bellissima's C against PsyCross's headers, to measure
 # what stands between the two (survey/CMakeLists.txt).

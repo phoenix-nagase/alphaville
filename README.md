@@ -56,14 +56,28 @@ C and C++ compiler and SDL2:
 | macOS | `brew install sdl2` | as Linux |
 | Web | [Emscripten](https://emscripten.org/) brings its own | `emcmake cmake -S . -B build-web && cmake --build build-web` |
 
-Every build links the game, 32-bit (Linux with `-DALPHAVILLE_M32=ON`,
+Every build links and runs the game, 32-bit (Linux with `-DALPHAVILLE_M32=ON`,
 Windows Win32, the web) and 64-bit (Linux and Windows x64, macOS on Apple
-silicon) alike; a 64-bit build runs it as far as Bellissima's pointer fixes
-reach ([docs/architecture.md](docs/architecture.md#64-bit-hosts)). `build/alphaville` opens
+silicon) alike ([docs/architecture.md](docs/architecture.md#64-bit-hosts)). `build/alphaville` opens
 a window and starts the game (see [Playing](#playing)); `--frames N` instead
 clears the window for N frames and stops, without the game or a disc.
+`cpack`, in the build folder, makes the archive a player downloads, and
+`-DALPHAVILLE_DEVELOPMENT=ON` a development build, which can start any
+mission (`--mission N`); see [Releases and development
+builds](docs/release.md).
 
 ## Playing
+
+From release 0.1, downloads are on the [releases page](https://github.com/phoenix-nagase/alphaville/releases):
+an archive for Windows and Linux (32- and 64-bit), macOS (Apple silicon)
+and the web, each with a `README.txt` that says how to start it. The Linux
+builds take SDL2 and OpenGL from the system (on Debian and Ubuntu,
+`libsdl2-2.0-0`, or for the 32-bit build `libsdl2-2.0-0:i386`, `libgl1:i386`
+and `libgl1-mesa-dri:i386`, the i386 architecture added), and need glibc
+2.35 or newer. The macOS build takes SDL2 from Homebrew (`brew install
+sdl2`). The web build is a page to serve from a web server, not to open
+from the disk: `python3 -m http.server` in its folder, then
+`http://localhost:8000/`.
 
 You need your own *Ace Combat 2* disc, the USA release (SLUS-00404), as a
 disc image: a `.cue` with its `.bin`, a `.bin` alone, an `.iso`, or a CHD
@@ -76,6 +90,8 @@ Start Alphaville with the image once:
 ```
 alphaville --disc "path/to/Ace Combat 2 (USA).cue"
 ```
+
+or, on Windows, drop the image on `alphaville.exe`.
 
 It is remembered for the next runs, in `alphaville.cfg` in your settings
 folder (`~/.local/share/Alphaville/` on Linux, `%APPDATA%\Alphaville\` on

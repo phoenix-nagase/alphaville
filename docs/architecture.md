@@ -229,6 +229,13 @@ Replaced now:
 | `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `sys_load_pack`, `flt_link_mission` (`2CF84.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
 | `menu_print_typed` in the game program's `menu_widgets.c` | it writes into the game's string constants, which a native host keeps read-only ([64-bit hosts](#64-bit-hosts)) |
 
+A development build (`-DALPHAVILLE_DEVELOPMENT=ON`) also takes the files of
+`src/game/develop/`, written the same way, for what only those who test the
+port use: `title_screen_update` in the game program's `title_screens.c`
+starts the mission `--mission N` names ([Releases and development
+builds](release.md#development-builds)). A unit replaced there and in
+`src/game/replace/` stops the build.
+
 Bellissima fixes in its own C what a host runs differently from the
 console when the fix keeps the console's bytes (its docs/port.md): two
 workarounds the port carried, for the debrief's menu entries and the title's
@@ -307,12 +314,14 @@ differs is handled where it lives:
   string constants `menu_print_typed` cuts short.
 - **Bellissima's records with pointer members** (display slots, fonts,
   windows, the player's record, the effect sprites, the missiles) are
-  larger on a 64-bit host, so the game's code must step through them and
-  allocate them by their C size, not the console's byte counts, and read
-  pointer tables as pointers. Those changes keep the console's bytes, so
-  they belong in Bellissima ([its docs/port.md](https://github.com/phoenix-nagase/bellissima/blob/main/docs/port.md));
-  until they land there a 64-bit build stops at the first screen that
-  needs one.
+  larger on a 64-bit host, and some of the game's stack buffers are
+  smaller than what a callee reads or writes, which the console's frame
+  layout hid. Bellissima's C steps through those records and allocates
+  them by their C size, reads pointer tables as pointers, sizes the
+  buffers to what is used, and keeps the HUD block's offsets as offsets
+  (`HUD_SECTION`): forms that keep the console's bytes, so they live there
+  ([its docs/port.md](https://github.com/phoenix-nagase/bellissima/blob/main/docs/port.md)),
+  not in the port.
 
 ## The frame
 

@@ -30,7 +30,7 @@ static const char disc_usage[] =
     "Alphaville plays Ace Combat 2 (USA) from your own disc image. Start it "
     "with the image's .cue (beside its .bin), its .bin, .iso or .chd:\n\n"
     "    alphaville --disc <image>\n\n"
-    "It is remembered for the next runs.";
+    "or drop the image on the program. It is remembered for the next runs.";
 
 /* Tells the player: on stderr, and in a message box where there is a
    desktop. */
@@ -319,6 +319,14 @@ int alphaville_disc_open(int argc, char **argv)
             strcpy(path, argv[i + 1]);
             given = 1;
         }
+    }
+
+    /* A single argument that is not an option: an image dropped on the
+       program (Windows' Explorer starts it so). */
+    if (argc == 2 && argv[1][0] != '-' && strlen(argv[1]) < sizeof(path))
+    {
+        strcpy(path, argv[1]);
+        given = 1;
     }
 
     if (!given && !disc_remembered(path, sizeof(path)))

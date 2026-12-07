@@ -1,0 +1,127 @@
+Alphaville @ALPHAVILLE_VERSION_TEXT@ (@ALPHAVILLE_PACKAGE_PLATFORM@)
+====================================
+
+A native port of Ace Combat 2 (Namco, 1997), built from the Bellissima
+decompilation. https://github.com/phoenix-nagase/alphaville
+
+This package contains no game code, data or assets. To play you need your
+own copy of the game: Alphaville reads its files from your disc image.
+
+
+The disc image
+--------------
+
+Ace Combat 2, the USA release (SLUS-00404), as a disc image: a .cue with
+its .bin (keep them in the same folder), a .bin alone, an .iso, or a CHD
+image (.chd, as "chdman createcd" makes it). An image of another release is
+refused with the reason.
+
+
+Starting it
+-----------
+
+Windows: drop the image's .cue (or .bin, .iso, .chd) on alphaville.exe, or
+  from a command prompt in this folder:
+      alphaville.exe --disc "C:\path\to\Ace Combat 2 (USA).cue"
+  The image is remembered: after that, start alphaville.exe as any program.
+
+Linux: Alphaville needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and
+  later), and takes SDL2 and OpenGL from the system. On Debian or Ubuntu:
+      sudo apt install libsdl2-2.0-0          (the 64-bit build)
+      sudo dpkg --add-architecture i386 && sudo apt update
+      sudo apt install libsdl2-2.0-0:i386 libgl1:i386 libgl1-mesa-dri:i386
+                                              (the 32-bit build, x86)
+  Then, from this folder:
+      ./alphaville --disc "/path/to/Ace Combat 2 (USA).cue"
+  The image is remembered: after that, ./alphaville is enough.
+
+macOS (Apple silicon): Alphaville takes SDL2 from Homebrew
+  (https://brew.sh):
+      brew install sdl2
+  It is not signed: the first time, macOS refuses to open it. Allow it in
+  System Settings, Privacy & Security ("Open Anyway"), or from Terminal in
+  this folder:
+      xattr -d com.apple.quarantine alphaville
+  Then, from Terminal in this folder:
+      ./alphaville --disc "/path/to/Ace Combat 2 (USA).cue"
+  The image is remembered: after that, ./alphaville is enough.
+
+Web: the files here are a web page (index.html, alphaville.js,
+  alphaville.wasm). Browsers do not run it from the disk (file://): serve
+  the folder from a web server and open its address, for instance
+      python3 -m http.server 8000
+  in this folder, then http://localhost:8000/ in the browser. Any static
+  host serves it too; it needs no particular headers. The page asks for the
+  image: choose the .cue and the .bin together, or the .bin, .iso or .chd.
+  The browser reads it from your disk into its memory; nothing is uploaded.
+  Sound starts with the page's first click or key press.
+
+"alphaville --version" prints the version, "alphaville --help" the options.
+
+
+Controls
+--------
+
+The keyboard, or a game controller (any SDL knows: Xbox, PlayStation,
+Switch and most others; on the web, any the browser knows), is the
+console's controller. Both work at once: the game sees an analog pad, flown
+with the left stick, while the game controller is the one played with (it
+was used last, or was just connected), and a digital pad while the keyboard
+is. The game's own controls are chosen in OPTION, KEY CONFIG; with its
+defaults:
+
+  Console         Keyboard       Game controller      In flight
+  -------------   ------------   ------------------   ----------------------------
+  direction pad   arrow keys     d-pad (left stick    pitch and roll (up: nose
+                                 when digital)        down); move in menus
+  R1 / L1         W / S          right / left         throttle up / down
+                                 shoulder
+  L2 / R2         A / D          left / right         yaw (expert controls)
+                                 trigger
+  Cross           K, Space       A (bottom)           machine gun; choose in menus
+  Circle          L              B (right)            missile
+  Triangle        I              Y (top)              next target; back in menus
+  Square          J              X (left)             map
+  Select          V              Back                 view
+  Start           Enter, Escape  Start                pause; start in menus
+                                 right stick up/down  throttle, analog (at rest
+                                                      the cruising speed)
+                                 right stick          yaw, analog (expert
+                                 left/right           controls)
+
+The controller rumbles with the game's vibration (VIBRATION in KEY CONFIG).
+Hold Triangle and press Start or Cross to pass the opening briefing, as on
+the console.
+
+The keys and controller inputs are set in controls.cfg, in the settings
+folder (below). It is written with these defaults the first time Alphaville
+runs, and says how to change them. Delete it to have the defaults back.
+
+
+Settings and saves
+------------------
+
+The settings folder:
+  Windows   %APPDATA%\Alphaville\
+  Linux     ~/.local/share/Alphaville/
+  macOS     ~/Library/Application Support/Alphaville/
+  Web       the browser's storage for the page
+
+In it: alphaville.cfg (the disc image), controls.cfg (the controls), and
+card1, the memory card, a folder with the game's save in it
+(BASLUS-00404ACECMBT2). The game saves to it as it did on the console.
+
+Alphaville also writes a log, Alphaville.log, in the folder it is started
+from.
+
+
+License
+-------
+
+Alphaville's own code is under the MIT License (LICENSE.txt). It covers
+none of the game: Ace Combat 2 and its code, data and assets belong to
+their owners. The libraries built into Alphaville are under their own
+licenses, in the licenses folder: PsyCross (MIT), SDL2 (zlib), libchdr
+(BSD-3-Clause) and what it bundles (the LZMA SDK, public domain; miniz,
+MIT; zstd, BSD; dr_flac, public domain or MIT-0), and in the web build
+Emscripten's runtime and C and C++ libraries (MIT and others).
