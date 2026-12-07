@@ -51,11 +51,6 @@
 typedef struct EXEC EXEC;
 typedef struct DIRENTRY DIRENTRY;
 
-/* The SDK the game was built with returns a result from SpuSetVoiceAttr,
-   which one function keeps (snd_set_note); PsyCross's returns nothing. 0
-   here. */
-#define SpuSetVoiceAttr(attr) (SpuSetVoiceAttr(attr), 0)
-
 /* The console's memory the game reaches by address (memory.c). */
 #include "memory.h"
 #define SCRATCHPAD(off) ((char *)alphaville_scratchpad + (off))

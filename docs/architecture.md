@@ -219,6 +219,11 @@ by itself (`frame.h`, included through the prelude, renames the calls):
   not clear: left undrawn, so that the window keeps the last frame as the
   console's frame buffer does.
 
+The game paces itself with `VSync`: the menus wait for the next vertical
+blank, the flight and the demo for two since the last wait (30 frames a
+second). PsyCross counts the blanks from the host's clock, so the game
+keeps its rate whatever the window's.
+
 The title screen and the menus are 320x480, interlaced: both buffers are
 the display area, and the SDK leaves "draw on the display" off there.
 PsyCross took drawing without it for off-screen drawing; the fork draws it
@@ -230,6 +235,20 @@ part. The boot program's second screen is built that way and goes black
 once it is complete; its fades to black are cuts. The game program clears
 or redraws its whole frame. Keeping the frame (drawing to a texture the
 size of the window, shown at the scene's end) belongs in PsyCross.
+
+## Geometry
+
+The game does its 3D with the geometry coprocessor, through the SDK's
+inline macros (`gte_ldv3c`, `gte_rtpt`, `gte_nclip` and the rest) and a
+few library calls. PsyCross's `inline_c.h` gives the macros the same
+arguments over its own coprocessor in C, so the map, the models and the
+instruments compile unchanged; the fork fixes the ones that differed from
+the SDK's (`gte_ldsxy3` takes coordinates, not pointers to them).
+
+The projected vertices, depths and clip masks are kept in the scratchpad
+by the game's own layout (Bellissima's `Scratch3F24`), which
+`SCRATCHPAD` maps to the port's buffer; the pointers it keeps there are
+host pointers in 32-bit words.
 
 ## The disc
 
