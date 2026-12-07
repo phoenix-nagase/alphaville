@@ -3,7 +3,9 @@
    read, write and close, Windows' EnterCriticalSection and
    ExitCriticalSection. PsyCross leaves out the memory card's other file
    calls with them (firstfile, nextfile, erase, format). bios.c has them all
-   as bios_*, the memory card's on PsyCross's card images (libmcrd).
+   as bios_*. The memory card's are left only to the game's own card code,
+   which the port replaces (saves are files, src/card.h): they fail, as with
+   no card.
 
    The game's C is compiled with this header included after the SDK's, so a
    call, or a declaration, of open() becomes one of bios_open(). Only the
@@ -19,9 +21,7 @@ extern "C" {
 #endif
 
 /* File calls on the memory cards, "bu00:NAME" (port 1) and "bu10:NAME"
-   (port 2). open's mode is the BIOS's: FREAD 1, FWRITE 2, FCREAT 0x200 with
-   the number of blocks in the top 16 bits. read and write move multiples of
-   128 bytes and return the count, or -1. */
+   (port 2): never made now, and failing (-1, NULL, 0). */
 int bios_open(char *name, unsigned int mode);
 int bios_close(int fd);
 int bios_read(int fd, void *buf, int n);

@@ -13,10 +13,10 @@ changes where that is simpler or better than imitating the console for it
 ([Replacing game code](#replacing-game-code)). What stays unchanged is how
 the game plays, not its code.
 
-Some of what is described below still imitates the console to run the
-game's C as it is (the BIOS's events for
-the memory card). That was the first way through, and is replaced step by
-step ([roadmap](roadmap.md)).
+The first way through imitated the console to run the game's C as it is
+(the drive's commands, the pad driver's buffers, the BIOS's events for the
+memory card); the port's own code has replaced that step by step
+([roadmap](roadmap.md)).
 
 ## One source for the game
 
@@ -37,6 +37,8 @@ which sit beside Bellissima's and not in it.
   Alphaville: what PsyCross does not cover, or what this game needs
     disc      → the player's disc image (.bin/.cue, .iso, .chd); files
                 read at once
+    input     → the keyboard and game controllers as the console's pad
+    saves     → the memory card's files as files of the player's folder
     replace   → the port's own versions of game functions and units
     programs  → the three programs linked as one, switched where the game
                 called the BIOS
@@ -102,16 +104,19 @@ for the game's units) and replaces each kind:
   (`src/game/programs.c`; the EXEC record's entry point says which). It is
   to restore the program's initialised data and clear its cleared data
   too, as loading it from the disc did; until then a program started a
-  second time finds its data as it left them.
+  second time finds its data as it left them. A mission does not need it:
+  the game program runs its missions, debriefings and menus without
+  leaving, and starts another program only for a movie (the intro again
+  when the title has been left alone, the endings), which then starts the
+  game program anew.
 - **BIOS calls** (the stubs that jump into the BIOS's A0, B0 and C0 tables,
   in `save_card.c` and the programs' `libapi.c`): C functions. PsyCross has
-  most of them, among them the events the memory card code waits on and
-  the card calls that deliver them; a few are stubs that do nothing yet.
-  Those whose names the host has (`open`,
-  `read`, `write`, `close`; Windows' `EnterCriticalSection` and
-  `ExitCriticalSection`) and the card's other file calls are in
+  most of them; a few are stubs that do nothing yet. Those whose names the
+  host has (`open`, `read`, `write`, `close`; Windows' `EnterCriticalSection`
+  and `ExitCriticalSection`) and the card's other file calls are in
   `src/bios.c`; `src/bios.h`, included in the game's units, renames the
-  calls to them. The memory card's files are kept in PsyCross's card images.
+  calls to them. The memory card's calls fail there: the game's card code
+  that made them is replaced ([Saves](#saves)).
 - **The SDK's own code** (Bellissima's `lib*.c` units: libgpu, libgte, libcd,
   libspu, libetc, libapi and the C library's printf): not built; PsyCross
   is the SDK, and the host's C library has printf.
@@ -190,20 +195,22 @@ the unit's (`src/game/replace/dat00/cd_queue.c` for the game program's
 `src/dat00/cd_queue.c`). Each starts with a note on why, and says what it
 replaces in lines `cmake/Game.cmake` reads:
 
-- `REPLACES(name)`: the function `name`. The build writes a unit that
-  includes Bellissima's with the function's definition renamed away (to
-  `bellissima__name`, by a `#define` as in `game_renames.h`) and then the
-  replacement, and compiles that in place of Bellissima's. So the
-  replacement is in the same unit: it uses the unit's types and statics,
-  defines `name` for every caller in other units, and may call the
-  original as `BELLISSIMA(name)`. Calls from inside Bellissima's unit
-  still reach the original; where that matters the callers are replaced
-  too.
+- `REPLACES(name)`: the function `name`. The build writes a copy of
+  Bellissima's unit with that function's definition renamed (to
+  `BELLISSIMA(name)`, `bellissima__name` after the program's renames) and
+  declared under its own name, the replacement after it, and compiles
+  that in place of Bellissima's. So the replacement is in the same unit:
+  it uses the unit's types and statics, defines `name` for every caller,
+  those in the unit included, and may call the original as
+  `BELLISSIMA(name)`. A definition is found as a line that starts with
+  the function's type, then its name, its parameters and the brace that
+  opens its body (Bellissima's style); the copy says, by `#line`, that it
+  is Bellissima's file, so errors and debuggers point there.
 - `REPLACES_UNIT`: the whole unit. The file is compiled in its place, with
   the prelude and the program's renames like any unit of the game.
 
 A replacement must not outlive what it replaces. When Bellissima renames
-or removes the unit, or the unit no longer mentions the function, CMake
+or removes the unit, or the unit no longer defines the function, CMake
 stops with the replacement's name and what is missing. The `REPLACES`
 line itself refers to the original (`src/game/replace/replace.h`), so a
 function that is still mentioned but no longer defined there fails to
@@ -214,8 +221,12 @@ Replaced now:
 | What | Why |
 |---|---|
 | `cdq_update` in each program's `cd_queue.c` | files are read from the image at once, not through the drive ([The disc](#the-disc)) |
+| `pad_decode_all` in the game program's `46CA4.c` and the movie player's `pad.c` | the keyboard and game controllers, not the pad driver's buffers ([Input](#input)) |
+| the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
+| `menu_init_async` in the game program's `65F84.c` | it fills in two commons, `menu_entry_ac` and `menu_entry_mission`, as one array, which they are on the console but not on the host; the debrief then loaded nothing and crashed |
+| `save_menu_load` in the game program's `menu_select.c` | it ends without a return, and the title's load screen uses its value: on the host undefined, and the screen restarted every frame |
 
 ## Primitives
 
@@ -263,9 +274,9 @@ keyed by its address.
 `src/game/frame.c` does, where the game ends a frame, what the console did
 by itself (`frame.h`, included through the prelude, renames the calls):
 
-- `VSync`, when it waits: PsyCross reads the controllers into the game's
-  pad buffers and takes the window's events, as the BIOS read the pads at
-  each vertical blank;
+- `VSync`, when it waits: PsyCross takes the window's events, which
+  includes the keys and game controllers the game then reads
+  ([Input](#input)), as the BIOS read the pads at each vertical blank;
 - `PutDispEnv`: PsyCross's scene ends, which puts what was drawn in the
   window. A game written for PsyCross calls `PsyX_EndScene` itself;
 - `DrawOTag` of an empty ordering table, when the drawing environment does
@@ -421,3 +432,49 @@ The boot program's two title images come from the boot program on the disc
 into `game_assets.h` (`cmake/Game.cmake`); the port reads `SLUS_004.04`,
 takes the bytes at those addresses from its program image and points
 `boot_images` at them.
+
+## Input
+
+The game reads its controllers once a frame (`pad_read`): it decodes what
+the pad driver received from each port (`pad_decode_all`: a status, the
+controller's kind, its buttons, its sticks) and turns the first port's
+into actions through the controls the player chose in the game's
+KEY CONFIG, a table for each kind of controller (digital pad, analog pad,
+analog joystick, neGcon). The port replaces the decoding, in the game
+program and the movie player: `src/input.c` gives it what a controller in
+the first port would have sent, made from the host's keyboard and its
+first game controller (SDL's GameController, so any controller SDL has a
+mapping for, the browser's on the web), and the other ports are empty. The
+game's own controls and options stay as they were.
+
+The controller is digital while only the keyboard is used, and analog
+while a game controller is connected, its sticks the analog pad's: the
+game flies on the left stick then. Which keys and controller inputs press
+which buttons is in `controls.cfg`, in the player's folder beside
+`alphaville.cfg`, written with the defaults (README) when it is not there;
+`mode` there fixes the kind of controller instead.
+
+PsyCross still fills the buffers the game gave its pad driver, which the
+game no longer reads.
+
+## Saves
+
+The game keeps its progress in one file on the memory card in the first
+port (`BASLUS-00404ACECMBT2`, one block of 8 KB: the header with the icon,
+the settings, the eight save slots and backups), which it reads and
+writes through its card code: a card driver started with BIOS calls,
+answering through events, and the BIOS's file calls on `bu00:`. The port
+replaces that code at its lowest level, the `card_*` calls of each
+program, and keeps all above it: the file's header, its checksums, the
+retries, the statuses the menus show. The calls (`src/game/replace/card.inc`)
+work on `src/card.c`: a card is a folder of the player's folder (`card1`,
+`card2`), always there and formatted, and each of its files a file of that
+folder under its name, holding the bytes the game wrote, so a save is the
+card's file as it would be on the console. A write goes to a new file
+first, which then replaces the old.
+
+The player's folder is SDL's for the user's settings (`SDL_GetPrefPath`,
+`src/prefs.c`). On the web it is in Emscripten's memory file system, which
+a page loses when it closes: IDBFS is mounted on it when the page starts,
+which reads back what was kept in the browser's IndexedDB, and each save
+is kept there when it is written.
