@@ -13,9 +13,9 @@ changes where that is simpler or better than imitating the console for it
 ([Replacing game code](#replacing-game-code)). What stays unchanged is how
 the game plays, not its code.
 
-Some of what is described below still imitates the console to run the
-game's C as it is (drive commands for the streams and the movies). That
-was the first way through, and is replaced step by step
+The first way through imitated the console to run the game's C as it is
+(the drive's commands, the pad driver's buffers, the BIOS's events for the
+memory card); the port's own code has replaced that step by step
 ([roadmap](roadmap.md)).
 
 ## One source for the game
@@ -43,7 +43,7 @@ which sit beside Bellissima's and not in it.
     programs  → the three programs linked as one, switched where the game
                 called the BIOS
     memory    → the absolute addresses the game uses, mapped to host memory
-    movies    → the movie decoder (MDEC) and streamed CD audio, if missing
+    sound     → streamed music and the movies, read from the image
     options   → an in-game settings and enhancements menu (Dear ImGui)
 ```
 
@@ -51,7 +51,7 @@ which sit beside Bellissima's and not in it.
 
 | Part | What for | License |
 |---|---|---|
-| [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound, CD, pads | MIT |
+| [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound (its SPU in software, on SDL's audio), the movie decoder, CD, pads | MIT |
 | [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
 | [Dear ImGui](https://github.com/ocornut/imgui) | settings and enhancement menus, as most decomp ports have | MIT |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz, zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
@@ -223,6 +223,8 @@ Replaced now:
 | `cdq_update` in each program's `cd_queue.c` | files are read from the image at once, not through the drive ([The disc](#the-disc)) |
 | `pad_decode_all` in the game program's `46CA4.c` and the movie player's `pad.c` | the keyboard and game controllers, not the pad driver's buffers ([Input](#input)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
+| `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
+| `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
 
 ## Primitives
 
@@ -296,6 +298,55 @@ once it is complete; its fades to black are cuts. The game program clears
 or redraws its whole frame. Keeping the frame (drawing to a texture the
 size of the window, shown at the scene's end) belongs in PsyCross.
 
+## Sound
+
+The game has its own sound driver over the SDK's libspu: it uploads its
+sound bank to sound memory, keys voices on with a pitch, volumes and an
+envelope, and reads their key states back each frame to free them. PsyCross
+plays them: on the fork its SPU is software mixed into SDL's audio (in
+place of its OpenAL backend, which could not be used: OpenAL Soft is LGPL),
+24 voices of ADPCM with loops, pitch, the ADSR envelope and the key states
+libspu reports, at the SPU's 44100 Hz. Reverb, noise and the SPU's
+4-point interpolation (linear here) are not done; the game uses no reverb.
+
+Music and speech are XA streams: ADPCM sectors interleaved eight channels
+deep in `ACE2.STP`, which the console's drive plays by itself while the
+game's loader (`cd_loader.c`) steers it with commands, counts the
+vertical blanks until the stream's end, and sets its volume and fades
+through `CdMix` and the SPU's CD input. The port replaces the loader's
+drive side in the game program (`src/game/replace/dat00/cd_loader.c`): a
+stream starts at once, and `src/game/music.c` reads its sectors from the
+image each vertical blank (file number, channel and length from the game's
+own request), decodes them (PsyCross's `PsyX_XA_DecodeSector`) and queues
+the sound on the SPU's CD input, a little ahead of what plays. PsyCross's
+mixer applies `CdMix` and the SPU's CD volume to it, so the game's levels,
+fades and mutes work as they did. A stream that follows another, as a loop
+does, follows without the gap of the drive's seek.
+
+`-DALPHAVILLE_SOUND_LOG=ON` builds a test's ears: a line of the sound's
+levels (voices and CD input) once a second.
+
+## Movies
+
+The four movies (the intro and the endings) are in `ACE2.STP` too, as
+streams of 320x160 frames, 30 a second, with XA sound in every eighth
+sector. Bellissima's
+movie player is the SDK's sample: the drive streams the file into a ring
+buffer, the MDEC decodes 24-bit slices that a callback uploads, and the
+display is pointed at them in 24-bit mode. The port replaces its loop
+(`src/game/replace/dat01/movie.c`): `src/game/movie.c` reads the sectors
+from the image by the drive's clock (150 a second, counted in vertical
+blanks), queues the sound a fifth of a second ahead of the pictures, and
+hands over each frame's bitstream when its last sector is due; the loop
+decodes it with PsyCross's MDEC (software on the fork: the bitstream's
+versions 2 and 3, the inverse transform, 15 or 24 bits a pixel), loads it
+into video memory and draws it as a texture, centred. What ends a movie is
+the game's: its last frame, the watchdog's time limit, or Start.
+
+PsyCross draws video memory at 15 bits a pixel, so the frames are dithered
+down from the decoder's 24 for now; showing them at 24 needs a way to draw
+a true-colour image in PsyCross.
+
 ## Geometry
 
 The game does its 3D with the geometry coprocessor, through the SDK's
@@ -351,25 +402,27 @@ gone; what is left is mostly the boot program's two screens, which it
 holds for a time of its own); from the aircraft selection to the mission,
 3.2 s before and 0.1 s now.
 
-**What still goes through the drive** (PsyCross's, which imitates the
-console's), until the port has sound and movies (roadmap step 7):
+**What is left of the drive** (PsyCross's, which imitates the console's):
+nothing that waits. The streams are read from the image too
+([Sound](#sound), [Movies](#movies)), so no command completes later, no
+sector arrives by interrupt at the drive's pace, and the game's CD
+callbacks are never installed; `src/game/cd.c` no longer adapts them, and
+has `alphaville_cd_load` alone, which also maps the console addresses the
+game reads programs to (0x80018000, 0x80160000) to the port's memory.
+What the game still calls:
 
-- the XA streams the queue plays (music and speech): `CdControlF`'s
-  commands, which complete later, from the vertical blank, through the
-  `CdSyncCallback`, and `CdlReadN` at the drive's speed. The loader's own
-  data read (sectors through the `CdReadyCallback` and `CdGetSector`) is
-  still compiled, and no longer runs;
-- the movie player's sectors, through the `St` calls;
-- two small reads that use the calls that finish at once (`CdSearchFile`,
-  `CdControl`/`CdControlB`, `CdRead`): the file table, and a program's
-  header.
+- `CdInit`, which opens the image, and `CdSearchFile`, which looks a file
+  up in its directory;
+- two small reads with the calls that finish at once (`CdControl`,
+  `CdControlB`, `CdRead`, `CdReadSync`, and `CdSync` for a status that is
+  always "complete"): the file table, and a program's header;
+- `CdMix`, the volume of the disc's sound, which PsyCross's mixer applies;
+- `CdReady`, a status the boot program's and the movie player's loaders
+  ask for each vertical blank and do nothing with.
 
-Two adaptations of those calls are in `src/game/cd.c`, included through
-the prelude: the game's CD callbacks take one argument where the SDK's
-`CdlCB` takes two, which WebAssembly's checked calls refuse, so PsyCross is
-given functions of its type that call the game's; and the game reads
-programs to their console addresses (0x80018000, 0x80160000), which the
-port maps to its memory, in `alphaville_cd_load` as in `CdGetSector`.
+Bellissima's drive code is still compiled where a unit is replaced in
+part (the loaders' command steps and callbacks, the movie sample's stream
+functions); none of it runs.
 
 The boot program's two title images come from the boot program on the disc
 (`src/game/assets.c`): the build writes the addresses of `boot_image0`,

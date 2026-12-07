@@ -16,14 +16,10 @@ file(GLOB_RECURSE PSYCROSS_SRCS
 # macOS and Windows glob without case: "*.c" and "*.C" find the same files.
 list(REMOVE_DUPLICATES PSYCROSS_SRCS)
 
-if(NOT EMSCRIPTEN)
-    # PsyCross plays sound through OpenAL. OpenAL Soft, the implementation on
-    # Windows and Linux, is LGPL; Alphaville keeps to permissive licenses, so
-    # native builds use a silent device instead (src/spu_silent.cpp) until
-    # sound is done on SDL (roadmap step 7). Emscripten's OpenAL is its own.
-    list(FILTER PSYCROSS_SRCS EXCLUDE REGEX "/audio/PsyX_SPUAL\\.cpp$")
-    list(APPEND PSYCROSS_SRCS ${PROJECT_SOURCE_DIR}/src/spu_silent.cpp)
-endif()
+# Sound: PsyCross's SPU in software on SDL's audio (PSYX_SPU_SDL, below), on
+# every platform. Its OpenAL backend then compiles to nothing; OpenAL Soft,
+# the implementation on Windows and Linux, is LGPL, and Alphaville keeps to
+# permissive licenses.
 
 # All of it as C++. REDRIVER2's build leaves the language to the compiler:
 # GCC and Clang (Linux, web) take ".C" for C++, MSVC for C. One language on
@@ -45,6 +41,7 @@ target_include_directories(psycross
 # packets by the console's sizes and offsets (docs/architecture.md,
 # "Primitives"). PGXP needs the wider tags, so it is off too.
 target_compile_definitions(psycross PUBLIC USE_EXTENDED_PRIM_POINTERS=0 USE_PGXP=0)
+target_compile_definitions(psycross PRIVATE PSYX_SPU_SDL)
 
 # CHD images (MAME's compressed disc format) through libchdr, a submodule
 # pinned to a release: its static library alone, not its tests or shared
@@ -57,11 +54,11 @@ target_link_libraries(psycross PRIVATE chdr-static)
 target_compile_definitions(psycross PRIVATE USE_CHD)
 
 if(EMSCRIPTEN)
-    # SDL2 from Emscripten's ports; OpenAL is built into Emscripten.
+    # SDL2 from Emscripten's ports.
     target_compile_options(psycross PUBLIC "SHELL:-s USE_SDL=2")
     target_link_options(psycross PUBLIC
         "SHELL:-s USE_SDL=2" "SHELL:-s FULL_ES2=1" "SHELL:-s ASYNCIFY=1"
-        "SHELL:-s ALLOW_MEMORY_GROWTH=1" -lopenal)
+        "SHELL:-s ALLOW_MEMORY_GROWTH=1")
 else()
     find_package(SDL2 CONFIG REQUIRED)
     if(TARGET SDL2::SDL2)

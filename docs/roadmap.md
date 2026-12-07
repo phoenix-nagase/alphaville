@@ -16,12 +16,12 @@ port's own where that is simpler or better
 | Step | What | Done when |
 |---|---|---|
 | 1. Scaffold | CMake project; Bellissima and PsyCross as submodules; CI building Windows, Linux and web | PsyCross's window opens on all three in CI |
-| 2. Disc | read the game's files from the player's disc image (`.bin`/`.cue`, `.iso`, `.chd`); files load at once, straight from the image, and only the streams (movies, music) still go through PsyCross's CD library, until step 7 | the boot module's file list loads (done, `.chd` included) |
+| 2. Disc | read the game's files from the player's disc image (`.bin`/`.cue`, `.iso`, `.chd`); files load at once, straight from the image, as the streams (movies, music) do since step 7 | the boot module's file list loads (done, `.chd` included) |
 | 3. Compile the game | Bellissima's C built for the host against PsyCross's headers; its hand-written assembly (program start, BIOS calls) replaced by C ([architecture](architecture.md#hand-written-assembly)); the three programs (boot, game, movie player) linked into one executable; a way to replace a function or a unit of the game with the port's own | it links and reaches `main` |
 | 4. Graphics | the game's primitives through PsyCross at the original 320x240; fixes where this game needs them | title screen and menus look right (the title, the opening briefing, the mission menu and the aircraft selection do; the boot program's second screen does not hold) |
 | 5. Geometry | the game's geometry through PsyCross's GTE | a mission's terrain and aircraft draw (done: the demo after the title and the first mission draw and run at the game's rate) |
 | 6. Input and saves | the host's controllers and keyboard; saves as files | a mission plays start to end; progress saves |
-| 7. Sound and movies | sound, streamed music and the movies on the host's audio, read from the image directly rather than through an emulated drive | music, effects and the intro play |
+| 7. Sound and movies | sound, streamed music and the movies on the host's audio, read from the image directly rather than through an emulated drive | music, effects and the intro play (done on the web build: the sound effects, the streamed music with the game's volumes and fades, and the movies with their sound; reverb is not done, and the movies are drawn with 15 bits of colour) |
 | 8. Release 0.1 | Windows, Linux and web builds a player can run with their disc | the whole campaign completes |
 
 Enhancements in this horizon, because the renderer gives them almost free:

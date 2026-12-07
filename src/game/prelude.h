@@ -92,6 +92,8 @@ typedef struct DIRENTRY DIRENTRY;
 #include "../bios.h"
 #include "programs.h"
 #include "cd.h"
+#include "music.h"
+#include "movie.h"
 #include "frame.h"
 
 /* The program's names that another program defines too (cmake/Game.cmake). */

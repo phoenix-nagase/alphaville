@@ -10,13 +10,13 @@ at run time.
 
 **Status:** the game reads your disc image and runs into its missions:
 the boot program loads its files (at once, straight from the image), the
-movie player streams the intro (not shown yet: press Start, the Enter key,
-to pass it), and the game program
+movie player shows the intro with its sound (Start, the Enter key, passes
+it), and the game program
 draws the title, the demo that follows it, the opening briefing, the
 mission menu, the mission briefing, the aircraft selection and the flight
-itself, with its terrain, aircraft and instruments. It plays with the
-keyboard or a game controller ([Controls](#controls)) and saves to files
-([Saves](#saves)); there is no sound yet. See
+itself, with its terrain, aircraft and instruments, and with its music and
+sound effects. It plays with the keyboard or a game controller
+([Controls](#controls)) and saves to files ([Saves](#saves)). See
 the [roadmap](docs/roadmap.md) and the [architecture](docs/architecture.md).
 
 ## Goals
@@ -121,8 +121,8 @@ here: `card1` in the same folder as `alphaville.cfg`, with the save in
 it (`BASLUS-00404ACECMBT2`, the game's file on the card, as the game wrote
 it). On the web the save is kept in the browser's storage for the page.
 
-Native builds have no sound yet: PsyCross's OpenAL
-backend is replaced by a silent one, since OpenAL Soft is LGPL.
+Sound plays through SDL's audio on every platform. In a browser it starts
+with the page's first click or key press, which choosing the image is.
 
 ## License
 
