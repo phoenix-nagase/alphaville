@@ -23,6 +23,11 @@ extern unsigned char alphaville_ram[ALPHAVILLE_RAM_SIZE];
    the game uses it. */
 extern unsigned int *const alphaville_filetab;
 
+/* Tells PsyCross where the game's memory is, before the game starts: a
+   primitive's tag holds 24 bits of the next one's address, the rest comes
+   from here (docs/architecture.md, "Primitives"). */
+void alphaville_memory_init(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -24,6 +24,7 @@
 
 #include "disc.h"
 #include "programs.h"
+#include "memory.h"
 #include "assets.h"
 
 #define OT_LEN 8
@@ -33,9 +34,13 @@ static void clear_frames(long frames)
 {
     DRAWENV draw;
     DISPENV disp;
-    /* An entry is an OT_TAG: with PsyCross's wider tags (a host pointer and
-       a length) that is more than the console's one word. */
+    /* An entry is an OT_TAG: one word, the console's tag
+       (docs/architecture.md, "Primitives"). */
     OT_TAG ot[OT_LEN];
+
+    /* The table is all that is drawn: its tags' addresses are found from
+       it (PsyCross's nextPrim). */
+    PsyX_SetPrimBase(ot);
 
     ResetGraph(0);
     SetVideoMode(MODE_NTSC);
@@ -84,9 +89,14 @@ int main(int argc, char **argv)
 
 #ifdef ALPHAVILLE_GAME
     if (frames >= 0)
+    {
         clear_frames(frames);
+    }
     else
+    {
+        alphaville_memory_init();
         alphaville_run_programs();
+    }
 #else
     clear_frames(frames >= 0 ? frames : LONG_MAX);
 #endif
