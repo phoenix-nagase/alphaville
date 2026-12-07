@@ -1,17 +1,29 @@
 name: build
 
+# Every push to a branch, and the release workflow (release.yml), which
+# calls this one with the version from its tag. Each job builds and, where
+# the game links, makes the package a player downloads (docs/release.md):
+# the artifact alphaville-<platform>, which holds the archive.
 on:
   push:
+    branches: ['**']
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      version:
+        description: The version (0.1.0), from the release's tag
+        type: string
+        required: true
 
 jobs:
   linux:
     name: Linux ${{ matrix.arch }}
     runs-on: ubuntu-24.04
     # A clean system: the runner's own amd64 development packages keep the
-    # i386 ones from installing.
-    container: ubuntu:24.04
+    # i386 ones from installing. Ubuntu 22.04, so that the program runs with
+    # the C library of 22.04 (glibc 2.35) and newer, Debian 12's included.
+    container: ubuntu:22.04
     strategy:
       fail-fast: false
       matrix:
@@ -37,18 +49,29 @@ jobs:
       # The checkout belongs to another user than the container's root.
       - run: git config --global --add safe.directory '*'
       - name: Configure
-        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DALPHAVILLE_M32=${{ matrix.m32 }}
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DALPHAVILLE_M32=${{ matrix.m32 }} -DALPHAVILLE_VERSION=${{ inputs.version }}
       # The game compiles in every job and links in the 32-bit ones (x86 and
       # the web); there is no disc here, so it is built, not run.
       - name: Build
         run: cmake --build build
+      - run: ./build/alphaville --version
       - name: Open the window
         if: matrix.arch == 'x64'
         run: xvfb-run -a -s "-screen 0 1024x768x24" ./build/alphaville --frames 60
+      - name: Package
+        run: |
+          if [ -f build/CPackConfig.cmake ]; then
+            cd build && cpack && tar -tzvf package/*.tar.gz
+          else
+            echo "No package: this build does not link the game."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: alphaville-linux-${{ matrix.arch }}
-          path: build/alphaville
+          path: build/package/*.tar.gz
+          if-no-files-found: ignore
 
   windows:
     name: Windows ${{ matrix.arch }}
@@ -59,29 +82,55 @@ jobs:
         include:
           - arch: x86
             platform: Win32
-            triplet: x86-windows
+            triplet: x86-windows-static-crt
           - arch: x64
             platform: x64
-            triplet: x64-windows
+            triplet: x64-windows-static-crt
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      # SDL2.dll and alphaville.exe on the static C runtime (cmake/triplets/):
+      # a player needs no Visual C++ runtime installed.
       - name: Install SDL2
-        run: vcpkg install sdl2:${{ matrix.triplet }}
+        run: vcpkg install sdl2:${{ matrix.triplet }} --overlay-triplets=cmake/triplets
       - name: Configure
         run: >
           cmake -S . -B build -A ${{ matrix.platform }}
           -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
           -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }}
+          -DVCPKG_OVERLAY_TRIPLETS=cmake/triplets
+          -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
+          -DALPHAVILLE_VERSION="${{ inputs.version }}"
       - name: Build
         run: cmake --build build --config Release
+      - name: Check the DLLs it needs
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -property installationPath
+          $dumpbin = (Get-ChildItem "$vs\VC\Tools\MSVC\*\bin\Hostx64\x64\dumpbin.exe" | Select-Object -First 1).FullName
+          $bad = $false
+          foreach ($file in "build/Release/alphaville.exe", "build/Release/SDL2.dll") {
+            $dlls = & $dumpbin /nologo /dependents $file | Select-String '^\s+\S+\.dll\s*$' | ForEach-Object { $_.Line.Trim() }
+            Write-Output "$file needs: $($dlls -join ', ')"
+            if ($dlls | Where-Object { $_ -match '^(vcruntime|msvcp|ucrtbase|api-ms-win-crt)' }) { $bad = $true }
+          }
+          if ($bad) { Write-Error "It needs a C runtime DLL that a player may not have."; exit 1 }
+      - name: Package
+        run: |
+          if (Test-Path build/CPackConfig.cmake) {
+            cd build
+            cpack -C Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+            Get-ChildItem package/*.zip | ForEach-Object { tar -tvf $_.FullName }
+          } else {
+            Write-Output "No package: this build does not link the game."
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: alphaville-windows-${{ matrix.arch }}
-          path: |
-            build/Release/alphaville.exe
-            build/Release/*.dll
+          path: build/package/*.zip
+          if-no-files-found: ignore
 
   web:
     name: Web
@@ -96,13 +145,14 @@ jobs:
       - name: Install packages
         run: sudo apt-get update && sudo apt-get install -y ninja-build
       - name: Configure
-        run: emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+        run: >
+          emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DALPHAVILLE_VERSION=${{ inputs.version }}
       - name: Build
         run: cmake --build build
+      - name: Package
+        run: cd build && cpack && unzip -l package/*.zip
       - uses: actions/upload-artifact@v4
         with:
           name: alphaville-web
-          path: |
-            build/alphaville.html
-            build/alphaville.js
-            build/alphaville.wasm
+          path: build/package/*.zip

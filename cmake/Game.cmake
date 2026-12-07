@@ -175,9 +175,27 @@ endif()
 # when the unit is gone or no longer defines the function, and at the
 # REPLACES line (replace.h) when the compiler or the link finds no such
 # function.
+#
+# A development build (ALPHAVILLE_DEVELOPMENT) also takes the files of
+# src/game/develop/<program>/, written the same way: what only those who
+# test the port use (src/game/develop.c). A unit is replaced from one folder
+# only.
 function(game_replacements program sources_var)
     set(sources ${${sources_var}})
     file(GLOB replacements CONFIGURE_DEPENDS ${GAME_DIR}/replace/${program}/*.c)
+    file(GLOB developed CONFIGURE_DEPENDS ${GAME_DIR}/develop/${program}/*.c)
+    foreach(replacement ${developed})
+        get_filename_component(unit ${replacement} NAME)
+        if(EXISTS ${GAME_DIR}/replace/${program}/${unit})
+            message(FATAL_ERROR
+                "src/game/develop/${program}/${unit} and src/game/replace/${program}/${unit} "
+                "replace the same unit: move the development code into the "
+                "replacement, under #ifdef ALPHAVILLE_DEVELOPMENT.")
+        endif()
+        if(ALPHAVILLE_DEVELOPMENT)
+            list(APPEND replacements ${replacement})
+        endif()
+    endforeach()
     foreach(replacement ${replacements})
         get_filename_component(unit ${replacement} NAME)
         file(RELATIVE_PATH shown ${PROJECT_SOURCE_DIR} ${replacement})
@@ -272,6 +290,9 @@ foreach(program ${GAME_PROGRAMS})
         ${GAME_BINARY_DIR}/${program}
         ${BELLISSIMA_DIR}/include)
     target_compile_definitions(game_${program} PRIVATE REGION_USA)
+    if(ALPHAVILLE_DEVELOPMENT)
+        target_compile_definitions(game_${program} PRIVATE ALPHAVILLE_DEVELOPMENT)
+    endif()
     target_link_libraries(game_${program} PRIVATE psycross)
 
     if(MSVC)
