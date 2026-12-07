@@ -8,8 +8,9 @@
 # the submodule points at them.
 set(PSYCROSS_DIR ${PROJECT_SOURCE_DIR}/extern/PsyCross CACHE PATH "PsyCross's source")
 
-# The submodule is a fork of PsyCross carrying only portability fixes that
-# are offered upstream (docs/architecture.md); nothing is patched here.
+# The submodule is the `present` branch of the port's fork of PsyCross, with
+# what the port needs beyond upstream (docs/architecture.md, Open-source
+# parts); nothing is patched here.
 
 file(GLOB_RECURSE PSYCROSS_SRCS
     ${PSYCROSS_DIR}/src/*.c ${PSYCROSS_DIR}/src/*.C ${PSYCROSS_DIR}/src/*.cpp)

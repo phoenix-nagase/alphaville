@@ -8,16 +8,14 @@ This repository contains no game code, data or assets. To play, you need
 your own copy of the game: Alphaville reads its files from your disc image
 at run time.
 
-**Status:** the game reads your disc image and runs into its missions:
-the boot program loads its files (at once, straight from the image), the
-movie player shows the intro with its sound (Start, the Enter key, passes
-it), and the game program
-draws the title, the demo that follows it, the opening briefing, the
-mission menu, the mission briefing, the aircraft selection and the flight
-itself, with its terrain, aircraft and instruments, and with its music and
-sound effects. It plays with the keyboard or a game controller
-([Controls](#controls)) and saves to files ([Saves](#saves)). See
-the [roadmap](docs/roadmap.md) and the [architecture](docs/architecture.md).
+**Status:** the whole game runs from your disc image: the intro and its
+movie, the title and its demo, the menus, every mission with its terrain,
+aircraft, instruments, music and sound effects, the debriefs, and the
+campaign through to its three endings and their movies. It plays with the
+keyboard or a game controller ([Controls](#controls)) and saves to files
+([Saves](#saves)). Release 0.1 is close: what is left is in the
+[roadmap](docs/roadmap.md); how it is built is in the
+[architecture](docs/architecture.md).
 
 ## Goals
 

@@ -44,7 +44,6 @@ which sit beside Bellissima's and not in it.
                 called the BIOS
     memory    → the absolute addresses the game uses, mapped to host memory
     sound     → streamed music and the movies, read from the image
-    options   → an in-game settings and enhancements menu (Dear ImGui)
 ```
 
 ## Open-source parts, and how they are used
@@ -53,13 +52,20 @@ which sit beside Bellissima's and not in it.
 |---|---|---|
 | [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound (its SPU in software, on SDL's audio), the movie decoder, CD, pads | MIT |
 | [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
-| [Dear ImGui](https://github.com/ocornut/imgui) | settings and enhancement menus, as most decomp ports have | MIT |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz, zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
 
-Fixes to PsyCross that are not specific to this game go upstream as pull
-requests; the submodule points at upstream or at a fork carrying only those
-fixes. Each new dependency's license is checked before it is added: Alphaville is
+Planned, not in yet: [Dear ImGui](https://github.com/ocornut/imgui) (MIT)
+for settings and enhancement menus, as most decomp ports have.
+
+The submodule follows the `present` branch of a fork of PsyCross
+([phoenix-nagase/PsyCross](https://github.com/phoenix-nagase/PsyCross)),
+which carries what the port needs beyond upstream: the console's primitive
+layout on any host, the screen kept as video memory, the SPU and the movie
+decoder in software, the pads, timing and 64-bit fixes. Fixes that are not
+specific to this game are offered upstream as pull requests (the first, its
+portability fixes, is
+[OpenDriver2/PsyCross#17](https://github.com/OpenDriver2/PsyCross/pull/17)). Each new dependency's license is checked before it is added: Alphaville is
 MIT-licensed, so its dependencies must be too, or under another permissive
 license.
 
@@ -258,8 +264,8 @@ wider tag an ordering table it cleared ran over what followed it.
 So the port builds PsyCross with `USE_EXTENDED_PRIM_POINTERS=0`
 (`cmake/PsyCross.cmake`), for the game and for PsyCross alike: tags,
 primitives and environments have the console's layout, and nothing in
-Bellissima changes. On the fork's `graphics` branch that layout works on
-any host:
+Bellissima changes. On the fork that layout works on any
+host:
 
 - a tag holds the low 24 bits of the next primitive's address, and the
   next primitive is the address with those bits in the 16 MB from a base
@@ -279,8 +285,8 @@ any host:
 
 `src/game/frame.c` checks the sizes at compile time. What is given up is
 PsyCross's precision correction, which finds a vertex's precise copy by the
-index in the wider tag. When the port wants it (high resolution, roadmap
-step 5 on), the index can be kept beside the primitive instead, in a table
+index in the wider tag. When the port wants it (the high-resolution
+enhancement on the [roadmap](roadmap.md)), the index can be kept beside the primitive instead, in a table
 keyed by its address.
 
 ## 64-bit hosts
