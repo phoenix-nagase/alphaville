@@ -69,13 +69,13 @@ builds](docs/release.md).
 ## Playing
 
 From release 0.1, downloads are on the [releases page](https://github.com/phoenix-nagase/alphaville/releases):
-an archive for Windows and Linux (32- and 64-bit), macOS (Apple silicon)
-and the web, each with a `README.txt` that says how to start it. The Linux
+an archive for Windows and Linux (32- and 64-bit) and the web, each with a
+`README.txt` that says how to start it. On a Mac (Apple silicon), build it
+from source for now ([Building](#building)). The Linux
 builds take SDL2 and OpenGL from the system (on Debian and Ubuntu,
 `libsdl2-2.0-0`, or for the 32-bit build `libsdl2-2.0-0:i386`, `libgl1:i386`
 and `libgl1-mesa-dri:i386`, the i386 architecture added), and need glibc
-2.35 or newer. The macOS build takes SDL2 from Homebrew (`brew install
-sdl2`). The web build is a page to serve from a web server, not to open
+2.35 or newer. The web build is a page to serve from a web server, not to open
 from the disk: `python3 -m http.server` in its folder, then
 `http://localhost:8000/`.
 
