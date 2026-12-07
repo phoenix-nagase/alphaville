@@ -86,8 +86,9 @@ for the game's units) and replaces each kind:
   too, as loading it from the disc did; until then each program runs once.
 - **BIOS calls** (the stubs that jump into the BIOS's A0, B0 and C0 tables,
   in `save_card.c` and the programs' `libapi.c`): C functions. PsyCross has
-  most of them, some as stubs that do nothing yet (the events the memory
-  card code waits on are step 6). Those whose names the host has (`open`,
+  most of them, among them the events the memory card code waits on and
+  the card calls that deliver them; a few are stubs that do nothing yet.
+  Those whose names the host has (`open`,
   `read`, `write`, `close`; Windows' `EnterCriticalSection` and
   `ExitCriticalSection`) and the card's other file calls are in
   `src/bios.c`; `src/bios.h`, included in the game's units, renames the
@@ -122,8 +123,8 @@ aliasing, and `inline` as GNU C89's (an external definition too).
 
 What the game reads from the disc at build time in Bellissima, the boot
 program's two title images (`assets/boot_image0.inc`, `boot_image1.inc`),
-is empty here (`src/game/assets/`): they are to be read from the player's
-disc with the rest.
+is empty here (`src/game/assets/`): the port reads them from the player's
+disc when it starts ([The disc](#the-disc)).
 
 A 64-bit host compiles the game but does not link it, and `alphaville` is
 the window alone there: one unit puts addresses in an `int` table, which a
@@ -159,3 +160,46 @@ itself, so it is one object with what `FIXED_RAM` reaches.
 `src/game/programs.c` holds the programs' `main` functions by their new
 names, with their entry points (`_start` in the symbol files), which is what
 the EXEC record the game passes to `Exec` gives.
+
+## The disc
+
+`src/disc.c` finds the player's image and opens it as the console's CD
+drive before the game starts: the image `--disc` names, which it remembers
+in `alphaville.cfg` in SDL's folder for the user's settings
+(`SDL_GetPrefPath`), else the one remembered; on the web, the files the
+player chooses in the page, which the browser reads into Emscripten's
+memory file system (nothing is uploaded). It then checks that the image is
+Ace Combat 2 (USA): the volume name in the primary volume descriptor
+(`ACECOMBAT2`), then the program `SYSTEM.CNF` boots (`SLUS_004.04`).
+Another disc or release is refused with the reason, as is a `.chd` for now
+(it says how to turn one into a `.cue` and `.bin`).
+
+PsyCross's CD library reads the image, with fixes on the fork's `cd-image`
+branch: a cue sheet's first data track, or a `.bin` or `.iso` whose sector
+size (2352 bytes raw, 2048 without the headers) it tells from the first
+sector. The game's calls are the SDK's:
+
+- `CdSearchFile` from the disc's directory records, `CdRead` and
+  `CdControl`/`CdControlB` at once, as the boot program's file table reader
+  uses them;
+- `CdControlF`'s commands complete later, from the vertical blank, through
+  the `CdSyncCallback`; `CdlReadN` delivers sectors at the drive's speed
+  (75 or 150 a second) through the `CdReadyCallback`, each read with
+  `CdGetSector`: the game's CD loader (`cd_loader.c`, `cd_queue.c`) is
+  written against these, and loads the programs and the `ACE2.DAT` entries
+  with them;
+- the `St` calls stream the movie player's sectors.
+
+Two adaptations are the game's (`src/game/cd.c`, included through the
+prelude): its CD callbacks take one argument where the SDK's `CdlCB` takes
+two, which WebAssembly's checked calls refuse, so PsyCross is given
+functions of its type that call the game's; and the loader reads programs
+to their console addresses (0x80018000, 0x80160000), which `CdGetSector`
+maps to the port's memory.
+
+The boot program's two title images come from the boot program on the disc
+(`src/game/assets.c`): the build writes the addresses of `boot_image0`,
+`boot_image1` and the symbol after them, from Bellissima's symbol file,
+into `game_assets.h` (`cmake/Game.cmake`); the port reads `SLUS_004.04`,
+takes the bytes at those addresses from its program image and points
+`boot_images` at them.

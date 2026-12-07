@@ -8,10 +8,10 @@ This repository contains no game code, data or assets. To play, you need
 your own copy of the game: Alphaville reads its files from your disc image
 at run time.
 
-**Status:** the game's C compiles and links (in the 32-bit builds) and its
-boot program starts, then stops where it looks for its files on the disc,
-which the port does not read yet. See the [roadmap](docs/roadmap.md) and the
-[architecture](docs/architecture.md).
+**Status:** the game reads your disc image: its boot program loads its files
+and starts the movie player, which streams the intro from the disc. Nothing
+is drawn right yet (graphics are the next step) and there is no sound. See
+the [roadmap](docs/roadmap.md) and the [architecture](docs/architecture.md).
 
 ## Goals
 
@@ -49,8 +49,36 @@ C and C++ compiler and SDL2:
 The game's C assumes 32-bit pointers, so the 32-bit builds (Linux with
 `-DALPHAVILLE_M32=ON`, Windows Win32, the web) are the ones that link it; a
 64-bit build compiles it, and is the window alone. `build/alphaville` opens
-a window and starts the game; `--frames N` instead clears the window for N
-frames and stops, without the game.
+a window and starts the game (see [Playing](#playing)); `--frames N` instead
+clears the window for N frames and stops, without the game or a disc.
+
+## Playing
+
+You need your own *Ace Combat 2* disc, the USA release (SLUS-00404), as a
+disc image: a `.cue` with its `.bin`, a `.bin` alone, or an `.iso`. A dump
+made with a tool such as the ones emulators recommend gives a `.cue` and a
+`.bin`; keep them in the same folder. CHD images (`.chd`) are not read yet:
+`chdman extractcd -i game.chd -o game.cue` (from MAME) turns one back into a
+`.cue` and `.bin`.
+
+Start Alphaville with the image once:
+
+```
+alphaville --disc "path/to/Ace Combat 2 (USA).cue"
+```
+
+It is remembered for the next runs, in `alphaville.cfg` in your settings
+folder (`~/.local/share/Alphaville/` on Linux, `%APPDATA%\Alphaville\` on
+Windows, `~/Library/Application Support/Alphaville/` on macOS); `--disc`
+again replaces it. An image that is not Ace Combat 2 (USA), another release
+included, is refused with the reason.
+
+On the web, the page asks for the image: choose the `.cue` and the `.bin`
+together, or the `.bin` or `.iso`. The browser reads it from your disk into
+its memory; nothing is uploaded.
+
+Memory card images (`0.MCD`, `1.MCD`) are kept in the folder Alphaville is
+started from.
 
 Native builds have no sound yet: PsyCross's OpenAL
 backend is replaced by a silent one, since OpenAL Soft is LGPL.

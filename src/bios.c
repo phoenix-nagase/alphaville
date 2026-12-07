@@ -1,11 +1,15 @@
 /* The BIOS calls of bios.h. The memory card's file calls work on PsyCross's
    card images (libmcrd: 0.MCD and 1.MCD, one per port), whose calls finish
-   at once; the BIOS's are the same calls with a file descriptor. */
+   at once; the BIOS's are the same calls with a file descriptor. The game
+   starts the cards first (InitCARD, StartCARD), and learns how a read, a
+   write or a format went from the card events, which these deliver as the
+   BIOS does when the card answers. */
 #define ALPHAVILLE_BIOS_C
 
 /* PsyCross's headers first: its types.h defines NBBY as the C library's
    do, which then redefine it without a warning (theirs are system headers). */
 #include <kernel.h>
+#include <libapi.h>
 #include <libmcrd.h>
 
 #include <string.h>
@@ -30,7 +34,6 @@ typedef struct
 } BiosFile;
 
 static BiosFile bios_files[BIOS_FILES];
-static int bios_cards_started;
 
 /* firstfile's matches, which nextfile hands out in turn */
 static struct DIRENTRY bios_dir[BIOS_DIR_MAX];
@@ -38,16 +41,6 @@ static int bios_dir_count;
 static int bios_dir_next;
 
 static int bios_critical;
-
-static void bios_start_cards(void)
-{
-    if (!bios_cards_started)
-    {
-        MemCardInit(0);
-        MemCardStart();
-        bios_cards_started = 1;
-    }
-}
 
 /* "buP0:NAME" (port P) to libmcrd's channel (P << 4) and the name after
    the colon; -1 for another device, or a multitap's slots (buP1: to buP3:),
@@ -87,8 +80,6 @@ int bios_open(char *name, unsigned int mode)
 
     if (fd == BIOS_FILES)
         return -1;
-
-    bios_start_cards();
 
     if (mode & BIOS_FCREAT)
     {
@@ -142,7 +133,12 @@ static int bios_transfer(int fd, void *buf, int n, int write)
         started = MemCardReadFile(f->chan, f->name, (unsigned int *)buf, f->pos, n);
 
     if (bios_card_result(started) != McErrNone)
+    {
+        DeliverEvent(SwCARD, EvSpERROR);
         return -1;
+    }
+
+    DeliverEvent(SwCARD, EvSpIOE);
 
     f->pos += n;
     return n;
@@ -169,8 +165,6 @@ struct DIRENTRY *bios_firstfile(char *name, struct DIRENTRY *dir)
     if (chan < 0)
         return NULL;
 
-    bios_start_cards();
-
     if (MemCardGetDirentry(chan, (char *)(*pattern ? pattern : "*"), bios_dir,
                            &bios_dir_count, 0, BIOS_DIR_MAX) != McErrNone)
         bios_dir_count = 0;
@@ -195,7 +189,6 @@ int bios_erase(char *name)
     if (chan < 0)
         return 0;
 
-    bios_start_cards();
     return MemCardDeleteFile(chan, (char *)file) == McErrNone;
 }
 
@@ -207,8 +200,14 @@ int bios_format(char *name)
     if (chan < 0)
         return 0;
 
-    bios_start_cards();
-    return MemCardFormat(chan) == McErrNone;
+    if (MemCardFormat(chan) != McErrNone)
+    {
+        DeliverEvent(HwCARD, EvSpERROR);
+        return 0;
+    }
+
+    DeliverEvent(HwCARD, EvSpIOE);
+    return 1;
 }
 
 int bios_EnterCriticalSection(void)
