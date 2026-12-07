@@ -123,9 +123,13 @@ jobs:
           if-no-files-found: error
 
   # Apple silicon. The program takes SDL2 from Homebrew, as Linux's takes it
-  # from the system (packaging/README.txt.in says so).
+  # from the system (packaging/README.txt.in says so). Only when the workflow
+  # is run by hand (Actions, build, Run workflow): GitHub's Apple silicon
+  # runners are rarely free, and a job left waiting for one holds up every
+  # push. Releases do not carry it for now (docs/release.md).
   macos:
     name: macOS arm64
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
