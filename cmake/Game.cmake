@@ -91,6 +91,7 @@ foreach(program ${GAME_PROGRAMS})
     foreach(name ${GAME_${program}_NAMES})
         if(_game_count_${name} GREATER 1 AND NOT _game_keep_${name})
             string(APPEND text "#define ${name} ${program}__${name}\n")
+            set(_game_renamed_${program}_${name} 1)
             math(EXPR count "${count} + 1")
         endif()
     endforeach()
@@ -156,12 +157,102 @@ else()
     set(GAME_LINKED ON)
 endif()
 
+# ---------------------------------------------------------------------------
+# Replacements (docs/architecture.md, "Replacing game code"): the port's own
+# version of a function of the game, or of a whole unit. Each is a file
+# src/game/replace/<program>/<unit>.c, named as the unit of Bellissima's it
+# stands for, which says what it replaces in lines of its own:
+#
+#   REPLACES(name)   the function `name` of that unit. The unit is compiled
+#                    with its definition renamed away (bellissima__<name>,
+#                    which the file may still call as BELLISSIMA(name)) and
+#                    the file after it, in one unit: the file sees the unit's
+#                    types and statics, and defines `name`.
+#   REPLACES_UNIT    the whole unit: the file is compiled in its place.
+#
+# A replacement of something Bellissima no longer has stops the build: here
+# when the unit is gone or no longer mentions the function, and at the
+# REPLACES line (replace.h) when the compiler or the link finds no such
+# function.
+function(game_replacements program sources_var)
+    set(sources ${${sources_var}})
+    file(GLOB replacements CONFIGURE_DEPENDS ${GAME_DIR}/replace/${program}/*.c)
+    foreach(replacement ${replacements})
+        get_filename_component(unit ${replacement} NAME)
+        file(RELATIVE_PATH shown ${PROJECT_SOURCE_DIR} ${replacement})
+        set(original ${GAME_${program}_SRC}/${unit})
+        file(RELATIVE_PATH original_shown ${BELLISSIMA_DIR} ${original})
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${replacement})
+        if(NOT EXISTS ${original})
+            message(FATAL_ERROR
+                "${shown} replaces Bellissima's ${original_shown}, which is not "
+                "there (renamed or removed?): move or drop the replacement.")
+        endif()
+        if(NOT original IN_LIST sources)
+            # A unit this host does not build (GAME_32BIT_UNITS, the SDK's).
+            continue()
+        endif()
+
+        file(STRINGS ${replacement} marks REGEX "^REPLACES(_UNIT|\\([A-Za-z_][A-Za-z0-9_]*\\))[ \t]*$")
+        if(NOT marks)
+            message(FATAL_ERROR
+                "${shown} has no REPLACES(name) or REPLACES_UNIT line: it must "
+                "say what it replaces.")
+        endif()
+        list(REMOVE_ITEM sources ${original})
+        if("REPLACES_UNIT" IN_LIST marks)
+            list(LENGTH marks count)
+            if(count GREATER 1)
+                message(FATAL_ERROR "${shown}: REPLACES_UNIT with other REPLACES lines.")
+            endif()
+            list(APPEND sources ${replacement})
+            message(STATUS "Game: ${program}/${unit} replaced")
+            continue()
+        endif()
+
+        file(READ ${original} original_text)
+        set(text "/* Written by cmake/Game.cmake: Bellissima's ${original_shown} with the\n")
+        string(APPEND text "   functions ${shown} replaces renamed away,\n")
+        string(APPEND text "   then that file. */\n")
+        set(names "")
+        set(undefs "")
+        foreach(mark ${marks})
+            string(REGEX REPLACE "^REPLACES\\(([A-Za-z0-9_]+)\\).*$" "\\1" name ${mark})
+            if(NOT original_text MATCHES "(^|[^A-Za-z0-9_])${name}[ \t]*\\(")
+                message(FATAL_ERROR
+                    "${shown} replaces ${name}, which Bellissima's "
+                    "${original_shown} no longer has (renamed, moved or "
+                    "removed?): update the replacement.")
+            endif()
+            # The name the function has after the program's renames.
+            if(_game_renamed_${program}_${name})
+                set(final ${program}__${name})
+            else()
+                set(final ${name})
+            endif()
+            string(APPEND text "#define ${final} bellissima__${final}\n")
+            string(APPEND undefs "#undef ${final}\n")
+            list(APPEND names ${name})
+        endforeach()
+        string(APPEND text "#include \"${original}\"\n${undefs}")
+        string(APPEND text "#include \"${replacement}\"\n")
+        file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/${program}/replace/${unit}
+            CONTENT "${text}" @ONLY)
+        list(APPEND sources ${GAME_BINARY_DIR}/${program}/replace/${unit})
+        list(JOIN names ", " names)
+        message(STATUS "Game: ${program}/${unit}: ${names} replaced")
+    endforeach()
+    set(${sources_var} ${sources} PARENT_SCOPE)
+endfunction()
+
 foreach(program ${GAME_PROGRAMS})
     file(GLOB sources CONFIGURE_DEPENDS ${GAME_${program}_SRC}/*.c)
     list(FILTER sources EXCLUDE REGEX "/lib[^/]*\\.c$")
     if(NOT GAME_LINKED)
         list(REMOVE_ITEM sources ${GAME_32BIT_UNITS})
     endif()
+
+    game_replacements(${program} sources)
 
     add_library(game_${program} OBJECT ${sources})
     # src/game first: prelude.h and the empty assets/ (boot.c). Then the

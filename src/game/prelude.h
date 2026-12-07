@@ -9,8 +9,10 @@
      section and alignment attributes, the assembler's symbol names;
    - the BIOS calls the port gives the game under other names (bios.h,
      programs.h), and the CD calls it adapts and the frame's end (cd.h, frame.h);
-   - last, the program's own renames (game_renames.h, written by the build
-     for each of the three programs). */
+   - the program's own renames (game_renames.h, written by the build for
+     each of the three programs);
+   - last, the macros of the port's replacements of game code
+     (replace/replace.h). */
 #ifndef ALPHAVILLE_PRELUDE_H
 #define ALPHAVILLE_PRELUDE_H
 
@@ -94,5 +96,9 @@ typedef struct DIRENTRY DIRENTRY;
 
 /* The program's names that another program defines too (cmake/Game.cmake). */
 #include "game_renames.h"
+
+/* What the port's own versions of game code are written with
+   (src/game/replace/). */
+#include "replace/replace.h"
 
 #endif /* ALPHAVILLE_PRELUDE_H */

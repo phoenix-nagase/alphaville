@@ -1,10 +1,12 @@
-/* The game's calls to the CD library that the port adapts (cd.h). */
+/* The disc for the game: a file read at once, and the game's calls to the CD
+   library that the port adapts (cd.h). */
 #define ALPHAVILLE_CD_C
 
 #include <libcd.h>
 
 #include <stddef.h>
 #include <stdint.h>
+#include <stdio.h>
 
 #include "cd.h"
 #include "memory.h"
@@ -57,12 +59,29 @@ CdlCB alphaville_CdSyncCallback(AlphavilleCdCallback func)
    out most of its space), so such an address is the console's. */
 #define CONSOLE_RAM 0x80000000u
 
-int alphaville_CdGetSector(void *madr, int size)
+static void *cd_host_address(void *madr)
 {
     uintptr_t address = (uintptr_t)madr;
 
     if (address >= CONSOLE_RAM && address - CONSOLE_RAM < ALPHAVILLE_RAM_SIZE)
-        madr = alphaville_ram + (address - CONSOLE_RAM);
+        return alphaville_ram + (address - CONSOLE_RAM);
 
-    return CdGetSector(madr, size);
+    return madr;
+}
+
+int alphaville_CdGetSector(void *madr, int size)
+{
+    return CdGetSector(cd_host_address(madr), size);
+}
+
+int alphaville_cd_load(CdlLOC *pos, int sectors, void *dest)
+{
+    int sector = CdPosToInt(pos);
+    int done = PsyX_CD_ReadSectors(sector, sectors, cd_host_address(dest));
+
+    if (done != sectors)
+        fprintf(stderr, "alphaville: the disc image ends in a file (sector %d, %d of %d read)\n",
+                sector, done, sectors);
+
+    return done == sectors;
 }
