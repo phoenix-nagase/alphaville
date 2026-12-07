@@ -71,7 +71,18 @@ int alphaville_prefs_init(void)
         strcpy(prefs_dir, other);
         if (!sep)
             strcat(prefs_dir, "/");
-        alphaville_prefs_mkdir(other);
+        /* Each folder of the path, from the first. */
+        for (n = 1; prefs_dir[n]; n++)
+        {
+            if (prefs_dir[n] == '/' || prefs_dir[n] == '\\')
+            {
+                char c = prefs_dir[n];
+
+                prefs_dir[n] = 0;
+                alphaville_prefs_mkdir(prefs_dir);
+                prefs_dir[n] = c;
+            }
+        }
         return 1;
     }
 #else
