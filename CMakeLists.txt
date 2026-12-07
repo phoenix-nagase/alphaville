@@ -25,8 +25,10 @@ include(cmake/Game.cmake)
 
 # main.c starts PsyCross and the game's programs (src/game/programs.c);
 # bios.c has the BIOS calls PsyCross cannot give the game under their own
-# names (src/bios.h); disc.c finds and opens the player's disc image.
-add_executable(alphaville src/main.c src/bios.c src/disc.c)
+# names (src/bios.h); disc.c finds and opens the player's disc image;
+# prefs.c has the player's folder, input.c the controls and card.c the
+# saves, which the game's replaced pad and card code calls.
+add_executable(alphaville src/main.c src/bios.c src/disc.c src/prefs.c src/input.c src/card.c)
 target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
 
@@ -46,6 +48,8 @@ endif()
 
 if(EMSCRIPTEN)
     set_target_properties(alphaville PROPERTIES SUFFIX ".html")
+    # IDBFS: the player's folder kept in the browser's IndexedDB (src/prefs.c).
+    target_link_options(alphaville PRIVATE -lidbfs.js)
 endif()
 
 # Not built by default: Bellissima's C against PsyCross's headers, to measure

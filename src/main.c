@@ -1,6 +1,6 @@
 /* Alphaville: opens the player's disc image (src/disc.c), starts PsyCross's
-   window, then the game's boot program, which starts the others
-   (src/game/programs.c).
+   window, reads the controls (src/input.c), then starts the game's boot
+   program, which starts the others (src/game/programs.c).
 
    --disc IMAGE names the disc image (a .cue, .bin, .iso or .chd), which is
    then remembered; on the web the player chooses it in the page.
@@ -21,6 +21,8 @@
 #include "PsyX/PsyX_public.h"
 
 #include "disc.h"
+#include "input.h"
+#include "prefs.h"
 #include "programs.h"
 #include "memory.h"
 #include "assets.h"
@@ -89,6 +91,10 @@ int main(int argc, char **argv)
     }
     else
     {
+        /* The player's folder first: the controls are read from it, and on
+           the web it is read back from the browser's storage. */
+        alphaville_prefs_init();
+        alphaville_input_init();
         alphaville_memory_init();
         alphaville_run_programs();
     }
