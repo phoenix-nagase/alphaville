@@ -56,9 +56,10 @@ C and C++ compiler and SDL2:
 | macOS | `brew install sdl2` | as Linux |
 | Web | [Emscripten](https://emscripten.org/) brings its own | `emcmake cmake -S . -B build-web && cmake --build build-web` |
 
-The game's C assumes 32-bit pointers, so the 32-bit builds (Linux with
-`-DALPHAVILLE_M32=ON`, Windows Win32, the web) are the ones that link it; a
-64-bit build compiles it, and is the window alone. `build/alphaville` opens
+Every build links the game, 32-bit (Linux with `-DALPHAVILLE_M32=ON`,
+Windows Win32, the web) and 64-bit (Linux and Windows x64, macOS on Apple
+silicon) alike; a 64-bit build runs it as far as Bellissima's pointer fixes
+reach ([docs/architecture.md](docs/architecture.md#64-bit-hosts)). `build/alphaville` opens
 a window and starts the game (see [Playing](#playing)); `--frames N` instead
 clears the window for N frames and stops, without the game or a disc.
 

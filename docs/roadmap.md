@@ -36,8 +36,10 @@ Enhancements in this horizon, because the renderer gives them almost free:
 
 ## Soon: the game, improved
 
-- **Android** (and the 64-bit build it needs), then macOS and other
-  platforms.
+- **Android**, then macOS and other platforms. The 64-bit build they need
+  links the game and runs it on macOS (Apple silicon) from the title to a
+  mission, with Bellissima's pointer fixes
+  ([architecture](architecture.md#64-bit-hosts)).
 - **High refresh rate:** the game's logic stays at its own rate; drawing
   interpolates between its frames.
 - **Camera on the right stick**, and **holding △ to keep the camera on the
