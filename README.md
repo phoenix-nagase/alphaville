@@ -160,9 +160,9 @@ while it is moved (the shoulder buttons and triggers still work at rest).
 The controller rumbles with the game's vibration (on in KEY CONFIG, which
 has it as VIBRATION), in the browser too where it can.
 
-Yaw is in the game's EXPERT controls only. In NOVICE, the game's default,
-the aircraft turns by itself as it rolls and L2 and R2 do nothing; choose
-EXPERT in OPTION, KEY CONFIG, MODE. After MODE is changed with a game
+Yaw is in the game's EXPERT controls only: in NOVICE, the game's default,
+L2, R2 and the right stick's yaw do nothing. Choose EXPERT in OPTION, KEY
+CONFIG, MODE. After MODE is changed with a game
 controller, the game asks to calibrate its sticks, as it did for an analog
 controller: move both to the top, the bottom, the left and the right,
 release them, and press Start.
