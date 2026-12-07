@@ -1,9 +1,13 @@
-/* Alphaville: starts PsyCross's window, then the game's boot program, which
-   starts the others (src/game/programs.c).
+/* Alphaville: opens the player's disc image (src/disc.c), starts PsyCross's
+   window, then the game's boot program, which starts the others
+   (src/game/programs.c).
+
+   --disc IMAGE names the disc image (a .cue, .bin or .iso), which is then
+   remembered; on the web the player chooses it in the page.
 
    --frames N opens the window and clears it for N frames instead, without
-   the game: the smoke test CI runs, which has no disc. A 64-bit build has no
-   game yet (cmake/Game.cmake) and clears the window until it is closed. */
+   the game or a disc: the smoke test CI runs. A 64-bit build has no game yet
+   (cmake/Game.cmake) and clears the window until it is closed. */
 
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
@@ -18,7 +22,9 @@
 
 #include "PsyX/PsyX_public.h"
 
+#include "disc.h"
 #include "programs.h"
+#include "assets.h"
 
 #define OT_LEN 8
 
@@ -68,6 +74,12 @@ int main(int argc, char **argv)
 
     /* main() is ours, not SDL_main: tell SDL so (needed on Windows). */
     SDL_SetMainReady();
+
+#ifdef ALPHAVILLE_GAME
+    if (frames < 0 && (!alphaville_disc_open(argc, argv) || !alphaville_load_assets()))
+        return 1;
+#endif
+
     PsyX_Initialise("Alphaville", 640, 480, 0);
 
 #ifdef ALPHAVILLE_GAME

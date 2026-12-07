@@ -108,6 +108,39 @@ foreach(program ${GAME_PROGRAMS})
 endforeach()
 file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/game_programs.h CONTENT "${text}" @ONLY)
 
+# The boot program's two title images (boot.c, boot_image0 and boot_image1),
+# which the matching build writes into the C from the player's executable,
+# each from its address to the next symbol's: the port reads the same bytes
+# from the disc at run time (src/game/assets.c), at these addresses.
+file(STRINGS ${GAME_boot_SYMBOLS} lines REGEX "^[A-Za-z_][A-Za-z0-9_]* = 0x[0-9A-Fa-f]+;")
+foreach(line ${lines})
+    string(REGEX MATCH "^([A-Za-z_][A-Za-z0-9_]*) = (0x[0-9A-Fa-f]+)" _ "${line}")
+    if(CMAKE_MATCH_1 STREQUAL "boot_image0")
+        set(GAME_BOOT_IMAGE0 ${CMAKE_MATCH_2})
+    elseif(CMAKE_MATCH_1 STREQUAL "boot_image1")
+        set(GAME_BOOT_IMAGE1 ${CMAKE_MATCH_2})
+    endif()
+endforeach()
+if(NOT GAME_BOOT_IMAGE0 OR NOT GAME_BOOT_IMAGE1)
+    message(FATAL_ERROR "No boot_image0 or boot_image1 in ${GAME_boot_SYMBOLS}")
+endif()
+math(EXPR _game_image1 "${GAME_BOOT_IMAGE1}")
+set(_game_end 0)
+foreach(line ${lines})
+    string(REGEX MATCH "^([A-Za-z_][A-Za-z0-9_]*) = (0x[0-9A-Fa-f]+)" _ "${line}")
+    math(EXPR address "${CMAKE_MATCH_2}")
+    if(address GREATER _game_image1 AND (_game_end EQUAL 0 OR address LESS _game_end))
+        set(_game_end ${address})
+    endif()
+endforeach()
+math(EXPR GAME_BOOT_IMAGES_END "${_game_end}" OUTPUT_FORMAT HEXADECIMAL)
+set(text "/* Written by cmake/Game.cmake from the boot program's symbol file: where\n")
+string(APPEND text "   its two title images are in the boot executable's memory. */\n")
+string(APPEND text "#define ALPHAVILLE_BOOT_IMAGE0 ${GAME_BOOT_IMAGE0}u\n")
+string(APPEND text "#define ALPHAVILLE_BOOT_IMAGE1 ${GAME_BOOT_IMAGE1}u\n")
+string(APPEND text "#define ALPHAVILLE_BOOT_IMAGES_END ${GAME_BOOT_IMAGES_END}u\n")
+file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/game_assets.h CONTENT "${text}" @ONLY)
+
 # ---------------------------------------------------------------------------
 # The programs' units.
 #
