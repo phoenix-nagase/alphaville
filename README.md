@@ -11,9 +11,9 @@ at run time.
 **Status:** the game reads your disc image and reaches its title screen:
 the boot program loads its files, the movie player streams the intro (not
 shown yet: press Start, the Enter key, to pass it), and the game program
-draws the title, its menu and the opening briefing. The flight scenes are
-next (the demo that follows the title stops in the map's drawing), and
-there is no sound. See the [roadmap](docs/roadmap.md) and the
+draws the title, the opening briefing, the mission menu and the aircraft
+selection. The flight scenes are next (the demo that follows the title
+stops in the map's drawing), and there is no sound. See the [roadmap](docs/roadmap.md) and the
 [architecture](docs/architecture.md).
 
 ## Goals

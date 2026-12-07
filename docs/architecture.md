@@ -185,12 +185,16 @@ Bellissima changes. On the fork's `graphics` branch that layout works on
 any host:
 
 - a tag holds the low 24 bits of the next primitive's address, and the
-  next primitive is the address with those bits nearest the one being
-  read (within 8 MB either way). The game's primitives and ordering
-  tables are all in its own data, 2 MB on the console, so no base address
-  is needed, and the game's own copies of tags (`setaddr(p, getaddr(ot))`,
-  a tag masked with `0xFFFFFF`) stay right. It does not depend on the size
-  of a pointer;
+  next primitive is the address with those bits in the 16 MB from a base
+  the port gives PsyCross (`PsyX_SetPrimBase`, from
+  `alphaville_memory_init` in `src/game/memory.c`). The game's primitives
+  and ordering tables are all in the executable's own data, the game's
+  and the port's copy of the console's memory, about 10 MB with
+  PsyCross's: the base is 0 on the web, where that data is at the bottom
+  of memory, the start of the executable on Windows and of its data on
+  Linux (those two not run yet). The game's own copies of tags
+  (`setaddr(p, getaddr(ot))`, a tag masked with `0xFFFFFF`) stay right,
+  and nothing depends on the size of a pointer;
 - a packet is read as the console's GPU reads it, a run of commands after
   the tag;
 - `DRAWENV` is the SDK's 92 bytes.
