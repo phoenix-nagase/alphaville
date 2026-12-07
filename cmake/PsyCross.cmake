@@ -46,6 +46,16 @@ target_include_directories(psycross
 # "Primitives"). PGXP needs the wider tags, so it is off too.
 target_compile_definitions(psycross PUBLIC USE_EXTENDED_PRIM_POINTERS=0 USE_PGXP=0)
 
+# CHD images (MAME's compressed disc format) through libchdr, a submodule
+# pinned to a release: its static library alone, not its tests or shared
+# library. libchdr is BSD-3-Clause, and what it bundles is permissive too:
+# the LZMA SDK (public domain), miniz (MIT), zstd (BSD, of its BSD and GPLv2)
+# and dr_flac (public domain or MIT-0). PsyCross reads CHD with USE_CHD.
+set(LIBCHDR_DIR ${PROJECT_SOURCE_DIR}/extern/libchdr CACHE PATH "libchdr's source")
+add_subdirectory(${LIBCHDR_DIR} ${CMAKE_BINARY_DIR}/libchdr EXCLUDE_FROM_ALL)
+target_link_libraries(psycross PRIVATE chdr-static)
+target_compile_definitions(psycross PRIVATE USE_CHD)
+
 if(EMSCRIPTEN)
     # SDL2 from Emscripten's ports; OpenAL is built into Emscripten.
     target_compile_options(psycross PUBLIC "SHELL:-s USE_SDL=2")

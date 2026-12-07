@@ -52,7 +52,7 @@ which sit beside Bellissima's and not in it.
 | [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound, CD, pads | MIT |
 | [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
 | [Dear ImGui](https://github.com/ocornut/imgui) | settings and enhancement menus, as most decomp ports have | MIT |
-| [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images | BSD-3-Clause |
+| [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz, zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
 
 Fixes to PsyCross that are not specific to this game go upstream as pull
@@ -311,12 +311,20 @@ player chooses in the page, which the browser reads into Emscripten's
 memory file system (nothing is uploaded). It then checks that the image is
 Ace Combat 2 (USA): the volume name in the primary volume descriptor
 (`ACECOMBAT2`), then the program `SYSTEM.CNF` boots (`SLUS_004.04`).
-Another disc or release is refused with the reason, as is a `.chd` for now
-(it says how to turn one into a `.cue` and `.bin`).
+Another disc or release is refused with the reason.
 
 PsyCross's CD library reads the image, with fixes on the fork: a cue
-sheet's first data track, or a `.bin` or `.iso` whose sector size (2352
-bytes raw, 2048 without the headers) it tells from the first sector.
+sheet's first data track, a `.bin` or `.iso` whose sector size (2352
+bytes raw, 2048 without the headers) it tells from the first sector, or a
+CHD image's first data track. A CHD image (MAME's compressed format) is
+read through libchdr, a submodule pinned to a release (`extern/libchdr`,
+built by `cmake/PsyCross.cmake` and compiled into PsyCross with
+`USE_CHD`): the disc in hunks of frames, each a sector's 2352 bytes
+and 96 of subchannel (zero when the image has none), which the library
+decompresses a hunk at a time; PsyCross keeps the last hunk read. Raw
+tracks (`MODE2_RAW`, `MODE1_RAW`) and tracks of 2048-byte sectors are
+read, with or without subchannel, and a pregap stored in the image is
+skipped.
 
 **Files load at once.** The game loads its programs and the `ACE2.DAT`
 entries through its CD queue and loader (`cd_queue.c`, `cd_loader.c`, a

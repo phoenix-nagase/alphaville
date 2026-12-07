@@ -2,8 +2,8 @@
    window, then the game's boot program, which starts the others
    (src/game/programs.c).
 
-   --disc IMAGE names the disc image (a .cue, .bin or .iso), which is then
-   remembered; on the web the player chooses it in the page.
+   --disc IMAGE names the disc image (a .cue, .bin, .iso or .chd), which is
+   then remembered; on the web the player chooses it in the page.
 
    --frames N opens the window and clears it for N frames instead, without
    the game or a disc: the smoke test CI runs. A 64-bit build has no game yet
