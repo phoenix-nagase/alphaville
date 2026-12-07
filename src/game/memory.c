@@ -21,7 +21,7 @@ extern char __data_start[];
 extern char _end[];
 #endif
 
-unsigned char alphaville_scratchpad[1024];
+unsigned char alphaville_scratchpad[ALPHAVILLE_SCRATCHPAD_SIZE];
 unsigned char alphaville_ram[ALPHAVILLE_RAM_SIZE];
 
 /* The file table, from 0x80016800 to the start of the game program

@@ -9,8 +9,12 @@
 extern "C" {
 #endif
 
-/* The scratchpad: 1 KB of fast memory at 0x1F800000. */
-extern unsigned char alphaville_scratchpad[1024];
+/* The scratchpad: 1 KB of fast memory at 0x1F800000. The game lays its
+   own types over it (Bellissima's GameScratch, Scratch3F24 and others),
+   which have pointer members: on a 64-bit host they are larger than the
+   1 KB they fill on the console, so the port's is larger. */
+#define ALPHAVILLE_SCRATCHPAD_SIZE (sizeof(void *) == 4 ? 0x400 : 0x800)
+extern unsigned char alphaville_scratchpad[ALPHAVILLE_SCRATCHPAD_SIZE];
 
 /* Main memory below and around the programs, for the fixed addresses: 2 MB
    from 0x80000000, as the console's. */
