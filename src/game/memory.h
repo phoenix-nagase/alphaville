@@ -23,10 +23,21 @@ extern unsigned char alphaville_ram[ALPHAVILLE_RAM_SIZE];
    the game uses it. */
 extern unsigned int *const alphaville_filetab;
 
-/* Tells PsyCross where the game's memory is, before the game starts: a
-   primitive's tag holds 24 bits of the next one's address, the rest comes
-   from here (docs/architecture.md, "Primitives"). */
+/* The arena: the game's memory, the executable's data, in which a
+   primitive's tag holds 24 bits of the next one's address and the rest
+   comes from where the arena starts (docs/architecture.md, "Primitives").
+   Its size is checked when the game starts. */
+#define ALPHAVILLE_ARENA_SIZE 0x1000000u
+
+/* Finds the arena and tells PsyCross where it is, before the game starts. */
 void alphaville_memory_init(void);
+
+/* A pointer from the 32 bits of it that the game kept in an int (its file
+   table, a destination in its CD requests, the addresses in its loaded
+   packs): the address with those bits in the arena, else the console's
+   main memory copy's (0x80000000 on), else the bits themselves, which are
+   the address on a 32-bit host (docs/architecture.md, "64-bit hosts"). */
+void *alphaville_ptr32(unsigned int address);
 
 #ifdef __cplusplus
 }

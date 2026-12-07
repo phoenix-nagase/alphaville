@@ -21,12 +21,18 @@
    screen offset, and mov_frame_no for the watchdog. The pictures have 15
    bits of colour, dithered, for now, where the console showed 24.
 
-   main is here because it calls mov_play from the same unit, where a call
-   still reaches Bellissima's: it is Bellissima's main in the port's words,
-   with nothing changed in what it does but the file's length handed over
-   in sectors. */
+   main is Bellissima's in the port's words, with nothing changed in what
+   it does but the file's length handed over in sectors.
+
+   sys_init_files reads the word at 0x80016800, which points to the
+   programs' EXEC records in the file table the boot program read. It is a
+   word: on a 64-bit host the low 32 bits of the address, which
+   Bellissima's reads as a whole pointer. The address is found from them
+   here (alphaville_ptr32, memory.h); on a 32-bit host they are the
+   address. */
 REPLACES(mov_play)
 REPLACES(main)
+REPLACES(sys_init_files)
 
 /* The unit's headers declared Bellissima's, under their other names. */
 void mov_play(intptr_t a, unsigned int end, short mask);
@@ -251,4 +257,17 @@ void main(void)
     FlushCache();
     EnterCriticalSection();
     Exec(sys_exec, 1, 0);
+}
+
+void sys_init_files(void)
+{
+    struct EXEC *p;
+
+    filetab_set((void *)FIXED_RAM(0x80016804));
+    cdld_init();
+
+    p = (struct EXEC *)alphaville_ptr32(*(unsigned int *)FIXED_RAM(0x80016800));
+    sys_exec = p;
+    p[2] = p[0];
+    sys_exec = sys_exec + 2;
 }

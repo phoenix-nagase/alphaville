@@ -1,9 +1,7 @@
 cmake_minimum_required(VERSION 3.20)
 
-# The game's C assumes 32-bit pointers (docs/architecture.md, "Memory"), so
-# the first builds are 32-bit: -m32 on Linux, Win32 on Windows (-A Win32),
-# and wasm32 on the web, which is 32-bit already. Set before project() so
-# that compiler checks and library searches see it.
+# A 32-bit build on a 64-bit Linux: -m32. Set before project() so that
+# compiler checks and library searches see it.
 option(ALPHAVILLE_M32 "Build 32-bit with -m32 (Linux)" OFF)
 if(ALPHAVILLE_M32)
     set(CMAKE_C_FLAGS_INIT "-m32")
@@ -32,16 +30,13 @@ add_executable(alphaville src/main.c src/bios.c src/disc.c)
 target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
 
-# The game, where it links (32-bit hosts, cmake/Game.cmake): memory.c has
-# the console's memory the game reaches by address, cd.c the CD calls the
-# port adapts, frame.c what it does once a frame, assets.c what the game's C takes from the disc.
-if(GAME_LINKED)
-    target_sources(alphaville PRIVATE
-        src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c
-        src/game/assets.c src/game/music.c src/game/movie.c)
-    target_compile_definitions(alphaville PRIVATE ALPHAVILLE_GAME)
-    target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
-endif()
+# The game (cmake/Game.cmake): memory.c has the console's memory the game
+# reaches by address, cd.c the CD calls the port adapts, frame.c what it
+# does once a frame, assets.c what the game's C takes from the disc.
+target_sources(alphaville PRIVATE
+    src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c
+    src/game/assets.c src/game/music.c src/game/movie.c)
+target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
 
 # For tests, which cannot listen: a line of the sound's levels once a second.
 option(ALPHAVILLE_SOUND_LOG "Print the sound's levels once a second" OFF)
