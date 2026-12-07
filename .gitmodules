@@ -1,7 +1,10 @@
 [submodule "extern/PsyCross"]
 	path = extern/PsyCross
 	url = https://github.com/phoenix-nagase/PsyCross.git
-	branch = native
+	branch = chd
 [submodule "extern/bellissima"]
 	path = extern/bellissima
 	url = https://github.com/phoenix-nagase/bellissima.git
+[submodule "extern/libchdr"]
+	path = extern/libchdr
+	url = https://github.com/rtissera/libchdr.git

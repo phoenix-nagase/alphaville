@@ -28,7 +28,7 @@
 
 static const char disc_usage[] =
     "Alphaville plays Ace Combat 2 (USA) from your own disc image. Start it "
-    "with the image's .cue (beside its .bin), its .bin or its .iso:\n\n"
+    "with the image's .cue (beside its .bin), its .bin, .iso or .chd:\n\n"
     "    alphaville --disc <image>\n\n"
     "It is remembered for the next runs.";
 
@@ -114,23 +114,12 @@ static int disc_check(const char *path, char *why, size_t len)
     char boot[64];
     char *cnf;
     unsigned int size;
-    size_t n = strlen(path);
     int i;
-
-    if (n >= 4 && SDL_strcasecmp(path + n - 4, ".chd") == 0)
-    {
-        snprintf(why, len,
-                 "%s is a CHD image, which Alphaville does not read yet. "
-                 "chdman (MAME's) turns it back into a .cue and .bin: "
-                 "chdman extractcd -i <image>.chd -o <image>.cue",
-                 path);
-        return 0;
-    }
 
     PsyX_CDFS_Init(path, 0, 0);
     if (!CdInit())
     {
-        snprintf(why, len, "%s cannot be read as a disc image (.cue, .bin or .iso).", path);
+        snprintf(why, len, "%s cannot be read as a disc image (.cue, .bin, .iso or .chd).", path);
         return 0;
     }
 
@@ -185,7 +174,7 @@ EM_ASYNC_JS(int, disc_web_choose, (const char *why, char *path, int len), {
         "background:#102030;color:#e0e8f0;font:16px sans-serif";
     const text = document.createElement("p");
     text.textContent = "Alphaville plays Ace Combat 2 (USA) from your own disc image. " +
-        "Choose its .cue and .bin together, or its .bin or .iso. " +
+        "Choose its .cue and .bin together, or its .bin, .iso or .chd. " +
         "The image stays in this browser: nothing is uploaded.";
     box.appendChild(text);
     const reason = UTF8ToString(why);
@@ -198,7 +187,7 @@ EM_ASYNC_JS(int, disc_web_choose, (const char *why, char *path, int len), {
     const input = document.createElement("input");
     input.type = "file";
     input.multiple = true;
-    input.accept = ".cue,.bin,.iso,.img";
+    input.accept = ".cue,.bin,.iso,.img,.chd";
     box.appendChild(input);
     document.body.appendChild(box);
 
