@@ -10,7 +10,7 @@ with one folder:
 |---|---|---|
 | Windows (`windows-x86`, `windows-x64`) | `.zip` | `alphaville.exe` and `SDL2.dll`, both on the static C runtime (no Visual C++ runtime to install); a window without a console |
 | Linux (`linux-x86`, `linux-x64`) | `.tar.gz` | `alphaville`, which takes SDL2 and OpenGL from the system; built on Ubuntu 22.04, so it needs glibc 2.35 or newer |
-| macOS (`macos-arm64`) | `.tar.gz` | `alphaville` for Apple silicon, which takes SDL2 from Homebrew; not signed. Made only when the build workflow is run by hand (Actions, build, Run workflow), since GitHub's Apple silicon runners are rarely free; releases do not carry it for now, and on a Mac the game is built from source (README, Building) |
+| macOS (`macos-arm64`) | `.tar.gz` | `alphaville` for Apple silicon, which takes SDL2 from Homebrew; not signed. Made only when the build workflow is run by hand (Actions, build, Run workflow), so releases do not carry it; on a Mac the game is built from source ([building](building.md)) |
 | Web (`web`) | `.zip` | `index.html`, `alphaville.js` and `alphaville.wasm`, to serve from a web server (browsers do not run it from `file://`); no particular headers needed |
 
 Beside the program in each: `LICENSE.txt` (Alphaville's), `README.txt`
