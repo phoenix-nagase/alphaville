@@ -7,6 +7,30 @@
 
 #include "PsyX/PsyX_public.h"
 
+#ifdef ALPHAVILLE_SOUND_LOG
+#include <stdio.h>
+
+#include "PsyX/PsyX_audio.h"
+
+/* A test's ears (the build option ALPHAVILLE_SOUND_LOG): once a second, the
+   levels of what the sound put out since the last line: peak and RMS (of
+   32767) of the voices and of the CD input, and the voices sounding. */
+static void sound_log(int vblanks)
+{
+    static int last;
+    PsyX_SPUStats stats;
+
+    if (vblanks / 60 == last)
+        return;
+    last = vblanks / 60;
+
+    PsyX_SPU_GetStats(&stats);
+    printf("sound %d: frames %d voices %d peak %d rms %d cd peak %d rms %d queued %d ms\n",
+           last, stats.frames, stats.voicesOn, stats.voicePeak, stats.voiceRms,
+           stats.cdPeak, stats.cdRms, PsyX_SPU_CDAudioQueued());
+}
+#endif
+
 #include "frame.h"
 
 /* The game builds its packets and environments by the console's sizes and
@@ -21,6 +45,10 @@ _Static_assert(sizeof(DISPENV) == 0x14, "DISPENV as the console's");
 int alphaville_VSync(int mode)
 {
     int count = VSync(mode);
+
+#ifdef ALPHAVILLE_SOUND_LOG
+    sound_log(VSync(-1));
+#endif
 
     /* A negative mode only reads the counter, and the game does so in
        loops. */

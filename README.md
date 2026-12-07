@@ -10,12 +10,13 @@ at run time.
 
 **Status:** the game reads your disc image and runs into its missions:
 the boot program loads its files (at once, straight from the image), the
-movie player streams the intro (not shown yet: press Start, the Enter key,
-to pass it), and the game program
+movie player shows the intro with its sound (Start, the Enter key, passes
+it), and the game program
 draws the title, the demo that follows it, the opening briefing, the
 mission menu, the mission briefing, the aircraft selection and the flight
-itself, with its terrain, aircraft and instruments. Controls and saves are
-next (the keyboard stands in for a controller), and there is no sound. See
+itself, with its terrain, aircraft and instruments, and with its music and
+sound effects. Controls and saves are
+next (the keyboard stands in for a controller). See
 the [roadmap](docs/roadmap.md) and the [architecture](docs/architecture.md).
 
 ## Goals
@@ -88,8 +89,8 @@ its memory; nothing is uploaded.
 Memory card images (`0.MCD`, `1.MCD`) are kept in the folder Alphaville is
 started from.
 
-Native builds have no sound yet: PsyCross's OpenAL
-backend is replaced by a silent one, since OpenAL Soft is LGPL.
+Sound plays through SDL's audio on every platform. In a browser it starts
+with the page's first click or key press, which choosing the image is.
 
 ## License
 

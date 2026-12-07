@@ -38,9 +38,15 @@ target_link_libraries(alphaville PRIVATE psycross)
 if(GAME_LINKED)
     target_sources(alphaville PRIVATE
         src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c
-        src/game/assets.c)
+        src/game/assets.c src/game/music.c src/game/movie.c)
     target_compile_definitions(alphaville PRIVATE ALPHAVILLE_GAME)
     target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
+endif()
+
+# For tests, which cannot listen: a line of the sound's levels once a second.
+option(ALPHAVILLE_SOUND_LOG "Print the sound's levels once a second" OFF)
+if(ALPHAVILLE_SOUND_LOG)
+    target_compile_definitions(alphaville PRIVATE ALPHAVILLE_SOUND_LOG)
 endif()
 
 if(EMSCRIPTEN)
