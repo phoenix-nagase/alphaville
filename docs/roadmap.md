@@ -29,8 +29,10 @@ Enhancements in this horizon, because the renderer gives them almost free:
 - **High resolution:** render at the window's resolution, with vertex
   positions kept at sub-pixel precision.
 - **Widescreen:** a wider projection and the culling that goes with it.
-- **Analog throttle and yaw:** the game already reads analog sticks and the
-  neGcon; map triggers or a second axis to them.
+- **Analog throttle and yaw:** done: the game reads them from the analog
+  joystick alone; the port gives them to any game controller, on the
+  right stick by default (`controls.cfg`), with the rumble and controllers
+  on the web.
 
 ## Soon: the game, improved
 

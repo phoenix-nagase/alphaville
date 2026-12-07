@@ -4,7 +4,8 @@
    alphaville_input_read (src/game/replace/), which gives it what that
    controller would have sent. Which key or controller button presses which
    of the controller's is read from controls.cfg in the player's folder
-   (prefs.h), written with the defaults when it is not there. */
+   (prefs.h), written with the defaults when it is not there, with the
+   analog throttle and rudder and the rumble. */
 #ifndef ALPHAVILLE_INPUT_H
 #define ALPHAVILLE_INPUT_H
 
@@ -23,8 +24,17 @@ extern "C" {
    game controllers. */
 void alphaville_input_init(void);
 
-/* The controller's record as it is now. */
+/* The controller's record as it is now; once a frame. */
 void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD]);
+
+/* The game controller's analog throttle and rudder (controls.cfg's
+   throttle and yaw), -4096 to 4096, 0 at rest or with no controller: more
+   thrust and the nose to the right are positive. */
+void alphaville_input_flight(int *throttle, int *yaw);
+
+/* The controller's vibration motor on (1) or off (0), as the game sets it;
+   the game controller rumbles with it. */
+void alphaville_input_rumble(int on);
 
 #ifdef __cplusplus
 }
