@@ -157,10 +157,13 @@ int alphaville_develop_finish(int flying)
     return how;
 }
 
-void alphaville_develop_finished(int how, int n)
+void alphaville_develop_finished(int how, int n, int landing)
 {
-    printf("alphaville: develop: %.1f s: mission %d ends as %s\n", SDL_GetTicks() / 1000.0, n,
-           how == ALPHAVILLE_FINISH_WON ? "won" : "lost");
+    if (landing)
+        printf("alphaville: develop: %.1f s: mission %d's landing ends\n", SDL_GetTicks() / 1000.0, n);
+    else
+        printf("alphaville: develop: %.1f s: mission %d ends as %s\n", SDL_GetTicks() / 1000.0, n,
+               how == ALPHAVILLE_FINISH_WON ? "won" : "lost");
 }
 
 /* --- Pressing buttons -------------------------------------------------- */

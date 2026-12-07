@@ -20,8 +20,8 @@ void alphaville_develop_started(int n, const char *name);
 
 /* How the flight is to end: asked once a frame of it
    (develop/dat00/flt_main.c), with flying 1 while the player flies (the
-   game's flight phase 1), 0 while that is paused and -1 in the other
-   phases. 0: as it goes; ALPHAVILLE_FINISH_WON or ALPHAVILLE_FINISH_LOST:
+   game's flight phase 1, or the landing after it), 0 while that is paused
+   and -1 in the other phases. 0: as it goes; ALPHAVILLE_FINISH_WON or ALPHAVILLE_FINISH_LOST:
    so, now. F7 asks for won and F8 for lost, while the player flies;
    --finish won|lost[:SECONDS] for every flight, once the player has flown
    it so many seconds. */
@@ -33,8 +33,8 @@ enum
 int alphaville_develop_finish(int flying);
 
 /* Says that the flight of mission n (the flight's own number, as --mission
-   numbers it) ends so. */
-void alphaville_develop_finished(int how, int n);
+   numbers it) ends so, or its landing (landing 1). */
+void alphaville_develop_finished(int how, int n, int landing);
 
 /* --press BUTTON:SECONDS[,...]: the controller's buttons (their bits in
    the pad record, src/input.h) that the clock holds now, each pressed for a
