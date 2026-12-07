@@ -1,7 +1,7 @@
 [submodule "extern/PsyCross"]
 	path = extern/PsyCross
 	url = https://github.com/phoenix-nagase/PsyCross.git
-	branch = geometry
+	branch = native
 [submodule "extern/bellissima"]
 	path = extern/bellissima
 	url = https://github.com/phoenix-nagase/bellissima.git
