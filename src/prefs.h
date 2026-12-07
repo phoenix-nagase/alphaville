@@ -1,6 +1,7 @@
 /* The player's folder: SDL's folder for the user's settings (SDL_GetPrefPath),
-   where alphaville.cfg, controls.cfg and the saves are. On the web it is kept
-   in the browser's IndexedDB through Emscripten's IDBFS. */
+   where alphaville.cfg, controls.cfg and the saves are, or the folder the
+   environment variable ALPHAVILLE_PREFS names (a test's own). On the web it
+   is kept in the browser's IndexedDB through Emscripten's IDBFS. */
 #ifndef ALPHAVILLE_PREFS_H
 #define ALPHAVILLE_PREFS_H
 
