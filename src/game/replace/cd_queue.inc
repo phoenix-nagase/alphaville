@@ -38,7 +38,7 @@ void cdq_update(void)
                    second word. */
                 alphaville_cd_load((CdlLOC *)(q->entry + 1),
                                    (int)((((unsigned int)file->len << 2) - 1) >> 11) + 1,
-                                   (void *)(intptr_t)q->dest);
+                                   (unsigned int)q->dest);
             }
             cdq_load_index = cdq_count - 1;
             cdq_flags &= ~0x10000;
@@ -50,4 +50,77 @@ void cdq_update(void)
     }
 
     BELLISSIMA(cdq_update)();
+}
+
+/* As Bellissima's, with the addresses at full width.
+
+   Why: the files of a list are placed one after the other from
+   cdq_area_base, a host address, which Bellissima's counts in 32 bits
+   (unsigned int, as the console's addresses are) and compares with the
+   area's limit, a host address too. On a 64-bit host those 32 bits are
+   not the address. The places are counted here at full width; what the
+   game is given back stays 32 bits, as it keeps it (each id replaced by
+   its file's address, and the request's destination): the low bits of the
+   address, which alphaville_ptr32 (memory.h) finds the address from. On a
+   32-bit host it is Bellissima's. */
+int cdq_load_list(int *ids, unsigned int n, intptr_t arg)
+{
+    int *p;
+    CdldRequest rec[60];
+    CdldRequest *ptrs[60];
+    unsigned int i;
+    int *e;
+    unsigned int v;
+    unsigned int len;
+    uintptr_t pos;
+    uintptr_t x;
+    uintptr_t y;
+
+    if (!(cdq_flags & 0x40000000) && cdq_state != 0)
+        return 0;
+    if (n >= 61)
+        return 0;
+    p = ids;
+    x = cdq_area_base;
+    y = cdq_area_top;
+    for (i = 0; i < n; i++, p++) {
+        ptrs[i] = &rec[i];
+        e = filetab_entry(0, *p);
+        rec[i].entry = (unsigned int *)e;
+        v = *e;
+        len = (((v & 0x0FFFFFFF) * 4 - 1) >> 11) + 1;
+        switch (v >> 28) {
+        case 0:
+            pos = x;
+            x = pos + (len << 11);
+            if (x >= (uintptr_t)cdq_area_limit) {
+                puts("Not enough mem");
+                SystemError(0x43, 0xC);
+                ChangeTh(0);
+                exit(0);
+            }
+            break;
+        case 1:
+            pos = y - (len << 11);
+            y = pos;
+            if (pos < (uintptr_t)cdq_area_limit) {
+                puts("Not enough mem");
+                SystemError(0x43, 0xC);
+                ChangeTh(0);
+                exit(0);
+            }
+            break;
+        }
+        rec[i].mode = 0;
+        rec[i].dest = (int)pos;
+        *p = (int)pos;
+    }
+    cdq_sort(ptrs, 0, n - 1);
+    for (i = 0; i < n; i++)
+        cdq_list[i] = *ptrs[i];
+    cdq_load_index = 0;
+    cdq_count = n;
+    cdq_load_callback = arg;
+    cdq_flags |= 0x10000;
+    return 1;
 }

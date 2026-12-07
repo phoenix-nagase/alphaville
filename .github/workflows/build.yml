@@ -1,9 +1,9 @@
 name: build
 
 # Every push to a branch, and the release workflow (release.yml), which
-# calls this one with the version from its tag. Each job builds and, where
-# the game links, makes the package a player downloads (docs/release.md):
-# the artifact alphaville-<platform>, which holds the archive.
+# calls this one with the version from its tag. Each job builds and makes
+# the package a player downloads (docs/release.md): the artifact
+# alphaville-<platform>, which holds the archive.
 on:
   push:
     branches: ['**']
@@ -31,7 +31,6 @@ jobs:
           - arch: x64
             m32: OFF
             packages: libsdl2-dev xvfb xauth libgl1-mesa-dri
-          # The game's C assumes 32-bit pointers (docs/architecture.md).
           - arch: x86
             m32: ON
             packages: gcc-multilib g++-multilib libsdl2-dev:i386
@@ -52,8 +51,8 @@ jobs:
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DALPHAVILLE_M32=${{ matrix.m32 }} -DALPHAVILLE_VERSION=${{ inputs.version }}
-      # The game compiles in every job and links in the 32-bit ones (x86 and
-      # the web); there is no disc here, so it is built, not run.
+      # The game compiles and links in every job; there is no disc here, so
+      # it is built, not run.
       - name: Build
         run: cmake --build build
       - run: ./build/alphaville --version
@@ -61,17 +60,12 @@ jobs:
         if: matrix.arch == 'x64'
         run: xvfb-run -a -s "-screen 0 1024x768x24" ./build/alphaville --frames 60
       - name: Package
-        run: |
-          if [ -f build/CPackConfig.cmake ]; then
-            cd build && cpack && tar -tzvf package/*.tar.gz
-          else
-            echo "No package: this build does not link the game."
-          fi
+        run: cd build && cpack && tar -tzvf package/*.tar.gz
       - uses: actions/upload-artifact@v4
         with:
           name: alphaville-linux-${{ matrix.arch }}
           path: build/package/*.tar.gz
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   windows:
     name: Windows ${{ matrix.arch }}
@@ -118,19 +112,41 @@ jobs:
           if ($bad) { Write-Error "It needs a C runtime DLL that a player may not have."; exit 1 }
       - name: Package
         run: |
-          if (Test-Path build/CPackConfig.cmake) {
-            cd build
-            cpack -C Release
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-            Get-ChildItem package/*.zip | ForEach-Object { tar -tvf $_.FullName }
-          } else {
-            Write-Output "No package: this build does not link the game."
-          }
+          cd build
+          cpack -C Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem package/*.zip | ForEach-Object { tar -tvf $_.FullName }
       - uses: actions/upload-artifact@v4
         with:
           name: alphaville-windows-${{ matrix.arch }}
           path: build/package/*.zip
-          if-no-files-found: ignore
+          if-no-files-found: error
+
+  # Apple silicon. The program takes SDL2 from Homebrew, as Linux's takes it
+  # from the system (packaging/README.txt.in says so).
+  macos:
+    name: macOS arm64
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install packages
+        run: brew install sdl2 ninja
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DALPHAVILLE_VERSION=${{ inputs.version }}
+      - name: Build
+        run: cmake --build build
+      - run: ./build/alphaville --version
+      - name: Package
+        run: cd build && cpack && tar -tzvf package/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alphaville-macos-arm64
+          path: build/package/*.tar.gz
+          if-no-files-found: error
 
   web:
     name: Web

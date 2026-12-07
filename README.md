@@ -56,9 +56,9 @@ C and C++ compiler and SDL2:
 | macOS | `brew install sdl2` | as Linux |
 | Web | [Emscripten](https://emscripten.org/) brings its own | `emcmake cmake -S . -B build-web && cmake --build build-web` |
 
-The game's C assumes 32-bit pointers, so the 32-bit builds (Linux with
-`-DALPHAVILLE_M32=ON`, Windows Win32, the web) are the ones that link it; a
-64-bit build compiles it, and is the window alone. `build/alphaville` opens
+Every build links and runs the game, 32-bit (Linux with `-DALPHAVILLE_M32=ON`,
+Windows Win32, the web) and 64-bit (Linux and Windows x64, macOS on Apple
+silicon) alike ([docs/architecture.md](docs/architecture.md#64-bit-hosts)). `build/alphaville` opens
 a window and starts the game (see [Playing](#playing)); `--frames N` instead
 clears the window for N frames and stops, without the game or a disc.
 `cpack`, in the build folder, makes the archive a player downloads, and
@@ -69,12 +69,13 @@ builds](docs/release.md).
 ## Playing
 
 From release 0.1, downloads are on the [releases page](https://github.com/phoenix-nagase/alphaville/releases):
-an archive for Windows (32-bit), Linux (32-bit) and the web, each with a
-`README.txt` that says how to start it. The 64-bit builds follow once the
-game runs on 64-bit hosts. The Linux build takes SDL2 and OpenGL from the
-system (on Debian and Ubuntu, `libsdl2-2.0-0:i386`, `libgl1:i386` and
-`libgl1-mesa-dri:i386`, the i386 architecture added), and needs glibc 2.35
-or newer. The web build is a page to serve from a web server, not to open
+an archive for Windows and Linux (32- and 64-bit), macOS (Apple silicon)
+and the web, each with a `README.txt` that says how to start it. The Linux
+builds take SDL2 and OpenGL from the system (on Debian and Ubuntu,
+`libsdl2-2.0-0`, or for the 32-bit build `libsdl2-2.0-0:i386`, `libgl1:i386`
+and `libgl1-mesa-dri:i386`, the i386 architecture added), and need glibc
+2.35 or newer. The macOS build takes SDL2 from Homebrew (`brew install
+sdl2`). The web build is a page to serve from a web server, not to open
 from the disk: `python3 -m http.server` in its folder, then
 `http://localhost:8000/`.
 

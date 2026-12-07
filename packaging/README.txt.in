@@ -35,6 +35,17 @@ Linux: Alphaville needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12 and
       ./alphaville --disc "/path/to/Ace Combat 2 (USA).cue"
   The image is remembered: after that, ./alphaville is enough.
 
+macOS (Apple silicon): Alphaville takes SDL2 from Homebrew
+  (https://brew.sh):
+      brew install sdl2
+  It is not signed: the first time, macOS refuses to open it. Allow it in
+  System Settings, Privacy & Security ("Open Anyway"), or from Terminal in
+  this folder:
+      xattr -d com.apple.quarantine alphaville
+  Then, from Terminal in this folder:
+      ./alphaville --disc "/path/to/Ace Combat 2 (USA).cue"
+  The image is remembered: after that, ./alphaville is enough.
+
 Web: the files here are a web page (index.html, alphaville.js,
   alphaville.wasm). Browsers do not run it from the disk (file://): serve
   the folder from a web server and open its address, for instance

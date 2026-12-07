@@ -2,14 +2,15 @@
 
 ## What a player downloads
 
-Each build CI makes where the game links is packaged by CPack
+Each build CI makes is packaged by CPack
 (`cmake/Package.cmake`) into `alphaville-<version>-<platform>`, an archive
 with one folder:
 
 | Platform | Archive | The program |
 |---|---|---|
-| Windows (`windows-x86`) | `.zip` | `alphaville.exe` and `SDL2.dll`, both on the static C runtime (no Visual C++ runtime to install); a window without a console |
-| Linux (`linux-x86`) | `.tar.gz` | `alphaville`, which takes SDL2 and OpenGL from the system; built on Ubuntu 22.04, so it needs glibc 2.35 or newer |
+| Windows (`windows-x86`, `windows-x64`) | `.zip` | `alphaville.exe` and `SDL2.dll`, both on the static C runtime (no Visual C++ runtime to install); a window without a console |
+| Linux (`linux-x86`, `linux-x64`) | `.tar.gz` | `alphaville`, which takes SDL2 and OpenGL from the system; built on Ubuntu 22.04, so it needs glibc 2.35 or newer |
+| macOS (`macos-arm64`) | `.tar.gz` | `alphaville` for Apple silicon, which takes SDL2 from Homebrew; not signed |
 | Web (`web`) | `.zip` | `index.html`, `alphaville.js` and `alphaville.wasm`, to serve from a web server (browsers do not run it from `file://`); no particular headers needed |
 
 Beside the program in each: `LICENSE.txt` (Alphaville's), `README.txt`
@@ -22,11 +23,11 @@ libc++ and libc++abi. Those the sources carry come from the sources and the
 toolchain; `packaging/licenses/` has the three that live inside a source
 file or outside the bundled copy.
 
-A 64-bit build does not link the game yet (`cmake/Game.cmake`), so it gets
-no package; once it does, `windows-x64` and `linux-x64` follow without a
-change here. An AppImage for Linux is not made: the 32-bit program would
-need a 32-bit AppImage runtime, and the system's SDL2 and OpenGL are what a
-desktop has anyway.
+An AppImage for Linux is not made: the 32-bit program would need a 32-bit
+AppImage runtime, and the system's SDL2 and OpenGL are what a desktop has
+anyway. The macOS program is a plain executable, not an app bundle, and is
+not signed or notarized, so macOS asks before the first start
+(`packaging/README.txt.in` says how to allow it).
 
 To make one locally, in a build folder: `cpack` (`cpack -C Release` with
 Visual Studio); the archive is written to `package/`.

@@ -24,6 +24,20 @@
    Bellissima's libapi.h is the exception, kept: the game declares some of
    the SDK's calls in its own headers, and one of them (SendPAD) as
    PsyCross's libapi.h does not. */
+/* u_long as the console's, 32 bits, on every host: the game stores packet
+   words and lays out ordering tables through it (`*(u_long *)&p->r0`, `u_long
+   ot[16]`), and an LP64 host's unsigned long is 64. PsyCross's headers take
+   it only as a pointer, to words it reads as 32-bit (OT_TAG), so its calls
+   keep their meaning. A C library may name u_long too (glibc's and Apple's
+   <sys/types.h>, which <stdlib.h> may bring): both are included first, and
+   the game's u_long is then a name of the port's, under the guard
+   Bellissima's and PsyCross's types.h test. */
+#include <sys/types.h>
+#include <stdlib.h>
+typedef unsigned int alphaville_u_long;
+#define u_long alphaville_u_long
+#define _ULONG_T
+
 #include "types.h"
 #undef TYPES_H
 

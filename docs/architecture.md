@@ -81,8 +81,8 @@ for hardware details (the movie decoder, CD audio).
 - **Memory:** the game reaches some memory by absolute address (the
   scratchpad, buffers below the programs, packs loaded at fixed places).
   The platform maps those addresses to host memory (`src/game/memory.c`).
-  The first builds are 32-bit (x86, wasm32), which the game's code
-  assumes; the 64-bit build follows the clean-up in Bellissima.
+  The game was written for 32-bit pointers; 64-bit hosts run it with the
+  fixes in [64-bit hosts](#64-bit-hosts).
 - **Programs:** the retail game loads its game program and movie player
   over each other from the disc. The port links all three into one
   executable and switches between them where the game called the BIOS.
@@ -150,9 +150,8 @@ program's two title images (`assets/boot_image0.inc`, `boot_image1.inc`),
 is empty here (`src/game/assets/`): the port reads them from the player's
 disc when it starts ([The disc](#the-disc)).
 
-A 64-bit host compiles the game but does not link it, and `alphaville` is
-the window alone there: one unit puts addresses in an `int` table, which a
-64-bit compiler rejects, and the rest assumes 32-bit pointers too.
+Every host compiles and links the whole game, 64-bit ones included
+([64-bit hosts](#64-bit-hosts)).
 
 ## Three programs, one executable
 
@@ -227,6 +226,8 @@ Replaced now:
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
+| `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `sys_load_pack`, `flt_link_mission` (`2CF84.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
+| `menu_print_typed` in the game program's `menu_widgets.c` | it writes into the game's string constants, which a native host keeps read-only ([64-bit hosts](#64-bit-hosts)) |
 
 A development build (`-DALPHAVILLE_DEVELOPMENT=ON`) also takes the files of
 `src/game/develop/`, written the same way, for what only those who test the
@@ -267,8 +268,9 @@ any host:
   and ordering tables are all in the executable's own data, the game's
   and the port's copy of the console's memory, about 10 MB with
   PsyCross's: the base is 0 on the web, where that data is at the bottom
-  of memory, the start of the executable on Windows and of its data on
-  Linux (those two not run yet). The game's own copies of tags
+  of memory, the start of the executable on Windows, of its data on
+  Linux, and of its `__DATA` segment on macOS; `alphaville_memory_init`
+  stops with a message if that data outgrows 16 MB. The game's own copies of tags
   (`setaddr(p, getaddr(ot))`, a tag masked with `0xFFFFFF`) stay right,
   and nothing depends on the size of a pointer;
 - a packet is read as the console's GPU reads it, a run of commands after
@@ -280,6 +282,46 @@ PsyCross's precision correction, which finds a vertex's precise copy by the
 index in the wider tag. When the port wants it (high resolution, roadmap
 step 5 on), the index can be kept beside the primitive instead, in a table
 keyed by its address.
+
+## 64-bit hosts
+
+The game's C was written for the console's 32-bit pointers. A 64-bit host
+(macOS on arm64, Linux and Windows x64) builds and links all of it; what
+differs is handled where it lives:
+
+- **Primitive links** stay the console's 24 bits, resolved within a 16 MB
+  arena that holds the executable's data, the game's primitives and the
+  port's copy of the console's memory alike ([Primitives](#primitives)).
+  Native links were the other way; they would change the size of every
+  packet the game lays out by the console's sizes, while the arena changes
+  nothing in the game.
+- **Addresses in 32-bit words.** The game keeps some addresses in `int`
+  fields: the file table's entries, the load list `cdq_load_list` fills,
+  the boot program's file offsets, the mission block's sections, which it
+  relocates in place. All of them point into the arena or the console's
+  memory, so `alphaville_ptr32` (`src/game/memory.c`) gets the address
+  back from its low 32 bits; the replacements in
+  [Replacing game code](#replacing-game-code) use it. On a 32-bit host it
+  returns the address itself.
+- **`u_long`** is 32 bits for the game (`src/game/prelude.h`), as the
+  console's: the game stores packet words through it and lays out
+  ordering tables with it, and an LP64 host's `unsigned long` is 64 bits.
+  PsyCross takes it only as a pointer to words it reads as 32-bit.
+- **The scratchpad** is 2 KB on a 64-bit host (`memory.h`): the game's
+  types laid over it have pointer members and are larger there.
+- **Memory the console lets the game read or write** and a native host
+  does not: the table the demo reads at address 0 (`demo_link_data`), the
+  string constants `menu_print_typed` cuts short.
+- **Bellissima's records with pointer members** (display slots, fonts,
+  windows, the player's record, the effect sprites, the missiles) are
+  larger on a 64-bit host, and some of the game's stack buffers are
+  smaller than what a callee reads or writes, which the console's frame
+  layout hid. Bellissima's C steps through those records and allocates
+  them by their C size, reads pointer tables as pointers, sizes the
+  buffers to what is used, and keeps the HUD block's offsets as offsets
+  (`HUD_SECTION`): forms that keep the console's bytes, so they live there
+  ([its docs/port.md](https://github.com/phoenix-nagase/bellissima/blob/main/docs/port.md)),
+  not in the port.
 
 ## The frame
 
@@ -386,7 +428,8 @@ the SDK's (`gte_ldsxy3` takes coordinates, not pointers to them).
 The projected vertices, depths and clip masks are kept in the scratchpad
 by the game's own layout (Bellissima's `Scratch3F24`), which
 `SCRATCHPAD` maps to the port's buffer; the pointers it keeps there are
-host pointers in 32-bit words.
+host pointers, so on a 64-bit host the layout, and the port's buffer, are
+larger than the console's 1 KB ([64-bit hosts](#64-bit-hosts)).
 
 ## The disc
 

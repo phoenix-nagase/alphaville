@@ -6,8 +6,7 @@
    then remembered; on the web the player chooses it in the page.
 
    --frames N opens the window and clears it for N frames instead, without
-   the game or a disc: the smoke test CI runs. A 64-bit build has no game yet
-   (cmake/Game.cmake) and clears the window until it is closed.
+   the game or a disc: the smoke test CI runs.
 
    --version prints the version, --help the options. A development build
    has its own (src/game/develop.h). */
@@ -158,15 +157,12 @@ int main(int argc, char **argv)
     /* main() is ours, not SDL_main: tell SDL so (needed on Windows). */
     SDL_SetMainReady();
 
-#ifdef ALPHAVILLE_GAME
     if (frames < 0 && (!alphaville_disc_open(argc, argv) || !alphaville_load_assets()))
         return 1;
-#endif
 
     PsyX_Initialise("Alphaville", 640, 480, 0);
     set_window_title();
 
-#ifdef ALPHAVILLE_GAME
     if (frames >= 0)
     {
         clear_frames(frames);
@@ -180,9 +176,6 @@ int main(int argc, char **argv)
         alphaville_memory_init();
         alphaville_run_programs();
     }
-#else
-    clear_frames(frames >= 0 ? frames : LONG_MAX);
-#endif
 
     PsyX_Shutdown();
     return 0;

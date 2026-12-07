@@ -30,13 +30,6 @@ else()
     endif()
 endif()
 
-# A host that does not link the game (cmake/Game.cmake) has nothing to give
-# a player: its alphaville is the window alone.
-if(DEFINED GAME_LINKED AND NOT GAME_LINKED)
-    message(STATUS "Package: none for ${ALPHAVILLE_PACKAGE_PLATFORM}, which does not link the game")
-    return()
-endif()
-
 # The program.
 if(EMSCRIPTEN)
     # The page as index.html, so that the folder's address opens it; it

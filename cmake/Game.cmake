@@ -143,21 +143,6 @@ string(APPEND text "#define ALPHAVILLE_BOOT_IMAGES_END ${GAME_BOOT_IMAGES_END}u\
 file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/game_assets.h CONTENT "${text}" @ONLY)
 
 # ---------------------------------------------------------------------------
-# The programs' units.
-#
-# The game's C assumes 32-bit pointers (docs/architecture.md, "Memory"). A
-# 64-bit host compiles all of it but the units below, which it rejects, and
-# links none of it (GAME_LINKED): alphaville is then the window alone.
-#   dat00/80B7C.c: debrief_ace_types, an int table, holds string addresses.
-set(GAME_32BIT_UNITS ${GAME_dat00_SRC}/80B7C.c)
-if(CMAKE_SIZEOF_VOID_P GREATER 4)
-    set(GAME_LINKED OFF)
-    message(STATUS "Game: 64-bit host: compiled, not linked")
-else()
-    set(GAME_LINKED ON)
-endif()
-
-# ---------------------------------------------------------------------------
 # Replacements (docs/architecture.md, "Replacing game code"): the port's own
 # version of a function of the game, or of a whole unit. Each is a file
 # src/game/replace/<program>/<unit>.c, named as the unit of Bellissima's it
@@ -208,7 +193,7 @@ function(game_replacements program sources_var)
                 "there (renamed or removed?): move or drop the replacement.")
         endif()
         if(NOT original IN_LIST sources)
-            # A unit this host does not build (GAME_32BIT_UNITS, the SDK's).
+            # A unit the port does not build (the SDK's).
             continue()
         endif()
 
@@ -276,9 +261,6 @@ endfunction()
 foreach(program ${GAME_PROGRAMS})
     file(GLOB sources CONFIGURE_DEPENDS ${GAME_${program}_SRC}/*.c)
     list(FILTER sources EXCLUDE REGEX "/lib[^/]*\\.c$")
-    if(NOT GAME_LINKED)
-        list(REMOVE_ITEM sources ${GAME_32BIT_UNITS})
-    endif()
 
     game_replacements(${program} sources)
 

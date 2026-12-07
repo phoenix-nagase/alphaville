@@ -24,6 +24,7 @@ REPLACES(cdld_vsync)
 REPLACES(cdld_start)
 REPLACES(cdld_stop)
 REPLACES(cdld_set_channel)
+REPLACES(filetab_entry)
 
 /* The unit's headers declared Bellissima's, under their other names. */
 void cdld_vsync(void);
@@ -94,7 +95,7 @@ int cdld_start(CdldRequest *q)
         cdld_stage = 5;
     } else if (q->mode == 0) {
         alphaville_cd_load((CdlLOC *)&pos, cdld_request_count(q),
-                           (void *)(intptr_t)q->dest);
+                           (unsigned int)q->dest);
         cdld_remaining = 0;
         cdld_read_state = 0;
         cdld_stage = 5;
@@ -134,3 +135,6 @@ int cdld_set_channel(CdldRequest *r)
     }
     return 1;
 }
+
+/* The file table on a 64-bit host (../filetab.inc says why and how). */
+#include "../filetab.inc"

@@ -36,8 +36,10 @@ Enhancements in this horizon, because the renderer gives them almost free:
 
 ## Soon: the game, improved
 
-- **Android** (and the 64-bit build it needs), then macOS and other
-  platforms.
+- **Android**, then other platforms. The 64-bit build they need links and
+  runs the game on macOS (Apple silicon), Linux and Windows x64
+  ([architecture](architecture.md#64-bit-hosts)); macOS has its build and
+  package.
 - **High refresh rate:** the game's logic stays at its own rate; drawing
   interpolates between its frames.
 - **Camera on the right stick**, and **holding △ to keep the camera on the
