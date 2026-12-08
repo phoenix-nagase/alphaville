@@ -6,8 +6,8 @@ and the picture's shape: tests/CMakeLists.txt, the widescreen tests.
 
 on: in a window wider than 4:3 the margins the wide view adds at each side
 of the console's 320 columns (tests/picture.py) show the world, as the
-middle does: in the rows above the HUD, almost no pixel of either margin is
-black.
+middle does: sky, clouds, haze and ground, almost no pixel of either margin
+black, from the top to the bottom.
 off (the widescreen setting off): the flight keeps the console's 4:3.
 Either way, the window outside the picture (the bars beside a 4:3 picture,
 or above and below it in a window narrower than 4:3) is black.
@@ -27,7 +27,7 @@ def main():
     mode, work = sys.argv[1], sys.argv[2]
     w, h, px = newest(work)
     at, m = place(w, h, wide=(mode == "on"))
-    rows = range(at(0, 16)[1], at(0, 140)[1], 4)
+    rows = range(at(0, 0)[1], at(0, 240)[1] - 1, 4)
     checked = False
 
     if m:

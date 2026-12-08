@@ -125,6 +125,16 @@ void alphaville_develop_flies(int n)
     printf("alphaville: develop: %.1f s: mission %d flies\n", develop_ms() / 1000.0, n);
 }
 
+static int map_box_columns, map_box_rows;
+
+void alphaville_develop_map_box(int columns, int rows)
+{
+    if (columns > map_box_columns)
+        map_box_columns = columns;
+    if (rows > map_box_rows)
+        map_box_rows = rows;
+}
+
 /* --- Finishing a flight ------------------------------------------------ */
 
 static int finish_how;          /* --finish: won or lost, or 0 */
@@ -215,6 +225,8 @@ void alphaville_develop_vsync(void)
         printf("alphaville: develop: %u of %u polygon vertices drawn sub-pixel\n", exact, total);
         PsyX_Subpixel_PerspectiveCounts(&exact, &total);
         printf("alphaville: develop: %u of %u polygons drawn in perspective\n", exact, total);
+        printf("alphaville: develop: the map's ground at most %d of 32 cells across, %d of 23 rows\n",
+               map_box_columns, map_box_rows);
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
         fflush(stdout);

@@ -10,7 +10,7 @@ centred, with black bars where it does not fill the window.
 import math
 
 WIDTH, HEIGHT = 320, 240
-MARGIN_MAX = 160
+MARGIN_MAX = 100000  # the renderer grows its room to fit (as far as the GPU allows)
 
 
 def margin(w, h, wide=True):

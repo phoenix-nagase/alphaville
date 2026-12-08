@@ -2,6 +2,8 @@
 #include <libgpu.h>
 #include <PsyX/PsyX_public.h>
 
+#include <math.h>
+
 #include "view.h"
 
 /* The game program's mode (Bellissima's sys.h): 4 the flight, 5 the demo
@@ -14,6 +16,86 @@ extern int sys_mode;
 
 int alphaville_view_left = 0;
 int alphaville_view_right = VIEW_WIDTH;
+
+/* The console's: the view's corner at (160, 120) of 384, and the ground's
+   outline 0x138 and 0x180 to the sides, low and high, which is the
+   corner's yaw and these slacks (in the game's 4096ths of a turn). */
+#define VIEW_SCREEN 384.0
+#define VIEW_HALF_H 120.0
+#define VIEW_CORNER_Z 0x75E5
+#define VIEW_YAW_SLACK 0x37
+#define VIEW_YAW_SLACK_HIGH 0x7F
+/* The widest the outline may reach: the game marks the ground it draws in
+   a grid of 23 rows and 32 columns of cells, which an outline wider than
+   0x1B8 runs past with the heading along x, low over the sea; this keeps a
+   row to spare (the map-grid test). */
+#define VIEW_YAW_MOST 0x1A8
+/* 2π: M_PI is not standard C, and MSVC leaves it out. */
+#define VIEW_TWO_PI 6.283185307179586
+
+int alphaville_map_view_x = 0x311F;
+int alphaville_map_view_y = 0x24D7;
+int alphaville_map_view_z = VIEW_CORNER_Z;
+int alphaville_map_view_yaw = 0x138;
+int alphaville_map_view_yaw_high = 0x180;
+int alphaville_sky_band_quads = 4;
+static int sky_fog_margin;
+int alphaville_sky_band_start = -0x138;
+
+/* The cloud band's quad is 0x9C wide. */
+#define SKY_QUAD_W 0x9C
+
+/* The world chosen for a view margin columns wider at each side. */
+static void view_world(int margin)
+{
+    const double half_w = VIEW_WIDTH / 2 + margin;
+    const double fit = 0x7FFF / half_w;
+    double scale = VIEW_CORNER_Z / VIEW_SCREEN;
+    int yaw;
+    int quads;
+
+    /* The corner, its components kept in 16 bits. */
+    if (scale > fit)
+        scale = fit;
+    alphaville_map_view_x = (int)(half_w * scale);
+    alphaville_map_view_y = (int)(VIEW_HALF_H * scale);
+    alphaville_map_view_z = (int)(VIEW_SCREEN * scale);
+    if (margin == 0)
+    {
+        alphaville_map_view_x = 0x311F;
+        alphaville_map_view_y = 0x24D7;
+        alphaville_map_view_z = VIEW_CORNER_Z;
+    }
+
+    yaw = (int)ceil(atan(half_w / VIEW_SCREEN) * 4096.0 / VIEW_TWO_PI);
+    alphaville_map_view_yaw = yaw + VIEW_YAW_SLACK;
+    alphaville_map_view_yaw_high = yaw + VIEW_YAW_SLACK_HIGH;
+    if (margin == 0)
+    {
+        alphaville_map_view_yaw = 0x138;
+        alphaville_map_view_yaw_high = 0x180;
+    }
+    if (alphaville_map_view_yaw > VIEW_YAW_MOST)
+        alphaville_map_view_yaw = VIEW_YAW_MOST;
+    if (alphaville_map_view_yaw_high > VIEW_YAW_MOST)
+        alphaville_map_view_yaw_high = VIEW_YAW_MOST;
+
+    /* Clouds over the screen's diagonal, whatever the roll, and the band's
+       scroll of up to half a quad: an even count, four on the console. */
+    quads = 2 * (int)ceil((sqrt(half_w * half_w + VIEW_HALF_H * VIEW_HALF_H) + SKY_QUAD_W / 2) / SKY_QUAD_W);
+    if (quads < 4)
+        quads = 4;
+    if (quads > ALPHAVILLE_SKY_BAND_PRIMS)
+        quads = ALPHAVILLE_SKY_BAND_PRIMS;
+    alphaville_sky_band_quads = quads;
+    alphaville_sky_band_start = -(quads / 2) * SKY_QUAD_W;
+    sky_fog_margin = margin;
+}
+
+int alphaville_sky_fog_depth(int depth)
+{
+    return depth * (VIEW_WIDTH / 2 + sky_fog_margin) / (VIEW_WIDTH / 2);
+}
 
 static int view_wide;
 static int view_hud_edges;
@@ -46,6 +128,7 @@ void alphaville_view_frame(void)
 
     alphaville_view_left = -margin;
     alphaville_view_right = VIEW_WIDTH + margin;
+    view_world(margin);
 }
 
 void alphaville_hud_anchor(int slot, const void *start, const void *end, int side)
