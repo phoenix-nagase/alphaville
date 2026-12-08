@@ -60,10 +60,11 @@ if(Python3_FOUND)
     endforeach()
 
     # In a 16:9 window the flight fills the window, its margins showing the
-    # world; with widescreen=off it keeps 4:3, with black bars at the sides;
-    # in a tall window it keeps 4:3, with black bars above and below; and in
-    # 32:9 and 48:9 windows it fills them too (tests/wide_edges.py).
-    foreach(test on:1920x1080:on off:1920x1080:off on:720x1280:tall on:3840x1080:32x9 on:5760x1080:48x9)
+    # world; with widescreen=off it keeps 4:3, with black bars at the sides,
+    # and in a tall window above and below; with it on it fills tall, square,
+    # 32:9 and 48:9 windows too, the tall and square ones with rows above and
+    # below (tests/wide_edges.py).
+    foreach(test on:1920x1080:on off:1920x1080:off on:720x1280:tall off:720x1280:tall-off on:960x960:square on:3840x1080:32x9 on:5760x1080:48x9)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 mode)
         list(GET parts 1 size)
@@ -87,13 +88,17 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/map_grid.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
-    # The HUD's side elements: with hud=center (the default) where the
-    # console draws them; with hud=edges at the sides of a 16:9 window
-    # (tests/hud_edges.py).
-    foreach(mode center edges)
-        add_test(NAME hud-${mode} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-${mode}
-            "-DARGS=--mission;1;--fly;--window;1920x1080;--shots;${_work}/hud-${mode}/shots:8.5;--quit;9"
+    # The HUD's corner elements: with hud=center (the default) where the
+    # console draws them; with hud=edges in the corners of a 16:9 and a tall
+    # window (tests/hud_edges.py).
+    foreach(test center:1920x1080:center edges:1920x1080:edges center:720x1280:center-tall edges:720x1280:edges-tall)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 mode)
+        list(GET parts 1 size)
+        list(GET parts 2 kind)
+        add_test(NAME hud-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-${kind}
+            "-DARGS=--mission;1;--fly;--window;${size};--shots;${_work}/hud-${kind}/shots:8.5;--quit;9"
             "-DSETTINGS=hud=${mode}"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hud_edges.py;${mode}"

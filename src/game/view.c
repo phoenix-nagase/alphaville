@@ -13,9 +13,12 @@ extern int sys_mode;
 #define VIEW_FLIGHT 4
 #define VIEW_DEMO 5
 #define VIEW_WIDTH 320
+#define VIEW_HEIGHT 240
 
 int alphaville_view_left = 0;
 int alphaville_view_right = VIEW_WIDTH;
+int alphaville_view_top = 0;
+int alphaville_view_bottom = VIEW_HEIGHT;
 
 /* The console's: the view's corner at (160, 120) of 384, and the ground's
    outline 0x138 and 0x180 to the sides, low and high, which is the
@@ -45,11 +48,14 @@ int alphaville_sky_band_start = -0x138;
 /* The cloud band's quad is 0x9C wide. */
 #define SKY_QUAD_W 0x9C
 
-/* The world chosen for a view margin columns wider at each side. */
-static void view_world(int margin)
+/* The world chosen for a view margin columns wider at each side and rows
+   rows taller above and below. */
+static void view_world(int margin, int rows)
 {
     const double half_w = VIEW_WIDTH / 2 + margin;
-    const double fit = 0x7FFF / half_w;
+    const double half_h = VIEW_HALF_H + rows;
+    const double half_most = half_w > half_h ? half_w : half_h;
+    const double fit = 0x7FFF / half_most;
     double scale = VIEW_CORNER_Z / VIEW_SCREEN;
     int yaw;
     int quads;
@@ -58,19 +64,21 @@ static void view_world(int margin)
     if (scale > fit)
         scale = fit;
     alphaville_map_view_x = (int)(half_w * scale);
-    alphaville_map_view_y = (int)(VIEW_HALF_H * scale);
+    alphaville_map_view_y = (int)(half_h * scale);
     alphaville_map_view_z = (int)(VIEW_SCREEN * scale);
-    if (margin == 0)
+    if (margin == 0 && rows == 0)
     {
         alphaville_map_view_x = 0x311F;
         alphaville_map_view_y = 0x24D7;
         alphaville_map_view_z = VIEW_CORNER_Z;
     }
 
-    yaw = (int)ceil(atan(half_w / VIEW_SCREEN) * 4096.0 / VIEW_TWO_PI);
+    /* The outline's reach to the sides, for the view's longer half: rolled,
+       a tall view's height is across the ground. */
+    yaw = (int)ceil(atan(half_most / VIEW_SCREEN) * 4096.0 / VIEW_TWO_PI);
     alphaville_map_view_yaw = yaw + VIEW_YAW_SLACK;
     alphaville_map_view_yaw_high = yaw + VIEW_YAW_SLACK_HIGH;
-    if (margin == 0)
+    if (margin == 0 && rows == 0)
     {
         alphaville_map_view_yaw = 0x138;
         alphaville_map_view_yaw_high = 0x180;
@@ -82,7 +90,7 @@ static void view_world(int margin)
 
     /* Clouds over the screen's diagonal, whatever the roll, and the band's
        scroll of up to half a quad: an even count, four on the console. */
-    quads = 2 * (int)ceil((sqrt(half_w * half_w + VIEW_HALF_H * VIEW_HALF_H) + SKY_QUAD_W / 2) / SKY_QUAD_W);
+    quads = 2 * (int)ceil((sqrt(half_w * half_w + half_h * half_h) + SKY_QUAD_W / 2) / SKY_QUAD_W);
     if (quads < 4)
         quads = 4;
     if (quads > ALPHAVILLE_SKY_BAND_PRIMS)
@@ -112,11 +120,13 @@ void alphaville_view_init(int wide, int hud_edges)
 void alphaville_view_frame(void)
 {
     int margin = 0;
+    int rows = 0;
 
     if (view_wide && (sys_mode == VIEW_FLIGHT || sys_mode == VIEW_DEMO))
     {
         PsyX_SetWideView(1);
         margin = PsyX_GetWideMargin();
+        rows = PsyX_GetTallMargin();
     }
     else
     {
@@ -124,14 +134,32 @@ void alphaville_view_frame(void)
     }
     /* The HUD's ranges are the flight's: in other screens the memory holds
        other things. */
-    PsyX_Anchor_Enable(view_hud_edges && margin > 0);
+    PsyX_Anchor_Enable(view_hud_edges && (margin > 0 || rows > 0));
 
     alphaville_view_left = -margin;
     alphaville_view_right = VIEW_WIDTH + margin;
-    view_world(margin);
+    alphaville_view_top = -rows;
+    alphaville_view_bottom = VIEW_HEIGHT + rows;
+    view_world(margin, rows);
 }
+
+/* Bellissima's HUD_ANCHOR sides (its dat00/hud.h) as PsyCross's. */
+#define HUD_ANCHOR_LEFT 1
+#define HUD_ANCHOR_RIGHT 2
+#define HUD_ANCHOR_TOP 4
+#define HUD_ANCHOR_BOTTOM 8
 
 void alphaville_hud_anchor(int slot, const void *start, const void *end, int side)
 {
-    PsyX_Anchor_Set(slot, start, end, side);
+    int sides = 0;
+
+    if (side & HUD_ANCHOR_LEFT)
+        sides |= PSYX_ANCHOR_LEFT;
+    if (side & HUD_ANCHOR_RIGHT)
+        sides |= PSYX_ANCHOR_RIGHT;
+    if (side & HUD_ANCHOR_TOP)
+        sides |= PSYX_ANCHOR_TOP;
+    if (side & HUD_ANCHOR_BOTTOM)
+        sides |= PSYX_ANCHOR_BOTTOM;
+    PsyX_Anchor_Set(slot, start, end, sides);
 }
