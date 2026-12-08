@@ -23,8 +23,9 @@ touched; the game's output is kept there as `output.txt`.
 | `mission-N` | mission N from the FREE MISSION list, the same way (`--mission N`) | it ends as won |
 | `fly-N` | mission N's flight, without the briefing and the menus (`--mission N --fly`) | it ends as won |
 | `radar-WxH` | mission 1's flight in a window of that size (`--window WxH`): 320x240 to 1280x960, 1000x750, and a wide 1920x1080 | a frame of it (`--shots`): the radar's green frame meets its dark square on every side (`tests/radar_edges.py`) |
+| `widescreen-on`, `widescreen-off` | mission 1's flight in a 1920x1080 window, with `widescreen` set so (`SETTINGS` in `tests/run.cmake`) | a frame of it: `on`, the wide view's margins at both sides show the world, almost no pixel black; `off`, the window's columns beside the 4:3 picture are black (`tests/wide_edges.py`) |
 | `sprite-pages` | mission 1's flight | its GPU commands (`--gpudump`): no textured sprite reads past its 256x256 texture page, as none does on the console (`tests/sprite_pages.py`) |
-| `subpixel` | mission 1's flight in a 1280x960 window | at least 80% of the polygon vertices drawn are drawn where they were projected, between the console's pixels (`tests/subpixel.py`) |
+| `subpixel` | mission 1's flight in a 1280x960 window | at least 80% of the polygon vertices drawn are drawn where they were projected, between the console's pixels, and at least 80% of the polygons have their textures in perspective (`tests/subpixel.py`) |
 | `unit` | no game and no disc: the port's own code (`tests/unit.c`) | the settings folder, the memory card's files, the console's addresses in the game's memory, and `controls.cfg`, as a player writes it and as written with the defaults |
 
 Every run of the game fails on a crash (a development build prints its

@@ -7,11 +7,15 @@ while the game is closed; a line the port does not know is kept as it is.
 | Key | Values | What |
 |---|---|---|
 | `disc` | a path | the disc image, remembered the first time it is given |
+| `textures` | `perspective` (the default), `console` | how textures lie on polygons: `perspective` as on a surface seen at an angle; `console` across the screen, as the console draws them, sliding and bending on large polygons up close. Perspective needs `vertices=precise` |
+| `widescreen` | `on` (the default), `off` | in a window wider than 4:3, `on` shows more of the world at the flight's sides; `off` keeps the console's 4:3 with black bars, as every other screen |
 | `vertices` | `precise` (the default), `console` | where polygons are drawn: `precise` where the 3D was projected, between the console's pixels, so the scene holds still and its edges are smooth when the window is larger than the console's 320x240; `console` at whole pixels of 320x240, as the console draws them, with its wobbling polygons |
 
 For example, to keep the console's look:
 
 ```
 disc=/path/to/Ace Combat 2 (USA).cue
+textures=console
 vertices=console
+widescreen=off
 ```

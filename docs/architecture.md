@@ -354,9 +354,10 @@ without waiting gets a blank every 64 reads.
 
 **The screen keeps its frames**, as the console's frame buffer does: on
 the fork, PsyCross draws what is on screen to a render target the size of
-video memory (times a scale that gives the window a pixel or more for each
-line of a 240-line display), each display area at its place in video
-memory, and the scene's end shows the display's area in the window. A frame
+video memory and room at its sides for the wide view (times a scale that
+gives the window a pixel or more for each line of a 240-line display), each
+display area at its place in video memory, and the scene's end shows the
+display's area in the window, at its shape ([Widescreen](#widescreen)). A frame
 that draws over part of the last one, or draws nothing, shows the rest as
 it was, and each buffer of a double-buffered display keeps its own. The
 boot program counts on it: its second screen is drawn piece by piece and
@@ -448,8 +449,8 @@ Start.
 
 ## Resolution
 
-The fork draws a frame to a render target the size of video memory times
-a whole scale, the smallest that gives each of the display's 240 lines a
+The fork draws a frame to a render target the size of video memory (and
+its room for the [wide view](#widescreen)) times a whole scale, the smallest that gives each of the display's 240 lines a
 pixel of the window or more ([The frame](#the-frame)); a 1280x960 window
 draws at four times the console's resolution. Textures stay the console's,
 read texel by texel.
@@ -469,6 +470,41 @@ test, [testing](testing.md)). The table is keyed by value, not by the
 primitive's address, because the game projects into a scratch buffer and
 copies the results into its polygons. `vertices=console` in the settings
 turns it off ([settings](settings.md)).
+
+**Textures in perspective.** The console interpolates a polygon's texture
+coordinates and colours across the screen, without depth, so a texture
+slides and bends on a large polygon seen up close. The table also keeps
+each vertex's depth, and a polygon whose corners all have theirs is drawn
+with its position scaled by the depth in the vertex shader: the same place
+once the GPU divides it out, and its texture and colours interpolated in
+perspective. A polygon with a corner the table lacks is drawn as the
+console draws it. In mission 1's flight over nine in ten polygons are drawn
+in perspective. `textures=console` turns it off.
+
+## Widescreen
+
+Every screen is shown at its shape, centred in the window with black bars
+where it does not fill it: the console's 4:3, or, in a flight, wider. The
+fork's render target has 160 columns of room at each side of video
+memory's; in a window wider than 4:3 it adds a margin at each side of the
+display, as many columns as fill the window's shape (54 in 16:9, at most
+160), and widens the frame's projection to take them in. The game projects
+the flight with its centre at the display's, so what it projects past the
+display's sides lands in the margins.
+
+The game culls what lies wholly past the screen's sides by each polygon's
+clip mask, against 0 and 320. Bellissima writes those sides as
+`DISP_CLIP_LEFT` and `DISP_CLIP_RIGHT` (its `docs/port.md`), and the
+prelude maps them to the wide view's, past them by the margin
+(`src/game/view.c`). A flat shape the game draws to a side of the display
+and that has no projected corner, as a backdrop or a fade, is widened to
+the margin's edge. The instruments are drawn where the game puts them,
+around the console's 320 columns in the middle.
+
+The wide view is on in the flight and in the demo after the title, which
+flies a mission (Bellissima's `sys_mode` 4 and 5); the menus, briefings and
+movies, laid out for 320 columns, keep 4:3. `widescreen=off` in the settings
+keeps the flight at 4:3 too ([settings](settings.md)).
 
 ## Geometry
 

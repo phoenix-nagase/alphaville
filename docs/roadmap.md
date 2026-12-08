@@ -31,10 +31,12 @@ Enhancements in this horizon, because the renderer gives them almost free:
   console's vertex wobble (its screen coordinates are whole pixels), the
   console's look kept for those who want it. Sub-pixel vertices done, on
   by default, `vertices=console` for the console's look
-  ([architecture](architecture.md#resolution), [settings](settings.md));
-  next, textures in perspective (the console's are drawn without, and
-  slide across large polygons up close).
+  ([architecture](architecture.md#resolution), [settings](settings.md)).
+  Textures in perspective done, on by default, `textures=console` for the
+  console's sliding textures.
 - **Widescreen:** a wider projection and the culling that goes with it.
+  Done, on by default in the flight, `widescreen=off` for 4:3
+  ([architecture](architecture.md#widescreen)).
 - **Analog throttle and yaw:** done: the game reads them from the analog
   joystick alone; the port gives them to any game controller, on the
   right stick by default (`controls.cfg`), with the rumble and controllers
