@@ -308,6 +308,18 @@ differs is handled where it lives:
   back from its low 32 bits; the replacements in
   [Replacing game code](#replacing-game-code) use it. On a 32-bit host it
   returns the address itself.
+- **Where the executable is loaded.** Those low 32 bits are only
+  unambiguous while the arena's do not fall among the console's main
+  memory's (0x80000000 to 0x80200000). Linux's position-independent
+  executables and Windows' address space randomization load the executable
+  at a random address, above 4 GB on a 64-bit host, whose low 32 bits can
+  be anything: a game that fails at random. So the port links it at a fixed
+  address there (`-no-pie`, `/DYNAMICBASE:NO`; `alphaville_fixed_address`
+  in `CMakeLists.txt`), for its unit tests too. macOS moves its executables
+  by less than 4 GB from 0x100000000 (measured under 80 MB) and the web's
+  memory starts at 0, so they need nothing. Wherever it is, the game checks
+  at start (`alphaville_memory_clashes`, `src/game/memory.c`) and stops with
+  a message rather than run with ambiguous addresses.
 - **`u_long`** is 32 bits for the game (`src/game/prelude.h`), as the
   console's: the game stores packet words through it and lays out
   ordering tables with it, and an LP64 host's `unsigned long` is 64 bits.
@@ -484,11 +496,13 @@ in perspective. `textures=console` turns it off.
 ## Widescreen
 
 Every screen is shown at its shape, centred in the window with black bars
-where it does not fill it: the console's 4:3, or, in a flight, wider. The
-fork's render target has 160 columns of room at each side of video
-memory's; in a window wider than 4:3 it adds a margin at each side of the
-display, as many columns as fill the window's shape (54 in 16:9, at most
-160), and widens the frame's projection to take them in. The game projects
+where it does not fill it: the console's 4:3, or, in a flight, wider. In a
+window wider than 4:3 the fork adds a margin at each side of the display,
+as many columns as fill the window's shape (54 in 16:9, 125 in 21:9, 267
+in 32:9, 480 in 48:9), and widens the frame's projection to take them in.
+Its render target has room for the margins at each side of video
+memory's, which grows with the window's shape (from 160 columns), as far
+as the GPU's largest texture allows. The game projects
 the flight with its centre at the display's, so what it projects past the
 display's sides lands in the margins.
 
@@ -504,11 +518,26 @@ around the console's 320 columns in the middle.
 The wide view is on in the flight and in the demo after the title, which
 flies a mission (Bellissima's `sys_mode` 4 and 5); the menus, briefings and
 movies, laid out for 320 columns, keep 4:3. `widescreen=off` in the settings
-keeps the flight at 4:3 too ([settings](settings.md)). The wide view is
-whatever the window's shape needs, not only 16:9: up to 160 columns each
-side (24:9, wider windows get black bars at the sides), and a window
-narrower than 4:3, square or tall, shows the 4:3 picture with black bars
-above and below.
+keeps the flight at 4:3 too ([settings](settings.md)). A window narrower
+than 4:3, square or tall, shows the 4:3 picture with black bars above and
+below.
+
+**The world for a wider view.** The game also chooses what it draws for
+the console's view, and Bellissima names those choices too (its
+`docs/port.md`), which `src/game/view.c` widens with the margin:
+
+- the ground the map draws is found from the view's corners and an outline
+  that reaches the horizon a little past them (`MAP_VIEW_X`, `_Y`, `_Z`,
+  `MAP_VIEW_YAW`). The outline is marked in a grid of 32 columns and 23
+  rows of cells, which a wider outline runs past with the heading along x;
+  so it widens only as far as the grid takes at every heading, about 37
+  degrees to each side, which 21:9 fills. A development build tries every
+  heading and says the largest box it marked (the `map-grid` test);
+- in a wider window, past the ground's reach, the sky's haze below the
+  horizon (`SKY_FOG_DEPTH`), deepened with the margin, takes the ground's
+  place at the far sides, as distance does on the console;
+- the band of clouds along the horizon has as many quads as the screen's
+  diagonal needs, of 16 (`SKY_BAND_QUADS`; the console draws 4).
 
 **The HUD at the edges.** With `hud=edges`, the HUD's corners keep to the
 window's: the fuel, the radar and the map to the left, the damage display,

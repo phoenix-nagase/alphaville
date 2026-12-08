@@ -43,6 +43,14 @@ void alphaville_memory_init(void);
    the address on a 32-bit host (docs/architecture.md, "64-bit hosts"). */
 void *alphaville_ptr32(unsigned int address);
 
+/* Whether an arena from start, size bytes long, would make some 32-bit
+   addresses mean two things: the low 32 bits of its addresses, which wrap
+   at 4 GB, among the console's main memory's (0x80000000 to 0x80200000).
+   alphaville_memory_init stops the game when they would; the executable is
+   linked at a fixed address where they do not (docs/architecture.md,
+   "64-bit hosts"). */
+int alphaville_memory_clashes(unsigned long long start, unsigned long long size);
+
 #ifdef __cplusplus
 }
 #endif

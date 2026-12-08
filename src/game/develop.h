@@ -33,6 +33,11 @@ void alphaville_develop_started(int n, const char *name);
    as --mission numbers it), once a flight (develop/dat00/flt_main.c). */
 void alphaville_develop_flies(int n);
 
+/* The box of the ground the map is drawn from, in cells, columns and rows
+   (map_find_rows): the largest is said at quit, against the game's grid of
+   32 columns and 23 rows. */
+void alphaville_develop_map_box(int columns, int rows);
+
 /* How the flight is to end: asked once a frame of it
    (develop/dat00/flt_main.c), with flying 1 while the player flies (the
    game's flight phase 1, or the landing after it), 0 while that is paused

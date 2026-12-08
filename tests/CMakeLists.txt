@@ -8,6 +8,7 @@ add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
     ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/game/memory.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game)
 target_link_libraries(alphaville_unit PRIVATE psycross)
+alphaville_fixed_address(alphaville_unit)
 add_test(NAME unit-clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
 add_test(NAME unit COMMAND alphaville_unit ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
 set_tests_properties(unit-clean PROPERTIES FIXTURES_SETUP unit-work)
@@ -61,16 +62,14 @@ if(Python3_FOUND)
 
     # In a 16:9 window the flight fills the window, its margins showing the
     # world; with widescreen=off it keeps 4:3, with black bars at the sides;
-    # in a tall window it keeps 4:3, with black bars above and below
-    # (tests/wide_edges.py).
-    foreach(test on:1920x1080 off:1920x1080 on:720x1280)
+    # in a tall window it keeps 4:3, with black bars above and below; and in
+    # 32:9 and 48:9 windows it fills them too (tests/wide_edges.py).
+    foreach(test on:1920x1080:on off:1920x1080:off on:720x1280:tall on:3840x1080:32x9 on:5760x1080:48x9)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 mode)
         list(GET parts 1 size)
-        set(name widescreen-${mode})
-        if(size STREQUAL "720x1280")
-            set(name widescreen-tall)
-        endif()
+        list(GET parts 2 kind)
+        set(name widescreen-${kind})
         add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
             "-DARGS=--mission;1;--fly;--window;${size};--shots;${_work}/${name}/shots:8.5;--quit;9"
@@ -79,6 +78,15 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/wide_edges.py;${mode}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+
+    # The ground the map is drawn from stays inside the game's grid in the
+    # widest view, at every heading (tests/map_grid.py).
+    add_test(NAME map-grid COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/map-grid
+        "-DARGS=--mission;1;--fly;--window;5760x1080;--quit;6"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/map_grid.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # The HUD's side elements: with hud=center (the default) where the
     # console draws them; with hud=edges at the sides of a 16:9 window

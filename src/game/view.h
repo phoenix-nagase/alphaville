@@ -15,6 +15,26 @@ extern "C" {
 extern int alphaville_view_left;
 extern int alphaville_view_right;
 
+/* The view the flight's world is chosen for (Bellissima's MAP_VIEW_X, Y, Z,
+   MAP_VIEW_YAW and MAP_VIEW_YAW_HIGH), and its band of clouds
+   (SKY_BAND_QUADS and SKY_BAND_START): the console's, or as wide as the
+   wide view. */
+extern int alphaville_map_view_x;
+extern int alphaville_map_view_y;
+extern int alphaville_map_view_z;
+extern int alphaville_map_view_yaw;
+extern int alphaville_map_view_yaw_high;
+extern int alphaville_sky_band_quads;
+extern int alphaville_sky_band_start;
+
+/* The sky's haze below the horizon, from the console's depth
+   (SKY_FOG_DEPTH): deeper with the wide view, as far as the ground's far
+   edge falls at its sides. */
+int alphaville_sky_fog_depth(int depth);
+
+/* The quads allocated for the band of clouds (SKY_BAND_PRIMS). */
+#define ALPHAVILLE_SKY_BAND_PRIMS 16
+
 /* The settings: wide, 1 for a wide view in the flight; hud_edges, 1 for
    the HUD's side elements at the sides of the wide view, 0 for the whole
    HUD in the middle, as on the console. */
