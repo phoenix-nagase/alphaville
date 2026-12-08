@@ -10,8 +10,8 @@
 # start with, in that order. CHECK, if given, is a command run afterwards
 # with WORK as its last argument, which must succeed. SETTINGS, if given, is
 # the list of alphaville.cfg's lines ("widescreen=off") the game starts
-# with (docs/settings.md). Any crash or
-# AddressSanitizer report fails.
+# with (docs/settings.md). Any crash or report from AddressSanitizer or
+# UndefinedBehaviorSanitizer fails.
 
 if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUAL "")
     message("alphaville-test: skipped: ALPHAVILLE_TEST_DISC names no disc image")
@@ -37,6 +37,9 @@ if(NOT rc EQUAL 0)
 endif()
 if("${out}${err}" MATCHES "AddressSanitizer|develop: crashed")
     message(FATAL_ERROR "a crash or a memory error (${WORK}/output.txt):\n${err}")
+endif()
+if("${out}${err}" MATCHES "runtime error: ")
+    message(FATAL_ERROR "undefined behaviour (${WORK}/output.txt):\n${err}")
 endif()
 if(NOT out MATCHES "${EXPECT}")
     message(FATAL_ERROR "the output does not match \"${EXPECT}\" (${WORK}/output.txt)")
