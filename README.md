@@ -53,6 +53,11 @@ In it, `alphaville.cfg` holds the disc image's path and the settings
 ([docs/settings.md](docs/settings.md)), `controls.cfg` the keys and
 controller inputs, and `card1` the memory card, with the game's save in it.
 
+Alphaville writes what goes wrong to `Alphaville.log` in the same folder,
+and where it was if it crashes. Attach that file to an
+[issue](https://github.com/phoenix-nagase/alphaville/issues) when you
+report a problem.
+
 ## Building
 
 With CMake 3.20 or newer, a C and C++ compiler, Git and SDL2:

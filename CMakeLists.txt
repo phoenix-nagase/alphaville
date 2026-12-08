@@ -68,6 +68,11 @@ if(ALPHAVILLE_UBSAN)
     add_compile_options(-fsanitize=undefined -fno-sanitize=alignment -fno-omit-frame-pointer)
     add_link_options(-fsanitize=undefined)
 endif()
+# A release build's debug information, for a crash's stack in the log
+# (src/log.c): MSVC's in a .pdb beside the program.
+if(MSVC)
+    add_compile_options($<$<CONFIG:Release>:/Zi>)
+endif()
 # Clang links the sanitizers' runtime into a Linux executable, where its
 # tables would sit among the game's data and take the arena past the 16 MB
 # a primitive's tag reaches (src/game/memory.c). The shared runtime instead,
@@ -113,7 +118,7 @@ function(alphaville_fixed_address target)
     endif()
 endfunction()
 
-add_executable(alphaville src/main.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c)
+add_executable(alphaville src/main.c src/log.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c)
 target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
 alphaville_fixed_address(alphaville)
@@ -124,6 +129,12 @@ if(MSVC)
     # messages and --version.
     set_target_properties(alphaville PROPERTIES WIN32_EXECUTABLE ON)
     target_link_options(alphaville PRIVATE /ENTRY:mainCRTStartup)
+    # A crash's stack in the log, by function (src/log.c): DbgHelp walks it,
+    # with the program's .pdb, which a release build writes too (the code
+    # is the same; /OPT:REF and /OPT:ICF as without /DEBUG) and the package
+    # has beside the program.
+    target_link_libraries(alphaville PRIVATE dbghelp)
+    target_link_options(alphaville PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
 endif()
 
 # The game (cmake/Game.cmake): memory.c has the console's memory the game

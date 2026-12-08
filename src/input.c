@@ -13,6 +13,7 @@
 
 #include "input.h"
 #include "prefs.h"
+#include "log.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
@@ -135,7 +136,7 @@ static void input_bind(InputButton *b, int pad, const char *name)
         SDL_Scancode key = SDL_GetScancodeFromName(name);
 
         if (key == SDL_SCANCODE_UNKNOWN)
-            fprintf(stderr, "alphaville: " INPUT_CONFIG ": no key is called \"%s\"\n", name);
+            alphaville_error(INPUT_CONFIG ": no key is called \"%s\"", name);
         else if (b->key_count < INPUT_BINDS)
             b->key[b->key_count++] = key;
     }
@@ -158,7 +159,7 @@ static void input_bind(InputButton *b, int pad, const char *name)
             bind.index = SDL_GameControllerGetAxisFromString(name);
         }
         if (bind.axis && bind.index == SDL_CONTROLLER_AXIS_INVALID)
-            fprintf(stderr, "alphaville: " INPUT_CONFIG ": no controller input is called \"%s\"\n",
+            alphaville_error(INPUT_CONFIG ": no controller input is called \"%s\"",
                     name);
         else if (b->pad_count < INPUT_BINDS)
             b->padbind[b->pad_count++] = bind;
@@ -206,7 +207,7 @@ static void input_axis_list(InputAxis *a, const char *list)
         }
         axis = SDL_GameControllerGetAxisFromString(name);
         if (axis == SDL_CONTROLLER_AXIS_INVALID)
-            fprintf(stderr, "alphaville: " INPUT_CONFIG ": no controller axis is called \"%s\"\n",
+            alphaville_error(INPUT_CONFIG ": no controller axis is called \"%s\"",
                     name);
         else if (a->count < INPUT_AXES)
         {
@@ -251,7 +252,7 @@ static void input_config_line(char *line, int number)
     eq = strchr(name, '=');
     if (!eq)
     {
-        fprintf(stderr, "alphaville: " INPUT_CONFIG " line %d: no '='\n", number);
+        alphaville_error(INPUT_CONFIG " line %d: no '='", number);
         return;
     }
     *eq = 0;
@@ -278,7 +279,7 @@ static void input_config_line(char *line, int number)
     else if (SDL_strncasecmp(name, "pad.", 4) == 0 && (b = input_button(name + 4)) != NULL)
         input_bind_list(b, 1, value);
     else
-        fprintf(stderr, "alphaville: " INPUT_CONFIG " line %d: \"%s\" is not a setting\n",
+        alphaville_error(INPUT_CONFIG " line %d: \"%s\" is not a setting",
                 number, name);
 }
 
@@ -373,7 +374,7 @@ void alphaville_input_init(void)
     }
 
     if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER) && SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0)
-        fprintf(stderr, "alphaville: no game controllers: %s\n", SDL_GetError());
+        alphaville_error("no game controllers: %s", SDL_GetError());
 }
 
 /* The first game controller connected, opened; NULL if there is none. One

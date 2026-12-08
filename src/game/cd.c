@@ -7,6 +7,7 @@
 
 #include "cd.h"
 #include "memory.h"
+#include "../log.h"
 
 int alphaville_cd_load(CdlLOC *pos, int sectors, unsigned int dest)
 {
@@ -14,7 +15,7 @@ int alphaville_cd_load(CdlLOC *pos, int sectors, unsigned int dest)
     int done = PsyX_CD_ReadSectors(sector, sectors, alphaville_ptr32(dest));
 
     if (done != sectors)
-        fprintf(stderr, "alphaville: the disc image ends in a file (sector %d, %d of %d read)\n",
+        alphaville_error("the disc image ends in a file (sector %d, %d of %d read)",
                 sector, done, sectors);
 
     return done == sectors;

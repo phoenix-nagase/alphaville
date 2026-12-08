@@ -13,6 +13,7 @@
 
 #include "card.h"
 #include "prefs.h"
+#include "log.h"
 
 /* A file being written, until it replaces the card's file. */
 #define CARD_NEW ".new"
@@ -168,7 +169,7 @@ int alphaville_card_read(int port, int slot, const char *name, void *buf, int si
         fclose(f);
     }
     if (!ok)
-        fprintf(stderr, "alphaville: cannot read the save %s\n", path);
+        alphaville_error("cannot read the save %s", path);
     free(path);
     return ok ? 0 : -1;
 }
@@ -198,7 +199,7 @@ int alphaville_card_write(int port, int slot, const char *name, const void *buf,
         if (!ok)
         {
             remove(temp);
-            fprintf(stderr, "alphaville: cannot write the save %s\n", path);
+            alphaville_error("cannot write the save %s", path);
         }
         else
         {
