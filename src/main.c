@@ -49,6 +49,8 @@ static const char usage[] =
 #ifdef ALPHAVILLE_DEVELOPMENT
     "  --mission N    (development build) start mission N, 1 to 33 in the\n"
     "                 order of the game's FREE MISSION list\n"
+    "  --fly          (development build) with --mission: straight into\n"
+    "                 the flight, without the briefing and the menus\n"
     "  --finish won|lost[:S]  (development build) end every flight so once\n"
     "                 flown S seconds (5); F7 and F8 end one now\n"
     "  --press BUTTON:S[,...]  (development build) press the controller's\n"

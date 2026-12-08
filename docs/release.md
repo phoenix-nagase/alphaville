@@ -67,8 +67,10 @@ alphaville --mission 7
 ```
 
 (on the web, the page's address with `?mission=7`) starts mission N as the
-game's FREE MISSION list does, without the intro movie and the menus: the
-game program starts in the movie's place, and the title's first frame
+game's FREE MISSION list does, without the boot program's screens (the
+Namco logo and the title's second screen, while the data load), the intro
+movie and the menus: the game program starts in the movie's place, and the
+title's first frame
 starts the mission, at the middle level, with the first aircraft line-up and
 the aircraft the save has unlocked. The game then shows the mission's
 briefing (Start, or ✕ through it), the take-off menu, the aircraft
@@ -79,6 +81,16 @@ mission's name is printed when it starts.
 It is the game's own path to a mission, with the free mission flag set:
 a failed mission goes back to the title's FREE MISSION screen, as from the
 list.
+
+With `--fly` too (`?mission=7&fly` on the web), the game goes from the
+title straight to the flight, as the aircraft selection does when an
+aircraft is chosen: in the aircraft its cursor starts on, without a
+wingman. The player flies about three and a half seconds of the game's
+time after the start, where the menus take some fourteen to eighteen. The
+game's state is then the menus', but for what they keep for the save (the
+mission marked seen, the aircraft's count of flights, the save file's copy
+of the slot). A development build prints when the player starts flying
+(`mission N flies`).
 
 Checked on the web build (headless Chrome, ✕ pressed every three seconds,
 nobody flying): all 30 missions start, show their briefing, take-off menu

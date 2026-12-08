@@ -26,7 +26,8 @@ add_test(NAME campaign COMMAND ${CMAKE_COMMAND}
     "-DSEQUENCE=1;2;3;4;6;7;9;10;12;13;15;15L;16;17;19;22;25;28;30;30L;31;1"
     -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
-# Every mission from the FREE MISSION list, won.
+# Every mission from the FREE MISSION list, won: through its briefing and
+# aircraft selection (mission-N), and straight into its flight (fly-N).
 foreach(n RANGE 1 33)
     if(n EQUAL 14 OR n EQUAL 18 OR n EQUAL 20)
         continue()
@@ -35,6 +36,11 @@ foreach(n RANGE 1 33)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/mission-${n}
         "-DARGS=--mission;${n};--finish;won:5;--press;cross:3,start:5;--quit;60"
         "-DEXPECT=mission ${n} ends as won"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME fly-${n} COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/fly-${n}
+        "-DARGS=--mission;${n};--fly;--finish;won:5;--quit;30"
+        "-DEXPECT=mission ${n} flies.*mission ${n} ends as won"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endforeach()
 

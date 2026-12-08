@@ -34,6 +34,7 @@
 #include "../input.h"
 
 int alphaville_develop_mission;
+int alphaville_develop_fly;
 
 /* The game's missions, by their FREE MISSION number: 14, 18 and 20 are not
    missions (the list skips them; their stage is none). */
@@ -116,6 +117,11 @@ void alphaville_develop_started(int n, const char *name)
 {
     printf("alphaville: develop: %.1f s: mission %d (%s)\n", develop_ms() / 1000.0, n,
            name ? name : "?");
+}
+
+void alphaville_develop_flies(int n)
+{
+    printf("alphaville: develop: %.1f s: mission %d flies\n", develop_ms() / 1000.0, n);
 }
 
 /* --- Finishing a flight ------------------------------------------------ */
@@ -461,6 +467,29 @@ int alphaville_develop_args(int argc, char **argv)
         return 0;
     }
     alphaville_develop_mission = (int)mission;
+
+    {
+        int i;
+
+        for (i = 1; i < argc; i++)
+        {
+            if (strcmp(argv[i], "--fly") == 0)
+                alphaville_develop_fly = 1;
+        }
+#ifdef __EMSCRIPTEN__
+        {
+            char buf[8];
+
+            if (develop_web_option("fly", buf, sizeof buf))
+                alphaville_develop_fly = 1;
+        }
+#endif
+    }
+    if (alphaville_develop_fly && !mission)
+    {
+        fprintf(stderr, "alphaville: --fly goes with --mission N\n");
+        return 0;
+    }
 
     value = develop_option(argc, argv, "finish");
     if (value)

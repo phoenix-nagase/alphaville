@@ -14,14 +14,26 @@
    The landing some missions offer after they are won (phase 0x100) is
    flown too, and ends either way as when its approach runs out of time
    (19078.c, plr_land): the phase failed, the mission still won. Left
-   alone, that takes the game a minute and a half. */
+   alone, that takes the game a minute and a half.
+
+   It also says when the player starts flying (phase 1), once a flight. */
 REPLACES(flt_frame)
 
 #include "develop.h"
 
+static int flies_said; /* the player's start of this flight is said */
+
 void flt_frame(void)
 {
     int landing = flt_phase == 0x100;
+
+    if (flt_phase == 1 && !flies_said)
+    {
+        flies_said = 1;
+        alphaville_develop_flies(flt_mission);
+    }
+    else if (flt_phase != 1 && !landing)
+        flies_said = 0;
     int how = alphaville_develop_finish(flt_phase != 1 && !landing ? -1 : sys_paused ? 0 : 1);
 
     if (how)

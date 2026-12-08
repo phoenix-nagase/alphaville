@@ -14,9 +14,20 @@ extern "C" {
    Cleared once started. */
 extern int alphaville_develop_mission;
 
+/* --fly, with --mission: the mission's flight starts at once, without the
+   boot program's screens, the briefing or the aircraft selection
+   (develop/dat00/title_screens.c), in the aircraft the selection would
+   have offered first. Without --fly, --mission passes the boot program's
+   screens too (replace/boot/boot.c). */
+extern int alphaville_develop_fly;
+
 /* Says that mission n (named so) starts: game code cannot print through
    the host's stdio, whose declarations clash with the game's. */
 void alphaville_develop_started(int n, const char *name);
+
+/* Says that the player starts flying mission n (the flight's own number,
+   as --mission numbers it), once a flight (develop/dat00/flt_main.c). */
+void alphaville_develop_flies(int n);
 
 /* How the flight is to end: asked once a frame of it
    (develop/dat00/flt_main.c), with flying 1 while the player flies (the
