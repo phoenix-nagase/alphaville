@@ -7,11 +7,11 @@
    sees: it is drawn from the game's camera, its boxes moved to where the
    turned view shows them (1CEC8.c, hud_targets.c).
 
-   The free look turns the view with the stick, as far as a quarter turn
-   and a half to the sides and a sixth up and down, and back as the stick
-   comes back; lookback turns it half round. Both turn it about the
-   aircraft, as the aircraft's own attitude turns (mat_rotate_local), so
-   that behind it the camera circles it. The target view looks from the
+   The free look turns the view with the stick, as far as controls.cfg's
+   lookside and lookupdown say (behind, and straight up and down, unless
+   changed), and back as the stick comes back; lookback turns it half
+   round. Both turn it about the aircraft, as the aircraft's own attitude
+   turns (mat_rotate_local), so that behind it the camera circles it. The target view looks from the
    aircraft at the player's target, level; behind the aircraft, from
    behind it on the line to the target, as the game's kill camera does. */
 REPLACES(cam_follow)
@@ -115,6 +115,7 @@ static int look_ease(int now, int goal)
 void cam_follow(void)
 {
     int x, y, back;
+    int side, updown;
     int goal_pitch, goal_yaw;
     int target = tgt_records ? tgt_records[0].target : -1;
 
@@ -136,8 +137,9 @@ void cam_follow(void)
     }
 
     alphaville_input_look(&x, &y, &back);
-    goal_yaw = x * 0x600 / 4096;
-    goal_pitch = -y * 0x2AA / 4096; /* the nose up is negative */
+    alphaville_input_look_range(&side, &updown);
+    goal_yaw = x * side / 4096;
+    goal_pitch = -y * updown / 4096; /* the nose up is negative */
     look_yaw = look_ease(look_yaw, goal_yaw);
     look_pitch = look_ease(look_pitch, goal_pitch);
     if (back)

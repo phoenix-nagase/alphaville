@@ -202,6 +202,12 @@ static void test_controls(const char *work)
           input_button("lookback")->padbind[0].index == SDL_CONTROLLER_BUTTON_RIGHTSTICK);
     CHECK(input_button("r3")->pad_count == 0);
     CHECK(alphaville_input_target_hold() == 250);
+    {
+        int side, updown;
+
+        alphaville_input_look_range(&side, &updown);
+        CHECK(side == 0x800 && updown == 0x400);
+    }
     CHECK(alphaville_input_bit("lookback") == INPUT_LOOK_BACK);
     {
         char path[1024], text[16384];
@@ -220,11 +226,14 @@ static void test_controls(const char *work)
         CHECK(strstr(text, "\n#pad.select = back, leftstick\n") != NULL);
         CHECK(strstr(text, "\n#key.lookback = Keypad 5, B\n") != NULL);
         CHECK(strstr(text, "\n#targethold = 0.25\n") != NULL);
+        CHECK(strstr(text, "\n#lookside = 180\n#lookupdown = 90\n") != NULL);
     }
 
     /* Another preset, wherever its line is, and a line over it. */
     write_file(work, "controls.cfg",
                "targethold = 0.5\n"
+               "lookside = 135\n"
+               "lookupdown = 200   # past straight up: 90\n"
                "pad.lookback = y\n"
                "preset = original+camera\n");
     alphaville_input_init();
@@ -235,6 +244,12 @@ static void test_controls(const char *work)
     CHECK(input_button("lookback")->pad_count == 1 &&
           input_button("lookback")->padbind[0].index == SDL_CONTROLLER_BUTTON_Y);
     CHECK(alphaville_input_target_hold() == 500);
+    {
+        int side, updown;
+
+        alphaville_input_look_range(&side, &updown);
+        CHECK(side == 0x600 && updown == 0x400);
+    }
 
     /* No preset line: the original, as files had before presets. */
     write_file(work, "controls.cfg", "rumble = on\n");

@@ -65,9 +65,9 @@ aircraft, and nothing else: the game plays the same without them (the
 `look` test, [testing](testing.md)).
 
 - **Look around:** the view turns with the right stick (or the keys) as
-  far as it is pushed, up to a quarter turn and a half to the sides and a
-  sixth up and down, and comes back when it is let go. Behind the
-  aircraft, the camera goes round it.
+  far as it is pushed, all the way to behind at the sides and straight up
+  and down (`lookside`, `lookupdown`), and comes back when it is let go.
+  Behind the aircraft, the camera goes round it.
 - **Look back:** while R3 is held, the view is turned half round: from the
   cockpit, behind; from behind the aircraft, from ahead of it, back at it.
 - **The target view:** △ held for a quarter of a second turns the view to
@@ -95,6 +95,9 @@ have the defaults back.
   axes; `none` for none.
 - `lookx`, `looky`: the look's axes (`-righty` to look up with the stick
   down).
+- `lookside`, `lookupdown`: how far the look turns the view with the
+  stick all the way, in degrees: to each side (180, behind; at most 180)
+  and up and down (90, straight; at most 90).
 - `targethold`: the seconds △ is held for the target view (0.25); `0` for
   △ as the game has it.
 - `rumble = off` stops the rumble; `mode = digital` or `analog` fixes the
