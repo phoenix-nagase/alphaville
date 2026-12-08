@@ -42,6 +42,12 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
 
 - **High refresh rate:** drawing between the game's frames, its logic at its
   own rate ([plan](refresh-rate.md)). A release of its own (0.4).
+- **Logic at the display's rate** (delta time), after 0.4: the flight's
+  per-frame quantities (speeds, timers, smoothing, chances per frame) named
+  in Bellissima and made functions of the time step, one system at a time
+  behind a setting. Kept exact at 30 Hz (the same state digests as the
+  console's logic over every mission) and checked against the 30 Hz game at
+  other rates. The tools and lessons go to Stagecoach for other ports.
 - **Native 4K and 8K:** a render target the size of the display rather than
   of all of VRAM, which caps it at 1,920 lines now.
 - **Draw distance** (Gameplay, off by default): ground, aircraft and targets
