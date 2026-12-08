@@ -13,6 +13,7 @@ start on, fixes and gameplay changes off.
 | `disc` | | a path | the disc image, remembered the first time it is given |
 | `textures` | graphics | `perspective` (the default), `console` | how textures lie on polygons: `perspective` as on a surface seen at an angle; `console` across the screen, as the console draws them, sliding and bending on large polygons up close. Perspective needs `vertices=precise` |
 | `widescreen` | graphics | `on` (the default), `off` | in a window wider than 4:3, `on` shows more of the world at the flight's sides; `off` keeps the console's 4:3 with black bars, as every other screen |
+| `hud` | graphics | `center` (the default), `edges` | in a window wider than 4:3, `edges` puts the HUD's corners at the window's: the fuel, the radar and the map at the left, the damage display, the missiles and the time at the right; the speed, altitude, heading and sight stay in the middle. `center` keeps the whole HUD around the console's 320 columns |
 | `vertices` | graphics | `precise` (the default), `console` | where polygons are drawn: `precise` where the 3D was projected, between the console's pixels, so the scene holds still and its edges are smooth when the window is larger than the console's 320x240; `console` at whole pixels of 320x240, as the console draws them, with its wobbling polygons |
 
 For example, to keep the console's look:

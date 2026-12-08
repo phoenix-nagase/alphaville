@@ -46,10 +46,11 @@ endforeach()
 
 # The radar's frame meets its dark square at every window size, a flight
 # frame taken at each (tests/radar_edges.py): integer and other scales of
-# the 320x240 picture, and a wide window, where the flight is wider.
+# the 320x240 picture, a square and a tall window, where it keeps 4:3, and
+# wide windows, where the flight is wider.
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
-    foreach(size 320x240 640x480 960x720 1000x750 1280x960 1920x1080)
+    foreach(size 320x240 640x480 960x720 1000x750 1280x960 960x960 720x1280 1920x1080 2560x1080)
         add_test(NAME radar-${size} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/radar-${size}
             "-DARGS=--mission;1;--fly;--window;${size};--shots;${_work}/radar-${size}/shots:8.5;--quit;9"
@@ -59,15 +60,36 @@ if(Python3_FOUND)
     endforeach()
 
     # In a 16:9 window the flight fills the window, its margins showing the
-    # world; with widescreen=off it keeps 4:3, with black bars at the sides
+    # world; with widescreen=off it keeps 4:3, with black bars at the sides;
+    # in a tall window it keeps 4:3, with black bars above and below
     # (tests/wide_edges.py).
-    foreach(mode on off)
-        add_test(NAME widescreen-${mode} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/widescreen-${mode}
-            "-DARGS=--mission;1;--fly;--window;1920x1080;--shots;${_work}/widescreen-${mode}/shots:8.5;--quit;9"
+    foreach(test on:1920x1080 off:1920x1080 on:720x1280)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 mode)
+        list(GET parts 1 size)
+        set(name widescreen-${mode})
+        if(size STREQUAL "720x1280")
+            set(name widescreen-tall)
+        endif()
+        add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
+            "-DARGS=--mission;1;--fly;--window;${size};--shots;${_work}/${name}/shots:8.5;--quit;9"
             "-DSETTINGS=widescreen=${mode}"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/wide_edges.py;${mode}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
+    # The HUD's side elements: with hud=center (the default) where the
+    # console draws them; with hud=edges at the sides of a 16:9 window
+    # (tests/hud_edges.py).
+    foreach(mode center edges)
+        add_test(NAME hud-${mode} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-${mode}
+            "-DARGS=--mission;1;--fly;--window;1920x1080;--shots;${_work}/hud-${mode}/shots:8.5;--quit;9"
+            "-DSETTINGS=hud=${mode}"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hud_edges.py;${mode}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 

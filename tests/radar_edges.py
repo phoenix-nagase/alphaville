@@ -49,12 +49,21 @@ def kind(c):
     return "."
 
 
-def main():
-    shots = sorted(glob.glob(os.path.join(sys.argv[1], "shots", "*.bmp")))
+def newest(work):
+    shots = sorted(glob.glob(os.path.join(work, "shots", "*.bmp")))
     if not shots:
-        sys.exit("radar_edges: no frame in " + sys.argv[1])
-    w, h, px = load(shots[-1])
-    at, _ = place(w, h)
+        sys.exit("no frame in " + work)
+    return load(shots[-1])
+
+
+def check(w, h, px, shift=0):
+    """Whether the radar, moved shift of the console's columns, has its
+    frame meeting its square; prints what is wrong."""
+    place_at, _ = place(w, h)
+
+    def at(x, y):
+        return place_at(x + shift, y)
+
     failed = False
 
     y = at(0, 200.5)[1]
@@ -71,9 +80,15 @@ def main():
             print(f"{w}x{h}: column {nx} from row 200 is {col!r}, not square then frame")
             failed = True
 
-    if failed:
+    if not failed:
+        print(f"{w}x{h}: the radar's frame meets its square")
+    return not failed
+
+
+def main():
+    w, h, px = newest(sys.argv[1])
+    if not check(w, h, px):
         sys.exit(1)
-    print(f"{w}x{h}: the radar's frame meets its square")
 
 
 if __name__ == "__main__":

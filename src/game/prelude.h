@@ -6,7 +6,8 @@
    - the forms Bellissima keeps for a host (its docs/port.md): SCRATCHPAD and
      FIXED_RAM mapped to memory the port allocates (memory.c), and the
      screen's sides for the flight's culling, DISP_CLIP_LEFT and
-     DISP_CLIP_RIGHT, to the wide view's (view.c);
+     DISP_CLIP_RIGHT, to the wide view's, and the HUD's side elements,
+     HUD_ANCHOR, to its sides (view.c);
    - the forms only the matching build uses, defined away: INCLUDE_ASM, the
      section and alignment attributes, the assembler's symbol names;
    - the BIOS calls the port gives the game under other names (bios.h,
@@ -78,6 +79,8 @@ typedef struct DIRENTRY DIRENTRY;
 #include "view.h"
 #define DISP_CLIP_LEFT alphaville_view_left
 #define DISP_CLIP_RIGHT alphaville_view_right
+/* The HUD's side elements kept to the wide view's sides (view.c). */
+#define HUD_ANCHOR(slot, start, end, side) alphaville_hud_anchor((slot), (start), (end), (side))
 
 /* The hand-written assembly is not built (docs/architecture.md, "Hand-written
    assembly"): INCLUDE_ASM includes nothing, and include_asm.h, which would
