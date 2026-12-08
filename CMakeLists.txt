@@ -69,9 +69,25 @@ include(cmake/Game.cmake)
 # prefs.c has the player's folder, settings.c its settings (alphaville.cfg),
 # input.c the controls and card.c the saves, which the game's replaced pad
 # and card code calls.
+# The executable at a fixed address, on the hosts that would move it: the
+# game keeps some addresses in 32 bits (alphaville_ptr32, src/game/memory.c),
+# and where the loader places the executable at random above 4 GB (Linux's
+# position-independent executables, Windows' address space randomization),
+# the low 32 bits of its data's addresses may be the console's
+# (docs/architecture.md, "64-bit hosts"). macOS moves it by less than
+# 4 GB from 0x100000000, and the web's memory starts at 0.
+function(alphaville_fixed_address target)
+    if(MSVC)
+        target_link_options(${target} PRIVATE /DYNAMICBASE:NO)
+    elseif(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(${target} PRIVATE -no-pie)
+    endif()
+endfunction()
+
 add_executable(alphaville src/main.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c)
 target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
+alphaville_fixed_address(alphaville)
 
 if(MSVC)
     # A window, without a console beside it, keeping main() (not WinMain);
