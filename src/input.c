@@ -384,6 +384,31 @@ static SDL_GameController *input_controller(void)
 {
     int i;
 
+#ifdef ALPHAVILLE_DEVELOPMENT
+    /* --script's own controller, in the place of any other. */
+    {
+        int id = alphaville_develop_pad();
+
+        if (id >= 0 && (!input_pad || SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(input_pad)) != id))
+        {
+            for (i = 0; i < SDL_NumJoysticks(); i++)
+            {
+                if (SDL_JoystickGetDeviceInstanceID(i) == id)
+                {
+                    if (input_pad)
+                        SDL_GameControllerClose(input_pad);
+                    input_pad = SDL_GameControllerOpen(i);
+                    input_pad_used = 1;
+                    input_pad_prev = ~0u;
+                    input_motor_sent = 0;
+                    printf("alphaville: game controller: %s\n", SDL_GameControllerName(input_pad));
+                    break;
+                }
+            }
+        }
+    }
+#endif
+
     if (input_pad && !SDL_GameControllerGetAttached(input_pad))
     {
         SDL_GameControllerClose(input_pad);

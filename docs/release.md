@@ -152,7 +152,7 @@ flown it so many seconds, pauses aside (5 when not given; `?finish=won:5`
 on the web). Each end is printed with the mission's number, as `--mission`
 numbers it, and the seconds since the start.
 
-### Pressing buttons: `--press`
+### Pressing buttons: `--press` and `--script`
 
 ```
 alphaville --finish won --press cross:3,start:5
@@ -175,6 +175,37 @@ in order, `#` starting a comment. The game's loads take no time on the
 port, so a run plays the same from one start to the next, near enough for
 a script written from the frames of an earlier run (`--shots`). Not on
 the web.
+
+A line `SECONDS pad NAME VALUE` moves a game controller of the script's
+own, which SDL makes (a virtual one, SDL 2.24 or later) and the game takes
+in the place of any other: `NAME` is SDL's name of a button (`a`, `y`,
+`back`, `rightstick`, `leftshoulder`, `dpup`), `VALUE` 1 or 0; or of an
+axis (`leftx`, `lefty`, `rightx`, `righty`, `lefttrigger`,
+`righttrigger`), `VALUE` from -1 to 1, up and left negative. It stays so
+until another line changes it. What it does goes through `controls.cfg`
+as a player's controller would, in analog mode:
+
+```
+5 pad lefty -1     # the left stick up, five seconds in
+6 pad lefty 0
+8 pad y 1          # △ held two seconds
+10 pad y 0
+```
+
+### Logs of the flight: `--log`
+
+`--log state,camera` (either, or both) prints a line once a frame of the
+game while the player flies, numbered by the game's frames:
+
+- `state`: a digest of the game's state, every 30 frames: each actor's
+  flags, health, place, attitude and speed, and the player's target, each
+  frame's chained to the last. Two runs that play the game the same print
+  the same; a change of the view alone (a camera the port adds) leaves it
+  as it was.
+- `camera`: the camera's mode (the game's `cam_mode`: 1 the cockpit, 2
+  behind the aircraft, 3 the kill camera, 0 the game's own) and actor,
+  the way it looks and the way the player's aircraft points, each 4096
+  long.
 
 ### Running fast: `--fast` and `--quit`
 
