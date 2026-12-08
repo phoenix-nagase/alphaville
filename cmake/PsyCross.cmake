@@ -40,8 +40,12 @@ target_include_directories(psycross
 # Primitives with the console's one-word tags, not PsyCross's wider ones (a
 # host pointer, a length and a PGXP index): the game builds its tags and
 # packets by the console's sizes and offsets (docs/architecture.md,
-# "Primitives"). PGXP needs the wider tags, so it is off too.
-target_compile_definitions(psycross PUBLIC USE_EXTENDED_PRIM_POINTERS=0 USE_PGXP=0)
+# "Primitives"). PGXP needs the wider tags, so it is off too. Sub-pixel
+# vertices take its place: polygons are drawn where the GTE projected them,
+# not snapped to the console's pixels, when the window is larger than its
+# picture (docs/architecture.md, "Resolution").
+target_compile_definitions(psycross PUBLIC USE_EXTENDED_PRIM_POINTERS=0 USE_PGXP=0
+    USE_SUBPIXEL_VERTICES=1)
 target_compile_definitions(psycross PRIVATE PSYX_SPU_SDL)
 
 # CHD images (MAME's compressed disc format) through libchdr, a submodule

@@ -66,9 +66,10 @@ include(cmake/Game.cmake)
 # main.c starts PsyCross and the game's programs (src/game/programs.c);
 # bios.c has the BIOS calls PsyCross cannot give the game under their own
 # names (src/bios.h); disc.c finds and opens the player's disc image;
-# prefs.c has the player's folder, input.c the controls and card.c the
-# saves, which the game's replaced pad and card code calls.
-add_executable(alphaville src/main.c src/bios.c src/disc.c src/prefs.c src/input.c src/card.c)
+# prefs.c has the player's folder, settings.c its settings (alphaville.cfg),
+# input.c the controls and card.c the saves, which the game's replaced pad
+# and card code calls.
+add_executable(alphaville src/main.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c)
 target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
 
