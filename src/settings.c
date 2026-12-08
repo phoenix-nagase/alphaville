@@ -126,8 +126,12 @@ int alphaville_setting_set(const char *key, const char *value)
 void alphaville_settings_apply(void)
 {
     const char *vertices = alphaville_setting("vertices");
+    const char *textures = alphaville_setting("textures");
 
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
     PsyX_Subpixel_Enable(!(vertices && strcmp(vertices, "console") == 0));
+    /* textures=console: textures drawn across the screen, as the console
+       draws them; anything else, in perspective (with precise vertices). */
+    PsyX_Subpixel_Perspective(!(textures && strcmp(textures, "console") == 0));
 }
