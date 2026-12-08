@@ -57,6 +57,15 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/radar_edges.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+
+    # No sprite of a flight frame reads past its texture page, as on the
+    # console (tests/sprite_pages.py).
+    add_test(NAME sprite-pages COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/sprite-pages
+        "-DARGS=--mission;1;--fly;--gpudump;${_work}/sprite-pages/flight.psxgpu:8.5;--quit;9"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/sprite_pages.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)
