@@ -2,7 +2,8 @@
 # time (--fast), in a folder of its own, and checks what it printed.
 #
 #   cmake -DALPHAVILLE=... -DWORK=... -DARGS="--mission;5;..." -DEXPECT=...
-#         [-DSEQUENCE=...] [-DCHECK=...] [-DSETTINGS=...] -P run.cmake
+#         [-DSEQUENCE=...] [-DCHECK=...] [-DSETTINGS=...] [-DBASELINE=...]
+#         -P run.cmake
 #
 # The disc image is ALPHAVILLE_TEST_DISC's; without one the test is skipped.
 # EXPECT is a regular expression the output must match. SEQUENCE, if given,
@@ -10,8 +11,10 @@
 # start with, in that order. CHECK, if given, is a command run afterwards
 # with WORK as its last argument, which must succeed. SETTINGS, if given, is
 # the list of alphaville.cfg's lines ("widescreen=off") the game starts
-# with (docs/settings.md). Any crash or report from AddressSanitizer or
-# UndefinedBehaviorSanitizer fails.
+# with (docs/settings.md). BASELINE, if given, is the arguments of a
+# second run, for the check to compare with: its settings in a folder of
+# their own, its output in WORK/baseline.txt. Any crash or report from
+# AddressSanitizer or UndefinedBehaviorSanitizer fails.
 
 if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUAL "")
     message("alphaville-test: skipped: ALPHAVILLE_TEST_DISC names no disc image")
@@ -34,6 +37,18 @@ file(WRITE ${WORK}/output.txt "${out}${err}")
 
 if(NOT rc EQUAL 0)
     message(FATAL_ERROR "the game ended with ${rc} (${WORK}/output.txt):\n${err}")
+endif()
+
+if(DEFINED BASELINE)
+    set(ENV{ALPHAVILLE_PREFS} ${WORK}/baseline-prefs)
+    execute_process(
+        COMMAND ${ALPHAVILLE} --fast --disc $ENV{ALPHAVILLE_TEST_DISC} ${BASELINE}
+        OUTPUT_VARIABLE bout ERROR_VARIABLE berr RESULT_VARIABLE brc)
+    file(WRITE ${WORK}/baseline.txt "${bout}${berr}")
+    if(NOT brc EQUAL 0)
+        message(FATAL_ERROR "the baseline ended with ${brc} (${WORK}/baseline.txt):\n${berr}")
+    endif()
+    string(APPEND err "${berr}")
 endif()
 if("${out}${err}" MATCHES "AddressSanitizer|alphaville: crashed")
     message(FATAL_ERROR "a crash or a memory error (${WORK}/output.txt):\n${err}")

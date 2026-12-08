@@ -1,0 +1,22 @@
+# The look, in the modern preset (the look test, tests/look.py): mission
+# 1's flight, which starts at about 3.5 seconds.
+5 pad rightx 1          # look right, from the cockpit
+6 pad rightx 0
+7 pad rightstick 1      # R3: look back, longer than the game keeps a
+8.5 pad y 1             # target it does not see (31 frames); triangle
+8.6 pad y 0             # tapped meanwhile picks from what is ahead
+10 pad rightstick 0
+11 pad righty 1         # look down
+12 pad righty 0
+13 pad y 1              # triangle held: the target view
+15 pad y 0
+16 pad y 1              # triangle tapped: the next target
+16.1 pad y 0
+17 pad leftstick 1      # L3: the view from behind the aircraft
+17.1 pad leftstick 0
+18 pad rightstick 1     # look back, from behind
+21 pad rightstick 0
+22 pad rightx -1        # look left, from behind
+23 pad rightx 0
+24 pad y 1              # the target view, from behind
+26 pad y 0

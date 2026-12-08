@@ -202,10 +202,11 @@ game while the player flies, numbered by the game's frames:
   frame's chained to the last. Two runs that play the game the same print
   the same; a change of the view alone (a camera the port adds) leaves it
   as it was.
-- `camera`: the camera's mode (the game's `cam_mode`: 1 the cockpit, 2
-  behind the aircraft, 3 the kill camera, 0 the game's own) and actor,
-  the way it looks and the way the player's aircraft points, each 4096
-  long.
+- `camera`: the game's time; the camera's mode (the game's `cam_mode`:
+  1 the cockpit, 2 behind the aircraft, 3 the kill camera, 0 the game's
+  own) and actor; the way it looks and the way the player's aircraft
+  points, each 4096 long; its place from the aircraft's; and the player's
+  target (its actor, -1 for none) and the way to it from the camera.
 
 ### Running fast: `--fast` and `--quit`
 

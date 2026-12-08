@@ -6,43 +6,96 @@ console's controller. Both work at once: the game sees an analog pad,
 flown with the left stick, while the game controller is the one played
 with (it was used last, or was just connected), and a digital pad while
 the keyboard is. A controller can be connected and disconnected while
-the game runs. The game's own controls are chosen in OPTION, KEY CONFIG;
-with its defaults:
+the game runs.
 
-| Controller | Keyboard | Game controller | In flight | In menus |
-|---|---|---|---|---|
-| direction pad | arrow keys | d-pad (left stick when digital) | pitch and roll (up: nose down) | move |
-| R1 / L1 | W / S | right / left shoulder | throttle up / down | |
-| L2 / R2 | A / D | left / right trigger | yaw (expert controls) | |
-| ✕ | K, Space | A (bottom) | machine gun | choose |
-| ○ | L | B (right) | missile | |
-| △ | I | Y (top) | next target | back |
-| □ | J | X (left) | map | |
-| Select | V | Back | view | |
-| Start | Enter, Escape | Start | pause | start |
-| | | right stick up / down | throttle, analog: more / less thrust, at rest the cruising speed | |
-| | | right stick left / right | yaw, analog (expert controls) | |
+## Presets
+
+`controls.cfg` starts from a preset, `preset = NAME`:
+
+- **modern**, for a new `controls.cfg`: the right stick looks around, the
+  triggers are the throttle and the shoulder buttons the rudder.
+- **original**: the console's controller as the game has it, with the
+  port's analog throttle and rudder on the right stick. A `controls.cfg`
+  without a preset line, as Alphaville 0.2 and before wrote it, has this.
+- **original+camera**: the original's buttons, with the right stick
+  looking around instead.
+
+The game's own controls are chosen in OPTION, KEY CONFIG. With its
+defaults:
+
+| Console | Keyboard | modern | original | In flight | In menus |
+|---|---|---|---|---|---|
+| direction pad | arrow keys | d-pad (left stick when digital) | the same | pitch and roll (up: nose down) | move |
+| R1 / L1 | W / S | | right / left shoulder | throttle up / down | |
+| L2 / R2 | A / D | left / right shoulder | left / right trigger | yaw (expert controls) | |
+| ✕ | K, Space | A (bottom) | the same | machine gun | choose |
+| ○ | L | B (right) | the same | missile | |
+| △ | I | Y (top) | the same | next target; held, the target view | back |
+| □ | J | X (left) | the same | map | |
+| Select | V | Back, L3 | Back | view: the cockpit or behind the aircraft | |
+| Start | Enter, Escape | Start | the same | pause | start |
+| | | right / left trigger | right stick up / down | throttle, analog: more / less thrust, at rest the cruising speed | |
+| | | | right stick left / right | yaw, analog (expert controls) | |
+| | numpad 4, 6, 8, 2 | right stick | | look around | |
+| | numpad 5, B | R3 | | look back | |
+
+original+camera has the original's buttons, the right stick and the keys
+looking around as in modern, R3 looking back and L3 changing the view.
+The original has none of the look, and △ is the game's.
 
 The game reads an analog throttle and rudder only from an analog
-joystick; the port gives them to any game controller, on the right stick,
-while it is moved (the shoulder buttons and triggers still work at rest).
-The controller rumbles with the game's vibration (on in KEY CONFIG, which
-has it as VIBRATION), in the browser too where it can.
+joystick; the port gives them to any game controller, while they are moved
+(the buttons still work at rest). The controller rumbles with the game's
+vibration (on in KEY CONFIG, which has it as VIBRATION), in the browser too
+where it can.
 
 Yaw is in the game's EXPERT controls only: in NOVICE, the game's default,
-L2, R2 and the right stick's yaw do nothing. Choose EXPERT in OPTION, KEY
-CONFIG, MODE. After MODE is changed with a game controller, the game asks to calibrate its sticks, as it did for an analog
-controller: move both to the top, the bottom, the left and the right,
-release them, and press Start.
+L2, R2 and the analog yaw do nothing. Choose EXPERT in OPTION, KEY CONFIG,
+MODE. After MODE is changed with a game controller, the game asks to
+calibrate its sticks, as it did for an analog controller: move both to the
+top, the bottom, the left and the right, release them, and press Start.
 
 Hold △ and press Start or ✕ to pass the opening briefing, as on the
 console.
 
-The keys and controller inputs are set in `controls.cfg`, in the same
-folder as `alphaville.cfg`; it is written with these defaults the first
-time Alphaville runs, and says how to change them: `throttle` and `yaw`
-take the controller's axes (`throttle = righttrigger, -lefttrigger` puts
-the throttle on the triggers; move `pad.l2` and `pad.r2` then), `rumble =
-off` stops the rumble, and `mode = digital` or `analog` fixes the kind of
-controller the game sees. Delete it to have the defaults back.
+## The look and the target view
 
+These are the port's. They turn the view, in the cockpit and behind the
+aircraft, and nothing else: the game plays the same without them (the
+`look` test, [testing](testing.md)).
+
+- **Look around:** the view turns with the right stick (or the keys) as
+  far as it is pushed, up to a quarter turn and a half to the sides and a
+  sixth up and down, and comes back when it is let go. Behind the
+  aircraft, the camera goes round it.
+- **Look back:** while R3 is held, the view is turned half round: from the
+  cockpit, behind; from behind the aircraft, from ahead of it, back at it.
+- **The target view:** △ held for a quarter of a second turns the view to
+  the player's target, until it is let go; from behind the aircraft, from
+  behind it on the line to the target. The target stays the one it was. A
+  shorter press picks the next target, as in the game, when it is let go.
+  It is the game's next target button, whichever KEY CONFIG makes it, and
+  the previous target button too.
+
+The kill camera, the landing's camera and the replays are the game's.
+
+## controls.cfg
+
+The keys and controller inputs are set in `controls.cfg`, in the same
+folder as `alphaville.cfg`. It is written the first time Alphaville runs,
+with `preset = modern` and the preset's settings below it commented out
+(`#key.cross = K, Space`); take away the `#` and change a line to change
+that setting, or change the preset line for another preset. Delete it to
+have the defaults back.
+
+- `key.BUTTON`, `pad.BUTTON`: the keys and controller inputs of each of the
+  console's buttons, and of the port's: `lookback`, `lookleft`,
+  `lookright`, `lookup`, `lookdown`.
+- `throttle`, `yaw`: the analog throttle and rudder, the controller's
+  axes; `none` for none.
+- `lookx`, `looky`: the look's axes (`-righty` to look up with the stick
+  down).
+- `targethold`: the seconds △ is held for the target view (0.25); `0` for
+  △ as the game has it.
+- `rumble = off` stops the rumble; `mode = digital` or `analog` fixes the
+  kind of controller the game sees.

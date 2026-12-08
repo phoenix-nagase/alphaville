@@ -71,10 +71,13 @@ extern int alphaville_develop_log;
    said every 30 frames of the flight. */
 void alphaville_develop_state(int frame, unsigned int digest);
 
-/* The camera's mode (cam_mode) and actor (cam_target), and the way it
-   looks and the player's aircraft points, in the game's units (4096 long). */
+/* The camera's mode (cam_mode) and actor (cam_target), the way it looks
+   and the way the player's aircraft points (4096 long), its place from the
+   aircraft's, and the player's target (aim, -1 for none) and the way to it
+   from the camera (places in the game's units over 2048). */
 void alphaville_develop_camera(int frame, int mode, int target, const int forward[3],
-                               const int player[3]);
+                               const int player[3], const int place[3], int aim,
+                               const int toward[3]);
 
 /* --script's game controller (SDL's virtual one), with what the script
    sets on it by now: its instance ID, which the input takes in the place

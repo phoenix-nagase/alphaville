@@ -228,7 +228,8 @@ Replaced now:
 | `cdq_update` in each program's `cd_queue.c` | files are read from the image at once, not through the drive ([The disc](#the-disc)) |
 | `pad_decode_all` in the game program's `46CA4.c` and the movie player's `pad.c` | the keyboard and game controllers, not the pad driver's buffers ([Input](#input)) |
 | `pad_set_act` in the game program's `46CA4.c` | the vibration rumbles the game controller ([Input](#input)) |
-| `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller ([Input](#input)) |
+| `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller, and △ held for the target view ([Input](#input)) |
+| `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
@@ -666,9 +667,10 @@ buttons of both are pressed at all times. A controller connected while
 the game runs is opened when SDL reports it (from the events PsyCross
 reads each frame), and one disconnected is closed. Which keys and
 controller inputs press which buttons is in `controls.cfg`, in the
-player's folder beside `alphaville.cfg`, written with the defaults
-(README) when it is not there; `mode` there fixes the kind of controller
-instead.
+player's folder beside `alphaville.cfg`, written with the modern preset's
+([controls](controls.md)) when it is not there; `mode` there fixes the
+kind of controller instead. A preset is a list of `controls.cfg`'s lines,
+read before the file's own, which change what they name.
 
 The game reads an analog throttle and rudder (`pad_axes[0]` and
 `pad_axes[3]`, flagged in `pad_axis_mask`) only from the analog joystick;
@@ -681,6 +683,21 @@ vibration the game sends the first port (the motor on or off, each frame,
 on an analog pad) to the game controller: the share of the last eight
 frames it was on is the strength, through SDL's rumble, or the browser's
 Gamepad API on the web, where SDL has none.
+
+The look and the target view ([controls](controls.md)) are the port's,
+and turn only the view. `cam_follow` in `19078.c`, which puts the flight's
+camera where it follows the aircraft each frame it is drawn, is replaced
+by the game's own followed by the turn: the free look and look back as a
+turn of the aircraft's attitude (the game's `mat_rotate_local`), the
+camera behind the aircraft placed again for it; the target view as the
+game's kill camera aims, level, from the angles to the target. The game's
+state never reads the camera, which the `look` test checks by the game's
+state, frame by frame ([testing](testing.md)). The target view's button is
+the game's next target action (pad bit 0x100, and the previous target's,
+0x200), after KEY CONFIG: the replaced `pad_read` keeps it from the game
+while it is held in flight, gives the game the press when it is let go
+before the hold time, and otherwise turns the view to the target until it
+is let go, the target the game had kept.
 
 PsyCross still fills the buffers the game gave its pad driver, which the
 game no longer reads.

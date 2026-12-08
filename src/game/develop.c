@@ -134,11 +134,13 @@ void alphaville_develop_state(int frame, unsigned int digest)
 }
 
 void alphaville_develop_camera(int frame, int mode, int target, const int forward[3],
-                               const int player[3])
+                               const int player[3], const int place[3], int aim,
+                               const int toward[3])
 {
-    printf("alphaville: camera: frame %d: mode %d target %d forward %d %d %d player %d %d %d\n",
-           frame, mode, target, forward[0], forward[1], forward[2], player[0], player[1],
-           player[2]);
+    printf("alphaville: camera: %.2f s: frame %d: mode %d target %d forward %d %d %d "
+           "player %d %d %d place %d %d %d aim %d toward %d %d %d\n",
+           develop_ms() / 1000.0, frame, mode, target, forward[0], forward[1], forward[2], player[0], player[1],
+           player[2], place[0], place[1], place[2], aim, toward[0], toward[1], toward[2]);
 }
 
 /* --- Finishing a flight ------------------------------------------------ */

@@ -102,6 +102,17 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/pad_script.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The look and the target view, in the modern preset; and the game's
+    # state the same as without them (tests/look.py).
+    set(_look "--mission;1;--fly;--log;state,camera;--quit;27;--script")
+    add_test(NAME look COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/look
+        "-DARGS=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt"
+        "-DBASELINE=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look-baseline.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).
