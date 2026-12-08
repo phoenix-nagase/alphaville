@@ -37,7 +37,6 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
 - **Every action remappable**, the port's new ones (look, target camera)
   and L3 and R3 included. `controls.cfg` already maps each console button to
   any key or controller input ([controls](controls.md)).
-- The disc suite on Linux as well as macOS.
 
 ## Later
 
