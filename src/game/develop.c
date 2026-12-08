@@ -35,6 +35,7 @@
 
 int alphaville_develop_mission;
 int alphaville_develop_fly;
+int alphaville_develop_window_w, alphaville_develop_window_h;
 
 /* The game's missions, by their FREE MISSION number: 14, 18 and 20 are not
    missions (the list skips them; their stage is none). */
@@ -180,15 +181,37 @@ void alphaville_develop_finished(int how, int n, int landing)
                how == ALPHAVILLE_FINISH_WON ? "won" : "lost");
 }
 
+/* --- GPU dumps ---------------------------------------------------------- */
+
+#define GPUDUMP_VBLANKS 4
+
+static char gpudump_path[1024]; /* --gpudump: the file, or empty */
+static double gpudump_at;       /* its game seconds */
+
+/* At the vblank waits: the dump starts once the game's time reaches its
+   seconds, between two of the game's frames. */
+static void develop_gpudump(void)
+{
+    if (!gpudump_path[0] || develop_ms() < gpudump_at * 1000)
+        return;
+    if (PsyX_GPUDump_Begin(gpudump_path, GPUDUMP_VBLANKS, "SLUS-00404"))
+        printf("alphaville: develop: %.1f s: GPU dump to %s\n", develop_ms() / 1000.0, gpudump_path);
+    else
+        fprintf(stderr, "alphaville: cannot write %s\n", gpudump_path);
+    gpudump_path[0] = 0;
+}
+
 /* --- Quitting ----------------------------------------------------------- */
 
 static double quit_after; /* --quit: the game's seconds, or 0 */
 
 void alphaville_develop_vsync(void)
 {
+    develop_gpudump();
     if (quit_after > 0 && develop_ms() >= quit_after * 1000)
     {
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
+        PsyX_GPUDump_End();
         fflush(stdout);
         exit(0);
     }
@@ -532,6 +555,24 @@ int alphaville_develop_args(int argc, char **argv)
     }
 
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+    value = develop_option(argc, argv, "window");
+    if (value)
+    {
+        int w = 0, h = 0;
+
+        if (sscanf(value, "%dx%d", &w, &h) != 2 || w < 64 || h < 48 || w > 16384 || h > 16384)
+        {
+            fprintf(stderr, "alphaville: --window takes WIDTHxHEIGHT, as 1280x960\n");
+            return 0;
+        }
+        alphaville_develop_window_w = w;
+        alphaville_develop_window_h = h;
+    }
+
+    value = develop_option(argc, argv, "gpudump");
+    if (value)
+        develop_timed(value, gpudump_path, sizeof gpudump_path, &gpudump_at, 0.001);
+
     value = develop_option(argc, argv, "shots");
     if (value)
         develop_timed(value, shots_dir, sizeof shots_dir, &shots_every, 1);

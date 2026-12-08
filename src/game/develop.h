@@ -21,6 +21,10 @@ extern int alphaville_develop_mission;
    screens too (replace/boot/boot.c). */
 extern int alphaville_develop_fly;
 
+/* --window WxH: the window's size at the start, in the screen's points
+   (640x480 without it), for a test of what each size draws; 0 for none. */
+extern int alphaville_develop_window_w, alphaville_develop_window_h;
+
 /* Says that mission n (named so) starts: game code cannot print through
    the host's stdio, whose declarations clash with the game's. */
 void alphaville_develop_started(int n, const char *name);

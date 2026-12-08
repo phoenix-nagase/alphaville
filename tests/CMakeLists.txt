@@ -44,6 +44,21 @@ foreach(n RANGE 1 33)
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endforeach()
 
+# The radar's frame meets its dark square at every window size, a flight
+# frame taken at each (tests/radar_edges.py): integer and other scales of
+# the 320x240 picture, and a wide window, which stretches it.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    foreach(size 320x240 640x480 960x720 1000x750 1280x960 1920x1080)
+        add_test(NAME radar-${size} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/radar-${size}
+            "-DARGS=--mission;1;--fly;--window;${size};--shots;${_work}/radar-${size}/shots:8.5;--quit;9"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/radar_edges.py"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+endif()
+
 get_property(_tests DIRECTORY PROPERTY TESTS)
 list(REMOVE_ITEM _tests unit unit-clean)
 set_tests_properties(${_tests} PROPERTIES

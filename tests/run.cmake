@@ -2,12 +2,14 @@
 # time (--fast), in a folder of its own, and checks what it printed.
 #
 #   cmake -DALPHAVILLE=... -DWORK=... -DARGS="--mission;5;..." -DEXPECT=...
-#         [-DSEQUENCE=...] -P run.cmake
+#         [-DSEQUENCE=...] [-DCHECK=...] -P run.cmake
 #
 # The disc image is ALPHAVILLE_TEST_DISC's; without one the test is skipped.
 # EXPECT is a regular expression the output must match. SEQUENCE, if given,
 # is the list of mission ends ("1", "15L" for a landing) the output must
-# start with, in that order. Any crash or AddressSanitizer report fails.
+# start with, in that order. CHECK, if given, is a command run afterwards
+# with WORK as its last argument, which must succeed. Any crash or
+# AddressSanitizer report fails.
 
 if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUAL "")
     message("alphaville-test: skipped: ALPHAVILLE_TEST_DISC names no disc image")
@@ -15,7 +17,7 @@ if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUA
 endif()
 
 file(REMOVE_RECURSE ${WORK})
-file(MAKE_DIRECTORY ${WORK})
+file(MAKE_DIRECTORY ${WORK} ${WORK}/shots)
 set(ENV{ALPHAVILLE_PREFS} ${WORK}/prefs)
 
 execute_process(
@@ -51,5 +53,13 @@ if(DEFINED SEQUENCE)
     list(SUBLIST got 0 ${want_n} head)
     if(NOT head STREQUAL SEQUENCE)
         message(FATAL_ERROR "mission ends ${got}, not ${SEQUENCE} (${WORK}/output.txt)")
+    endif()
+endif()
+
+if(DEFINED CHECK)
+    execute_process(COMMAND ${CHECK} ${WORK} OUTPUT_VARIABLE cout ERROR_VARIABLE cerr RESULT_VARIABLE crc)
+    message("${cout}${cerr}")
+    if(NOT crc EQUAL 0)
+        message(FATAL_ERROR "the check failed (${WORK})")
     endif()
 endif()

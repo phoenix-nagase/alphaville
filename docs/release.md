@@ -172,6 +172,27 @@ went. Not on the web, where the page is the picture.
 A development build that crashes on macOS or Linux prints where before it
 stops: the address, the function it was in and the stack.
 
+`--window WxH` opens the window at that size (in the screen's points)
+instead of 640x480: what each size draws can then be tested.
+
+### What the game draws: `--gpudump`
+
+`--gpudump FILE:SECONDS` writes what the game sends the GPU, from the
+moment the game's time reaches `SECONDS`, for four vblanks (two of the
+flight's frames), to `FILE` as a GPU dump: the format of the PlayStation
+development community's
+[GPUDUMP.md](https://github.com/ps1dev/standards/blob/main/GPUDUMP.md),
+which emulators such as PCSX-Redux record and replay. The words are those
+the console's libgpu would send: each primitive's packet, and the commands
+libgpu builds for the drawing and display settings and for images. The dump
+starts with the state: the VRAM, the display's settings and the drawing's.
+
+`tools/gpudump.py list FILE` prints the commands one a line, decoded (the
+primitive's kind, colours, vertices, texture coordinates, page and
+palette); `tools/gpudump.py diff A B` shows the lines that differ between
+two dumps, such as two builds' dumps of the same moment (`--fly` and
+`--fast` make it the same moment).
+
 ## The campaign, checked
 
 On macOS (Apple silicon: the 64-bit native build), with a development
