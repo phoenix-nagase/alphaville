@@ -49,7 +49,7 @@ Enhancements in this horizon, because the renderer gives them almost free:
   ([architecture](architecture.md#64-bit-hosts)); macOS is built from
   source ([building](building.md)).
 - **High refresh rate:** the game's logic stays at its own rate; drawing
-  interpolates between its frames.
+  interpolates between its frames. Planned in [refresh-rate](refresh-rate.md).
 - **Camera on the right stick**, and **holding △ to keep the camera on the
   target**.
 - **Wingman orders in flight.**

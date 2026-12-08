@@ -1,0 +1,106 @@
+# High refresh rate: the plan
+
+Not built yet. This is how the port means to draw the flight at the
+display's rate (60, 120, 144 Hz or more) while the game keeps its own.
+
+## Where the game is
+
+The flight runs at 30 frames a second: `flt_run` calls `flt_frame` in a
+loop, and `flt_frame` (Bellissima's `src/dat00/flt_main.c`):
+
+1. updates the world, unless paused: object distances, `flt_update` (the
+   player, the other objects, the missions' scripts), the replay's record,
+   the map's texture scroll (`map_scroll_x`, `map_scroll_z`), the frame
+   counters;
+2. draws it, `flt_draw`: the camera (`cam_follow`), the sky, the map, the
+   objects (`obj_draw_all`), the HUD (`hud_frame`), the fade and the pause
+   menu, into the ordering tables of the frame being built;
+3. waits two vertical blanks since the last wait (`VSync(2)`), shows the
+   frame (`PutDispEnv`), sends the ordering tables to the GPU, and swaps
+   and clears the buffers.
+
+Updating and drawing are already apart. The game draws exactly one frame
+per update, so on the host each frame is shown twice at 60 Hz, four times
+at 120.
+
+## The approach: draw between the game's frames
+
+The game's logic stays at 30 a second, as it is: its physics, its scripts
+and its timings are tuned to it, and a matching decomp keeps them so.
+Between two updates the port draws extra frames, each with the world placed
+between the last update and the one before, by the time that has passed
+(the usual interpolation: the picture is one update, 33 ms, behind the
+logic, and never shows a place the logic did not reach).
+
+The port replaces `flt_frame` (`src/game/replace/`, [architecture](architecture.md#replacing-game-code)):
+
+- after each update it keeps each thing's pose: the camera (`cam_obj`), the
+  player (`plr_actor`) and every live object of `obj_table`, their position,
+  rotation and matrix, and the map's scroll;
+- for each frame the display asks for, it writes the poses between the last
+  two into those objects, rebuilds their matrices from them as the game
+  does, runs the draw (step 2) and shows the frame, then puts the newest
+  poses back, so the next update starts from exactly what the game left;
+- the game's `VSync(2)` stays the update's clock: the port draws as many
+  frames as the display shows until it comes.
+
+An object is placed between two poses only when it was the same object at
+both: alive in that slot in both updates, of the same kind, and not further
+apart than it can fly in one update. A missile fired this update, an object
+that took a slot another left, or the camera cutting to a new view, is drawn
+where it is now. Angles go the short way round.
+
+## The order of the work
+
+1. **Find what drawing changes.** Drawing a frame twice must not change the
+   game. Trace every address `flt_draw` and what it calls write during an
+   update, on the console and in the port, and sort them: what the draw
+   builds and throws away (packets, ordering tables, the scratchpad it saves
+   and loads), which may run any number of times; and state the logic reads
+   later, which must not. `cam_follow` (the camera's smoothing) and
+   `hud_frame` (its flags and alerts) are the first to read. Each piece of
+   state is either moved into the update, kept and put back around the extra
+   draws, or found harmless.
+2. **Draw more frames, unmoved.** The replaced `flt_frame` draws every frame
+   the display asks for, each from the newest poses. Nothing moves yet, so
+   the picture is as now; this step proves the drawing repeats cleanly: the
+   packet buffers reset per draw, the double-buffered tables, the fade, the
+   pause menu, and that every test passes.
+3. **The camera and the player.** Most of what the eye follows: the world
+   turning around the camera, and the player's plane in the third-person
+   views.
+4. **Every object**, by its slot, with the same-object check above; then the
+   map's scroll.
+5. **The HUD.** What is projected (target boxes, the pitch ladder, the
+   radar's sweep) follows the poses the frame was drawn with; text, numbers
+   and blinking stay on the game's frames.
+6. **The demo and replays**, which play recorded poses: placed between them
+   the same way.
+
+The menus, briefings and movies stay at the console's rate.
+
+## The setting
+
+`framerate=console` keeps one frame per update; `framerate=display` (the
+default once playtests agree) draws at the display's rate. Interpolation
+needs no other setting: with `vertices=console` the frames in between still
+draw at whole pixels.
+
+## Tests
+
+By logs and rules, as the rest ([testing](testing.md)):
+
+- **The game is unchanged.** A development build logs a digest of the
+  game's state at each update (the player's pose, the objects' table, the
+  random seed). Over a mission, `framerate=display` with a fixed number of
+  draws per update under `--fast` must log the same digests as
+  `framerate=console`; and every campaign and mission test passes with it
+  on.
+- **Frames are drawn between.** Over a flight, a count of frames drawn per
+  update, and of objects placed between poses against those drawn where
+  they are (as the `subpixel` test counts its polygons).
+- **The motion is even.** A log of the camera's pose per frame drawn: while
+  it turns, no frame repeats the last one's pose, and the steps between
+  frames vary no more than the logic's own between updates.
+
+A playtest decides the rest; what it finds becomes a rule here.
