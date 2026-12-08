@@ -53,8 +53,41 @@ EM_JS(void, prefs_web_sync, (void), {
 
 int alphaville_prefs_init(void)
 {
+    const char *other = getenv("ALPHAVILLE_PREFS");
+
     if (prefs_dir)
         return 1;
+
+#ifndef __EMSCRIPTEN__
+    /* Another folder, as a test's own: made if it is not there. */
+    if (other && *other)
+    {
+        size_t n = strlen(other);
+        int sep = other[n - 1] == '/' || other[n - 1] == '\\';
+
+        prefs_dir = (char *)SDL_malloc(n + 2);
+        if (!prefs_dir)
+            return 0;
+        strcpy(prefs_dir, other);
+        if (!sep)
+            strcat(prefs_dir, "/");
+        /* Each folder of the path, from the first. */
+        for (n = 1; prefs_dir[n]; n++)
+        {
+            if (prefs_dir[n] == '/' || prefs_dir[n] == '\\')
+            {
+                char c = prefs_dir[n];
+
+                prefs_dir[n] = 0;
+                alphaville_prefs_mkdir(prefs_dir);
+                prefs_dir[n] = c;
+            }
+        }
+        return 1;
+    }
+#else
+    (void)other;
+#endif
 
     prefs_dir = SDL_GetPrefPath("", "Alphaville");
     if (!prefs_dir)

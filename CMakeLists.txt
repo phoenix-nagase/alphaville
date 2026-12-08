@@ -48,8 +48,16 @@ file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/alphaville_version.h
 
 # A development build: what a player does not need, for those who test the
 # port (docs/release.md, "Development builds"): --mission, --finish, F7
-# and F8, --press, --shots.
-option(ALPHAVILLE_DEVELOPMENT "Development build (--mission, --finish, --press, --shots)" OFF)
+# and F8, --press, --shots, --fast, --quit; and the tests (docs/testing.md).
+option(ALPHAVILLE_DEVELOPMENT "Development build (--mission, --finish, --press, --shots, --fast, tests)" OFF)
+
+# AddressSanitizer on everything built here, the game's C included: a test
+# run then stops at the first read or write outside an object.
+option(ALPHAVILLE_ASAN "Build with AddressSanitizer (clang or GCC)" OFF)
+if(ALPHAVILLE_ASAN)
+    add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=address)
+endif()
 
 include(cmake/PsyCross.cmake)
 
@@ -85,6 +93,10 @@ target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
 if(ALPHAVILLE_DEVELOPMENT)
     target_sources(alphaville PRIVATE src/game/develop.c)
     target_compile_definitions(alphaville PRIVATE ALPHAVILLE_DEVELOPMENT)
+    if(NOT EMSCRIPTEN)
+        enable_testing()
+        add_subdirectory(tests)
+    endif()
 endif()
 
 # For tests, which cannot listen: a line of the sound's levels once a second.

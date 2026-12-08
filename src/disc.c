@@ -14,6 +14,7 @@
 #endif
 
 #include "disc.h"
+#include "prefs.h"
 
 /* What the disc must be: Ace Combat 2's volume (every release's), and the
    USA release's program, which SYSTEM.CNF names. */
@@ -234,23 +235,10 @@ int alphaville_disc_open(int argc, char **argv)
 
 #else
 
-/* alphaville.cfg in the folder SDL gives for the user's settings; NULL if
-   there is none. */
+/* alphaville.cfg in the player's folder (prefs.h); NULL if there is none. */
 static char *disc_config_path(void)
 {
-    char *dir = SDL_GetPrefPath("", "Alphaville");
-    char *path;
-
-    if (!dir)
-        return NULL;
-    path = (char *)malloc(strlen(dir) + sizeof(DISC_CONFIG));
-    if (path)
-    {
-        strcpy(path, dir);
-        strcat(path, DISC_CONFIG);
-    }
-    SDL_free(dir);
-    return path;
+    return alphaville_prefs_path(DISC_CONFIG);
 }
 
 /* The disc remembered in the settings ("disc=PATH"), into path. */

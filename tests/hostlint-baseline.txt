@@ -1,0 +1,32 @@
+# hostlint's baseline (docs/testing.md, "Checks in CI"): what Bellissima's
+# tools/hostlint.py reports in this port's build and was read and found
+# harmless. CI fails on anything else it reports. Matched without line
+# numbers or folders; a line starting with # is a comment.
+#
+# libc_sprintf.c: the console's sprintf, compiled but not linked: the port
+#   calls the host's.
+# libgpu.c _reset: the console's libgpu, not linked: PsyCross stands for it.
+# flt_main.c obj_draw_all: picks a MuzzleFlash's primitive for the frame
+#   buffer by 0x28, a POLY_FT4's size, which a host keeps; the primitives
+#   come before the record's one pointer, its last member.
+
+extern/bellissima/src/dat00/flt_main.c:2071: stride: obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1071:9: steps by a number (host size 0xd0)
+extern/bellissima/src/dat00/flt_main.c:2080: stride: obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1071:9: steps by a number (host size 0xd0)
+extern/bellissima/src/dat00/libc_sprintf.c:71: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/dat00/libc_sprintf.c:86: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/dat00/libc_sprintf.c:121: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/dat00/libc_sprintf.c:137: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/dat00/libc_sprintf.c:171: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/dat00/libc_sprintf.c:209: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/dat00/libc_sprintf.c:239: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/dat00/libgpu.c:2735: memop: _reset: memset of struct GpuQueue, 0x1800 bytes; host size 0xc0
+extern/bellissima/src/dat01/libgpu.c:1313: memop: _reset: memset of struct GpuQueue, 0x1800 bytes; host size 0xc0
+extern/bellissima/src/libc_sprintf.c:96: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/libc_sprintf.c:111: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/libc_sprintf.c:146: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/libc_sprintf.c:162: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/libc_sprintf.c:196: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/libc_sprintf.c:234: ptrtab: sprintf: char * table read 4 bytes at a time
+extern/bellissima/src/libc_sprintf.c:264: ptrtab: sprintf: char * table read 4 bytes at a time
+build/game/dat00/replace/flt_main.c:2075: stride: obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1071:9: steps by a number (host size 0xd0)
+build/game/dat00/replace/flt_main.c:2084: stride: obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1071:9: steps by a number (host size 0xd0)

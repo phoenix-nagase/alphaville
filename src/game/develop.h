@@ -45,6 +45,10 @@ unsigned int alphaville_develop_pressed(void);
    writes the frame to DIR every so many seconds. */
 void alphaville_develop_frame(void);
 
+/* At each wait for a vblank (frame.c): --quit SECONDS ends the program,
+   with status 0, once the game's time reaches SECONDS. */
+void alphaville_develop_vsync(void);
+
 /* Reads the options from the command line (on the web, from the page's
    address: ?mission=N, ?finish=won, ?press=cross:3). Returns 0, having
    said why, for one it cannot take. */

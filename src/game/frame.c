@@ -56,7 +56,12 @@ int alphaville_VSync(int mode)
     /* A negative mode only reads the counter, and the game does so in
        loops. */
     if (mode >= 0)
+    {
         PsyX_UpdateInput();
+#ifdef ALPHAVILLE_DEVELOPMENT
+        alphaville_develop_vsync();
+#endif
+    }
     return count;
 }
 

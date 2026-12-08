@@ -74,6 +74,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
 - [Releases and development builds](docs/release.md): the packages, and
   the development build's switches for testing.
+- [Testing](docs/testing.md): the tests, with your disc and without.
 - [Roadmap](docs/roadmap.md): what is done and what comes next.
 
 ## License

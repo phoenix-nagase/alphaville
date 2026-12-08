@@ -54,6 +54,14 @@ EM_JS(int, develop_web_option, (const char *name, char *buf, int size), {
 });
 #endif
 
+/* The game's time since the start, in ms: its vblanks, sixty a second. The
+   same as the clock's in a normal run, and the time a --fast run has played
+   (the clock's is then much shorter). */
+static Uint32 develop_ms(void)
+{
+    return (Uint32)((Uint64)PsyX_GetVBlanks() * 1000 / 60);
+}
+
 /* The option --name's value: from the command line, or on the web from
    the page's address; NULL when it is not given. */
 static const char *develop_option(int argc, char **argv, const char *name)
@@ -106,7 +114,7 @@ static void develop_timed(const char *text, char *name, size_t size, double *sec
 
 void alphaville_develop_started(int n, const char *name)
 {
-    printf("alphaville: develop: %.1f s: mission %d (%s)\n", SDL_GetTicks() / 1000.0, n,
+    printf("alphaville: develop: %.1f s: mission %d (%s)\n", develop_ms() / 1000.0, n,
            name ? name : "?");
 }
 
@@ -130,7 +138,7 @@ static void develop_keys(int key, char down)
 
 int alphaville_develop_finish(int flying)
 {
-    Uint32 now = SDL_GetTicks();
+    Uint32 now = develop_ms();
     int how = 0;
 
     if (flying <= 0)
@@ -160,10 +168,24 @@ int alphaville_develop_finish(int flying)
 void alphaville_develop_finished(int how, int n, int landing)
 {
     if (landing)
-        printf("alphaville: develop: %.1f s: mission %d's landing ends\n", SDL_GetTicks() / 1000.0, n);
+        printf("alphaville: develop: %.1f s: mission %d's landing ends\n", develop_ms() / 1000.0, n);
     else
-        printf("alphaville: develop: %.1f s: mission %d ends as %s\n", SDL_GetTicks() / 1000.0, n,
+        printf("alphaville: develop: %.1f s: mission %d ends as %s\n", develop_ms() / 1000.0, n,
                how == ALPHAVILLE_FINISH_WON ? "won" : "lost");
+}
+
+/* --- Quitting ----------------------------------------------------------- */
+
+static double quit_after; /* --quit: the game's seconds, or 0 */
+
+void alphaville_develop_vsync(void)
+{
+    if (quit_after > 0 && develop_ms() >= quit_after * 1000)
+    {
+        printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
+        fflush(stdout);
+        exit(0);
+    }
 }
 
 /* --- Pressing buttons -------------------------------------------------- */
@@ -200,7 +222,7 @@ static int develop_press_args(const char *list);
 
 unsigned int alphaville_develop_pressed(void)
 {
-    Uint32 now = SDL_GetTicks();
+    Uint32 now = develop_ms();
     unsigned int held = 0;
     int i;
 
@@ -346,7 +368,7 @@ void alphaville_develop_frame(void)
 
     if (!shots_dir[0] || !window)
         return;
-    now = SDL_GetTicks();
+    now = develop_ms();
     if (now < shots_next)
         return;
     shots_next = now + (Uint32)(shots_every * 1000);
@@ -416,6 +438,20 @@ int alphaville_develop_args(int argc, char **argv)
     const char *value;
     long mission = 0;
 
+#ifndef __EMSCRIPTEN__
+    /* --fast: the game's time no longer follows the clock (PsyCross's
+       virtual time), hidden and silent, as fast as the host runs it. */
+    {
+        int i;
+
+        for (i = 1; i < argc; i++)
+        {
+            if (strcmp(argv[i], "--fast") == 0)
+                PsyX_SetVirtualTime(1);
+        }
+    }
+#endif
+
     value = develop_option(argc, argv, "mission");
     if (value)
         mission = strtol(value, NULL, 10);
@@ -452,6 +488,19 @@ int alphaville_develop_args(int argc, char **argv)
     value = develop_option(argc, argv, "script");
     if (value && !develop_script_args(value))
         return 0;
+
+    value = develop_option(argc, argv, "quit");
+    if (value)
+    {
+        char *end;
+
+        quit_after = strtod(value, &end);
+        if (end == value || *end || quit_after <= 0)
+        {
+            fprintf(stderr, "alphaville: --quit takes the seconds after which to quit\n");
+            return 0;
+        }
+    }
 
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     value = develop_option(argc, argv, "shots");

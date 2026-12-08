@@ -57,6 +57,10 @@ static const char usage[] =
     "                 gives (docs/release.md)\n"
     "  --shots DIR[:S]  (development build) write the frame shown to DIR\n"
     "                 every S seconds (1)\n"
+    "  --fast         (development build) run as fast as the computer can,\n"
+    "                 hidden and silent, on the game's own time\n"
+    "  --quit S       (development build) quit once the game has run S\n"
+    "                 seconds\n"
 #endif
     "  --version      print the version\n"
     "  --help         print this\n";

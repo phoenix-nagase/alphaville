@@ -1,0 +1,67 @@
+# Testing
+
+A development build (`-DALPHAVILLE_DEVELOPMENT=ON`,
+[releases](release.md#development-builds)) has tests for `ctest`. Most play
+the game, so they need your disc image; they run it on the game's own time
+(`--fast`), hidden and silent, and check what it prints, not what it shows.
+
+```
+cmake -S . -B build-dev -DALPHAVILLE_DEVELOPMENT=ON
+cmake --build build-dev -j
+cd build-dev
+ALPHAVILLE_TEST_DISC="path/to/Ace Combat 2 (USA).cue" ctest -j4
+```
+
+Without `ALPHAVILLE_TEST_DISC` the game's runs are skipped. Each run has a folder of
+its own for the settings and the memory card (`tests/work/<test>/` in the
+build folder, through `ALPHAVILLE_PREFS`), so your own saves are never
+touched; the game's output is kept there as `output.txt`.
+
+| Test | What it plays | What it checks |
+|---|---|---|
+| `campaign` | the campaign from a fresh start, the first choice of every menu, each flight won five seconds in (`--finish won:5 --press cross:3,start:5`) | the missions end in the campaign's order through its first branches, with the landings of 15 and 30, then the ending, the title and a new campaign's first mission |
+| `mission-N` | mission N from the FREE MISSION list, the same way (`--mission N`) | it ends as won |
+| `unit` | no game and no disc: the port's own code (`tests/unit.c`) | the settings folder, the memory card's files, the console's addresses in the game's memory, and `controls.cfg`, as a player writes it and as written with the defaults |
+
+Every run of the game fails on a crash (a development build prints its
+stack) and on a report from AddressSanitizer.
+
+On an Apple M1 the whole suite takes about three minutes with `-j4`; the
+campaign is the longest. The game's time does not depend on the computer's
+speed: two runs end their missions at the same seconds.
+
+## With AddressSanitizer
+
+`-DALPHAVILLE_ASAN=ON` builds everything, the game's C included, with
+AddressSanitizer, which stops a run at the first read or write outside an
+object: what a 64-bit host most often meets in code written for the
+console's 32-bit layout ([Bellissima's notes on porting](https://github.com/phoenix-nagase/bellissima/blob/main/docs/port.md)).
+
+```
+cmake -S . -B build-asan -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_ASAN=ON
+cmake --build build-asan -j
+cd build-asan
+ALPHAVILLE_TEST_DISC="path/to/Ace Combat 2 (USA).cue" ctest -j4
+```
+
+On an Apple M1 the suite then takes about four minutes.
+
+## Checks in CI
+
+CI has no disc, so it runs what needs none, in a development build on Linux
+(`.github/workflows/build.yml`, the Checks job): the `unit` test, and
+Bellissima's `tools/hostlint.py`, which lists the game's C that reaches into
+records by the console's offsets, strides or sizes, wrong on a 64-bit host.
+What it reported before and was found harmless is in
+`tests/hostlint-baseline.txt`, each with why; anything else fails the job.
+Run it on a build of your own with:
+
+```
+cmake -S . -B build-dev -DALPHAVILLE_DEVELOPMENT=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+cmake --build build-dev -j
+git -C extern/bellissima submodule update --init tools
+python3 extern/bellissima/tools/hostlint.py --baseline tests/hostlint-baseline.txt build-dev
+```
+
+It needs clang. A new finding is read, then fixed in Bellissima or, if it
+is harmless, added to the baseline with the reason.

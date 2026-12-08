@@ -1,0 +1,46 @@
+# The development build's tests (docs/testing.md). The game's runs need the
+# player's disc image, named by ALPHAVILLE_TEST_DISC when ctest runs; without
+# it they are skipped.
+
+# The port's own code, without the game or a disc: the player's folder, the
+# memory card's files, the console's addresses, controls.cfg.
+add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
+    ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/game/memory.c)
+target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game)
+target_link_libraries(alphaville_unit PRIVATE psycross)
+add_test(NAME unit-clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
+add_test(NAME unit COMMAND alphaville_unit ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
+set_tests_properties(unit-clean PROPERTIES FIXTURES_SETUP unit-work)
+set_tests_properties(unit PROPERTIES FIXTURES_REQUIRED unit-work)
+
+set(_work ${CMAKE_CURRENT_BINARY_DIR}/work)
+
+# The campaign from a fresh start, nobody at the keys: every flight won five
+# seconds in, the first choice of every menu. Its first branches give these
+# missions, the landings of 15 and 30, then the ending, the title and a new
+# campaign's first mission.
+add_test(NAME campaign COMMAND ${CMAKE_COMMAND}
+    -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/campaign
+    "-DARGS=--finish;won:5;--press;cross:3,start:5;--quit;1250"
+    "-DEXPECT=s: quit"
+    "-DSEQUENCE=1;2;3;4;6;7;9;10;12;13;15;15L;16;17;19;22;25;28;30;30L;31;1"
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+# Every mission from the FREE MISSION list, won.
+foreach(n RANGE 1 33)
+    if(n EQUAL 14 OR n EQUAL 18 OR n EQUAL 20)
+        continue()
+    endif()
+    add_test(NAME mission-${n} COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/mission-${n}
+        "-DARGS=--mission;${n};--finish;won:5;--press;cross:3,start:5;--quit;60"
+        "-DEXPECT=mission ${n} ends as won"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+endforeach()
+
+get_property(_tests DIRECTORY PROPERTY TESTS)
+list(REMOVE_ITEM _tests unit unit-clean)
+set_tests_properties(${_tests} PROPERTIES
+    SKIP_REGULAR_EXPRESSION "alphaville-test: skipped"
+    TIMEOUT 900
+    LABELS disc)
