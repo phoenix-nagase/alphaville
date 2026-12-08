@@ -59,6 +59,7 @@ static const char usage[] =
     "                 gives (docs/release.md)\n"
     "  --shots DIR[:S]  (development build) write the frame shown to DIR\n"
     "                 every S seconds (1)\n"
+    "  --window WxH   (development build) the window's size at the start\n"
     "  --gpudump FILE[:S]  (development build) write what the game sends\n"
     "                 the GPU to FILE, as a GPU dump, at S seconds (0)\n"
     "  --fast         (development build) run as fast as the computer can,\n"
@@ -176,7 +177,12 @@ int main(int argc, char **argv)
     if (frames < 0 && (!alphaville_disc_open(argc, argv) || !alphaville_load_assets()))
         return 1;
 
-    PsyX_Initialise("Alphaville", 640, 480, 0);
+#ifdef ALPHAVILLE_DEVELOPMENT
+    if (alphaville_develop_window_w)
+        PsyX_Initialise("Alphaville", alphaville_develop_window_w, alphaville_develop_window_h, 0);
+    else
+#endif
+        PsyX_Initialise("Alphaville", 640, 480, 0);
     set_window_title();
 
     if (frames >= 0)

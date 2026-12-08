@@ -380,17 +380,20 @@ display area (the title screen and the menus, 320x480 and interlaced,
 where the SDK leaves it off, were the first case of it).
 
 **Sprites and drawing areas, as the console draws them.** A sprite whose
-texture runs past its texture page's edge (u + width past 256) wraps to
-the page's other side on the console, its texture coordinates being bytes;
+texture runs past its texture page's edge (u + width past 256) wraps to the
+page's other side on the console, its texture coordinates being bytes;
 PsyCross clamped it, stretching the edge's last texels across the rest (the
 flight's damage display, whose aircraft starts 8 texels from the edge, was
 a block of colour). The fork draws such a sprite in pieces, one for each
 part of the page it reads. A drawing area's second corner (the `E4`
 command) is its last column and row, inside the area; PsyCross left them
 out, so every area, the screen's too, lost a column and a row (the radar's
-contents stopped a pixel short of its frame). Both were found with GPU
-dumps (`--gpudump`, [releases](release.md)), which record what the game
-sends the GPU as the console's libgpu would.
+contents stopped a pixel short of its frame). The area's scissor in the
+render target is computed in floats, and its edges are now rounded: a
+truncated x.999 lost the area's last pixel at every window size. These were
+found with GPU dumps (`--gpudump`, [releases](release.md)), which record
+what the game sends the GPU as the console's libgpu would, and the `radar-
+WxH` tests ([testing](testing.md)) check the radar at six window sizes.
 
 ## Sound
 

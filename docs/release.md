@@ -172,6 +172,9 @@ went. Not on the web, where the page is the picture.
 A development build that crashes on macOS or Linux prints where before it
 stops: the address, the function it was in and the stack.
 
+`--window WxH` opens the window at that size (in the screen's points)
+instead of 640x480: what each size draws can then be tested.
+
 ### What the game draws: `--gpudump`
 
 `--gpudump FILE:SECONDS` writes what the game sends the GPU, from the

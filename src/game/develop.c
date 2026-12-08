@@ -35,6 +35,7 @@
 
 int alphaville_develop_mission;
 int alphaville_develop_fly;
+int alphaville_develop_window_w, alphaville_develop_window_h;
 
 /* The game's missions, by their FREE MISSION number: 14, 18 and 20 are not
    missions (the list skips them; their stage is none). */
@@ -554,6 +555,20 @@ int alphaville_develop_args(int argc, char **argv)
     }
 
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+    value = develop_option(argc, argv, "window");
+    if (value)
+    {
+        int w = 0, h = 0;
+
+        if (sscanf(value, "%dx%d", &w, &h) != 2 || w < 64 || h < 48 || w > 16384 || h > 16384)
+        {
+            fprintf(stderr, "alphaville: --window takes WIDTHxHEIGHT, as 1280x960\n");
+            return 0;
+        }
+        alphaville_develop_window_w = w;
+        alphaville_develop_window_h = h;
+    }
+
     value = develop_option(argc, argv, "gpudump");
     if (value)
         develop_timed(value, gpudump_path, sizeof gpudump_path, &gpudump_at, 0.001);

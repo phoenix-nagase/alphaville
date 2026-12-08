@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+"""Checks a frame of the flight (a BMP that --shots wrote) for the radar's
+frame meeting its dark square: tests/CMakeLists.txt, the radar-WxH tests.
+
+    tests/radar_edges.py WORK
+
+The newest BMP in WORK/shots is read. The 320x240 picture fills the window
+(each axis scaled on its own). The radar is a dark see-through square at 9
+to 81 (x) and 157 to 229 (y) inside a green frame drawn at 8, 82, 156 and
+230, with its cross at 45. Across row 200 the pixels from the frame's left
+side to its right must be green, dark, green, dark, green: nothing between
+the square and the frame. Down columns 11 and 79, from row 200, the dark
+square must reach the frame's bottom side.
+"""
+
+import glob
+import os
+import re
+import struct
+import sys
+
+
+def load(path):
+    d = open(path, "rb").read()
+    off = struct.unpack_from("<I", d, 10)[0]
+    w, h = struct.unpack_from("<ii", d, 18)
+    bottom_up = h > 0
+    h = abs(h)
+
+    def px(x, y):
+        sy = h - 1 - y if bottom_up else y
+        i = off + (sy * w + x) * 4
+        return d[i + 2], d[i + 1], d[i]
+
+    return w, h, px
+
+
+def kind(c):
+    r, g, b = c
+    if g > 140 and r < 120 and b < 120:
+        return "G"
+    if r + g + b < 200:
+        return "d"
+    return "."
+
+
+def main():
+    shots = sorted(glob.glob(os.path.join(sys.argv[1], "shots", "*.bmp")))
+    if not shots:
+        sys.exit("radar_edges: no frame in " + sys.argv[1])
+    w, h, px = load(shots[-1])
+    sx, sy = w / 320, h / 240
+    failed = False
+
+    y = int((200 + 0.5) * sy)
+    row = "".join(kind(px(x, y)) for x in range(int(4 * sx), int(88 * sx)))
+    inside = row[row.index("G"):row.rindex("G") + 1]
+    if not re.fullmatch(r"G+d+G+d+G+", inside):
+        print(f"{w}x{h}: row 200 is {inside!r}, not frame, square, cross, square, frame")
+        failed = True
+
+    for nx in (11, 79):
+        x = int((nx + 0.5) * sx)
+        col = "".join(kind(px(x, y)) for y in range(int(200 * sy), int(236 * sy)))
+        if not re.match(r"d+G+\.", col):
+            print(f"{w}x{h}: column {nx} from row 200 is {col!r}, not square then frame")
+            failed = True
+
+    if failed:
+        sys.exit(1)
+    print(f"{w}x{h}: the radar's frame meets its square")
+
+
+if __name__ == "__main__":
+    main()
