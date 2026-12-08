@@ -104,6 +104,27 @@ static void test_memory(void)
     CHECK(alphaville_ptr32(0x801FFFFCu) == (void *)(alphaville_ram + 0x1FFFFC));
     CHECK(alphaville_ptr32((unsigned int)(uintptr_t)&probe) == (void *)&probe);
     CHECK(alphaville_ptr32((unsigned int)(uintptr_t)alphaville_ram) == (void *)alphaville_ram);
+
+    /* Where an arena may be: macOS's executable (moved less than 4 GB from
+       0x100000000), Linux's and Windows' at their fixed addresses, the web's
+       memory from 0. */
+    CHECK(!alphaville_memory_clashes(0x105004000ull, 0x1000000));
+    CHECK(!alphaville_memory_clashes(0x400000ull, 0x1000000));
+    CHECK(!alphaville_memory_clashes(0x140000000ull, 0x1000000));
+    CHECK(!alphaville_memory_clashes(0, 0x800000));
+    /* Where it may not: its low 32 bits across 0x80000000, inside the
+       console's 2 MB, or starting in them. */
+    CHECK(alphaville_memory_clashes(0x57F800000ull, 0x1000000));
+    CHECK(alphaville_memory_clashes(0x580100000ull, 0x1000));
+    CHECK(alphaville_memory_clashes(0x5801FF000ull, 0x2000));
+    CHECK(alphaville_memory_clashes(0x80000000ull, 0x1000));
+    /* Just outside: ending at 0x80000000, starting at 0x80200000. */
+    CHECK(!alphaville_memory_clashes(0x57FFFF000ull, 0x1000));
+    CHECK(alphaville_memory_clashes(0x57FFFF000ull, 0x1001));
+    CHECK(!alphaville_memory_clashes(0x580200000ull, 0x1000000));
+    /* Wrapping at 4 GB, to the low addresses: no clash. */
+    CHECK(!alphaville_memory_clashes(0x2FFFF0000ull, 0x20000));
+    CHECK(!alphaville_memory_clashes(0x123, 0));
 }
 
 /* controls.cfg: what a player writes replaces the defaults, and the file

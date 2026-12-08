@@ -308,6 +308,18 @@ differs is handled where it lives:
   back from its low 32 bits; the replacements in
   [Replacing game code](#replacing-game-code) use it. On a 32-bit host it
   returns the address itself.
+- **Where the executable is loaded.** Those low 32 bits are only
+  unambiguous while the arena's do not fall among the console's main
+  memory's (0x80000000 to 0x80200000). Linux's position-independent
+  executables and Windows' address space randomization load the executable
+  at a random address, above 4 GB on a 64-bit host, whose low 32 bits can
+  be anything: a game that fails at random. So the port links it at a fixed
+  address there (`-no-pie`, `/DYNAMICBASE:NO`; `alphaville_fixed_address`
+  in `CMakeLists.txt`), for its unit tests too. macOS moves its executables
+  by less than 4 GB from 0x100000000 (measured under 80 MB) and the web's
+  memory starts at 0, so they need nothing. Wherever it is, the game checks
+  at start (`alphaville_memory_clashes`, `src/game/memory.c`) and stops with
+  a message rather than run with ambiguous addresses.
 - **`u_long`** is 32 bits for the game (`src/game/prelude.h`), as the
   console's: the game stores packet words through it and lays out
   ordering tables with it, and an LP64 host's `unsigned long` is 64 bits.
