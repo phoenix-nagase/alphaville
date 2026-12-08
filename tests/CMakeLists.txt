@@ -46,7 +46,7 @@ endforeach()
 
 # The radar's frame meets its dark square at every window size, a flight
 # frame taken at each (tests/radar_edges.py): integer and other scales of
-# the 320x240 picture, and a wide window, which stretches it.
+# the 320x240 picture, and a wide window, where the flight is wider.
 find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     foreach(size 320x240 640x480 960x720 1000x750 1280x960 1920x1080)
@@ -55,6 +55,19 @@ if(Python3_FOUND)
             "-DARGS=--mission;1;--fly;--window;${size};--shots;${_work}/radar-${size}/shots:8.5;--quit;9"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/radar_edges.py"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
+    # In a 16:9 window the flight fills the window, its margins showing the
+    # world; with widescreen=off it keeps 4:3, with black bars at the sides
+    # (tests/wide_edges.py).
+    foreach(mode on off)
+        add_test(NAME widescreen-${mode} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/widescreen-${mode}
+            "-DARGS=--mission;1;--fly;--window;1920x1080;--shots;${_work}/widescreen-${mode}/shots:8.5;--quit;9"
+            "-DSETTINGS=widescreen=${mode}"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/wide_edges.py;${mode}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 

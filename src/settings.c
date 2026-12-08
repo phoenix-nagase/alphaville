@@ -8,6 +8,7 @@
 
 #include "prefs.h"
 #include "settings.h"
+#include "view.h"
 
 #define SETTINGS_FILE "alphaville.cfg"
 #define SETTINGS_MAX 64
@@ -127,6 +128,7 @@ void alphaville_settings_apply(void)
 {
     const char *vertices = alphaville_setting("vertices");
     const char *textures = alphaville_setting("textures");
+    const char *widescreen = alphaville_setting("widescreen");
 
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
@@ -134,4 +136,6 @@ void alphaville_settings_apply(void)
     /* textures=console: textures drawn across the screen, as the console
        draws them; anything else, in perspective (with precise vertices). */
     PsyX_Subpixel_Perspective(!(textures && strcmp(textures, "console") == 0));
+    /* widescreen=off: the flight at the console's 4:3 too. */
+    alphaville_view_init(!(widescreen && strcmp(widescreen, "off") == 0));
 }

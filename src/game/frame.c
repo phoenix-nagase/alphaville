@@ -32,6 +32,7 @@ static void sound_log(int vblanks)
 #endif
 
 #include "frame.h"
+#include "view.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
@@ -69,9 +70,14 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
 {
     /* What was drawn since the last frame goes to the window, and to the
        part of PsyCross's video memory that was being displayed. */
+    DISPENV *shown;
+
     PsyX_EndScene();
 #ifdef ALPHAVILLE_DEVELOPMENT
     alphaville_develop_frame();
 #endif
-    return PutDispEnv(env);
+    shown = PutDispEnv(env);
+    /* Whether the next frame is wide, for its culling and its drawing. */
+    alphaville_view_frame();
+    return shown;
 }
