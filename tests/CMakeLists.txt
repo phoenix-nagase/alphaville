@@ -8,6 +8,7 @@ add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
     ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/game/memory.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game)
 target_link_libraries(alphaville_unit PRIVATE psycross)
+alphaville_fixed_address(alphaville_unit)
 add_test(NAME unit-clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
 add_test(NAME unit COMMAND alphaville_unit ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
 set_tests_properties(unit-clean PROPERTIES FIXTURES_SETUP unit-work)

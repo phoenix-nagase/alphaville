@@ -56,6 +56,20 @@ void *alphaville_ptr32(unsigned int address)
     return (void *)(uintptr_t)address;
 }
 
+int alphaville_memory_clashes(unsigned long long start, unsigned long long size)
+{
+    uint32_t low = (uint32_t)start;
+
+    if (size == 0)
+        return 0;
+    if (size >= 0x100000000ull)
+        return 1;
+    /* Two ranges on the 32-bit circle meet when either starts in the
+       other. */
+    return (uint32_t)(CONSOLE_RAM - low) < size
+        || (uint32_t)(low - CONSOLE_RAM) < ALPHAVILLE_RAM_SIZE;
+}
+
 /* The game's primitives and ordering tables are in the arena, all of it
    this executable's data: PsyCross finds them in the 16 MB from its start
    (the tags' 24 bits), and the addresses the game keeps in 32 bits are
@@ -88,6 +102,15 @@ void alphaville_memory_init(void)
         fprintf(stderr, "alphaville: the game's memory is %lu bytes, more than the %u "
                 "a primitive's tag reaches\n", (unsigned long)arena_size,
                 (unsigned)ALPHAVILLE_ARENA_SIZE);
+        exit(1);
+    }
+    if (alphaville_memory_clashes(arena_start, arena_size))
+    {
+        fprintf(stderr, "alphaville: the game's memory is at 0x%llx, where the low 32 bits "
+                "of its addresses look like the console's (0x%x to 0x%x); this build "
+                "must be linked at a fixed address (docs/architecture.md, \"64-bit hosts\")\n",
+                (unsigned long long)arena_start, CONSOLE_RAM,
+                CONSOLE_RAM + ALPHAVILLE_RAM_SIZE);
         exit(1);
     }
     PsyX_SetPrimBase((void *)arena_start);
