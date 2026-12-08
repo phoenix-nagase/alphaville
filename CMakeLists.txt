@@ -68,6 +68,25 @@ if(ALPHAVILLE_UBSAN)
     add_compile_options(-fsanitize=undefined -fno-sanitize=alignment -fno-omit-frame-pointer)
     add_link_options(-fsanitize=undefined)
 endif()
+# Clang links the sanitizers' runtime into a Linux executable, where its
+# tables would sit among the game's data and take the arena past the 16 MB
+# a primitive's tag reaches (src/game/memory.c). The shared runtime instead,
+# as macOS and GCC have it, found where clang keeps it.
+if((ALPHAVILLE_ASAN OR ALPHAVILLE_UBSAN) AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
+   AND CMAKE_C_COMPILER_ID MATCHES "Clang")
+    foreach(name libclang_rt.asan-${CMAKE_SYSTEM_PROCESSOR}.so libclang_rt.asan.so)
+        execute_process(COMMAND ${CMAKE_C_COMPILER} -print-file-name=${name}
+                        OUTPUT_VARIABLE sanitizer_runtime OUTPUT_STRIP_TRAILING_WHITESPACE)
+        if(IS_ABSOLUTE "${sanitizer_runtime}")
+            break()
+        endif()
+    endforeach()
+    if(NOT IS_ABSOLUTE "${sanitizer_runtime}")
+        message(FATAL_ERROR "clang's shared sanitizer runtime is not installed")
+    endif()
+    get_filename_component(sanitizer_runtime_dir "${sanitizer_runtime}" DIRECTORY)
+    add_link_options(-shared-libsan "-Wl,-rpath,${sanitizer_runtime_dir}")
+endif()
 
 include(cmake/PsyCross.cmake)
 
