@@ -292,5 +292,11 @@ foreach(program ${GAME_PROGRAMS})
         target_compile_options(game_${program} PRIVATE
             "SHELL:-include ${GAME_DIR}/prelude.h"
             -fcommon -fsigned-char -fwrapv -fno-strict-aliasing -w)
+        # commons.c defines each of the program's commons once, by itself:
+        # as ordinary definitions there (the other units' tentative ones
+        # merge into them), AddressSanitizer guards them as it does any
+        # other variable, which it cannot do for a common symbol.
+        set_source_files_properties(${GAME_${program}_SRC}/commons.c
+            TARGET_DIRECTORY game_${program} PROPERTIES COMPILE_OPTIONS -fno-common)
     endif()
 endforeach()
