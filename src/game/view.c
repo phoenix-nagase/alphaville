@@ -30,6 +30,8 @@ int alphaville_view_right = VIEW_WIDTH;
    0x1B8 runs past with the heading along x, low over the sea; this keeps a
    row to spare (the map-grid test). */
 #define VIEW_YAW_MOST 0x1A8
+/* 2π: M_PI is not standard C, and MSVC leaves it out. */
+#define VIEW_TWO_PI 6.283185307179586
 
 int alphaville_map_view_x = 0x311F;
 int alphaville_map_view_y = 0x24D7;
@@ -65,7 +67,7 @@ static void view_world(int margin)
         alphaville_map_view_z = VIEW_CORNER_Z;
     }
 
-    yaw = (int)ceil(atan(half_w / VIEW_SCREEN) * 4096.0 / (2.0 * M_PI));
+    yaw = (int)ceil(atan(half_w / VIEW_SCREEN) * 4096.0 / VIEW_TWO_PI);
     alphaville_map_view_yaw = yaw + VIEW_YAW_SLACK;
     alphaville_map_view_yaw_high = yaw + VIEW_YAW_SLACK_HIGH;
     if (margin == 0)
