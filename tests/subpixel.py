@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks that a flight's polygons are drawn sub-pixel: tests/CMakeLists.txt,
-the subpixel test.
+"""Checks that a flight's polygons are drawn sub-pixel and their textures in
+perspective: tests/CMakeLists.txt, the subpixel test.
 
     tests/subpixel.py WORK
 
@@ -9,7 +9,9 @@ polygon vertices it drew where the geometry coprocessor projected them, and
 how many in all. Most of a flight's are the 3D scene's; the rest, the
 instruments drawn flat, are drawn at whole pixels. Fewer than MIN of them
 sub-pixel means the projections are no longer found when their polygons
-are drawn, and the scene is snapped to the console's pixels again.
+are drawn, and the scene is snapped to the console's pixels again. It also
+prints how many polygons it drew in perspective, those whose corners all
+have their depth; fewer than MIN of them means the textures slide again.
 """
 
 import os
@@ -19,15 +21,22 @@ import sys
 MIN = 0.8
 
 
+def check(text, what):
+    m = re.search(r"(\d+) of (\d+) " + what, text)
+    if not m:
+        print(f"no count of the {what} in the output")
+        return False
+    part, total = int(m.group(1)), int(m.group(2))
+    share = part / total if total else 0
+    print(f"{part} of {total} {what} ({share:.0%}; at least {MIN:.0%})")
+    return share >= MIN
+
+
 def main():
     text = open(os.path.join(sys.argv[1], "output.txt"), errors="replace").read()
-    m = re.search(r"(\d+) of (\d+) polygon vertices drawn sub-pixel", text)
-    if not m:
-        sys.exit("no count of sub-pixel vertices in the output")
-    exact, total = int(m.group(1)), int(m.group(2))
-    share = exact / total if total else 0
-    print(f"{exact} of {total} polygon vertices drawn sub-pixel ({share:.0%}; at least {MIN:.0%})")
-    sys.exit(0 if share >= MIN else 1)
+    ok = check(text, "polygon vertices drawn sub-pixel")
+    ok = check(text, "polygons drawn in perspective") and ok
+    sys.exit(0 if ok else 1)
 
 
 if __name__ == "__main__":

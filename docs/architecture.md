@@ -470,6 +470,16 @@ primitive's address, because the game projects into a scratch buffer and
 copies the results into its polygons. `vertices=console` in the settings
 turns it off ([settings](settings.md)).
 
+**Textures in perspective.** The console interpolates a polygon's texture
+coordinates and colours across the screen, without depth, so a texture
+slides and bends on a large polygon seen up close. The table also keeps
+each vertex's depth, and a polygon whose corners all have theirs is drawn
+with its position scaled by the depth in the vertex shader: the same place
+once the GPU divides it out, and its texture and colours interpolated in
+perspective. A polygon with a corner the table lacks is drawn as the
+console draws it. In mission 1's flight over nine in ten polygons are drawn
+in perspective. `textures=console` turns it off.
+
 ## Geometry
 
 The game does its 3D with the geometry coprocessor, through the SDK's
