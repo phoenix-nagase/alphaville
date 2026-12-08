@@ -49,9 +49,9 @@ Settings and saves are kept in a folder of their own:
 | macOS | `~/Library/Application Support/Alphaville/` |
 | Web | the browser's storage for the page |
 
-In it, `alphaville.cfg` holds the disc image's path, `controls.cfg` the
-keys and controller inputs, and `card1` the memory card, with the game's
-save in it.
+In it, `alphaville.cfg` holds the disc image's path and the settings
+([docs/settings.md](docs/settings.md)), `controls.cfg` the keys and
+controller inputs, and `card1` the memory card, with the game's save in it.
 
 ## Building
 
@@ -71,6 +71,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 
 - [Building](docs/building.md): each platform, step by step.
 - [Controls](docs/controls.md): the keys and buttons, and `controls.cfg`.
+- [Settings](docs/settings.md): `alphaville.cfg`.
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
 - [Releases and development builds](docs/release.md): the packages, and
   the development build's switches for testing.

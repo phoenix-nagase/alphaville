@@ -15,6 +15,7 @@
 
 #include "disc.h"
 #include "prefs.h"
+#include "settings.h"
 
 /* What the disc must be: Ace Combat 2's volume (every release's), and the
    USA release's program, which SYSTEM.CNF names. */
@@ -24,8 +25,6 @@
 #define DISC_SECTOR 2048
 #define DISC_PATH_MAX 4096
 
-/* The settings file, in the folder SDL gives for the user's settings. */
-#define DISC_CONFIG "alphaville.cfg"
 
 static const char disc_usage[] =
     "Alphaville plays Ace Combat 2 (USA) from your own disc image. Start it "
@@ -235,46 +234,21 @@ int alphaville_disc_open(int argc, char **argv)
 
 #else
 
-/* alphaville.cfg in the player's folder (prefs.h); NULL if there is none. */
-static char *disc_config_path(void)
-{
-    return alphaville_prefs_path(DISC_CONFIG);
-}
-
 /* The disc remembered in the settings ("disc=PATH"), into path. */
 static int disc_remembered(char *path, size_t len)
 {
-    char *config = disc_config_path();
-    char line[DISC_PATH_MAX + 16];
-    FILE *f;
-    int found = 0;
+    const char *disc = alphaville_setting("disc");
 
-    if (!config)
+    if (!disc || !disc[0] || strlen(disc) >= len)
         return 0;
-    f = fopen(config, "r");
-    free(config);
-    if (!f)
-        return 0;
-
-    while (!found && fgets(line, sizeof(line), f))
-    {
-        line[strcspn(line, "\r\n")] = 0;
-        if (strncmp(line, "disc=", 5) == 0 && line[5] && strlen(line + 5) < len)
-        {
-            strcpy(path, line + 5);
-            found = 1;
-        }
-    }
-    fclose(f);
-    return found;
+    strcpy(path, disc);
+    return 1;
 }
 
 /* Remembers the disc in the settings, by its full path. */
 static void disc_remember(const char *path)
 {
-    char *config = disc_config_path();
     char full[DISC_PATH_MAX];
-    FILE *f;
 
 #ifdef _WIN32
     if (!_fullpath(full, path, sizeof(full)))
@@ -282,15 +256,7 @@ static void disc_remember(const char *path)
     if (strlen(path) >= sizeof(full) || !realpath(path, full))
 #endif
         return;
-
-    if (!config)
-        return;
-    f = fopen(config, "w");
-    free(config);
-    if (!f)
-        return;
-    fprintf(f, "disc=%s\n", full);
-    fclose(f);
+    alphaville_setting_set("disc", full);
 }
 
 int alphaville_disc_open(int argc, char **argv)

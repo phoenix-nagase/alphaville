@@ -79,11 +79,11 @@ for hardware details (the movie decoder, CD audio).
   game builds polygons, sprites and lines in ordering tables; PsyCross draws
   them as triangles with VRAM as a texture. Resolution then costs nothing.
 - **Precision:** the geometry coprocessor's results are integers, which is
-  what makes polygons jitter at high resolution. PsyCross keeps a
-  higher-precision copy of projected vertices (as the PGXP technique in
-  emulators does) and the renderer uses it. Off for now: it rides on
-  PsyCross's wider primitive tags, which the game cannot use
-  ([Primitives](#primitives)).
+  what makes polygons jitter at high resolution. The fork keeps where each
+  projected vertex fell between pixels and draws polygons there
+  ([Resolution](#resolution)). PsyCross's own way to it (PGXP, as in
+  emulators) rides on its wider primitive tags, which the game cannot use
+  ([Primitives](#primitives)), so it is off.
 - **Memory:** the game reaches some memory by absolute address (the
   scratchpad, buffers below the programs, packs loaded at fixed places).
   The platform maps those addresses to host memory (`src/game/memory.c`).
@@ -285,9 +285,8 @@ host:
 
 `src/game/frame.c` checks the sizes at compile time. What is given up is
 PsyCross's precision correction, which finds a vertex's precise copy by the
-index in the wider tag. When the port wants it (the high-resolution
-enhancement on the [roadmap](roadmap.md)), the index can be kept beside the primitive instead, in a table
-keyed by its address.
+index in the wider tag; the fork's sub-pixel vertices take its place
+([Resolution](#resolution)).
 
 ## 64-bit hosts
 
@@ -446,6 +445,30 @@ each since texture coordinates are bytes, which the loop draws with
 PsyCross's texture packet (`DR_PSYX_TEX`) in front of its two quads. What
 ends a movie is the game's: its last frame, the watchdog's time limit, or
 Start.
+
+## Resolution
+
+The fork draws a frame to a render target the size of video memory times
+a whole scale, the smallest that gives each of the display's 240 lines a
+pixel of the window or more ([The frame](#the-frame)); a 1280x960 window
+draws at four times the console's resolution. Textures stay the console's,
+read texel by texel.
+
+**Sub-pixel vertices.** The geometry coprocessor projects a vertex to whole
+pixels, and the game puts those into its polygons; at four times the
+resolution each corner still lands on the console's grid, so edges step
+and polygons wobble as the camera moves. The fork's coprocessor also
+projects each vertex without rounding and keeps where it fell, for the
+frame and the one before, in a table under its whole-pixel position. When
+a polygon is drawn, each corner found in the table is drawn where it
+fell. Polygons that share a corner find the same entry, so they still
+meet; a corner the game placed itself (the instruments, drawn flat) is
+not in the table and stays where the game put it. In mission 1's flight
+over nine in ten of the polygon corners drawn are found (the `subpixel`
+test, [testing](testing.md)). The table is keyed by value, not by the
+primitive's address, because the game projects into a scratch buffer and
+copies the results into its polygons. `vertices=console` in the settings
+turns it off ([settings](settings.md)).
 
 ## Geometry
 

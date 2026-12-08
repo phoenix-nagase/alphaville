@@ -29,7 +29,11 @@ Enhancements in this horizon, because the renderer gives them almost free:
 - **High resolution:** render at the window's resolution, with vertex
   positions kept at sub-pixel precision: an option to draw without the
   console's vertex wobble (its screen coordinates are whole pixels), the
-  console's look kept for those who want it.
+  console's look kept for those who want it. Sub-pixel vertices done, on
+  by default, `vertices=console` for the console's look
+  ([architecture](architecture.md#resolution), [settings](settings.md));
+  next, textures in perspective (the console's are drawn without, and
+  slide across large polygons up close).
 - **Widescreen:** a wider projection and the culling that goes with it.
 - **Analog throttle and yaw:** done: the game reads them from the analog
   joystick alone; the port gives them to any game controller, on the

@@ -66,6 +66,15 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/sprite_pages.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # A flight's polygons are drawn where the geometry coprocessor projected
+    # them, between the console's pixels (tests/subpixel.py).
+    add_test(NAME subpixel COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/subpixel
+        "-DARGS=--mission;1;--fly;--window;1280x960;--quit;20"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/subpixel.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

@@ -1,0 +1,133 @@
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <libgte.h>
+#include <libgpu.h>
+#include <PsyX/PsyX_public.h>
+
+#include "prefs.h"
+#include "settings.h"
+
+#define SETTINGS_FILE "alphaville.cfg"
+#define SETTINGS_MAX 64
+#define SETTINGS_LINE 4200 /* a disc's path and its key */
+
+static char *settings_lines[SETTINGS_MAX];
+static int settings_count;
+static int settings_loaded;
+
+/* A copy of s (strdup is not in C99, and MSVC warns of it). */
+static char *settings_copy(const char *s)
+{
+    size_t n = strlen(s) + 1;
+    char *c = malloc(n);
+
+    if (c)
+        memcpy(c, s, n);
+    return c;
+}
+
+/* Reads the file once; a missing file is no settings. */
+static void settings_load(void)
+{
+    char *path;
+    char line[SETTINGS_LINE];
+    FILE *f;
+
+    if (settings_loaded)
+        return;
+    settings_loaded = 1;
+
+    path = alphaville_prefs_path(SETTINGS_FILE);
+    if (!path)
+        return;
+    f = fopen(path, "r");
+    free(path);
+    if (!f)
+        return;
+
+    while (settings_count < SETTINGS_MAX && fgets(line, sizeof(line), f))
+    {
+        line[strcspn(line, "\r\n")] = 0;
+        if (line[0] && (settings_lines[settings_count] = settings_copy(line)) != NULL)
+            settings_count++;
+    }
+    fclose(f);
+}
+
+/* The line that sets key, or -1. */
+static int settings_find(const char *key)
+{
+    size_t n = strlen(key);
+    int i;
+
+    for (i = 0; i < settings_count; i++)
+    {
+        if (strncmp(settings_lines[i], key, n) == 0 && settings_lines[i][n] == '=')
+            return i;
+    }
+    return -1;
+}
+
+const char *alphaville_setting(const char *key)
+{
+    int i;
+
+    settings_load();
+    i = settings_find(key);
+    return i < 0 ? NULL : settings_lines[i] + strlen(key) + 1;
+}
+
+int alphaville_setting_set(const char *key, const char *value)
+{
+    size_t len = strlen(key) + strlen(value) + 2;
+    char *line;
+    char *path;
+    FILE *f;
+    int i;
+
+    settings_load();
+    line = malloc(len);
+    if (!line)
+        return 0;
+    snprintf(line, len, "%s=%s", key, value);
+
+    i = settings_find(key);
+    if (i >= 0)
+    {
+        free(settings_lines[i]);
+        settings_lines[i] = line;
+    }
+    else if (settings_count < SETTINGS_MAX)
+    {
+        settings_lines[settings_count++] = line;
+    }
+    else
+    {
+        free(line);
+        return 0;
+    }
+
+    path = alphaville_prefs_path(SETTINGS_FILE);
+    if (!path)
+        return 0;
+    f = fopen(path, "w");
+    free(path);
+    if (!f)
+        return 0;
+    for (i = 0; i < settings_count; i++)
+        fprintf(f, "%s\n", settings_lines[i]);
+    fclose(f);
+    alphaville_prefs_sync();
+    return 1;
+}
+
+void alphaville_settings_apply(void)
+{
+    const char *vertices = alphaville_setting("vertices");
+
+    /* vertices=console: polygons at the whole pixels the game gives, as the
+       console draws them; anything else, where they were projected. */
+    PsyX_Subpixel_Enable(!(vertices && strcmp(vertices, "console") == 0));
+}

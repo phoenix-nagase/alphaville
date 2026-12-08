@@ -210,6 +210,9 @@ void alphaville_develop_vsync(void)
     develop_gpudump();
     if (quit_after > 0 && develop_ms() >= quit_after * 1000)
     {
+        unsigned int exact, total;
+        PsyX_Subpixel_Counts(&exact, &total);
+        printf("alphaville: develop: %u of %u polygon vertices drawn sub-pixel\n", exact, total);
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
         fflush(stdout);

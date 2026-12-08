@@ -28,6 +28,7 @@
 #include "disc.h"
 #include "input.h"
 #include "prefs.h"
+#include "settings.h"
 #include "programs.h"
 #include "memory.h"
 #include "assets.h"
@@ -194,6 +195,7 @@ int main(int argc, char **argv)
         /* The player's folder first: the controls are read from it, and on
            the web it is read back from the browser's storage. */
         alphaville_prefs_init();
+        alphaville_settings_apply();
         alphaville_input_init();
         alphaville_memory_init();
         alphaville_run_programs();

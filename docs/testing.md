@@ -24,6 +24,7 @@ touched; the game's output is kept there as `output.txt`.
 | `fly-N` | mission N's flight, without the briefing and the menus (`--mission N --fly`) | it ends as won |
 | `radar-WxH` | mission 1's flight in a window of that size (`--window WxH`): 320x240 to 1280x960, 1000x750, and a wide 1920x1080 | a frame of it (`--shots`): the radar's green frame meets its dark square on every side (`tests/radar_edges.py`) |
 | `sprite-pages` | mission 1's flight | its GPU commands (`--gpudump`): no textured sprite reads past its 256x256 texture page, as none does on the console (`tests/sprite_pages.py`) |
+| `subpixel` | mission 1's flight in a 1280x960 window | at least 80% of the polygon vertices drawn are drawn where they were projected, between the console's pixels (`tests/subpixel.py`) |
 | `unit` | no game and no disc: the port's own code (`tests/unit.c`) | the settings folder, the memory card's files, the console's addresses in the game's memory, and `controls.cfg`, as a player writes it and as written with the defaults |
 
 Every run of the game fails on a crash (a development build prints its
