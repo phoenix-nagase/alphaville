@@ -16,7 +16,7 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   ([the campaign](release.md#the-campaign-checked)); release builds in CI to
   their window, the web through every mission's start.
 
-## 0.2: graphics
+## 0.2: graphics (released 2026-12-08)
 
 - Rendering at the window's resolution, up to 1,920 lines inside (4K and 8K
   are scaled up from that).
@@ -56,8 +56,8 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
 
 ## Enhancement kinds
 
-As Ship of Harkinian (the Ocarina of Time port) sorts its own; each is a
-setting ([settings](settings.md)), so the console's way is a line away.
+Each is a setting ([settings](settings.md)), so the console's way is a line
+away.
 
 | Kind | What | Starts |
 |---|---|---|

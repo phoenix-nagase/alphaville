@@ -107,8 +107,10 @@ The settings folder:
   macOS     ~/Library/Application Support/Alphaville/
   Web       the browser's storage for the page
 
-In it: alphaville.cfg (the disc image), controls.cfg (the controls), and
-card1, the memory card, a folder with the game's save in it
+In it: alphaville.cfg (the disc image and the graphics settings: widescreen,
+where the HUD goes, how polygons and textures are drawn; a line key=value
+each, listed in docs/settings.md on the project's page), controls.cfg (the
+controls), and card1, the memory card, a folder with the game's save in it
 (BASLUS-00404ACECMBT2). The game saves to it as it did on the console.
 
 Alphaville also writes a log, Alphaville.log, in the folder it is started
