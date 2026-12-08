@@ -5,7 +5,7 @@ it for each system), holds the settings, a line `key=value` each. Edit it
 while the game is closed; a line the port does not know is kept as it is.
 
 Each setting but `disc` is an enhancement of one kind (the
-[roadmap](roadmap.md#enhancements-by-kind)): graphics and quality of life
+[roadmap](roadmap.md#enhancement-kinds)): graphics and quality of life
 start on, fixes and gameplay changes off.
 
 | Key | Kind | Values | What |
