@@ -42,6 +42,11 @@ if(EMSCRIPTEN)
 else()
     install(TARGETS alphaville RUNTIME DESTINATION .)
 endif()
+# Its .pdb on Windows, from which a crash's stack in the log names the
+# functions (src/log.c).
+if(MSVC)
+    install(FILES $<TARGET_PDB_FILE:alphaville> DESTINATION . OPTIONAL)
+endif()
 
 # SDL2's library beside the program, where it is not the system's: on
 # Windows (vcpkg's SDL2.dll).
@@ -116,5 +121,7 @@ else()
     set(CPACK_GENERATOR TGZ)
 endif()
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
-set(CPACK_STRIP_FILES ON)
+# Not stripped: a crash's stack in the log (src/log.c) gives addresses,
+# which the program's symbols turn into functions (addr2line).
+set(CPACK_STRIP_FILES OFF)
 include(CPack)

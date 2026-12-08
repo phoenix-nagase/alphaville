@@ -30,8 +30,8 @@ touched; the game's output is kept there as `output.txt`.
 | `subpixel` | mission 1's flight in a 1280x960 window | at least 80% of the polygon vertices drawn are drawn where they were projected, between the console's pixels, and at least 80% of the polygons have their textures in perspective (`tests/subpixel.py`) |
 | `unit` | no game and no disc: the port's own code (`tests/unit.c`) | the settings folder, the memory card's files, the console's addresses in the game's memory, and `controls.cfg`, as a player writes it and as written with the defaults |
 
-Every run of the game fails on a crash (a development build prints its
-stack) and on a report from AddressSanitizer.
+Every run of the game fails on a crash (every build writes its stack, as
+`alphaville: crashed`, [the log](release.md#the-log)) and on a report from AddressSanitizer.
 
 On an Apple M1 the whole suite takes about three and a half minutes with `-j4`; the
 campaign is the longest. The game's time does not depend on the computer's

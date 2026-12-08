@@ -113,8 +113,10 @@ each, listed in docs/settings.md on the project's page), controls.cfg (the
 controls), and card1, the memory card, a folder with the game's save in it
 (BASLUS-00404ACECMBT2). The game saves to it as it did on the console.
 
-Alphaville also writes a log, Alphaville.log, in the folder it is started
-from.
+Alphaville also writes a log there, Alphaville.log: its version, your
+system and graphics card, what went wrong, and where it was if it crashed.
+To report a problem, attach that file to an issue at
+https://github.com/phoenix-nagase/alphaville/issues
 
 
 License

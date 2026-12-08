@@ -5,8 +5,12 @@
 # The port's own code, without the game or a disc: the player's folder, the
 # memory card's files, the console's addresses, controls.cfg.
 add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
-    ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/game/memory.c)
-target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game)
+    ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c)
+target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game
+    ${PROJECT_BINARY_DIR})
+if(MSVC)
+    target_link_libraries(alphaville_unit PRIVATE dbghelp)
+endif()
 target_link_libraries(alphaville_unit PRIVATE psycross)
 alphaville_fixed_address(alphaville_unit)
 add_test(NAME unit-clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/work/unit)

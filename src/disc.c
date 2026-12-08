@@ -16,6 +16,7 @@
 #include "disc.h"
 #include "prefs.h"
 #include "settings.h"
+#include "log.h"
 
 /* What the disc must be: Ace Combat 2's volume (every release's), and the
    USA release's program, which SYSTEM.CNF names. */
@@ -36,7 +37,7 @@ static const char disc_usage[] =
    desktop. */
 static void disc_message(const char *text)
 {
-    fprintf(stderr, "alphaville: %s\n", text);
+    alphaville_error("%s", text);
 #ifndef __EMSCRIPTEN__
     SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Alphaville", text, NULL);
 #endif
@@ -228,7 +229,7 @@ int alphaville_disc_open(int argc, char **argv)
     {
         if (disc_web_choose(why, path, sizeof(path)) && disc_check(path, why, sizeof(why)))
             return 1;
-        fprintf(stderr, "alphaville: %s\n", why[0] ? why : "no image chosen");
+        alphaville_error("%s", why[0] ? why : "no image chosen");
     }
 }
 

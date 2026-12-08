@@ -1,5 +1,6 @@
 /* The console's memory that the game reaches by address (memory.h). */
 #include "memory.h"
+#include "../log.h"
 
 #include <libgte.h>
 #include <libgpu.h>
@@ -99,16 +100,16 @@ void alphaville_memory_init(void)
 #endif
     if (arena_size > ALPHAVILLE_ARENA_SIZE)
     {
-        fprintf(stderr, "alphaville: the game's memory is %lu bytes, more than the %u "
-                "a primitive's tag reaches\n", (unsigned long)arena_size,
+        alphaville_error("the game's memory is %lu bytes, more than the %u "
+                "a primitive's tag reaches", (unsigned long)arena_size,
                 (unsigned)ALPHAVILLE_ARENA_SIZE);
         exit(1);
     }
     if (alphaville_memory_clashes(arena_start, arena_size))
     {
-        fprintf(stderr, "alphaville: the game's memory is at 0x%llx, where the low 32 bits "
+        alphaville_error("the game's memory is at 0x%llx, where the low 32 bits "
                 "of its addresses look like the console's (0x%x to 0x%x); this build "
-                "must be linked at a fixed address (docs/architecture.md, \"64-bit hosts\")\n",
+                "must be linked at a fixed address (docs/architecture.md, \"64-bit hosts\")",
                 (unsigned long long)arena_start, CONSOLE_RAM,
                 CONSOLE_RAM + ALPHAVILLE_RAM_SIZE);
         exit(1);

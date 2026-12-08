@@ -8,8 +8,8 @@ with one folder:
 
 | Platform | Archive | The program |
 |---|---|---|
-| Windows (`windows-x86`, `windows-x64`) | `.zip` | `alphaville.exe` and `SDL2.dll`, both on the static C runtime (no Visual C++ runtime to install); a window without a console |
-| Linux (`linux-x86`, `linux-x64`) | `.tar.gz` | `alphaville`, which takes SDL2 and OpenGL from the system; built on Ubuntu 22.04, so it needs glibc 2.35 or newer |
+| Windows (`windows-x86`, `windows-x64`) | `.zip` | `alphaville.exe` and `SDL2.dll`, both on the static C runtime (no Visual C++ runtime to install); a window without a console. Beside them `alphaville.pdb`, from which a crash in the log is named by function ([the log](#the-log)) |
+| Linux (`linux-x86`, `linux-x64`) | `.tar.gz` | `alphaville`, which takes SDL2 and OpenGL from the system; built on Ubuntu 22.04, so it needs glibc 2.35 or newer. Not stripped, so a crash's addresses in the log are found in it ([the log](#the-log)) |
 | macOS (`macos-arm64`) | `.tar.gz` | `alphaville` for Apple silicon, which takes SDL2 from Homebrew; not signed. Made only when the build workflow is run by hand (Actions, build, Run workflow), so releases do not carry it; on a Mac the game is built from source ([building](building.md)) |
 | Web (`web`) | `.zip` | `index.html`, `alphaville.js` and `alphaville.wasm`, to serve from a web server (browsers do not run it from `file://`); no particular headers needed |
 
@@ -38,6 +38,31 @@ Visual Studio); the archive is written to `package/`.
 checkout at configure time (`0.1.0-3-gabc1234` past a tag, `dev-<commit>`
 before any). `alphaville --version` prints it, the window's title shows it,
 and the archives are named with it.
+
+## The log
+
+Every build writes `Alphaville.log` in the player's folder (the
+[README](../README.md) lists it for each system; `src/log.c`): the version
+and the system at its top, the graphics card and PsyCross's messages, the
+port's own (each on the standard error too, `alphaville_error`), and a
+crash. It costs nothing while the game plays: a line when something goes
+wrong, and the crash handler does nothing until a crash. Warnings and
+errors are in the file at once, so a program that then stops has them.
+
+A crash is written as the signal or exception, the address the program
+reached for, and the stack:
+
+- Windows: each place by its function, from the `alphaville.pdb` the
+  package has, and its offset in the module. A message box then says where
+  the log is.
+- macOS: by function.
+- Linux: by address. The program is at a fixed address
+  ([architecture](architecture.md#64-bit-hosts)) and the package does not
+  strip it, so `addr2line -f -e alphaville ADDRESS`, in the same package,
+  names the function.
+- The web: no file; the browser's console has the messages and the error.
+
+Under AddressSanitizer its own report takes the handler's place.
 
 ## Cutting a release
 
@@ -174,8 +199,8 @@ shown to `DIR` as a BMP every so many seconds, named by its number and the
 milliseconds since the start: to see afterwards where an unattended run
 went. Not on the web, where the page is the picture.
 
-A development build that crashes on macOS or Linux prints where before it
-stops: the address, the function it was in and the stack.
+A crash is written to the log and the standard error, with its stack, as
+in every build ([the log](#the-log)).
 
 `--window WxH` opens the window at that size (in the screen's points)
 instead of 640x480: what each size draws can then be tested.

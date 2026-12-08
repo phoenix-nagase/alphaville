@@ -26,6 +26,7 @@
 #include "PsyX/PsyX_public.h"
 
 #include "disc.h"
+#include "log.h"
 #include "input.h"
 #include "prefs.h"
 #include "settings.h"
@@ -71,9 +72,8 @@ static const char usage[] =
     "  --version      print the version\n"
     "  --help         print this\n";
 
-/* The window's title, with the version. PsyCross names its log file and
-   crash dumps after the name it is given, which therefore stays the bare
-   name. */
+/* The window's title, with the version. PsyCross names its window after
+   the name it is given, which therefore stays the bare name. */
 static void set_window_title(void)
 {
     SDL_Window *window = SDL_GL_GetCurrentWindow();
@@ -167,6 +167,9 @@ int main(int argc, char **argv)
             frames = strtol(argv[i + 1], NULL, 10);
     }
 
+    /* The log first: what goes wrong from here is in it. */
+    alphaville_log_open();
+
 #ifdef ALPHAVILLE_DEVELOPMENT
     if (!alphaville_develop_args(argc, argv))
         return 1;
@@ -185,6 +188,8 @@ int main(int argc, char **argv)
 #endif
         PsyX_Initialise("Alphaville", 640, 480, 0);
     set_window_title();
+    /* PsyCross's own crash handler, on Windows, in the log's place. */
+    alphaville_log_crashes();
 
     if (frames >= 0)
     {

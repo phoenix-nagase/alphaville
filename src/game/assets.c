@@ -7,6 +7,7 @@
 #include "assets.h"
 #include "../disc.h"
 #include "game_assets.h"
+#include "../log.h"
 
 /* boot.c's table of its two title images, which its main shows from: here
    it points at the empty boot_image0 and boot_image1 (assets/). */
@@ -53,7 +54,7 @@ int alphaville_load_assets(void)
 
     if (!exe || size < EXE_HEADER || memcmp(exe, "PS-X EXE", 8) != 0)
     {
-        fprintf(stderr, "alphaville: the disc's " BOOT_FILE " is not a PlayStation program\n");
+        alphaville_error("the disc's " BOOT_FILE " is not a PlayStation program");
         free(exe);
         return 0;
     }
@@ -64,7 +65,7 @@ int alphaville_load_assets(void)
 
     if (!image0 || !image1)
     {
-        fprintf(stderr, "alphaville: the disc's " BOOT_FILE " has no title images\n");
+        alphaville_error("the disc's " BOOT_FILE " has no title images");
         free(image0);
         free(image1);
         return 0;

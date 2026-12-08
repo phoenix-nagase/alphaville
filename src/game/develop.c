@@ -1,7 +1,4 @@
 /* A development build's options (develop.h). */
-#if defined(__linux__) && !defined(_GNU_SOURCE)
-#define _GNU_SOURCE /* ucontext's registers */
-#endif
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 
@@ -11,15 +8,6 @@
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
-#endif
-#if defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))
-#define DEVELOP_BACKTRACE
-#include <execinfo.h>
-#include <signal.h>
-#ifdef __linux__
-#include <ucontext.h>
-#endif
-#include <unistd.h>
 #endif
 
 #include <libgte.h>
@@ -32,6 +20,7 @@
 
 #include "develop.h"
 #include "../input.h"
+#include "../log.h"
 
 int alphaville_develop_mission;
 int alphaville_develop_fly;
@@ -207,7 +196,7 @@ static void develop_gpudump(void)
     if (PsyX_GPUDump_Begin(gpudump_path, GPUDUMP_VBLANKS, "SLUS-00404"))
         printf("alphaville: develop: %.1f s: GPU dump to %s\n", develop_ms() / 1000.0, gpudump_path);
     else
-        fprintf(stderr, "alphaville: cannot write %s\n", gpudump_path);
+        alphaville_error("cannot write %s", gpudump_path);
     gpudump_path[0] = 0;
 }
 
@@ -341,7 +330,7 @@ static int develop_script_args(const char *path)
 
     if (!f)
     {
-        fprintf(stderr, "alphaville: --script: cannot read %s\n", path);
+        alphaville_error("--script: cannot read %s", path);
         return 0;
     }
     while (fgets(line, sizeof line, f))
@@ -387,8 +376,8 @@ static int develop_script_args(const char *path)
     return 1;
 
 bad:
-    fprintf(stderr, "alphaville: --script: %s, line %d: not \"SECONDS BUTTON\" or "
-            "\"SECONDS every BUTTON:SECONDS,...\", in order\n", path, number);
+    alphaville_error("--script: %s, line %d: not \"SECONDS BUTTON\" or "
+            "\"SECONDS every BUTTON:SECONDS,...\", in order", path, number);
     fclose(f);
     return 0;
 }
@@ -435,47 +424,12 @@ void alphaville_develop_frame(void)
                    pixels + (size_t)(h - 1 - y) * w * 4, (size_t)w * 4);
         snprintf(path, sizeof path, "%s/%05d-%07u.bmp", shots_dir, shots_count++, (unsigned)now);
         if (SDL_SaveBMP(shot, path) != 0)
-            fprintf(stderr, "alphaville: develop: cannot write %s\n", path);
+            alphaville_error("develop: cannot write %s", path);
     }
     SDL_FreeSurface(shot);
     free(pixels);
 #endif
 }
-
-/* --- A crash ------------------------------------------------------------ */
-
-#ifdef DEVELOP_BACKTRACE
-/* Says where the game crashed, on the standard error: the address it
-   reached for, where it was (the stack leaves out a function that keeps no
-   frame), and the stack; then crashes as it would have. */
-static void develop_crashed(int sig, siginfo_t *info, void *context)
-{
-    void *frames[64];
-    char text[128];
-    int n;
-    void *pc = NULL;
-
-#if defined(__APPLE__) && defined(__aarch64__)
-    pc = (void *)((ucontext_t *)context)->uc_mcontext->__ss.__pc;
-#elif defined(__APPLE__) && defined(__x86_64__)
-    pc = (void *)((ucontext_t *)context)->uc_mcontext->__ss.__rip;
-#elif defined(__linux__) && defined(__x86_64__)
-    pc = (void *)((ucontext_t *)context)->uc_mcontext.gregs[REG_RIP];
-#elif defined(__linux__) && defined(__i386__)
-    pc = (void *)((ucontext_t *)context)->uc_mcontext.gregs[REG_EIP];
-#endif
-    (void)context;
-    n = snprintf(text, sizeof text, "alphaville: develop: crashed (signal %d) at %p, reaching %p; the stack:\n",
-                 sig, pc, info ? info->si_addr : NULL);
-    write(2, text, (size_t)n);
-    if (pc)
-        backtrace_symbols_fd(&pc, 1, 2);
-    n = backtrace(frames, 64);
-    backtrace_symbols_fd(frames, n, 2);
-    signal(sig, SIG_DFL);
-    raise(sig);
-}
-#endif
 
 /* --- The options -------------------------------------------------------- */
 
@@ -503,7 +457,7 @@ int alphaville_develop_args(int argc, char **argv)
         mission = strtol(value, NULL, 10);
     if (mission && !develop_is_mission(mission))
     {
-        fprintf(stderr, "alphaville: --mission takes 1 to 33, not 14, 18 or 20\n");
+        alphaville_error("--mission takes 1 to 33, not 14, 18 or 20");
         return 0;
     }
     alphaville_develop_mission = (int)mission;
@@ -527,7 +481,7 @@ int alphaville_develop_args(int argc, char **argv)
     }
     if (alphaville_develop_fly && !mission)
     {
-        fprintf(stderr, "alphaville: --fly goes with --mission N\n");
+        alphaville_error("--fly goes with --mission N");
         return 0;
     }
 
@@ -539,7 +493,7 @@ int alphaville_develop_args(int argc, char **argv)
         develop_timed(value, how, sizeof how, &finish_after, 5);
         if (strcmp(how, "won") != 0 && strcmp(how, "lost") != 0)
         {
-            fprintf(stderr, "alphaville: --finish takes won or lost, then :SECONDS if wanted\n");
+            alphaville_error("--finish takes won or lost, then :SECONDS if wanted");
             return 0;
         }
         finish_how = strcmp(how, "won") == 0 ? ALPHAVILLE_FINISH_WON : ALPHAVILLE_FINISH_LOST;
@@ -548,8 +502,8 @@ int alphaville_develop_args(int argc, char **argv)
     value = develop_option(argc, argv, "press");
     if (value && !develop_press_args(value))
     {
-        fprintf(stderr, "alphaville: --press takes BUTTON:SECONDS, comma-separated (at most %d), "
-                "with the buttons named as in controls.cfg and a quarter second or more\n",
+        alphaville_error("--press takes BUTTON:SECONDS, comma-separated (at most %d), "
+                "with the buttons named as in controls.cfg and a quarter second or more",
                 PRESS_MAX);
         return 0;
     }
@@ -566,7 +520,7 @@ int alphaville_develop_args(int argc, char **argv)
         quit_after = strtod(value, &end);
         if (end == value || *end || quit_after <= 0)
         {
-            fprintf(stderr, "alphaville: --quit takes the seconds after which to quit\n");
+            alphaville_error("--quit takes the seconds after which to quit");
             return 0;
         }
     }
@@ -579,7 +533,7 @@ int alphaville_develop_args(int argc, char **argv)
 
         if (sscanf(value, "%dx%d", &w, &h) != 2 || w < 64 || h < 48 || w > 16384 || h > 16384)
         {
-            fprintf(stderr, "alphaville: --window takes WIDTHxHEIGHT, as 1280x960\n");
+            alphaville_error("--window takes WIDTHxHEIGHT, as 1280x960");
             return 0;
         }
         alphaville_develop_window_w = w;
@@ -597,19 +551,6 @@ int alphaville_develop_args(int argc, char **argv)
 
     /* A test reads the messages as they come. */
     setvbuf(stdout, NULL, _IOLBF, 0);
-#ifdef DEVELOP_BACKTRACE
-    {
-        struct sigaction action;
-        static const int signals[] = { SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT };
-        size_t i;
-
-        memset(&action, 0, sizeof action);
-        action.sa_sigaction = develop_crashed;
-        action.sa_flags = SA_SIGINFO;
-        for (i = 0; i < sizeof signals / sizeof signals[0]; i++)
-            sigaction(signals[i], &action, NULL);
-    }
-#endif
 
     /* F7 and F8, in the flight. */
     g_dbg_gameDebugKeys = develop_keys;
