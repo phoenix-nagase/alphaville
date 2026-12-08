@@ -62,14 +62,21 @@ static void flight_log(void)
     }
     if (alphaville_develop_log & ALPHAVILLE_LOG_CAMERA)
     {
-        int forward[3], player[3];
+        int forward[3], player[3], place[3], toward[3];
+        int aim = tgt_records[0].target;
+        const int *at = &cam_obj.m.pos.vx;
 
         for (i = 0; i < 3; i++)
         {
             forward[i] = cam_obj.mat.m[i][2];
             player[i] = plr_actor->mat.m[i][2];
+            place[i] = (at[i] - (&plr_actor->m.pos.vx)[i]) >> 11;
+            toward[i] = 0;
+            if (aim > 0 && aim < 64 && obj_table[aim])
+                toward[i] = ((&obj_table[aim]->m.pos.vx)[i] - at[i]) >> 11;
         }
-        alphaville_develop_camera(frame, cam_mode, cam_target, forward, player);
+        alphaville_develop_camera(frame, cam_mode, cam_target, forward, player, place, aim,
+                                  toward);
     }
 }
 

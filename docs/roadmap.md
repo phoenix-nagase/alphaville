@@ -31,12 +31,17 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
 
 ## 0.3: controls
 
-- **Camera on the right stick**, looking around the aircraft; the throttle
-  and yaw then on the triggers and shoulders.
-- **Hold △ to keep the camera on the target**; a tap still picks the next.
-- **Every action remappable**, the port's new ones (look, target camera)
-  and L3 and R3 included. `controls.cfg` already maps each console button to
-  any key or controller input ([controls](controls.md)).
+- **Presets** in `controls.cfg`: modern (new files), original, and
+  original+camera ([controls](controls.md)).
+- **Look around with the right stick**, from the cockpit and behind the
+  aircraft; **R3 looks back**, **L3 changes the view**. In modern the
+  throttle is on the triggers and the rudder on the shoulder buttons.
+- **Hold △ for the target view**; a tap still picks the next target.
+- **Every action remappable**, the port's new ones (the look, look back)
+  included; the hold time too.
+- A development build's script plays a game controller of its own, and logs
+  the game's state and the camera: the `look` test checks that the game
+  plays the same with the look as without ([testing](testing.md)).
 
 ## Later
 

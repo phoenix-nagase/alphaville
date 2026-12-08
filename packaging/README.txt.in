@@ -67,35 +67,55 @@ Switch and most others; on the web, any the browser knows), is the
 console's controller. Both work at once: the game sees an analog pad, flown
 with the left stick, while the game controller is the one played with (it
 was used last, or was just connected), and a digital pad while the keyboard
-is. The game's own controls are chosen in OPTION, KEY CONFIG; with its
-defaults:
+is.
 
-  Console         Keyboard       Game controller      In flight
-  -------------   ------------   ------------------   ----------------------------
-  direction pad   arrow keys     d-pad (left stick    pitch and roll (up: nose
-                                 when digital)        down); move in menus
-  R1 / L1         W / S          right / left         throttle up / down
+controls.cfg starts from a preset (preset = NAME): modern, for a new one,
+where the right stick looks around, the triggers are the throttle and the
+shoulder buttons the rudder; original, the console's controller as the game
+has it, with an analog throttle and rudder on the right stick (a
+controls.cfg without a preset line, from Alphaville 0.2 and before, has
+this); or original+camera, the original's buttons with the right stick
+looking around. The game's own controls are chosen in OPTION, KEY CONFIG;
+with its defaults:
+
+  Console         Keyboard       modern               original
+  -------------   ------------   ------------------   ------------------
+  direction pad   arrow keys     d-pad (left stick    the same
+                                 when digital)
+  R1 / L1         W / S                               right / left shoulder
+  L2 / R2         A / D          left / right         left / right trigger
                                  shoulder
-  L2 / R2         A / D          left / right         yaw (expert controls)
+  Cross           K, Space       A (bottom)           the same
+  Circle          L              B (right)            the same
+  Triangle        I              Y (top)              the same
+  Square          J              X (left)             the same
+  Select          V              Back, L3             Back
+  Start           Enter, Escape  Start                the same
+  analog throttle                right / left         right stick up/down
                                  trigger
-  Cross           K, Space       A (bottom)           machine gun; choose in menus
-  Circle          L              B (right)            missile
-  Triangle        I              Y (top)              next target; back in menus
-  Square          J              X (left)             map
-  Select          V              Back                 view
-  Start           Enter, Escape  Start                pause; start in menus
-                                 right stick up/down  throttle, analog (at rest
-                                                      the cruising speed)
-                                 right stick          yaw, analog (expert
-                                 left/right           controls)
+  analog yaw                                          right stick left/right
+  look around     numpad 4 6 8 2 right stick
+  look back       numpad 5, B    R3
+
+In flight: the direction pad pitches and rolls (up: nose down), R1 and L1
+are the throttle, L2 and R2 the yaw (the game's expert controls), Cross the
+machine gun, Circle a missile, Triangle the next target, Square the map,
+Select the view (the cockpit or behind the aircraft), Start the pause.
+
+The look and the target view are the port's, and change only the view.
+The view turns with the right stick as far as it is pushed and comes back
+when it is let go; R3 held looks back. Triangle held for a quarter of a
+second turns the view to the target until it is let go, and the target
+stays the same; a shorter press picks the next target, as in the game.
 
 The controller rumbles with the game's vibration (VIBRATION in KEY CONFIG).
 Hold Triangle and press Start or Cross to pass the opening briefing, as on
 the console.
 
 The keys and controller inputs are set in controls.cfg, in the settings
-folder (below). It is written with these defaults the first time Alphaville
-runs, and says how to change them. Delete it to have the defaults back.
+folder (below). It is written the first time Alphaville runs, with the
+modern preset's settings in it commented out, and says how to change them.
+Delete it to have the defaults back.
 
 
 Settings and saves

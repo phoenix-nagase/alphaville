@@ -128,7 +128,8 @@ static void test_memory(void)
 }
 
 /* controls.cfg: what a player writes replaces the defaults, and the file
-   written when there is none reads back as the defaults. */
+   written when there is none reads back as the defaults, the modern
+   preset's; the presets, and a file's lines over them. */
 static void test_controls(const char *work)
 {
     InputButton *cross, *l2;
@@ -184,6 +185,66 @@ static void test_controls(const char *work)
                      defaults[i].pad_count * sizeof(InputPadBind)) == 0);
     }
     CHECK(input_mode == INPUT_AUTO && input_rumble_on == 1);
+
+    /* The new file's preset: modern, its lines there to change. */
+    CHECK(input_throttle.count == 2 && input_throttle.axis[0] == SDL_CONTROLLER_AXIS_TRIGGERRIGHT &&
+          input_throttle.axis[1] == SDL_CONTROLLER_AXIS_TRIGGERLEFT &&
+          input_throttle.sign[1] == -1);
+    CHECK(input_yaw.count == 0);
+    CHECK(input_lookx.count == 1 && input_lookx.axis[0] == SDL_CONTROLLER_AXIS_RIGHTX);
+    CHECK(input_looky.count == 1 && input_looky.axis[0] == SDL_CONTROLLER_AXIS_RIGHTY);
+    CHECK(input_button("r1")->pad_count == 0 && input_button("r1")->key_count == 1);
+    CHECK(input_button("l2")->pad_count == 1 && input_button("l2")->padbind[0].axis == 0 &&
+          input_button("l2")->padbind[0].index == SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
+    CHECK(input_button("select")->pad_count == 2 &&
+          input_button("select")->padbind[1].index == SDL_CONTROLLER_BUTTON_LEFTSTICK);
+    CHECK(input_button("lookback")->pad_count == 1 &&
+          input_button("lookback")->padbind[0].index == SDL_CONTROLLER_BUTTON_RIGHTSTICK);
+    CHECK(input_button("r3")->pad_count == 0);
+    CHECK(alphaville_input_target_hold() == 250);
+    CHECK(alphaville_input_bit("lookback") == INPUT_LOOK_BACK);
+    {
+        char path[1024], text[16384];
+        FILE *f;
+        size_t n;
+
+        snprintf(path, sizeof path, "%s/controls.cfg", work);
+        f = fopen(path, "r");
+        n = f ? fread(text, 1, sizeof text - 1, f) : 0;
+        text[n] = 0;
+        if (f)
+            fclose(f);
+        CHECK(strstr(text, "\npreset = modern\n") != NULL);
+        CHECK(strstr(text, "\n#throttle = righttrigger, -lefttrigger\n") != NULL);
+        CHECK(strstr(text, "\n#key.cross = K, Space\n") != NULL);
+        CHECK(strstr(text, "\n#pad.select = back, leftstick\n") != NULL);
+        CHECK(strstr(text, "\n#key.lookback = Keypad 5, B\n") != NULL);
+        CHECK(strstr(text, "\n#targethold = 0.25\n") != NULL);
+    }
+
+    /* Another preset, wherever its line is, and a line over it. */
+    write_file(work, "controls.cfg",
+               "targethold = 0.5\n"
+               "pad.lookback = y\n"
+               "preset = original+camera\n");
+    alphaville_input_init();
+    CHECK(input_throttle.count == 0 && input_yaw.count == 0);
+    CHECK(input_lookx.count == 1);
+    CHECK(input_button("r1")->pad_count == 1 && input_button("l2")->pad_count == 1 &&
+          input_button("l2")->padbind[0].index == SDL_CONTROLLER_AXIS_TRIGGERLEFT);
+    CHECK(input_button("lookback")->pad_count == 1 &&
+          input_button("lookback")->padbind[0].index == SDL_CONTROLLER_BUTTON_Y);
+    CHECK(alphaville_input_target_hold() == 500);
+
+    /* No preset line: the original, as files had before presets. */
+    write_file(work, "controls.cfg", "rumble = on\n");
+    alphaville_input_init();
+    CHECK(input_throttle.count == 1 && input_throttle.axis[0] == SDL_CONTROLLER_AXIS_RIGHTY &&
+          input_throttle.sign[0] == -1);
+    CHECK(input_yaw.count == 1 && input_lookx.count == 0 && input_looky.count == 0);
+    CHECK(input_button("lookback")->pad_count == 0 && input_button("lookback")->key_count == 0);
+    CHECK(input_button("select")->pad_count == 1);
+    CHECK(alphaville_input_target_hold() == 0);
 }
 
 int main(int argc, char **argv)

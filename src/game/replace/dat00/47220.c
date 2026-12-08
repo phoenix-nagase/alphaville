@@ -3,10 +3,73 @@
    from an analog joystick, which few have now; the analog pad gives it the
    left stick alone. After the game's own reading, the controller's
    throttle and yaw (src/input.h, controls.cfg) are put there while they
-   are moved, so the buttons for both still work at rest. */
+   are moved, so the buttons for both still work at rest.
+
+   And the target view (controls.cfg's targethold): while the player
+   flies, the game's next and previous target buttons (its pad bits 0x100
+   and 0x200, whichever buttons KEY CONFIG gave them) are kept from it
+   while held. Let go before the hold time, the game has the press then,
+   and picks the target as it would have; held longer, the view turns to
+   the player's target (19078.c) until the button is let go, and the
+   target stays as it was. Paused, in the menus and the other phases, the
+   buttons are the game's. */
 REPLACES(pad_read)
 
+#include "dat00/flt.h"
 #include "../../../input.h"
+
+int alphaville_target_view; /* the view is turned to the target */
+
+typedef struct
+{
+    int bit;
+    int held;   /* held since it was pressed, while the player flies */
+    int frames; /* the frames it has been */
+    int view;   /* long enough: the target view */
+} TargetHold;
+
+static TargetHold target_holds[2] = { { 0x100 }, { 0x200 } };
+
+static void target_hold(void)
+{
+    int ms = alphaville_input_target_hold();
+    int flying = ms > 0 && flt_phase == 1 && !sys_paused;
+    int i;
+
+    alphaville_target_view = 0;
+    for (i = 0; i < 2; i++)
+    {
+        TargetHold *h = &target_holds[i];
+
+        if (!flying)
+        {
+            h->held = h->view = 0;
+        }
+        else if (pad_held & h->bit)
+        {
+            if (pad_pressed & h->bit)
+            {
+                h->held = 1;
+                h->frames = 0;
+            }
+            if (h->held)
+            {
+                pad_held &= ~h->bit;
+                pad_pressed &= ~h->bit;
+                /* the game's frames, thirty a second */
+                if (++h->frames * 1000 >= ms * 30)
+                    h->view = 1;
+            }
+        }
+        else if (h->held)
+        {
+            if (!h->view)
+                pad_pressed |= h->bit;
+            h->held = h->view = 0;
+        }
+        alphaville_target_view |= h->view;
+    }
+}
 
 void pad_read(void)
 {
@@ -14,6 +77,7 @@ void pad_read(void)
     int yaw;
 
     BELLISSIMA(pad_read)();
+    target_hold();
     if (pad_type == 0)
         return;
 

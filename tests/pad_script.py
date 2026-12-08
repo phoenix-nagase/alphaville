@@ -13,7 +13,7 @@ import os
 import re
 import sys
 
-CAMERA = re.compile(r"camera: frame (\d+): mode (\d+) target (-?\d+) "
+CAMERA = re.compile(r"camera: [\d.]+ s: frame (\d+): mode (\d+) target (-?\d+) "
                     r"forward (-?\d+) (-?\d+) (-?\d+) player (-?\d+) (-?\d+) (-?\d+)")
 
 

@@ -4,8 +4,9 @@
    alphaville_input_read (src/game/replace/), which gives it what that
    controller would have sent. Which key or controller button presses which
    of the controller's is read from controls.cfg in the player's folder
-   (prefs.h), written with the defaults when it is not there, with the
-   analog throttle and rudder and the rumble. */
+   (prefs.h), written with a preset's when it is not there, with the
+   analog throttle and rudder, the port's look and target view, and the
+   rumble. */
 #ifndef ALPHAVILLE_INPUT_H
 #define ALPHAVILLE_INPUT_H
 
@@ -32,12 +33,24 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD]);
    thrust and the nose to the right are positive. */
 void alphaville_input_flight(int *throttle, int *yaw);
 
+/* The look, the port's (src/game/replace/dat00/19078.c): its axes
+   (controls.cfg's lookx and looky, or the keys of lookleft, lookright,
+   lookup and lookdown), -4096 to 4096, 0 at rest, right and down positive;
+   and back 1 while lookback is held. */
+void alphaville_input_look(int *x, int *y, int *back);
+
+/* controls.cfg's targethold, in ms: how long the game's next target
+   button is held for the target view (src/game/replace/dat00/47220.c); 0
+   for never. */
+int alphaville_input_target_hold(void);
+
 /* The controller's vibration motor on (1) or off (0), as the game sets it;
    the game controller rumbles with it. */
 void alphaville_input_rumble(int on);
 
 /* The bit of the controller's button named so in controls.cfg ("cross",
-   "start"; case aside) in the record's two bytes, or 0. */
+   "start"; case aside) in the record's two bytes, or 0; the port's
+   buttons ("lookback") have bits above those. */
 unsigned int alphaville_input_bit(const char *name);
 
 #ifdef __cplusplus

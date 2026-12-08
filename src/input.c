@@ -35,7 +35,7 @@ typedef struct
 typedef struct
 {
     const char *name;
-    unsigned short bit;
+    unsigned int bit;   /* in the record's two bytes; above them the port's */
     const char *keys;  /* the defaults: SDL's key names */
     const char *pad;   /* SDL's game controller names */
     const char *about; /* what the game's default controls do with it */
@@ -45,8 +45,15 @@ typedef struct
     int pad_count;
 } InputButton;
 
+/* The port's buttons, above the console's sixteen. */
+#define INPUT_LOOK_BACK 0x10000u
+#define INPUT_LOOK_LEFT 0x20000u
+#define INPUT_LOOK_RIGHT 0x40000u
+#define INPUT_LOOK_UP 0x80000u
+#define INPUT_LOOK_DOWN 0x100000u
+
 /* The controller's buttons, by their bits in the record (the console's
-   order), with the defaults. */
+   order), then the port's, with the original preset's bindings. */
 static InputButton input_buttons[] = {
     { "up", 0x0010, "Up", "dpup", "pitch down (the nose goes down); menus" },
     { "down", 0x0040, "Down", "dpdown", "pitch up; menus" },
@@ -64,6 +71,12 @@ static InputButton input_buttons[] = {
     { "start", 0x0008, "Return, Escape", "start", "pause; start" },
     { "l3", 0x0002, "", "leftstick", "" },
     { "r3", 0x0004, "", "rightstick", "" },
+    /* The port's, not the console's (the look, input.h). */
+    { "lookback", INPUT_LOOK_BACK, "", "", "the port's: look behind while held" },
+    { "lookleft", INPUT_LOOK_LEFT, "", "", "the port's: look left while held" },
+    { "lookright", INPUT_LOOK_RIGHT, "", "", "the port's: look right while held" },
+    { "lookup", INPUT_LOOK_UP, "", "", "the port's: look up while held" },
+    { "lookdown", INPUT_LOOK_DOWN, "", "", "the port's: look down while held" },
 };
 
 #define INPUT_BUTTONS ((int)(sizeof(input_buttons) / sizeof(input_buttons[0])))
@@ -104,6 +117,71 @@ typedef struct
    right are positive. */
 static InputAxis input_throttle = { "throttle", "-righty" };
 static InputAxis input_yaw = { "yaw", "rightx" };
+
+/* The look (input.h): right and down are positive. */
+static InputAxis input_lookx = { "lookx", "none" };
+static InputAxis input_looky = { "looky", "none" };
+
+static InputAxis *const input_axes[] = { &input_throttle, &input_yaw, &input_lookx, &input_looky };
+
+#define INPUT_AXIS_SETTINGS ((int)(sizeof(input_axes) / sizeof(input_axes[0])))
+
+/* targethold: how long the game's next (or previous) target button is
+   held for the target view, in seconds; 0, never (the button as the game
+   has it). */
+static double input_target_hold;
+
+/* The buttons held as the record was last made, the port's too. */
+static unsigned int input_held;
+
+/* The presets: the controls a file starts from (preset = NAME), each a
+   list of settings over the original's (the table's). A file without a
+   preset line has the original, as files did before there were presets. */
+typedef struct
+{
+    const char *name;
+    const char *about;
+    const char *settings;
+} InputPreset;
+
+#define INPUT_PRESET_CAMERA                                    \
+    "lookx = rightx\n"                                         \
+    "looky = righty\n"                                         \
+    "pad.lookback = rightstick\n"                              \
+    "pad.r3 = none\n"                                          \
+    "pad.select = back, leftstick\n"                           \
+    "pad.l3 = none\n"                                          \
+    "key.lookback = Keypad 5, B\n"                             \
+    "key.lookleft = Keypad 4\n"                                \
+    "key.lookright = Keypad 6\n"                               \
+    "key.lookup = Keypad 8\n"                                  \
+    "key.lookdown = Keypad 2\n"                                \
+    "targethold = 0.25\n"
+
+static const InputPreset input_presets[] = {
+    { "modern",
+      "the right stick looks around, the triggers are the throttle and the\n"
+      "#   shoulder buttons the rudder",
+      INPUT_PRESET_CAMERA
+      "throttle = righttrigger, -lefttrigger\n"
+      "yaw = none\n"
+      "pad.l1 = none\n"
+      "pad.r1 = none\n"
+      "pad.l2 = leftshoulder\n"
+      "pad.r2 = rightshoulder\n" },
+    { "original", "the console's controller as the game has it, with the\n"
+      "#   right stick the throttle and the rudder",
+      "" },
+    { "original+camera", "the original's buttons, and the right stick looks around",
+      INPUT_PRESET_CAMERA
+      "throttle = none\n"
+      "yaw = none\n" },
+};
+
+#define INPUT_PRESETS ((int)(sizeof(input_presets) / sizeof(input_presets[0])))
+
+/* The preset of a new file. */
+#define INPUT_PRESET_NEW "modern"
 
 /* Rumble: the game's motor, on or off each frame, played at the share of
    the last eight frames it was on. */
@@ -228,6 +306,26 @@ static InputButton *input_button(const char *name)
     return NULL;
 }
 
+static InputAxis *input_axis_setting(const char *name)
+{
+    int i;
+
+    for (i = 0; i < INPUT_AXIS_SETTINGS; i++)
+        if (SDL_strcasecmp(input_axes[i]->name, name) == 0)
+            return input_axes[i];
+    return NULL;
+}
+
+static const InputPreset *input_preset(const char *name)
+{
+    int i;
+
+    for (i = 0; i < INPUT_PRESETS; i++)
+        if (SDL_strcasecmp(input_presets[i].name, name) == 0)
+            return &input_presets[i];
+    return NULL;
+}
+
 unsigned int alphaville_input_bit(const char *name)
 {
     const InputButton *b = input_button(name);
@@ -244,6 +342,7 @@ static void input_config_line(char *line, int number)
     char *name;
     char *value;
     InputButton *b;
+    InputAxis *a;
 
     line[strcspn(line, "#\r\n")] = 0;
     name = input_trim(line);
@@ -268,10 +367,12 @@ static void input_config_line(char *line, int number)
         else
             input_mode = INPUT_AUTO;
     }
-    else if (SDL_strcasecmp(name, input_throttle.name) == 0)
-        input_axis_list(&input_throttle, value);
-    else if (SDL_strcasecmp(name, input_yaw.name) == 0)
-        input_axis_list(&input_yaw, value);
+    else if ((a = input_axis_setting(name)) != NULL)
+        input_axis_list(a, value);
+    else if (SDL_strcasecmp(name, "targethold") == 0)
+        input_target_hold = SDL_strcasecmp(value, "off") == 0 ? 0 : SDL_atof(value);
+    else if (SDL_strcasecmp(name, "preset") == 0)
+        ; /* read first (input_config_read) */
     else if (SDL_strcasecmp(name, "rumble") == 0)
         input_rumble_on = SDL_strcasecmp(value, "off") != 0 && SDL_strcasecmp(value, "0") != 0;
     else if (SDL_strncasecmp(name, "key.", 4) == 0 && (b = input_button(name + 4)) != NULL)
@@ -283,7 +384,48 @@ static void input_config_line(char *line, int number)
                 number, name);
 }
 
-/* controls.cfg with the defaults, for the player to change. */
+/* A button's keys or controller inputs, or an analog input's axes, as a
+   line of controls.cfg gives them. */
+static void input_print_keys(FILE *f, const InputButton *b)
+{
+    int i;
+
+    for (i = 0; i < b->key_count; i++)
+        fprintf(f, "%s%s", i ? ", " : "", SDL_GetScancodeName(b->key[i]));
+    if (!b->key_count)
+        fputs("none", f);
+}
+
+static void input_print_pad(FILE *f, const InputButton *b)
+{
+    int i;
+
+    for (i = 0; i < b->pad_count; i++)
+    {
+        const InputPadBind *p = &b->padbind[i];
+
+        fprintf(f, "%s%s%s", i ? ", " : "", p->axis && p->sign < 0 ? "-" : "",
+                p->axis ? SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)p->index)
+                        : SDL_GameControllerGetStringForButton((SDL_GameControllerButton)p->index));
+    }
+    if (!b->pad_count)
+        fputs("none", f);
+}
+
+static void input_print_axes(FILE *f, const InputAxis *a)
+{
+    int i;
+
+    for (i = 0; i < a->count; i++)
+        fprintf(f, "%s%s%s", i ? ", " : "", a->sign[i] < 0 ? "-" : "",
+                SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)a->axis[i]));
+    if (!a->count)
+        fputs("none", f);
+}
+
+/* controls.cfg for the player to change: the preset's settings, as they
+   are now, commented out (#key.cross = K, Space), so that another preset
+   takes the place of all of them and a line put back changes one. */
 static void input_config_write(const char *path)
 {
     FILE *f = fopen(path, "w");
@@ -294,11 +436,18 @@ static void input_config_write(const char *path)
 
     fprintf(f,
             "# Alphaville's controls: which keys and which game controller inputs\n"
-            "# press the buttons of the console's controller. Delete this file to\n"
-            "# have the defaults back.\n"
+            "# press the buttons of the console's controller, and the port's own.\n"
+            "# Delete this file to have the defaults back.\n"
             "#\n"
-            "# key.BUTTON = keys, by SDL's names (Up, Return, Space, Left Shift, A),\n"
-            "#   up to four, comma-separated, or none.\n"
+            "# preset = the controls to start from:\n");
+    for (i = 0; i < INPUT_PRESETS; i++)
+        fprintf(f, "#   %s: %s.\n", input_presets[i].name, input_presets[i].about);
+    fprintf(f,
+            "#   A line below changes one of its settings: the preset's are written\n"
+            "#   out commented (#key.cross = K, Space); take away the # and change it.\n"
+            "#   Without a preset line, the original.\n"
+            "# key.BUTTON = keys, by SDL's names (Up, Return, Space, Left Shift, A,\n"
+            "#   Keypad 5), up to four, comma-separated, or none.\n"
             "# pad.BUTTON = a game controller's buttons or axes, by SDL's names (a, b,\n"
             "#   x, y, back, start, leftshoulder, dpup, leftstick; lefttrigger,\n"
             "#   righttrigger, leftx, lefty, rightx, righty). An axis presses the\n"
@@ -309,34 +458,67 @@ static void input_config_write(const char *path)
             "#   digital while the keyboard is. In digital the left stick moves the\n"
             "#   direction pad too.\n"
             "# throttle, yaw = a game controller's axes, by SDL's names, signed and\n"
-            "#   comma-separated, added; or none. Analog throttle (up is more thrust,\n"
-            "#   at rest the cruising speed) and rudder (right is the nose right; the\n"
-            "#   game's expert controls), as the game reads them from an analog\n"
-            "#   joystick; for the throttle on the triggers, righttrigger,\n"
-            "#   -lefttrigger (and the l2 and r2 buttons elsewhere).\n"
+            "#   comma-separated, added; or none. Analog throttle (more is more\n"
+            "#   thrust, at rest the cruising speed) and rudder (right is the nose\n"
+            "#   right; the game's expert controls), as the game reads them from an\n"
+            "#   analog joystick.\n"
+            "# lookx, looky = the same, for the look: the view turns with them while\n"
+            "#   they are moved, and back when they are let go; right and down are\n"
+            "#   positive.\n"
+            "# targethold = seconds: the game's next target button (triangle in\n"
+            "#   its KEY CONFIG's defaults) held this long turns the view to the\n"
+            "#   target, until it is let go; a shorter press picks the next target,\n"
+            "#   as it does in the game, when it is let go. 0 for the button as the\n"
+            "#   game has it.\n"
             "# rumble = on or off: the game's vibration (its KEY CONFIG has it too)\n"
             "#   on the game controller.\n"
             "#\n"
             "# The game's own controls menu (OPTION, KEY CONFIG) chooses what each\n"
-            "# button does; the comments give its defaults.\n"
+            "# of the console's buttons does; the comments give its defaults.\n"
             "\n"
+            "preset = " INPUT_PRESET_NEW "\n"
             "mode = auto\n"
-            "throttle = %s\n"
-            "yaw = %s\n"
             "rumble = on\n"
-            "\n",
-            input_throttle.pad, input_yaw.pad);
+            "\n");
+    for (i = 0; i < INPUT_AXIS_SETTINGS; i++)
+    {
+        fprintf(f, "#%s = ", input_axes[i]->name);
+        input_print_axes(f, input_axes[i]);
+        fputc('\n', f);
+    }
+    fprintf(f, "#targethold = %g\n", input_target_hold);
     for (i = 0; i < INPUT_BUTTONS; i++)
     {
         const InputButton *b = &input_buttons[i];
 
+        fputc('\n', f);
         if (b->about[0])
             fprintf(f, "# %s: %s\n", b->name, b->about);
-        fprintf(f, "key.%s = %s\n", b->name, b->keys[0] ? b->keys : "none");
-        fprintf(f, "pad.%s = %s\n", b->name, b->pad[0] ? b->pad : "none");
+        fprintf(f, "#key.%s = ", b->name);
+        input_print_keys(f, b);
+        fprintf(f, "\n#pad.%s = ", b->name);
+        input_print_pad(f, b);
+        fputc('\n', f);
     }
     fclose(f);
     alphaville_prefs_sync();
+}
+
+/* A preset's settings, over what there is. */
+static void input_preset_apply(const InputPreset *p)
+{
+    char copy[2048];
+    char *line, *next;
+    int number = 0;
+
+    SDL_strlcpy(copy, p->settings, sizeof copy);
+    for (line = copy; *line; line = next)
+    {
+        next = line + strcspn(line, "\n");
+        if (*next)
+            *next++ = 0;
+        input_config_line(line, ++number);
+    }
 }
 
 void alphaville_input_init(void)
@@ -345,13 +527,15 @@ void alphaville_input_init(void)
     FILE *f;
     int i;
 
+    /* The original's, which the presets change. */
     for (i = 0; i < INPUT_BUTTONS; i++)
     {
         input_bind_list(&input_buttons[i], 0, input_buttons[i].keys);
         input_bind_list(&input_buttons[i], 1, input_buttons[i].pad);
     }
-    input_axis_list(&input_throttle, input_throttle.pad);
-    input_axis_list(&input_yaw, input_yaw.pad);
+    for (i = 0; i < INPUT_AXIS_SETTINGS; i++)
+        input_axis_list(input_axes[i], input_axes[i]->pad);
+    input_target_hold = 0;
 
     path = alphaville_prefs_path(INPUT_CONFIG);
     if (path)
@@ -361,13 +545,40 @@ void alphaville_input_init(void)
         {
             char line[512];
             int number = 0;
+            const InputPreset *preset = NULL;
 
+            /* The preset first, wherever its line is; then the rest over
+               it. */
+            while (fgets(line, sizeof(line), f))
+            {
+                char *name = line;
+                char *eq;
+
+                number++;
+                line[strcspn(line, "#\r\n")] = 0;
+                eq = strchr(line, '=');
+                if (!eq)
+                    continue;
+                *eq = 0;
+                name = input_trim(name);
+                if (SDL_strcasecmp(name, "preset") != 0)
+                    continue;
+                preset = input_preset(input_trim(eq + 1));
+                if (!preset)
+                    alphaville_error(INPUT_CONFIG " line %d: no preset is called \"%s\"",
+                            number, input_trim(eq + 1));
+            }
+            if (preset)
+                input_preset_apply(preset);
+            rewind(f);
+            number = 0;
             while (fgets(line, sizeof(line), f))
                 input_config_line(line, ++number);
             fclose(f);
         }
         else
         {
+            input_preset_apply(input_preset(INPUT_PRESET_NEW));
             input_config_write(path);
         }
         free(path);
@@ -466,6 +677,33 @@ static int input_axis_game(SDL_GameController *pad, const InputAxis *a)
     if (v < -dead)
         return (v + dead) * 4096 / (32767 - dead);
     return 0;
+}
+
+void alphaville_input_look(int *x, int *y, int *back)
+{
+    SDL_GameController *pad = input_pad;
+
+    *x = 0;
+    *y = 0;
+    if (pad)
+    {
+        *x = input_axis_game(pad, &input_lookx);
+        *y = input_axis_game(pad, &input_looky);
+    }
+    if (input_held & INPUT_LOOK_LEFT)
+        *x = -4096;
+    if (input_held & INPUT_LOOK_RIGHT)
+        *x = 4096;
+    if (input_held & INPUT_LOOK_UP)
+        *y = -4096;
+    if (input_held & INPUT_LOOK_DOWN)
+        *y = 4096;
+    *back = (input_held & INPUT_LOOK_BACK) != 0;
+}
+
+int alphaville_input_target_hold(void)
+{
+    return (int)(input_target_hold * 1000 + 0.5);
 }
 
 void alphaville_input_flight(int *throttle, int *yaw)
@@ -623,6 +861,7 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
         }
     }
 
+    input_held = held;
     record[0] = 0;
     record[1] = analog ? 0x73 : 0x41;
     record[2] = (unsigned char)~held;
