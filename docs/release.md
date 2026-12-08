@@ -52,6 +52,11 @@ and the archives are named with it.
 A failed build makes no draft; delete the tag (`git push origin :v0.1.0`),
 fix, and tag again.
 
+The suite with the disc runs on macOS ([testing](testing.md)); CI builds
+the other platforms' packages and runs what needs no disc. The packages are
+played on their own systems after the release, and what turns up there is
+fixed in a patch release (`v0.2.1`), cut the same way.
+
 ## Development builds
 
 `-DALPHAVILLE_DEVELOPMENT=ON` makes a development build: what only those
