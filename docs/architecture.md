@@ -392,8 +392,9 @@ contents stopped a pixel short of its frame). The area's scissor in the
 render target is computed in floats, and its edges are now rounded: a
 truncated x.999 lost the area's last pixel at every window size. These were
 found with GPU dumps (`--gpudump`, [releases](release.md)), which record
-what the game sends the GPU as the console's libgpu would, and the `radar-
-WxH` tests ([testing](testing.md)) check the radar at six window sizes.
+what the game sends the GPU as the console's libgpu would, and the
+`radar-WxH` tests ([testing](testing.md)) check the radar at six window
+sizes.
 
 ## Sound
 
