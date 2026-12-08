@@ -23,9 +23,55 @@ REPLACES(flt_frame)
 REPLACES(map_find_rows)
 REPLACES(map_find_rows_high)
 
+#include "dat00/tgt.h"
 #include "develop.h"
 
 static int flies_said; /* the player's start of this flight is said */
+
+/* --log: the game's state and the camera, once a frame of the flight. */
+static void flight_log(void)
+{
+    static int frame_logged = -1;
+    static unsigned int digest = 2166136261u;
+    int frame = sys_frame_count;
+    int i;
+
+    if (frame == frame_logged)
+        return; /* paused */
+    if (frame < frame_logged)
+        digest = 2166136261u; /* a new flight */
+    frame_logged = frame;
+
+    if (alphaville_develop_log & ALPHAVILLE_LOG_STATE)
+    {
+        /* FNV-1a of each actor's first words (flags to the motion state,
+           0x88 bytes, all ints) and the player's target. */
+        for (i = 0; i < 64; i++)
+        {
+            const unsigned char *p = (const unsigned char *)obj_table[i];
+            int n;
+
+            if (!p)
+                continue;
+            for (n = 0; n < 0x88; n++)
+                digest = (digest ^ p[n]) * 16777619u;
+        }
+        digest = (digest ^ (unsigned int)tgt_records[0].target) * 16777619u;
+        if (frame % 30 == 0)
+            alphaville_develop_state(frame, digest);
+    }
+    if (alphaville_develop_log & ALPHAVILLE_LOG_CAMERA)
+    {
+        int forward[3], player[3];
+
+        for (i = 0; i < 3; i++)
+        {
+            forward[i] = cam_obj.mat.m[i][2];
+            player[i] = plr_actor->mat.m[i][2];
+        }
+        alphaville_develop_camera(frame, cam_mode, cam_target, forward, player);
+    }
+}
 
 void flt_frame(void)
 {
@@ -62,6 +108,8 @@ void flt_frame(void)
         flt_phase_time = 0;
     }
     BELLISSIMA(flt_frame)();
+    if (alphaville_develop_log && flt_phase == 1)
+        flight_log();
 }
 
 /* The box map_find_rows leaves in the scratchpad, in cells; an empty one

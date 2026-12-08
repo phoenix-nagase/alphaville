@@ -124,6 +124,23 @@ void alphaville_develop_map_box(int columns, int rows)
         map_box_rows = rows;
 }
 
+/* --- Logs of the flight ------------------------------------------------ */
+
+int alphaville_develop_log;
+
+void alphaville_develop_state(int frame, unsigned int digest)
+{
+    printf("alphaville: state: frame %d: %08x\n", frame, digest);
+}
+
+void alphaville_develop_camera(int frame, int mode, int target, const int forward[3],
+                               const int player[3])
+{
+    printf("alphaville: camera: frame %d: mode %d target %d forward %d %d %d player %d %d %d\n",
+           frame, mode, target, forward[0], forward[1], forward[2], player[0], player[1],
+           player[2]);
+}
+
 /* --- Finishing a flight ------------------------------------------------ */
 
 static int finish_how;          /* --finish: won or lost, or 0 */
@@ -245,8 +262,12 @@ static Press press_saved[PRESS_MAX]; /* while a script is read */
 typedef struct
 {
     Uint32 at;
-    unsigned int bit; /* a button pressed once, or 0 for "every" */
+    unsigned int bit; /* a button pressed once, or 0 for "every" or "pad" */
     char *every;      /* the new list of buttons pressed every so often */
+    int pad;          /* "pad": the script's game controller (below) */
+    int pad_axis;     /* 1 for an axis, 0 for a button */
+    int pad_index;    /* SDL's */
+    int pad_value;    /* -32767 to 32767 for an axis, 0 or 1 for a button */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -285,6 +306,87 @@ unsigned int alphaville_develop_pressed(void)
     return held;
 }
 
+/* --- The script's game controller ---------------------------------------
+
+   A script's "pad" lines move a game controller of its own, which SDL
+   makes (a virtual one: every button and axis of SDL's game controller)
+   and the input takes in the place of any other (src/input.c): what a
+   player's controller does goes through controls.cfg as it would. */
+
+static int script_pad;         /* the script has "pad" lines */
+static int script_pad_next;    /* the next one to apply */
+static SDL_Joystick *pad_joystick;
+
+int alphaville_develop_pad(void)
+{
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+    Uint32 now = develop_ms();
+
+    if (!script_pad || !SDL_WasInit(SDL_INIT_GAMECONTROLLER))
+        return -1;
+    if (!pad_joystick)
+    {
+        SDL_VirtualJoystickDesc desc;
+        int index;
+
+        SDL_zero(desc);
+        desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+        desc.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+        desc.naxes = SDL_CONTROLLER_AXIS_MAX;
+        desc.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+        desc.name = "Alphaville script";
+        index = SDL_JoystickAttachVirtualEx(&desc);
+        pad_joystick = index < 0 ? NULL : SDL_JoystickOpen(index);
+        if (!pad_joystick)
+        {
+            alphaville_error("--script: no game controller of its own: %s", SDL_GetError());
+            script_pad = 0;
+            return -1;
+        }
+    }
+    for (; script_pad_next < script_count && script[script_pad_next].at <= now; script_pad_next++)
+    {
+        const ScriptLine *l = &script[script_pad_next];
+
+        if (!l->pad)
+            continue;
+        if (l->pad_axis)
+            SDL_JoystickSetVirtualAxis(pad_joystick, l->pad_index, (Sint16)l->pad_value);
+        else
+            SDL_JoystickSetVirtualButton(pad_joystick, l->pad_index, (Uint8)l->pad_value);
+    }
+    return (int)SDL_JoystickInstanceID(pad_joystick);
+#else
+    return -1;
+#endif
+}
+
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+/* "NAME VALUE" of a "pad" line: SDL's name of a button (a, b, x, y, back,
+   start, leftstick, leftshoulder, dpup...) and 1 or 0, held or not; or of
+   an axis (leftx, lefty, rightx, righty, lefttrigger, righttrigger) and
+   -1 to 1, up and left negative. Kept until another line changes it. */
+static int develop_pad_line(ScriptLine *l, const char *name, const char *value)
+{
+    char *end;
+    double v = strtod(value, &end);
+
+    if (end == value || *end)
+        return 0;
+    l->pad = 1;
+    l->pad_index = SDL_GameControllerGetButtonFromString(name);
+    if (l->pad_index != SDL_CONTROLLER_BUTTON_INVALID)
+    {
+        l->pad_value = v != 0;
+        return v == 0 || v == 1;
+    }
+    l->pad_axis = 1;
+    l->pad_index = SDL_GameControllerGetAxisFromString(name);
+    l->pad_value = (int)(v * 32767);
+    return l->pad_index != SDL_CONTROLLER_AXIS_INVALID && v >= -1 && v <= 1;
+}
+#endif
+
 /* "BUTTON:SECONDS,...", or "off" for none. */
 static int develop_press_args(const char *list)
 {
@@ -319,8 +421,9 @@ static int develop_press_args(const char *list)
 
 /* A script's lines: "SECONDS BUTTON" presses the button once, so many
    seconds after the start; "SECONDS every BUTTON:S,..." (or "every off")
-   puts those in the place of --press from then on. # starts a comment;
-   the times go up. */
+   puts those in the place of --press from then on; "SECONDS pad NAME
+   VALUE" sets a button or an axis of the script's game controller (above).
+   # starts a comment; the times go up. */
 static int develop_script_args(const char *path)
 {
     FILE *f = fopen(path, "r");
@@ -336,7 +439,7 @@ static int develop_script_args(const char *path)
     while (fgets(line, sizeof line, f))
     {
         char *hash = strchr(line, '#');
-        char word[64], list[160];
+        char word[64], list[160], value[64];
         double seconds;
         int words;
         ScriptLine *l = &script[script_count];
@@ -344,14 +447,29 @@ static int develop_script_args(const char *path)
         number++;
         if (hash)
             *hash = 0;
-        words = sscanf(line, "%lf %63s %159s", &seconds, word, list);
+        words = sscanf(line, "%lf %63s %159s %63s", &seconds, word, list, value);
         if (words <= 0)
             continue;
         if (script_count == SCRIPT_MAX || words < 2 || seconds < 0 || (Uint32)(seconds * 1000) < last)
             goto bad;
         l->at = last = (Uint32)(seconds * 1000);
-        if (strcmp(word, "every") == 0)
+        if (strcmp(word, "pad") == 0)
         {
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+            if (words != 4 || !develop_pad_line(l, list, value))
+                goto bad;
+            script_pad = 1;
+#else
+            alphaville_error("--script: %s, line %d: a \"pad\" line needs SDL 2.24 or later",
+                    path, number);
+            fclose(f);
+            return 0;
+#endif
+        }
+        else if (strcmp(word, "every") == 0)
+        {
+            if (words > 3)
+                goto bad;
             int saved = press_count;
             int ok;
 
@@ -376,8 +494,9 @@ static int develop_script_args(const char *path)
     return 1;
 
 bad:
-    alphaville_error("--script: %s, line %d: not \"SECONDS BUTTON\" or "
-            "\"SECONDS every BUTTON:SECONDS,...\", in order", path, number);
+    alphaville_error("--script: %s, line %d: not \"SECONDS BUTTON\", "
+            "\"SECONDS every BUTTON:SECONDS,...\" or \"SECONDS pad NAME VALUE\", in order",
+            path, number);
     fclose(f);
     return 0;
 }
@@ -511,6 +630,27 @@ int alphaville_develop_args(int argc, char **argv)
     value = develop_option(argc, argv, "script");
     if (value && !develop_script_args(value))
         return 0;
+
+    value = develop_option(argc, argv, "log");
+    if (value)
+    {
+        char copy[64];
+        char *name;
+
+        SDL_strlcpy(copy, value, sizeof copy);
+        for (name = strtok(copy, ","); name; name = strtok(NULL, ","))
+        {
+            if (strcmp(name, "state") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_STATE;
+            else if (strcmp(name, "camera") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_CAMERA;
+            else
+            {
+                alphaville_error("--log takes state and camera, comma-separated");
+                return 0;
+            }
+        }
+    }
 
     value = develop_option(argc, argv, "quit");
     if (value)

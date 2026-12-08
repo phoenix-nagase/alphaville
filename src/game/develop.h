@@ -56,6 +56,31 @@ int alphaville_develop_finish(int flying);
    numbers it) ends so, or its landing (landing 1). */
 void alphaville_develop_finished(int how, int n, int landing);
 
+/* --log state,camera: what a flight logs, once a frame of the game while
+   the player flies (develop/dat00/flt_main.c), for the tests of what the
+   port changes in the view and not in the game. */
+enum
+{
+    ALPHAVILLE_LOG_STATE = 1, /* the game's state, as a digest */
+    ALPHAVILLE_LOG_CAMERA = 2 /* where the camera looks */
+};
+extern int alphaville_develop_log;
+
+/* The digest of the game's state (the actors' flags, health, places and
+   attitudes, and the player's target), each frame's chained to the last;
+   said every 30 frames of the flight. */
+void alphaville_develop_state(int frame, unsigned int digest);
+
+/* The camera's mode (cam_mode) and actor (cam_target), and the way it
+   looks and the player's aircraft points, in the game's units (4096 long). */
+void alphaville_develop_camera(int frame, int mode, int target, const int forward[3],
+                               const int player[3]);
+
+/* --script's game controller (SDL's virtual one), with what the script
+   sets on it by now: its instance ID, which the input takes in the place
+   of any other controller (src/input.c); -1 without one. */
+int alphaville_develop_pad(void);
+
 /* --press BUTTON:SECONDS[,...]: the controller's buttons (their bits in
    the pad record, src/input.h) that the clock holds now, each pressed for a
    moment every so many seconds. */

@@ -1,0 +1,4 @@
+# The left stick pushed up for a second, five seconds in (the pad-script
+# test): the script's own game controller, in analog mode.
+5 pad lefty -1
+6 pad lefty 0
