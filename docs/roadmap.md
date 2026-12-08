@@ -51,7 +51,9 @@ console's way is always a line away.
   textures.
 - **Widescreen:** a wider projection and the culling that goes with it.
   Done, on by default in the flight, `widescreen=off` for 4:3
-  ([architecture](architecture.md#widescreen)).
+  ([architecture](architecture.md#widescreen)); any window shape, square
+  and tall windows at 4:3 with bars. `hud=edges` puts the HUD's corners at
+  the window's.
 - **High refresh rate** (soon): the game's logic stays at its own rate;
   drawing interpolates between its frames. Planned in
   [refresh-rate](refresh-rate.md).

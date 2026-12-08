@@ -15,8 +15,14 @@ extern "C" {
 extern int alphaville_view_left;
 extern int alphaville_view_right;
 
-/* The setting: 1 for a wide view in the flight. */
-void alphaville_view_init(int wide);
+/* The settings: wide, 1 for a wide view in the flight; hud_edges, 1 for
+   the HUD's side elements at the sides of the wide view, 0 for the whole
+   HUD in the middle, as on the console. */
+void alphaville_view_init(int wide, int hud_edges);
+
+/* A range of the HUD's packets kept to a side of the wide view
+   (Bellissima's HUD_ANCHOR, which the prelude maps here). */
+void alphaville_hud_anchor(int slot, const void *start, const void *end, int side);
 
 /* At each frame's end: whether the next is drawn wide, and its sides. */
 void alphaville_view_frame(void);

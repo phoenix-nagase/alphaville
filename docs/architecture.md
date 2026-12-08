@@ -504,7 +504,23 @@ around the console's 320 columns in the middle.
 The wide view is on in the flight and in the demo after the title, which
 flies a mission (Bellissima's `sys_mode` 4 and 5); the menus, briefings and
 movies, laid out for 320 columns, keep 4:3. `widescreen=off` in the settings
-keeps the flight at 4:3 too ([settings](settings.md)).
+keeps the flight at 4:3 too ([settings](settings.md)). The wide view is
+whatever the window's shape needs, not only 16:9: up to 160 columns each
+side (24:9, wider windows get black bars at the sides), and a window
+narrower than 4:3, square or tall, shows the 4:3 picture with black bars
+above and below.
+
+**The HUD at the edges.** With `hud=edges`, the HUD's corners keep to the
+window's: the fuel, the radar and the map to the left, the damage display,
+the missiles and the time to the right, while the speed, the altitude, the
+heading and the sight stay in the middle. Bellissima names the packet
+ranges of those elements where its init functions allocate them
+(`HUD_ANCHOR`, its `docs/port.md`); the prelude maps the form to the fork's
+anchors (`src/game/view.c`), and the fork draws a packet in an anchored
+range moved by the margin, with the drawing area it sets (the radar and the
+map clip their contents to their squares) unless that area spans the
+display. Anchors are on only in a wide flight: elsewhere that memory holds
+other things.
 
 ## Geometry
 
