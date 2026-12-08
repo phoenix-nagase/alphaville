@@ -36,26 +36,39 @@ On an Apple M1 the whole suite takes about three and a half minutes with `-j4`; 
 campaign is the longest. The game's time does not depend on the computer's
 speed: two runs end their missions at the same seconds.
 
-## With AddressSanitizer
+## With the sanitizers
 
 `-DALPHAVILLE_ASAN=ON` builds everything, the game's C included, with
 AddressSanitizer, which stops a run at the first read or write outside an
 object: what a 64-bit host most often meets in code written for the
 console's 32-bit layout ([Bellissima's notes on porting](https://github.com/phoenix-nagase/bellissima/blob/main/docs/port.md)).
+The game's uninitialised variables are each defined once, in its
+`commons.c`, which is compiled without `-fcommon` so that AddressSanitizer
+guards them too (`cmake/Game.cmake`).
+
+`-DALPHAVILLE_UBSAN=ON` adds UndefinedBehaviorSanitizer: an index past an
+array's declared end, a value its type cannot hold, a negative value
+shifted, a null pointer used. Each is reported once where it happens and
+the run goes on; a test fails on any report. Alignment is not checked: the
+game's records with pointers keep the console's 4-byte placement, which
+x86-64 and ARM64 read and write as they are.
 
 ```
-cmake -S . -B build-asan -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_ASAN=ON
-cmake --build build-asan -j
-cd build-asan
-ALPHAVILLE_TEST_DISC="path/to/Ace Combat 2 (USA).cue" ctest -j4
+cmake -S . -B build-san -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_ASAN=ON -DALPHAVILLE_UBSAN=ON
+cmake --build build-san -j
+cd build-san
+ALPHAVILLE_TEST_DISC="path/to/Ace Combat 2 (USA).cue" ctest -j6
 ```
 
-On an Apple M1 the suite then takes about four minutes.
+On an Apple M1 the suite then takes about six minutes. A report in the
+game's C is fixed in Bellissima, in a form that builds the same bytes for
+the console; one in PsyCross, in PsyCross.
 
 ## Checks in CI
 
 CI has no disc, so it runs what needs none, in a development build on Linux
-(`.github/workflows/build.yml`, the Checks job): the `unit` test, and
+under both sanitizers (`.github/workflows/build.yml`, the Checks job): the
+`unit` test, and
 Bellissima's `tools/hostlint.py`, which lists the game's C that reaches into
 records by the console's offsets, strides or sizes, wrong on a 64-bit host.
 What it reported before and was found harmless is in

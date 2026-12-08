@@ -88,11 +88,15 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           -DALPHAVILLE_DEVELOPMENT=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
+          -DALPHAVILLE_ASAN=ON -DALPHAVILLE_UBSAN=ON
       - name: Build
         run: cmake --build build
       - name: hostlint
         run: python3 extern/bellissima/tools/hostlint.py --baseline tests/hostlint-baseline.txt build
+      # Under both sanitizers: a report stops the unit test.
       - name: Tests
+        env:
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: cd build && ctest --output-on-failure
 
   windows:

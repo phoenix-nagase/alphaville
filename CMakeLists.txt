@@ -58,6 +58,16 @@ if(ALPHAVILLE_ASAN)
     add_compile_options(-fsanitize=address -fno-omit-frame-pointer)
     add_link_options(-fsanitize=address)
 endif()
+# UndefinedBehaviorSanitizer likewise: an index past an array's end, a
+# value its type cannot hold, a null pointer used, each reported where it
+# happens (a test fails on any report, tests/run.cmake). Not alignment: the
+# game's records keep the console's 4-byte placement, which x86-64 and ARM64
+# read and write as they are (docs/testing.md).
+option(ALPHAVILLE_UBSAN "Build with UndefinedBehaviorSanitizer (clang or GCC)" OFF)
+if(ALPHAVILLE_UBSAN)
+    add_compile_options(-fsanitize=undefined -fno-sanitize=alignment -fno-omit-frame-pointer)
+    add_link_options(-fsanitize=undefined)
+endif()
 
 include(cmake/PsyCross.cmake)
 
