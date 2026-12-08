@@ -21,12 +21,13 @@ touched; the game's output is kept there as `output.txt`.
 |---|---|---|
 | `campaign` | the campaign from a fresh start, the first choice of every menu, each flight won five seconds in (`--finish won:5 --press cross:3,start:5`) | the missions end in the campaign's order through its first branches, with the landings of 15 and 30, then the ending, the title and a new campaign's first mission |
 | `mission-N` | mission N from the FREE MISSION list, the same way (`--mission N`) | it ends as won |
+| `fly-N` | mission N's flight, without the briefing and the menus (`--mission N --fly`) | it ends as won |
 | `unit` | no game and no disc: the port's own code (`tests/unit.c`) | the settings folder, the memory card's files, the console's addresses in the game's memory, and `controls.cfg`, as a player writes it and as written with the defaults |
 
 Every run of the game fails on a crash (a development build prints its
 stack) and on a report from AddressSanitizer.
 
-On an Apple M1 the whole suite takes about three minutes with `-j4`; the
+On an Apple M1 the whole suite takes about three and a half minutes with `-j4`; the
 campaign is the longest. The game's time does not depend on the computer's
 speed: two runs end their missions at the same seconds.
 

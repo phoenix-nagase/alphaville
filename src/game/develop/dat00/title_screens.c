@@ -8,7 +8,16 @@
    stage and route as title_free_mission_step sets them, the middle of the
    three levels and the first aircraft line-up, the free mission's own slot
    record and flag. Unlike the list, it starts a mission the save has not
-   unlocked too (the list offers those save_sys_rec flags). */
+   unlocked too (the list offers those save_sys_rec flags).
+
+   With --fly, the game goes from there to the flight (its mode 4), as the
+   aircraft selection does when its aircraft is chosen (70DCC.c), without
+   the menus between: the mission and no wingman as brief_init sets them,
+   and the aircraft the selection's cursor starts on, the save's last if
+   it is offered, else the first offered (as acsel's init finds them).
+   The game's state is then the menus' at the flight's start, but for what
+   they keep for the save: the mission marked seen, the aircraft's count
+   of flights and the save file's copy of the slot. */
 REPLACES(title_screen_update)
 
 #include "develop.h"
@@ -42,5 +51,25 @@ void title_screen_update(void)
         menu_enter_from_title();
         sys_mode_done = 1;
         sys_next_mode = 3;
+
+        if (alphaville_develop_fly)
+        {
+            int ac = save_slot_rec->last_ac;
+            int k;
+
+            if (ac < 0 || ac >= 16 || !save_slot_rec->ac_seen[ac])
+            {
+                for (k = 0; k < 16 && !save_slot_rec->ac_seen[k]; k++)
+                    ;
+                ac = k < 16 ? k : 0;
+            }
+            W->aircraft = ((unsigned char *)menu_ac_types)[ac];
+            W->wingman = -1;
+            W->wingman_ac = -1;
+            W->wingman_order = -1;
+            W->aces_down = save_slot_rec->aces_down;
+            save_sys_rec->flags = W->flags;
+            sys_next_mode = 4;
+        }
     }
 }
