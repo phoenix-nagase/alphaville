@@ -2,13 +2,15 @@
 # time (--fast), in a folder of its own, and checks what it printed.
 #
 #   cmake -DALPHAVILLE=... -DWORK=... -DARGS="--mission;5;..." -DEXPECT=...
-#         [-DSEQUENCE=...] [-DCHECK=...] -P run.cmake
+#         [-DSEQUENCE=...] [-DCHECK=...] [-DSETTINGS=...] -P run.cmake
 #
 # The disc image is ALPHAVILLE_TEST_DISC's; without one the test is skipped.
 # EXPECT is a regular expression the output must match. SEQUENCE, if given,
 # is the list of mission ends ("1", "15L" for a landing) the output must
 # start with, in that order. CHECK, if given, is a command run afterwards
-# with WORK as its last argument, which must succeed. Any crash or
+# with WORK as its last argument, which must succeed. SETTINGS, if given, is
+# the list of alphaville.cfg's lines ("widescreen=off") the game starts
+# with (docs/settings.md). Any crash or
 # AddressSanitizer report fails.
 
 if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUAL "")
@@ -19,6 +21,11 @@ endif()
 file(REMOVE_RECURSE ${WORK})
 file(MAKE_DIRECTORY ${WORK} ${WORK}/shots)
 set(ENV{ALPHAVILLE_PREFS} ${WORK}/prefs)
+if(DEFINED SETTINGS)
+    file(MAKE_DIRECTORY ${WORK}/prefs)
+    list(JOIN SETTINGS "\n" lines)
+    file(WRITE ${WORK}/prefs/alphaville.cfg "${lines}\n")
+endif()
 
 execute_process(
     COMMAND ${ALPHAVILLE} --fast --disc $ENV{ALPHAVILLE_TEST_DISC} ${ARGS}

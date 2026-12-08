@@ -4,8 +4,9 @@ frame meeting its dark square: tests/CMakeLists.txt, the radar-WxH tests.
 
     tests/radar_edges.py WORK
 
-The newest BMP in WORK/shots is read. The 320x240 picture fills the window
-(each axis scaled on its own). The radar is a dark see-through square at 9
+The newest BMP in WORK/shots is read. The 320x240 picture lies in the window
+as tests/picture.py places it: kept to its shape, with the wide view's
+margins in a window wider than 4:3. The radar is a dark see-through square at 9
 to 81 (x) and 157 to 229 (y) inside a green frame drawn at 8, 82, 156 and
 230, with its cross at 45. Across row 200 the pixels from the frame's left
 side to its right must be green, dark, green, dark, green: nothing between
@@ -18,6 +19,8 @@ import os
 import re
 import struct
 import sys
+
+from picture import place
 
 
 def load(path):
@@ -36,8 +39,10 @@ def load(path):
 
 
 def kind(c):
+    # Green counts by its lead over red and blue, so that a pixel the
+    # window's scaling blends from the frame and the square stays frame.
     r, g, b = c
-    if g > 140 and r < 120 and b < 120:
+    if g - max(r, b) > 50:
         return "G"
     if r + g + b < 200:
         return "d"
@@ -49,19 +54,19 @@ def main():
     if not shots:
         sys.exit("radar_edges: no frame in " + sys.argv[1])
     w, h, px = load(shots[-1])
-    sx, sy = w / 320, h / 240
+    at, _ = place(w, h)
     failed = False
 
-    y = int((200 + 0.5) * sy)
-    row = "".join(kind(px(x, y)) for x in range(int(4 * sx), int(88 * sx)))
+    y = at(0, 200.5)[1]
+    row = "".join(kind(px(x, y)) for x in range(at(4, 0)[0], at(88, 0)[0]))
     inside = row[row.index("G"):row.rindex("G") + 1]
     if not re.fullmatch(r"G+d+G+d+G+", inside):
         print(f"{w}x{h}: row 200 is {inside!r}, not frame, square, cross, square, frame")
         failed = True
 
     for nx in (11, 79):
-        x = int((nx + 0.5) * sx)
-        col = "".join(kind(px(x, y)) for y in range(int(200 * sy), int(236 * sy)))
+        x = at(nx + 0.5, 0)[0]
+        col = "".join(kind(px(x, y)) for y in range(at(0, 200)[1], at(0, 236)[1]))
         if not re.match(r"d+G+\.", col):
             print(f"{w}x{h}: column {nx} from row 200 is {col!r}, not square then frame")
             failed = True
