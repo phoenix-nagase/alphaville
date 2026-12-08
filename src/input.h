@@ -39,6 +39,11 @@ void alphaville_input_flight(int *throttle, int *yaw);
    and back 1 while lookback is held. */
 void alphaville_input_look(int *x, int *y, int *back);
 
+/* controls.cfg's lookside and lookupdown: how far the look turns the view
+   to each side and up and down, all the way, in the game's angles (4096 a
+   turn). */
+void alphaville_input_look_range(int *side, int *updown);
+
 /* controls.cfg's targethold, in ms: how long the game's next target
    button is held for the target view (src/game/replace/dat00/47220.c); 0
    for never. */

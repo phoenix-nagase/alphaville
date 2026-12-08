@@ -44,6 +44,10 @@ def cos(a, b):
     return dot(unit(a), unit(b))
 
 
+def angle(a, b):
+    return math.degrees(math.acos(max(-1, min(1, cos(a, b)))))
+
+
 def right_of(a, b):
     """b is to the right of a, seen from above (y is down)."""
     return a[2] * b[0] - a[0] * b[2] > 0
@@ -67,22 +71,28 @@ def main():
     out = open(os.path.join(work, "output.txt")).read()
     frames = [Frame(m) for m in CAMERA.finditer(out)]
 
-    # The cockpit, the stick right (5 to 6 s): the view turned right,
-    # a quarter turn and a half from the aircraft's; and back after.
-    f = between(frames, 5.6, 6.0)
+    # The cockpit, the stick three quarters right (5 to 5.6 s): the view
+    # turned right, past the side (the dead zone taken, 128 degrees of
+    # lookside's 180); all the way (5.6 to 6.2 s), behind; and back after.
+    f = between(frames, 5.4, 5.6)
     check(all(f.mode == 1 for f in f), "the cockpit's view at the start")
-    check(all(cos(x.forward, x.player) < -0.6 and right_of(x.player, x.forward) for x in f),
-          "the stick right turns the view right, 135 degrees")
-    f = between(frames, 6.6, 7.0)
+    check(all(110 < angle(x.forward, x.player) < 145 and right_of(x.player, x.forward)
+              for x in f),
+          "the stick three quarters right turns the view right, 128 degrees")
+    f = between(frames, 6.0, 6.2)
+    check(all(cos(x.forward, x.player) < -0.999 for x in f),
+          "the stick all the way turns the view behind")
+    f = between(frames, 6.8, 7.0)
     check(all(cos(x.forward, x.player) > 0.999 for x in f), "the view comes back when let go")
 
     # R3 (7 to 10 s): behind.
     f = between(frames, 7.1, 10.0)
     check(all(cos(x.forward, x.player) < -0.999 for x in f), "R3 looks back")
 
-    # The stick down (11 to 12 s): down, the nose's way (y is down).
+    # The stick down (11 to 12 s): straight down (y is down; lookupdown,
+    # 90).
     f = between(frames, 11.6, 12.0)
-    check(all(x.forward[1] - x.player[1] > 2500 for x in f), "the stick down looks down")
+    check(all(x.forward[1] > 4000 for x in f), "the stick down looks straight down")
 
     # Triangle held (13 to 15 s): the view on the target; the target the
     # same after as before.
@@ -111,10 +121,10 @@ def main():
     check(all(cos(x.forward, x.player) < -0.999 and dot(x.place, x.player) > 0 for x in f),
           "R3 looks back from ahead of the aircraft")
 
-    # From behind, the stick left (22 to 23 s): the camera goes round to
-    # the right of the aircraft, looking left.
+    # From behind, the stick three quarters left (22 to 23 s): the camera
+    # goes round to the right of the aircraft, looking left.
     f = between(frames, 22.6, 23.0)
-    check(all(not right_of(x.player, x.forward) and cos(x.forward, x.player) < -0.6 and
+    check(all(not right_of(x.player, x.forward) and 110 < angle(x.forward, x.player) < 145 and
               right_of(x.player, x.place) for x in f),
           "the stick left turns the view left, round the aircraft")
 

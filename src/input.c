@@ -131,6 +131,21 @@ static InputAxis *const input_axes[] = { &input_throttle, &input_yaw, &input_loo
    has it). */
 static double input_target_hold;
 
+/* lookside, lookupdown: how far the look turns the view with its axes or
+   keys all the way, in degrees, to each side and up and down. */
+#define INPUT_LOOK_SIDE 180
+#define INPUT_LOOK_UPDOWN 90
+static double input_look_side = INPUT_LOOK_SIDE;
+static double input_look_updown = INPUT_LOOK_UPDOWN;
+
+/* A setting's degrees, from 0 to max. */
+static double input_degrees(const char *value, double max)
+{
+    double v = SDL_atof(value);
+
+    return v < 0 ? 0 : v > max ? max : v;
+}
+
 /* The buttons held as the record was last made, the port's too. */
 static unsigned int input_held;
 
@@ -369,6 +384,10 @@ static void input_config_line(char *line, int number)
     }
     else if ((a = input_axis_setting(name)) != NULL)
         input_axis_list(a, value);
+    else if (SDL_strcasecmp(name, "lookside") == 0)
+        input_look_side = input_degrees(value, 180);
+    else if (SDL_strcasecmp(name, "lookupdown") == 0)
+        input_look_updown = input_degrees(value, 90);
     else if (SDL_strcasecmp(name, "targethold") == 0)
         input_target_hold = SDL_strcasecmp(value, "off") == 0 ? 0 : SDL_atof(value);
     else if (SDL_strcasecmp(name, "preset") == 0)
@@ -465,6 +484,9 @@ static void input_config_write(const char *path)
             "# lookx, looky = the same, for the look: the view turns with them while\n"
             "#   they are moved, and back when they are let go; right and down are\n"
             "#   positive.\n"
+            "# lookside, lookupdown = degrees: how far the look turns the view with\n"
+            "#   its axes or keys all the way, to each side (up to 180, behind) and\n"
+            "#   up and down (up to 90).\n"
             "# targethold = seconds: the game's next target button (triangle in\n"
             "#   its KEY CONFIG's defaults) held this long turns the view to the\n"
             "#   target, until it is let go; a shorter press picks the next target,\n"
@@ -486,6 +508,8 @@ static void input_config_write(const char *path)
         input_print_axes(f, input_axes[i]);
         fputc('\n', f);
     }
+    fprintf(f, "#lookside = %g\n", input_look_side);
+    fprintf(f, "#lookupdown = %g\n", input_look_updown);
     fprintf(f, "#targethold = %g\n", input_target_hold);
     for (i = 0; i < INPUT_BUTTONS; i++)
     {
@@ -536,6 +560,8 @@ void alphaville_input_init(void)
     for (i = 0; i < INPUT_AXIS_SETTINGS; i++)
         input_axis_list(input_axes[i], input_axes[i]->pad);
     input_target_hold = 0;
+    input_look_side = INPUT_LOOK_SIDE;
+    input_look_updown = INPUT_LOOK_UPDOWN;
 
     path = alphaville_prefs_path(INPUT_CONFIG);
     if (path)
@@ -699,6 +725,12 @@ void alphaville_input_look(int *x, int *y, int *back)
     if (input_held & INPUT_LOOK_DOWN)
         *y = 4096;
     *back = (input_held & INPUT_LOOK_BACK) != 0;
+}
+
+void alphaville_input_look_range(int *side, int *updown)
+{
+    *side = (int)(input_look_side * 4096 / 360 + 0.5);
+    *updown = (int)(input_look_updown * 4096 / 360 + 0.5);
 }
 
 int alphaville_input_target_hold(void)
