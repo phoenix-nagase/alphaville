@@ -459,6 +459,9 @@ static int develop_script_args(const char *path)
             if (words != 4 || !develop_pad_line(l, list, value))
                 goto bad;
             script_pad = 1;
+            /* SDL drops a controller's input while no window of the
+               program has the focus, and a --fast run hides its window. */
+            SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
 #else
             alphaville_error("--script: %s, line %d: a \"pad\" line needs SDL 2.24 or later",
                     path, number);

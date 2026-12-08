@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Checks a flight flown by a script's own game controller (--script's "pad"
 lines; src/game/develop.c): the game takes the controller, the player's
-aircraft turns while the script pushes the left stick and not before, and
+aircraft turns while the script pushes the left stick, not before and not
+after, and
 the cockpit's camera looks where the aircraft points (--log camera).
 tests/CMakeLists.txt, the pad-script test.
 
@@ -36,6 +37,10 @@ def main():
     # and a half, thirty frames a second.
     if turned[0][0] < frames[0][0] + 30:
         sys.exit("pad_script: the aircraft turned before the stick was pushed")
+    # Let go at six seconds: the aircraft keeps the attitude it has then.
+    still = frames[-60:]
+    if any(max(abs(a - b) for a, b in zip(f[6:9], still[0][6:9])) > 50 for f in still):
+        sys.exit("pad_script: the aircraft kept turning after the stick was let go")
     for f in frames:
         if f[1] == 1 and f[3:6] != f[6:9]:
             sys.exit(f"pad_script: frame {f[0]}: the cockpit looks {f[3:6]}, "
