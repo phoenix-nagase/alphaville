@@ -56,13 +56,13 @@ def newest(work):
     return load(shots[-1])
 
 
-def check(w, h, px, shift=0):
-    """Whether the radar, moved shift of the console's columns, has its
-    frame meeting its square; prints what is wrong."""
+def check(w, h, px, shift=0, shift_y=0):
+    """Whether the radar, moved shift of the console's columns and shift_y of
+    its rows, has its frame meeting its square; prints what is wrong."""
     place_at, _ = place(w, h)
 
     def at(x, y):
-        return place_at(x + shift, y)
+        return place_at(x + shift, y + shift_y)
 
     failed = False
 

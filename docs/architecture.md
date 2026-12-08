@@ -496,35 +496,42 @@ in perspective. `textures=console` turns it off.
 ## Widescreen
 
 Every screen is shown at its shape, centred in the window with black bars
-where it does not fill it: the console's 4:3, or, in a flight, wider. In a
-window wider than 4:3 the fork adds a margin at each side of the display,
-as many columns as fill the window's shape (54 in 16:9, 125 in 21:9, 267
-in 32:9, 480 in 48:9), and widens the frame's projection to take them in.
-Its render target has room for the margins at each side of video
-memory's, which grows with the window's shape (from 160 columns), as far
-as the GPU's largest texture allows. The game projects
-the flight with its centre at the display's, so what it projects past the
-display's sides lands in the margins.
+where it does not fill it: the console's 4:3, or, in a flight, the
+window's. In a window wider than 4:3 the fork adds a margin at each side of
+the display, as many columns as fill the window's shape (54 in 16:9, 125 in
+21:9, 267 in 32:9, 480 in 48:9); in one narrower, rows above and below it,
+the display keeping the window's width, so the view is never narrower than
+the console's (40 in a square window, 165 in 9:16). It widens the frame's
+projection to take them in. Its render target has room for them around
+video memory's, which grows with the window's shape (from 160 columns and
+no rows), as far as the GPU's largest texture allows. The game projects the
+flight with its centre at the display's, so what it projects past the
+display's edges lands in the margins.
 
-The game culls what lies wholly past the screen's sides by each polygon's
-clip mask, against 0 and 320. Bellissima writes those sides as
-`DISP_CLIP_LEFT` and `DISP_CLIP_RIGHT` (its `docs/port.md`), and the
-prelude maps them to the wide view's, past them by the margin
-(`src/game/view.c`). A flat shape the game draws to a side of the display
-and that has no projected corner, as a backdrop or a fade, is widened to
-the margin's edge. The instruments are drawn where the game puts them,
+The game culls what lies wholly past the screen's edges by each polygon's
+clip mask, against 0 and 320 across and 0 and 240 down. Bellissima writes
+those edges as `DISP_CLIP_LEFT`, `DISP_CLIP_RIGHT`, `DISP_CLIP_TOP` and
+`DISP_CLIP_BOTTOM` (its `docs/port.md`), and the prelude maps them to the
+wide view's, past them by the margins (`src/game/view.c`). A flat shape the
+game draws to an edge of the display and that has no projected corner, as
+a backdrop or a fade, is widened to the margin's edge. The instruments are drawn where the game puts them,
 around the console's 320 columns in the middle.
 
 The wide view is on in the flight and in the demo after the title, which
 flies a mission (Bellissima's `sys_mode` 4 and 5); the menus, briefings and
 movies, laid out for 320 columns, keep 4:3. `widescreen=off` in the settings
-keeps the flight at 4:3 too ([settings](settings.md)). A window narrower
-than 4:3, square or tall, shows the 4:3 picture with black bars above and
-below.
+keeps the flight at 4:3 too ([settings](settings.md)), with black bars at
+the sides of a wide window and above and below a tall one.
+
+The two buffers the game draws in turn lie one above the other in video
+memory, so a tall view's rows below the first overlap the second's top, and
+its rows above the second the first's bottom. Each frame of the flight
+draws its whole view, margins included, before it is shown, so a frame
+never shows the other's rows.
 
 **The world for a wider view.** The game also chooses what it draws for
 the console's view, and Bellissima names those choices too (its
-`docs/port.md`), which `src/game/view.c` widens with the margin:
+`docs/port.md`), which `src/game/view.c` widens with the margins:
 
 - the ground the map draws is found from the view's corners and an outline
   that reaches the horizon a little past them (`MAP_VIEW_X`, `_Y`, `_Z`,
@@ -540,16 +547,17 @@ the console's view, and Bellissima names those choices too (its
   diagonal needs, of 16 (`SKY_BAND_QUADS`; the console draws 4).
 
 **The HUD at the edges.** With `hud=edges`, the HUD's corners keep to the
-window's: the fuel, the radar and the map to the left, the damage display,
-the missiles and the time to the right, while the speed, the altitude, the
-heading and the sight stay in the middle. Bellissima names the packet
+window's: the fuel at the top left, the radar and the map at the bottom
+left, the damage display, the missiles and the time at the bottom right,
+while the speed, the altitude, the heading and the sight stay in the
+middle. Bellissima names the packet
 ranges of those elements where its init functions allocate them
 (`HUD_ANCHOR`, its `docs/port.md`); the prelude maps the form to the fork's
 anchors (`src/game/view.c`), and the fork draws a packet in an anchored
-range moved by the margin, with the drawing area it sets (the radar and the
+range moved by the margins, with the drawing area it sets (the radar and the
 map clip their contents to their squares) unless that area spans the
-display. Anchors are on only in a wide flight: elsewhere that memory holds
-other things.
+display. Anchors are on only in a flight with a wide view's margins:
+elsewhere that memory holds other things.
 
 ## Geometry
 

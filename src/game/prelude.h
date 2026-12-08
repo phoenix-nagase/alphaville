@@ -5,10 +5,10 @@
    - PsyCross's SDK headers in place of Bellissima's include/psyq/ ones;
    - the forms Bellissima keeps for a host (its docs/port.md): SCRATCHPAD and
      FIXED_RAM mapped to memory the port allocates (memory.c), and the
-     screen's sides for the flight's culling, DISP_CLIP_LEFT and
-     DISP_CLIP_RIGHT, to the wide view's, the world chosen for it
+     screen's edges for the flight's culling, DISP_CLIP_LEFT, DISP_CLIP_RIGHT,
+     DISP_CLIP_TOP and DISP_CLIP_BOTTOM, to the wide view's, the world chosen for it
      (MAP_VIEW_*, SKY_BAND_*, SKY_FOG_DEPTH) to its width, and the HUD's
-     side elements, HUD_ANCHOR, to its sides (view.c);
+     side elements, HUD_ANCHOR, to its edges (view.c);
    - the forms only the matching build uses, defined away: INCLUDE_ASM, the
      section and alignment attributes, the assembler's symbol names;
    - the BIOS calls the port gives the game under other names (bios.h,
@@ -76,10 +76,12 @@ typedef struct DIRENTRY DIRENTRY;
 #define SCRATCHPAD(off) ((char *)alphaville_scratchpad + (off))
 #define FIXED_RAM(addr) ALPHAVILLE_FIXED_RAM(addr)
 
-/* The flight's clip masks cull at the wide view's sides (view.c). */
+/* The flight's clip masks cull at the wide view's edges (view.c). */
 #include "view.h"
 #define DISP_CLIP_LEFT alphaville_view_left
 #define DISP_CLIP_RIGHT alphaville_view_right
+#define DISP_CLIP_TOP alphaville_view_top
+#define DISP_CLIP_BOTTOM alphaville_view_bottom
 /* The world chosen for the wide view, and its band of clouds (view.c). */
 #define MAP_VIEW_X alphaville_map_view_x
 #define MAP_VIEW_Y alphaville_map_view_y
@@ -91,7 +93,7 @@ typedef struct DIRENTRY DIRENTRY;
 #define SKY_BAND_START alphaville_sky_band_start
 #define SKY_BAND_PRIM(j, n) (((j) & 3) + ((n) & ~3))
 #define SKY_FOG_DEPTH(d) alphaville_sky_fog_depth(d)
-/* The HUD's side elements kept to the wide view's sides (view.c). */
+/* The HUD's side elements kept to the wide view's edges (view.c). */
 #define HUD_ANCHOR(slot, start, end, side) alphaville_hud_anchor((slot), (start), (end), (side))
 
 /* The hand-written assembly is not built (docs/architecture.md, "Hand-written

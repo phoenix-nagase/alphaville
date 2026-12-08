@@ -18,21 +18,16 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
 
 ## 0.2: graphics
 
-Done:
-
 - Rendering at the window's resolution, up to 1,920 lines inside (4K and 8K
   are scaled up from that).
 - Sub-pixel vertices and textures in perspective: no wobble, no sliding
   textures (`vertices=console`, `textures=console` for the console's).
 - Widescreen at any shape, 32:9 and past (`widescreen=off` for 4:3);
   `hud=edges` puts the HUD's corners in the window's.
+- Tall windows filled: the 4:3 width kept, more shown above and below.
 - Settings in `alphaville.cfg` ([settings](settings.md)).
 - Sanitizers (AddressSanitizer, UndefinedBehaviorSanitizer) over every
   mission and the campaign; CI's checks under both ([testing](testing.md)).
-
-To do:
-
-- Tall windows filled: the 4:3 width kept, more shown above and below.
 
 ## 0.3: controls
 

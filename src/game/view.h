@@ -1,7 +1,9 @@
 /* The flight's wide view (docs/architecture.md, "Widescreen"): with the
-   widescreen setting, the flight and the demo fill a window wider than 4:3,
-   the game culling what it projects past the wider sides; the other screens
-   keep the console's 4:3, with black bars. */
+   widescreen setting, the flight and the demo fill a window of any shape:
+   wider than 4:3, with columns past the console's sides; taller, with rows
+   above and below at the console's width. The game culls what it projects
+   past the wider edges; the other screens keep the console's 4:3, with
+   black bars. */
 #ifndef ALPHAVILLE_VIEW_H
 #define ALPHAVILLE_VIEW_H
 
@@ -9,11 +11,14 @@
 extern "C" {
 #endif
 
-/* The screen's sides for the flight's clip masks (Bellissima's
-   DISP_CLIP_LEFT and DISP_CLIP_RIGHT, which the prelude maps here): 0 and
-   320, or past them by the wide view's margin. */
+/* The screen's edges for the flight's clip masks (Bellissima's
+   DISP_CLIP_LEFT, DISP_CLIP_RIGHT, DISP_CLIP_TOP and DISP_CLIP_BOTTOM,
+   which the prelude maps here): 0, 320, 0 and 240, or past them by the
+   wide view's margins. */
 extern int alphaville_view_left;
 extern int alphaville_view_right;
+extern int alphaville_view_top;
+extern int alphaville_view_bottom;
 
 /* The view the flight's world is chosen for (Bellissima's MAP_VIEW_X, Y, Z,
    MAP_VIEW_YAW and MAP_VIEW_YAW_HIGH), and its band of clouds
@@ -40,8 +45,8 @@ int alphaville_sky_fog_depth(int depth);
    HUD in the middle, as on the console. */
 void alphaville_view_init(int wide, int hud_edges);
 
-/* A range of the HUD's packets kept to a side of the wide view
-   (Bellissima's HUD_ANCHOR, which the prelude maps here). */
+/* A range of the HUD's packets kept to the edges of the wide view its side
+   names (Bellissima's HUD_ANCHOR, which the prelude maps here). */
 void alphaville_hud_anchor(int slot, const void *start, const void *end, int side);
 
 /* At each frame's end: whether the next is drawn wide, and its sides. */
