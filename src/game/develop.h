@@ -83,7 +83,8 @@ void alphaville_develop_state(int frame, unsigned int digest);
    from the camera (places in the game's units over 2048). */
 void alphaville_develop_camera(int frame, int mode, int target, const int forward[3],
                                const int player[3], const int place[3], int aim,
-                               const int toward[3], const int up[3], const int player_up[3]);
+                               const int toward[3], const int up[3], const int player_up[3],
+                               int whole);
 
 /* While the look turns the view (--log camera, after the camera's line):
    the middle of the HUD shown and moved by dx, dy (the console's pixels),

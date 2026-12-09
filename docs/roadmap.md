@@ -37,6 +37,8 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   aircraft; **R3 looks back**, **L3 changes the view**. In modern the
   throttle is on the triggers and the rudder on the shoulder buttons.
 - **Hold △ for the target view**; a tap still picks the next target.
+- **The aircraft's model behind it** a setting: the game's own, or the
+  whole model the replays use (`model=replay`).
 - **Every action remappable**, the port's new ones (the look, look back)
   included; the hold time too.
 - A development build's script plays a game controller of its own, and logs
@@ -53,6 +55,9 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   behind a setting. Kept exact at 30 Hz (the same state digests as the
   console's logic over every mission) and checked against the 30 Hz game at
   other rates. The tools and lessons go to Stagecoach for other ports.
+- **Remastered aircraft models** (Graphics; a stretch goal): the player's
+  aircraft complete from every side, with the moving controls and the
+  sun's light of the game's model behind it, as `model=remastered`.
 - **Native 4K and 8K:** a render target the size of the display rather than
   of all of VRAM, which caps it at 1,920 lines now.
 - **Draw distance** (Gameplay, off by default): ground, aircraft and targets

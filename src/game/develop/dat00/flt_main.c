@@ -92,7 +92,7 @@ static void flight_log(void)
                 toward[i] = ((&obj_table[aim]->m.pos.vx)[i] - at[i]) >> 11;
         }
         alphaville_develop_camera(frame, cam_mode, cam_target, forward, player, place, aim,
-                                  toward, up, player_up);
+                                  toward, up, player_up, alphaville_aircraft_whole);
         if (alphaville_hud_turned)
             alphaville_develop_view(frame, alphaville_hud_shown, alphaville_hud_dx,
                                     alphaville_hud_dy, alphaville_msg_kept, alphaville_gauges_kept,

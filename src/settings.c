@@ -124,8 +124,14 @@ int alphaville_setting_set(const char *key, const char *value)
     return 1;
 }
 
+/* model=replay: the player's aircraft behind it from its whole model
+   (src/game/replace/dat00/flt_main.c); anything else, the game's own. */
+int alphaville_model_replay;
+
 void alphaville_settings_apply(void)
 {
+    const char *model = alphaville_setting("model");
+
     const char *vertices = alphaville_setting("vertices");
     const char *textures = alphaville_setting("textures");
     const char *widescreen = alphaville_setting("widescreen");
@@ -142,4 +148,5 @@ void alphaville_settings_apply(void)
        in the middle, as on the console. */
     alphaville_view_init(!(widescreen && strcmp(widescreen, "off") == 0),
                          hud && strcmp(hud, "edges") == 0);
+    alphaville_model_replay = model && strcmp(model, "replay") == 0;
 }
