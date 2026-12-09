@@ -147,6 +147,15 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
            up[2], player_up[0], player_up[1], player_up[2], whole);
 }
 
+void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
+                              const int forward[3], const int player[3])
+{
+    printf("alphaville: drawn: frame %d: %s share %d camera %d %d %d forward %d %d %d "
+           "player %d %d %d\n",
+           frame, between ? "between" : "update", share, camera[0], camera[1], camera[2],
+           forward[0], forward[1], forward[2], player[0], player[1], player[2]);
+}
+
 void alphaville_develop_speed(int frame, int speed, int throttle)
 {
     printf("alphaville: speed: %.2f s: frame %d: speed %d throttle %d\n", develop_ms() / 1000.0,
@@ -811,11 +820,14 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_STATE;
             else if (strcmp(name, "camera") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_CAMERA;
+            else if (strcmp(name, "drawn") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_DRAWN;
             else if (strcmp(name, "speed") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_SPEED;
+
             else
             {
-                alphaville_error("--log takes state, camera and speed, comma-separated");
+                alphaville_error("--log takes state, camera, speed and drawn, comma-separated");
                 return 0;
             }
         }

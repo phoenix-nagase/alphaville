@@ -18,12 +18,12 @@
 
    Its part of the flight's frame (src/game/replace/dat00/flt_main.c,
    flt_frame) is develop_frame_update before the game's update and
-   develop_frame_logged after it.
+   develop_frame_logged after it; of its drawing (flt_draw),
+   develop_draw_begin and develop_draw_end.
 
    It also says when the player starts flying (phase 1), once a flight;
    and the largest box of ground the map is drawn from, for the wide view's
    tests (map_find_rows, map_find_rows_high). */
-REPLACES(flt_draw)
 REPLACES(map_find_rows)
 REPLACES(map_find_rows_high)
 
@@ -211,15 +211,29 @@ void map_find_rows_high(Scratch3F24 *w)
     map_box(w);
 }
 
-/* --trace-draw: the game's memory compared around the flight's drawing. */
-void flt_draw(int a)
-{
-    /* With frames between the game's (--draws), those alone. */
-    int traced = alphaville_develop_draws < 2 || alphaville_drawing_between;
+/* --trace-draw: the game's memory compared around the flight's drawing
+   (flt_draw, src/game/replace/dat00/flt_main.c); with frames between the
+   game's (--draws), those alone. */
+static int draw_traced;
 
-    if (traced)
+static void develop_draw_begin(void)
+{
+    draw_traced = alphaville_develop_draws < 2 || alphaville_drawing_between;
+    if (draw_traced)
         alphaville_develop_draw_begin();
-    BELLISSIMA(flt_draw)(a);
-    if (traced)
+}
+
+static void develop_draw_end(void)
+{
+    if (draw_traced)
         alphaville_develop_draw_end(&sys_frame_count);
+    if (alphaville_develop_log & ALPHAVILLE_LOG_DRAWN)
+    {
+        int forward[3], i;
+
+        for (i = 0; i < 3; i++)
+            forward[i] = cam_obj.mat.m[i][2];
+        alphaville_develop_drawn(sys_frame_count, alphaville_drawing_between, alphaville_drawn_share,
+                                 &cam_obj.m.pos.vx, forward, &plr_actor->m.pos.vx);
+    }
 }

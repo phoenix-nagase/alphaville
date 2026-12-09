@@ -3,18 +3,25 @@
 flight flown by tests/scripts/look.txt with --draws 3: three frames drawn
 for each of the game's updates, and the game's state, as --log state
 prints it, and its camera at each update, as --log camera does, the same as
-in the run with one frame for each (the baseline). tests/CMakeLists.txt,
-the hfr test.
+in the run with one frame for each (the baseline); and the camera the
+frames are drawn from (--log drawn) moving evenly: an update's frame at
+share 0, those between at a third and two thirds, and between two
+updates, unless the view cut, each frame a third of the way, never the
+same place twice while the camera moves. tests/CMakeLists.txt, the hfr
+test.
 
     tests/hfr.py WORK
 """
 
+import math
 import os
 import re
 import sys
 
 STATE = re.compile(r"state: frame (\d+): ([0-9a-f]{8})")
 CAMERA = re.compile(r"camera: [\d.]+ s: (frame \d+: .*)")
+DRAWN = re.compile(r"drawn: frame (\d+): (update|between) share (\d+) camera (-?\d+) (-?\d+) (-?\d+) "
+                   r"forward (-?\d+) (-?\d+) (-?\d+)")
 FRAMES = re.compile(r"develop: (\d+) frames drawn for (\d+) of the flight's;")
 
 
@@ -23,6 +30,40 @@ def read(path):
     frames = FRAMES.search(text)
     return (STATE.findall(text), CAMERA.findall(text),
             (int(frames.group(1)), int(frames.group(2))) if frames else None)
+
+
+def motion(text):
+    """The rules for the frames drawn, as failures."""
+    frames = [(int(m.group(1)), m.group(2), int(m.group(3)), tuple(int(x) for x in m.groups()[3:6]),
+               tuple(int(x) for x in m.groups()[6:9])) for m in DRAWN.finditer(text)]
+    failures = []
+    if len(frames) < 1800:
+        return [f"{len(frames)} frames drawn logged, too few (--log drawn)"]
+    shares = [(f[1], f[2]) for f in frames[:30]]
+    want = [("update", 0), ("between", 1365), ("between", 2730)]
+    if any(s != want[i % 3] for i, s in enumerate(shares)):
+        failures.append(f"the frames' shares are {shares[:6]}, not 0, 1365, 2730 for each update")
+    even = cuts = 0
+    for k in range(0, len(frames) - 3, 3):
+        a, b = frames[k], frames[k + 3]
+        if a[1] != "update" or b[1] != "update":
+            failures.append(f"frame {a[0]}: the frames are not three for each update")
+            break
+        whole = math.dist(a[3], b[3])
+        steps = [math.dist(frames[k + j][3], frames[k + j + 1][3]) for j in range(3)]
+        if whole < 1000:
+            continue
+        if all(abs(s - whole / 3) <= whole / 6 for s in steps):
+            even += 1
+        elif steps[2] > 2 * whole / 3 or steps[2] > 2 * max(steps[0], steps[1], 1):
+            cuts += 1  # the view cut: the newest drawn at the next update's frame
+        else:
+            failures.append(f"frame {a[0]}: the camera moved {round(whole)} in steps of "
+                            f"{[round(s) for s in steps]}, not a third each")
+    if cuts > 12:
+        failures.append(f"{cuts} cuts in the camera's motion, more than the look makes")
+    print(f"hfr: the camera moved evenly over {even} updates, cut at {cuts}")
+    return failures
 
 
 def main():
@@ -57,6 +98,8 @@ def main():
         failures.append(f"the camera differs from the baseline's: {first[0]} against {first[1]}")
     else:
         print(f"hfr: {len(cameras)} camera lines the same as the baseline's")
+
+    failures += motion(open(os.path.join(work, "output.txt"), errors="replace").read())
 
     for f in failures:
         print("hfr: " + f)

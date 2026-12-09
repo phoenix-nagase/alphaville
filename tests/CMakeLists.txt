@@ -136,7 +136,7 @@ if(Python3_FOUND)
     # one (tests/hfr.py).
     add_test(NAME hfr COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hfr
-        "-DARGS=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt;--draws;3"
+        "-DARGS=--mission;1;--fly;--log;state,camera,drawn;--quit;27;--draws;3;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt"
         "-DBASELINE=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hfr.py"

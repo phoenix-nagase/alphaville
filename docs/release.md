@@ -199,12 +199,14 @@ corner does (`6 window 600x1000`).
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed` (any of them) prints a line once a frame of the
-game while the player flies, numbered by the game's frames:
+`--log state,camera,speed,drawn` (any of them) prints a line once a frame
+of the game while the player flies, numbered by the game's frames (`drawn`
+once a frame drawn):
 
 - `state`: a digest of the game's state, every 30 frames: each actor's
   flags, health, place, attitude and speed, and the player's target, each
-  frame's chained to the last. Two runs that play the game the same print
+  frame's chained to the last; the flight's phase and its time, and the
+  BIOS's random numbers' state. Two runs that play the game the same print
   the same; a change of the view alone (a camera the port adds) leaves it
   as it was.
 - `camera`: the game's time; the camera's mode (the game's `cam_mode`:
@@ -222,6 +224,10 @@ game while the player flies, numbered by the game's frames:
 - `speed`: the game's time; the player's speed as the throttle sets it
   (the word `plr_throttle` steps, over 4096) and the analog throttle the
   game reads (-4096 all the way forward, 0 at rest or from the buttons).
+- `drawn`: each frame drawn in the flight, the game's update's or one
+  between two ([plan](refresh-rate.md)): how far between the last two
+  updates it was placed (of 4096), the camera's place and the way it looks,
+  and the player's place.
 
 ### Running fast: `--fast` and `--quit`
 

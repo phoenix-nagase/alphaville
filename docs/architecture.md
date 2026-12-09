@@ -369,7 +369,12 @@ keeps its rate whatever the window's.
 (`src/game/replace/dat00/flt_main.c`) runs the game's frame, then draws
 more frames before the next update. Those frames are the game's frame with
 its update left out, as when paused, without the pause's menu, the camera
-where the update left it and the BIOS's random numbers put back. While the
+where the update left it and the BIOS's random numbers put back. Each
+frame is drawn with the camera and the player placed between their last
+two poses, by the time since the update (positions in a straight line,
+angles the short way, matrices by their quaternions), and the newest put
+back after it; the update's own frame shows the pose before, so the
+picture is one update behind the game. While the
 flight runs so, the game's `VSync` does not wait; the window's swap waits
 for the display (its vertical sync), and `frame.c` keeps the clock: an
 update is due each 30th of a second, and a frame is drawn between while

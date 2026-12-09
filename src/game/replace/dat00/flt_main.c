@@ -31,6 +31,7 @@
    And the flight's frame, flt_frame: frames drawn between the game's, at
    the display's rate (at the end). */
 REPLACES(flt_frame)
+REPLACES(flt_draw)
 REPLACES(obj_draw_all)
 REPLACES(mdl_draw_lit)
 REPLACES(mdl_draw_gt)
@@ -364,7 +365,22 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    the update left it (19078.c, cam_follow); and the BIOS's random numbers,
    which the radar's jamming noise draws from, put back after. The game
    then goes on from what its update left, as with one frame for each (the
-   hfr test, docs/testing.md). */
+   hfr test, docs/testing.md).
+
+   Each frame, the update's and those between, is drawn with the camera
+   and the player placed between their last two poses, by the time since
+   the update (share, of 4096): the update's own frame shows the pose
+   before, the frames after it go on towards the newest, which the next
+   update's frame then shows. The picture is so one update behind the
+   game, and never shows a place the game did not reach. flt_draw keeps
+   the poses as the update leaves them (the camera's once cam_follow has
+   run, which it calls itself first), places them for the drawing, and
+   puts the newest back after it, so that the game goes on from exactly
+   what it left. A pose is placed between only when the two are of the
+   same view: the camera's mode and its target the same, not much further
+   apart than an aircraft flies in an update, and turned by less than a
+   quarter turn; otherwise, as at a cut (the look back), the newest is
+   drawn. With framerate=console, the newest always. */
 
 int alphaville_drawing_between;
 unsigned int alphaville_flight_updates, alphaville_flight_frames;
@@ -373,6 +389,8 @@ unsigned int alphaville_flight_updates, alphaville_flight_frames;
 /* How many updates were drawn in 1 frame, 2, ... (a development build
    prints it when it quits). */
 unsigned int alphaville_flight_spread[BETWEEN_MAX + 1];
+/* The share of the frame being drawn (a development build logs it). */
+int alphaville_drawn_share = 4096;
 
 extern int alphaville_framerate_display; /* src/settings.c */
 extern int PsyX_IsVirtualTime(void);
@@ -381,10 +399,290 @@ extern int PsyX_IsVirtualTime(void);
 /* The development build's part (src/game/develop/dat00/flt_main.c). */
 static void develop_frame_update(void);
 static void develop_frame_logged(void);
+static void develop_draw_begin(void);
+static void develop_draw_end(void);
 extern int alphaville_develop_draws;
 #endif
 
-static void draw_between(void)
+/* --- Poses */
+
+#include <math.h>
+#include <stddef.h>
+
+/* What the drawing reads of the camera and of the player's record from
+   its motion on: position and angles, then the matrices built from them.
+   The player's record is laid out as the camera from there. */
+typedef CamObj Pose;
+_Static_assert(offsetof(PS, path_mat) - offsetof(PS, m) == offsetof(CamObj, path_mat),
+               "the player's record from its motion laid out as the camera");
+
+#define POSE_PLAYER() ((Pose *)&plr_actor->m)
+
+/* Further apart than this between two updates (a coordinate), a pose is a
+   cut: some 30 times what an aircraft flies in one (0x22000 at its cruise
+   in mission 1). */
+#define POSE_CUT 0x400000
+
+typedef struct
+{
+    Pose camera, game, player; /* the view, the game's camera, the player */
+    int mode, target;          /* cam_mode, cam_target */
+} Poses;
+
+static Poses poses_last, poses_before;
+static int poses_kept;   /* the updates kept, up to 2 */
+static int share_next = 4096; /* where flt_frame wants the next frame drawn */
+
+/* The game's camera while the look turns the view (19078.c), else the
+   camera itself. */
+extern int alphaville_cam_turned;
+extern CamObj alphaville_cam_game;
+extern int alphaville_camera_held; /* 19078.c: cam_follow leaves the camera */
+
+static void poses_keep(void)
+{
+    poses_before = poses_last;
+    poses_last.camera = cam_obj;
+    poses_last.game = alphaville_cam_turned ? alphaville_cam_game : cam_obj;
+    poses_last.player = *POSE_PLAYER();
+    poses_last.mode = cam_mode;
+    poses_last.target = cam_target;
+    if (poses_kept < 2)
+        poses_kept++;
+}
+
+typedef struct
+{
+    float w, x, y, z;
+} Quat;
+
+static Quat quat_from(const float m[3][3])
+{
+    Quat q;
+    float t = m[0][0] + m[1][1] + m[2][2];
+
+    if (t > 0)
+    {
+        float s = sqrtf(t + 1) * 2;
+        q.w = s / 4;
+        q.x = (m[2][1] - m[1][2]) / s;
+        q.y = (m[0][2] - m[2][0]) / s;
+        q.z = (m[1][0] - m[0][1]) / s;
+    }
+    else if (m[0][0] > m[1][1] && m[0][0] > m[2][2])
+    {
+        float s = sqrtf(1 + m[0][0] - m[1][1] - m[2][2]) * 2;
+        q.w = (m[2][1] - m[1][2]) / s;
+        q.x = s / 4;
+        q.y = (m[0][1] + m[1][0]) / s;
+        q.z = (m[0][2] + m[2][0]) / s;
+    }
+    else if (m[1][1] > m[2][2])
+    {
+        float s = sqrtf(1 + m[1][1] - m[0][0] - m[2][2]) * 2;
+        q.w = (m[0][2] - m[2][0]) / s;
+        q.x = (m[0][1] + m[1][0]) / s;
+        q.y = s / 4;
+        q.z = (m[1][2] + m[2][1]) / s;
+    }
+    else
+    {
+        float s = sqrtf(1 + m[2][2] - m[0][0] - m[1][1]) * 2;
+        q.w = (m[1][0] - m[0][1]) / s;
+        q.x = (m[0][2] + m[2][0]) / s;
+        q.y = (m[1][2] + m[2][1]) / s;
+        q.z = s / 4;
+    }
+    return q;
+}
+
+static void quat_to(Quat q, float m[3][3])
+{
+    float n = q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z;
+    float s = n > 0 ? 2 / n : 0;
+
+    m[0][0] = 1 - s * (q.y * q.y + q.z * q.z);
+    m[0][1] = s * (q.x * q.y - q.w * q.z);
+    m[0][2] = s * (q.x * q.z + q.w * q.y);
+    m[1][0] = s * (q.x * q.y + q.w * q.z);
+    m[1][1] = 1 - s * (q.x * q.x + q.z * q.z);
+    m[1][2] = s * (q.y * q.z - q.w * q.x);
+    m[2][0] = s * (q.x * q.z - q.w * q.y);
+    m[2][1] = s * (q.y * q.z + q.w * q.x);
+    m[2][2] = 1 - s * (q.x * q.x + q.y * q.y);
+}
+
+/* The rotation share of the way from a to b, the short way (normalized
+   linear interpolation of their quaternions, close enough to a slerp over
+   a 30th of a second's turn); the translations in a straight line. Into
+   *out and, at four times its scale (the game's int matrices), *wide. */
+static void turn_between(const MATRIX *a, const MATRIX *b, int share, MATRIX *out, S36 *wide)
+{
+    float ma[3][3], mb[3][3], m[3][3], u = share / 4096.0f;
+    Quat qa, qb, q;
+    int i, j;
+
+    for (i = 0; i < 3; i++)
+    {
+        for (j = 0; j < 3; j++)
+        {
+            ma[i][j] = a->m[i][j] / 4096.0f;
+            mb[i][j] = b->m[i][j] / 4096.0f;
+        }
+    }
+    qa = quat_from(ma);
+    qb = quat_from(mb);
+    if (qa.w * qb.w + qa.x * qb.x + qa.y * qb.y + qa.z * qb.z < 0)
+    {
+        qb.w = -qb.w;
+        qb.x = -qb.x;
+        qb.y = -qb.y;
+        qb.z = -qb.z;
+    }
+    q.w = qa.w + (qb.w - qa.w) * u;
+    q.x = qa.x + (qb.x - qa.x) * u;
+    q.y = qa.y + (qb.y - qa.y) * u;
+    q.z = qa.z + (qb.z - qa.z) * u;
+    quat_to(q, m);
+    for (i = 0; i < 3; i++)
+    {
+        for (j = 0; j < 3; j++)
+        {
+            out->m[i][j] = (short)lrintf(m[i][j] * 4096);
+            if (wide)
+                wide->f[i * 3 + j] = (int)lrintf(m[i][j] * 16384);
+        }
+        out->t[i] = a->t[i] + (int)(((long long)(b->t[i] - a->t[i]) * share) >> 12);
+    }
+}
+
+static int int_between(int a, int b, int share)
+{
+    return a + (int)(((long long)b - a) * share >> 12);
+}
+
+/* An angle (4096 a turn) the short way round. */
+static int angle_between(int a, int b, int share)
+{
+    int d = b - a;
+
+    d = ((d + 2048) & 4095) - 2048;
+    return a + d * share / 4096;
+}
+
+static void angles_between(const Angles *a, const Angles *b, int share, Angles *out)
+{
+    out->pitch = angle_between(a->pitch, b->pitch, share);
+    out->yaw = angle_between(a->yaw, b->yaw, share);
+    out->roll = angle_between(a->roll, b->roll, share);
+}
+
+/* Whether two poses are of the same thing, close enough to draw between:
+   not further apart than POSE_CUT, and turned by less than a quarter turn
+   (the trace of one's matrix times the other's transpose, 1 + 2 cos of the
+   angle between, above 1): the look back is a cut. */
+static int pose_near(const Pose *a, const Pose *b)
+{
+    long long trace = 0;
+    int i, j;
+
+    for (i = 0; i < 3; i++)
+    {
+        for (j = 0; j < 3; j++)
+            trace += (long long)a->mat.m[i][j] * b->mat.m[i][j];
+    }
+    return abs(b->m.pos.vx - a->m.pos.vx) < POSE_CUT && abs(b->m.pos.vy - a->m.pos.vy) < POSE_CUT &&
+           abs(b->m.pos.vz - a->m.pos.vz) < POSE_CUT && trace > 4096LL * 4096;
+}
+
+/* Into *out (the newest pose, as the game left it), its place share of the
+   way from a to b. */
+static void pose_between(const Pose *a, const Pose *b, int share, Pose *out)
+{
+    out->m.pos.vx = int_between(a->m.pos.vx, b->m.pos.vx, share);
+    out->m.pos.vy = int_between(a->m.pos.vy, b->m.pos.vy, share);
+    out->m.pos.vz = int_between(a->m.pos.vz, b->m.pos.vz, share);
+    angles_between(&a->m.rot, &b->m.rot, share, &out->m.rot);
+    angles_between(&a->m.path, &b->m.path, share, &out->m.path);
+    turn_between(&a->mat, &b->mat, share, &out->mat, &out->imat);
+    turn_between(&a->path_mat, &b->path_mat, share, &out->path_mat, &out->path_imat);
+}
+
+/* The camera and the player placed for the frame (0 when the newest are
+   drawn as they are). */
+static int poses_place(int share)
+{
+    const Poses *a = &poses_before, *b = &poses_last;
+
+    if (share >= 4096 || poses_kept < 2)
+        return 0;
+    if (a->mode == b->mode && a->target == b->target && pose_near(&a->camera, &b->camera))
+    {
+        pose_between(&a->camera, &b->camera, share, &cam_obj);
+        if (alphaville_cam_turned)
+        {
+            pose_between(&a->game, &b->game, share, &alphaville_cam_game);
+            alphaville_cam_view = cam_obj;
+        }
+    }
+    if (pose_near(&a->player, &b->player))
+        pose_between(&a->player, &b->player, share, POSE_PLAYER());
+    return 1;
+}
+
+/* The newest poses back, as the game left them; and the player's shadow
+   where flt_draw puts it from them. */
+static void poses_restore(void)
+{
+    int *p = (int *)plr_actor;
+    int *s = plr_shadow;
+
+    cam_obj = poses_last.camera;
+    if (alphaville_cam_turned)
+    {
+        alphaville_cam_game = poses_last.game;
+        alphaville_cam_view = cam_obj;
+    }
+    *POSE_PLAYER() = poses_last.player;
+    if (p[0] & 0x400)
+    {
+        s[1] = p[9];
+        s[3] = p[11];
+    }
+}
+
+/* The flight's drawing: the camera moved by the game (cam_follow, which
+   flt_draw calls first) for its updates' frames, the poses kept, then
+   placed for this frame. */
+void flt_draw(int a)
+{
+    int placed;
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+    develop_draw_begin();
+#endif
+    if (!alphaville_drawing_between)
+    {
+        if (cam_mode)
+            cam_follow();
+        poses_keep();
+    }
+    alphaville_drawn_share = share_next;
+    placed = poses_place(share_next);
+    /* cam_follow has run: flt_draw's own call leaves the camera so. */
+    alphaville_camera_held = 1;
+    BELLISSIMA(flt_draw)(a);
+    alphaville_camera_held = 0;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    develop_draw_end();
+#endif
+    if (placed)
+        poses_restore();
+}
+
+/* --- Frames */
+
+static void draw_between(int share)
 {
     int paused = sys_paused;
     int pressed = pad_pressed;
@@ -392,6 +690,7 @@ static void draw_between(void)
     unsigned int seed = psx_rand_seed();
 
     alphaville_drawing_between = 1;
+    share_next = share;
     if (paused == 0)
         sys_paused = 2;
     pad_pressed = 0;
@@ -408,7 +707,7 @@ static void draw_between(void)
 void flt_frame(void)
 {
     int counted = 0; /* the frames for each update, by count; 0 by the clock */
-    int i = 1;
+    int i = 1, share;
 
 #ifdef ALPHAVILLE_DEVELOPMENT
     develop_frame_update();
@@ -417,6 +716,9 @@ void flt_frame(void)
     if (!counted && alphaville_framerate_display && PsyX_IsVirtualTime())
         counted = 2;
     alphaville_frame_paced(alphaville_framerate_display && !counted);
+    /* The update's frame shows the pose before it, when frames between
+       follow. */
+    share_next = counted > 1 || (!counted && alphaville_framerate_display) ? 0 : 4096;
     BELLISSIMA(flt_frame)();
     alphaville_flight_updates++;
     alphaville_flight_frames++;
@@ -427,13 +729,13 @@ void flt_frame(void)
     {
         alphaville_frame_unwaited(1);
         for (; i < counted; i++)
-            draw_between();
+            draw_between(i * 4096 / counted);
         alphaville_frame_unwaited(0);
     }
     else if (alphaville_framerate_display)
     {
-        for (; i <= BETWEEN_MAX && alphaville_frame_between(i == 1); i++)
-            draw_between();
+        for (; i <= BETWEEN_MAX && alphaville_frame_between(i == 1, &share); i++)
+            draw_between(share);
     }
     alphaville_flight_spread[i - 1]++;
     alphaville_frame_paced(0);

@@ -70,9 +70,10 @@ void alphaville_frame_unwaited(int on)
    update, less the updates' 30ths. An update is due when it reaches one. */
 #define UPDATE_TIME (1.0 / 30)
 static double owed;
+static double since; /* from the update's frame to the one to draw */
 static Uint64 last;
 
-int alphaville_frame_between(int first)
+int alphaville_frame_between(int first, int *share)
 {
     Uint64 now = SDL_GetPerformanceCounter();
     double passed = last ? (double)(now - last) / SDL_GetPerformanceFrequency() : 0;
@@ -95,6 +96,7 @@ int alphaville_frame_between(int first)
     if (passed > 4 * UPDATE_TIME)
         passed = UPDATE_TIME;
     owed += passed;
+    since = first ? passed : since + passed;
     if (first)
     {
         owed -= UPDATE_TIME;
@@ -110,6 +112,7 @@ int alphaville_frame_between(int first)
        the window hidden) are held to 250 a second. */
     if (passed < 0.002)
         SDL_Delay(2);
+    *share = since >= UPDATE_TIME ? 4095 : (int)(since / UPDATE_TIME * 4096);
     return 1;
 }
 

@@ -36,8 +36,10 @@ void alphaville_frame_unwaited(int on);
 
 /* After an update's frame was shown (first), or a frame between: whether
    there is time for another frame before the next update is due, by the
-   clock (the update's 30th of a second, the frames shown since). */
-int alphaville_frame_between(int first);
+   clock (the update's 30th of a second, the frames shown since); and if so
+   *share, how far that frame is from the update's, of 4096 for the whole
+   30th. */
+int alphaville_frame_between(int first, int *share);
 
 #ifdef __cplusplus
 }

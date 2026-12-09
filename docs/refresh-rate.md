@@ -1,7 +1,8 @@
 # High refresh rate: the plan
 
-Being built for 0.4: steps 1 and 2 below are in (`framerate=display`
-draws the frames between, unmoved). This is how the port draws the flight
+Being built for 0.4: steps 1 to 3 below are in (`framerate=display`
+draws the frames between, the camera and the player placed between their
+last two poses). This is how the port draws the flight
 at the display's rate (60, 120, 144 Hz or more) while the game keeps its
 own.
 
@@ -65,6 +66,15 @@ pointers. A frame between is therefore the game's frame drawn as when
 paused, without the pause's menu, the camera left where the update put it
 and the random numbers put back (`--trace-draw` and `tools/drawtrace.py`
 show what a frame changes, [releases](release.md)).
+
+What step 3 found: the camera moves as the game draws (`flt_draw` calls
+`cam_follow` first), so the port's `flt_draw` runs it itself for an
+update's frame, keeps the poses, places them, and has the game's own call
+leave the camera so. The look back turns the view half round in one
+update, as a cut: a turn of more than a quarter between two updates is
+drawn as one. Behind the aircraft the game draws the player in the
+camera's own space, so there the camera's pose alone moves the world; the
+player's placed pose shows in the other views, and with `model=replay`.
 
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an
