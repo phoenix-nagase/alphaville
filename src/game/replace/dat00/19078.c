@@ -29,6 +29,33 @@ extern int alphaville_target_view; /* 47220.c */
 int alphaville_cam_turned;
 CamObj alphaville_cam_game, alphaville_cam_view;
 
+/* From the game's camera's space into the turned view's, while the view
+   is turned (flt_main.c, 1CEC8.c): m * v + t, v in the game's. With G and
+   V the cameras' matrices (each the camera's axes in the world, as
+   columns) and P and Q their places, a point v in the game's camera's
+   space is G v + P in the world, and V^T (G v + P - Q) in the view's. The
+   translation is in the world's units divided by 1024: the space the
+   game draws the aircraft in behind it (cam_follow puts the camera
+   part_ofs << 10 from it), the near models' scale. */
+void alphaville_view_turn(MATRIX *turn)
+{
+    const MATRIX *g = &alphaville_cam_game.mat;
+    const MATRIX *v = &alphaville_cam_view.mat;
+    int d[3];
+    int i, j;
+
+    d[0] = (alphaville_cam_game.m.pos.vx - alphaville_cam_view.m.pos.vx) >> 10;
+    d[1] = (alphaville_cam_game.m.pos.vy - alphaville_cam_view.m.pos.vy) >> 10;
+    d[2] = (alphaville_cam_game.m.pos.vz - alphaville_cam_view.m.pos.vz) >> 10;
+    for (i = 0; i < 3; i++)
+    {
+        for (j = 0; j < 3; j++)
+            turn->m[i][j] = (short)((v->m[0][i] * g->m[0][j] + v->m[1][i] * g->m[1][j] +
+                                     v->m[2][i] * g->m[2][j]) >> 12);
+        turn->t[i] = (v->m[0][i] * d[0] + v->m[1][i] * d[1] + v->m[2][i] * d[2]) >> 12;
+    }
+}
+
 /* The free look's turn now, eased toward the stick's. */
 static int look_pitch, look_yaw;
 

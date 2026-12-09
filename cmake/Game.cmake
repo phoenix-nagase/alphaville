@@ -163,30 +163,31 @@ file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/game_assets.h CONTENT "${text}" @ONLY)
 #
 # A development build (ALPHAVILLE_DEVELOPMENT) also takes the files of
 # src/game/develop/<program>/, written the same way: what only those who
-# test the port use (src/game/develop.c). A unit is replaced from one folder
-# only.
+# test the port use (src/game/develop.c). A unit may have a file in each
+# folder: the development file's functions are replaced as well, its file
+# after the other.
 function(game_replacements program sources_var)
     set(sources ${${sources_var}})
     file(GLOB replacements CONFIGURE_DEPENDS ${GAME_DIR}/replace/${program}/*.c)
     file(GLOB developed CONFIGURE_DEPENDS ${GAME_DIR}/develop/${program}/*.c)
-    foreach(replacement ${developed})
-        get_filename_component(unit ${replacement} NAME)
-        if(EXISTS ${GAME_DIR}/replace/${program}/${unit})
-            message(FATAL_ERROR
-                "src/game/develop/${program}/${unit} and src/game/replace/${program}/${unit} "
-                "replace the same unit: move the development code into the "
-                "replacement, under #ifdef ALPHAVILLE_DEVELOPMENT.")
-        endif()
-        if(ALPHAVILLE_DEVELOPMENT)
-            list(APPEND replacements ${replacement})
-        endif()
-    endforeach()
+    if(ALPHAVILLE_DEVELOPMENT)
+        list(APPEND replacements ${developed})
+    endif()
+    # The files of each unit, in that order.
+    set(units "")
     foreach(replacement ${replacements})
         get_filename_component(unit ${replacement} NAME)
+        list(APPEND units ${unit})
+        list(APPEND files_${unit} ${replacement})
+    endforeach()
+    list(REMOVE_DUPLICATES units)
+    foreach(unit ${units})
+        set(files ${files_${unit}})
+        list(GET files 0 replacement)
         file(RELATIVE_PATH shown ${PROJECT_SOURCE_DIR} ${replacement})
         set(original ${GAME_${program}_SRC}/${unit})
         file(RELATIVE_PATH original_shown ${BELLISSIMA_DIR} ${original})
-        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${replacement})
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${files})
         if(NOT EXISTS ${original})
             message(FATAL_ERROR
                 "${shown} replaces Bellissima's ${original_shown}, which is not "
@@ -197,12 +198,29 @@ function(game_replacements program sources_var)
             continue()
         endif()
 
-        file(STRINGS ${replacement} marks REGEX "^REPLACES(_UNIT|\\([A-Za-z_][A-Za-z0-9_]*\\))[ \t]*$")
-        if(NOT marks)
-            message(FATAL_ERROR
-                "${shown} has no REPLACES(name) or REPLACES_UNIT line: it must "
-                "say what it replaces.")
-        endif()
+        set(marks "")
+        set(includes "")
+        foreach(file ${files})
+            file(RELATIVE_PATH file_shown ${PROJECT_SOURCE_DIR} ${file})
+            file(STRINGS ${file} file_marks REGEX "^REPLACES(_UNIT|\\([A-Za-z_][A-Za-z0-9_]*\\))[ \t]*$")
+            if(NOT file_marks)
+                message(FATAL_ERROR
+                    "${file_shown} has no REPLACES(name) or REPLACES_UNIT line: it must "
+                    "say what it replaces.")
+            endif()
+            list(LENGTH files nfiles)
+            if("REPLACES_UNIT" IN_LIST file_marks AND nfiles GREATER 1)
+                message(FATAL_ERROR
+                    "${file_shown}: REPLACES_UNIT, and another file replaces in the same unit.")
+            endif()
+            foreach(mark ${file_marks})
+                if(mark IN_LIST marks)
+                    message(FATAL_ERROR "${file_shown}: ${mark} is in another file of the unit too.")
+                endif()
+            endforeach()
+            list(APPEND marks ${file_marks})
+            string(APPEND includes "#include \"${file}\"\n")
+        endforeach()
         list(REMOVE_ITEM sources ${original})
         if("REPLACES_UNIT" IN_LIST marks)
             list(LENGTH marks count)
@@ -245,10 +263,10 @@ function(game_replacements program sources_var)
         set(output ${GAME_BINARY_DIR}/${program}/replace/${unit})
         file(WRITE ${output}.in
             "/* Written by cmake/Game.cmake: Bellissima's ${original_shown} with the\n"
-            "   definitions of the functions ${shown} replaces renamed,\n"
-            "   then that file. */\n"
+            "   definitions of the functions replaced renamed,\n"
+            "   then the replacements. */\n"
             "#line 1 \"${original}\"\n${text}\n"
-            "#include \"${replacement}\"\n")
+            "${includes}")
         # Rewritten only when it changes, so that the unit is not rebuilt.
         configure_file(${output}.in ${output} COPYONLY)
         list(APPEND sources ${GAME_BINARY_DIR}/${program}/replace/${unit})

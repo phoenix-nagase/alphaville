@@ -3,11 +3,13 @@
    while the look turns the view, each box is put where the turned camera
    shows its target, the game's projection the same, or off the screen
    when it does not. Every box is still drawn, for the lock timer the
-   drawing steps. */
+   drawing steps. The boxes keep that place when the rest of the HUD
+   moves with the aircraft's nose (1CEC8.c). */
 REPLACES(hud_draw_markers)
 
 extern int alphaville_cam_turned;
 extern CamObj alphaville_cam_game, alphaville_cam_view;
+void alphaville_hud_keep(const void *packet); /* 1CEC8.c */
 
 /* The game's projection (hud_update_targets) from camera c. */
 static void markers_project(const CamObj *c)
@@ -62,7 +64,17 @@ void hud_draw_markers(HudMarker *r, int count)
                 r[i].y = sxy[1] - 7;
             }
         }
-        BELLISSIMA(hud_draw_markers)(r, count);
+        {
+            /* the boxes, where the turned view shows them, stay there when
+               the rest of the HUD follows the aircraft's nose (1CEC8.c) */
+            void *before = nextPrim(hud_ot);
+            void *q;
+            int n = 0;
+
+            BELLISSIMA(hud_draw_markers)(r, count);
+            for (q = nextPrim(hud_ot); q != before && n < 0x400; q = nextPrim(q), n++)
+                alphaville_hud_keep(q);
+        }
         /* the rest of hud_update_targets projects from the game's camera */
         markers_project(&alphaville_cam_game);
         return;

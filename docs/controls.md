@@ -77,6 +77,14 @@ aircraft, and nothing else: the game plays the same without them (the
   It is the game's next target button, whichever KEY CONFIG makes it, and
   the previous target button too.
 
+While the view is turned, the middle of the HUD (the heading, the speed
+and the altitude, the pitch lines, the sights) stays with the aircraft's
+nose: it moves across the screen as the view turns away from it, and is
+not drawn when the view is more than 60 degrees off. The target boxes are
+where the turned view shows the targets, and the HUD's corners (the fuel,
+the radar, the damage, the missiles, the time) stay on the screen. The
+gun's flash is not drawn.
+
 The kill camera, the landing's camera and the replays are the game's.
 
 ## controls.cfg

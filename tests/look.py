@@ -18,6 +18,9 @@ CAMERA = re.compile(r"camera: ([\d.]+) s: frame (\d+): mode (\d+) target (-?\d+)
                     r"forward (-?\d+) (-?\d+) (-?\d+) player (-?\d+) (-?\d+) (-?\d+) "
                     r"place (-?\d+) (-?\d+) (-?\d+) aim (-?\d+) toward (-?\d+) (-?\d+) (-?\d+)")
 
+VIEW = re.compile(r"view: frame (\d+): hud (shown|hidden) (-?\d+) (-?\d+)"
+                  r"(?: aircraft drawn (-?\d+) (-?\d+) (-?\d+) at (-?\d+) (-?\d+) (-?\d+))?")
+
 failures = []
 
 
@@ -25,7 +28,10 @@ class Frame:
     def __init__(self, m):
         g = m.groups()
         self.t = float(g[0])
+        self.number = int(g[1])
         self.mode = int(g[2])
+        self.hud = None          # the view's line: shown, dx, dy
+        self.drawn = self.at = None
         v = [int(x) for x in g[4:]]
         self.forward, self.player, self.place = v[0:3], v[3:6], v[6:9]
         self.aim, self.toward = v[9], v[10:13]
@@ -70,6 +76,27 @@ def main():
     work = sys.argv[1]
     out = open(os.path.join(work, "output.txt")).read()
     frames = [Frame(m) for m in CAMERA.finditer(out)]
+    views = {int(m.group(1)): m for m in VIEW.finditer(out)}
+    for f in frames:
+        m = views.get(f.number)
+        if m:
+            f.hud = (m.group(2) == "shown", int(m.group(3)), int(m.group(4)))
+            if m.group(5):
+                v = [int(x) for x in m.groups()[4:]]
+                f.drawn, f.at = v[0:3], v[3:6]
+
+    # The cockpit, the stick a little right and up (4.2 to 4.8 s): the
+    # HUD's middle goes with the aircraft's nose, left and down.
+    f = between(frames, 4.6, 4.8)
+    check(all(x.hud and x.hud[0] and x.hud[1] < -20 and x.hud[2] > 10 for x in f),
+          "a little right and up, the HUD's middle moves left and down")
+    f = between(frames, 5.4, 5.6)
+    check(all(x.hud and not x.hud[0] for x in f),
+          "looking far to the side, the HUD's middle is not drawn")
+    f = between(frames, 6.8, 7.0)
+    check(all(x.hud is None or (x.hud[0] and abs(x.hud[1]) <= 2 and abs(x.hud[2]) <= 2)
+              for x in f),
+          "the HUD's middle back in its place when the view comes back")
 
     # The cockpit, the stick three quarters right (5 to 5.6 s): the view
     # turned right, past the side (the dead zone taken, 128 degrees of
@@ -120,6 +147,14 @@ def main():
     f = between(frames, 18.1, 21.0)
     check(all(cos(x.forward, x.player) < -0.999 and dot(x.place, x.player) > 0 for x in f),
           "R3 looks back from ahead of the aircraft")
+
+    # Behind the aircraft with the view turned, the aircraft drawn where the
+    # world has it in the turned view, not where the game's camera has it.
+    f = between(frames, 18.1, 23.0)
+    f = [x for x in f if x.drawn]
+    check(len(f) > 30 and all(
+        math.dist(x.drawn, x.at) < 0.1 * math.sqrt(dot(x.at, x.at)) for x in f),
+        f"behind the aircraft, it is drawn where the turned view shows it ({len(f)} frames)")
 
     # From behind, the stick three quarters left (22 to 23 s): the camera
     # goes round to the right of the aircraft, looking left.
