@@ -105,9 +105,12 @@ void alphaville_develop_draw_begin(void);
 /* --log drawn: a frame drawn in the flight, after the game's update
    (between 0) or between two (1), at share (of 4096) of the way from the
    one before to the last; the camera's place and the direction it looks
-   (its matrix's third column), and the player's place. */
+   (its matrix's third column), and the player's place; the HUD's first
+   target box (its target, -1 for none, and its corner) and the heading,
+   pitch and roll its ladder and tapes show. */
 void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
-                              const int forward[3], const int player[3]);
+                              const int forward[3], const int player[3], const int box[3],
+                              const int angles[3]);
 /* --draws N: N frames drawn for each of the game's in the flight, by count
    rather than by the clock (src/game/replace/dat00/flt_main.c); 0 when not
    given. The frames between are traced alone by --trace-draw then. */
