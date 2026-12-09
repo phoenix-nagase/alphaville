@@ -65,7 +65,11 @@ layout on any host, the screen kept as video memory, the SPU and the movie
 decoder in software, the pads, timing and 64-bit fixes. Fixes that are not
 specific to this game are offered upstream as pull requests (the first, its
 portability fixes, is
-[OpenDriver2/PsyCross#17](https://github.com/OpenDriver2/PsyCross/pull/17)). Each new dependency's license is checked before it is added: Alphaville is
+[OpenDriver2/PsyCross#17](https://github.com/OpenDriver2/PsyCross/pull/17)).
+Upstream's own changes are merged into `present` as they come, the fork's
+kept where both did the same work: its sound stays on SDL's audio, not
+OpenAL, and its screen in video memory (the merge's commit message lists
+what was taken and what left out). Each new dependency's license is checked before it is added: Alphaville is
 MIT-licensed, so its dependencies must be too, or under another permissive
 license.
 
