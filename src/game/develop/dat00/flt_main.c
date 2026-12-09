@@ -42,6 +42,8 @@ extern int alphaville_msg_kept;
 /* The speed's and altitude's packets kept on the screen behind the
    aircraft (2CF84.c). */
 extern int alphaville_gauges_kept;
+/* The first target box drawn and the HUD's angles (hud_targets.c, hud_msg.c). */
+extern int alphaville_box_first[3], alphaville_hud_angles[3];
 
 /* --log: the game's state and the camera, once a frame of the flight. */
 static void flight_log(void)
@@ -238,6 +240,7 @@ static void develop_drawn(void)
         for (i = 0; i < 3; i++)
             forward[i] = cam_obj.mat.m[i][2];
         alphaville_develop_drawn(sys_frame_count, alphaville_drawing_between, alphaville_drawn_share,
-                                 &cam_obj.m.pos.vx, forward, &plr_actor->m.pos.vx);
+                                 &cam_obj.m.pos.vx, forward, &plr_actor->m.pos.vx,
+                                 alphaville_box_first, alphaville_hud_angles);
     }
 }

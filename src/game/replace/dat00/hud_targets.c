@@ -16,10 +16,15 @@ REPLACES(hud_draw_markers)
 extern int alphaville_cam_turned;
 extern CamObj alphaville_cam_game, alphaville_cam_view;
 void alphaville_hud_keep(const void *packet); /* 1CEC8.c */
+int alphaville_poses_hud_newest(void);         /* flt_main.c */
+void alphaville_poses_frame(int on);
 
 /* The last drawing's boxes, for --log camera (src/game/develop/dat00/flt_main.c):
    the game listed, of those on the view's screen, and added. */
 int alphaville_boxes_listed, alphaville_boxes_shown, alphaville_boxes_added;
+/* The first box drawn, its target and its corner, -1 for none (a
+   development build logs it each frame). */
+int alphaville_box_first[3] = { -1 };
 
 #define MARKERS_MAX 14 /* hud_marker_prims' */
 #define MARKERS_EDGE 15 /* the console's: a box's middle this far in from the sides */
@@ -132,11 +137,18 @@ void hud_draw_markers(HudMarker *r, int count)
 {
     HudMarker list[MARKERS_MAX];
     const CamObj *c = alphaville_cam_turned ? &alphaville_cam_view : &cam_obj;
+    /* with frames drawn between the game's (flt_main.c), an update's frame
+       draws its boxes from the frame's poses, the HUD's game from the
+       newest */
+    int placed = alphaville_poses_hud_newest();
+    int moved = alphaville_cam_turned || placed;
     int n = 0, added_from;
     int i, k;
 
-    if (alphaville_cam_turned)
-        markers_project(&alphaville_cam_view);
+    if (placed)
+        alphaville_poses_frame(1);
+    if (moved)
+        markers_project(c);
 
     /* the game's boxes; turned, where the view shows them, and the lock's
        kept off the screen when it does not (the drawing steps its timer) */
@@ -145,7 +157,7 @@ void hud_draw_markers(HudMarker *r, int count)
         Actor *o = obj_table[hud_target_nodes[1 + i].idx];
 
         list[n] = r[i];
-        if (alphaville_cam_turned && !markers_place(o, c, &list[n].x, &list[n].y))
+        if (moved && !markers_place(o, c, &list[n].x, &list[n].y))
         {
             if (!(r[i].flags & 1))
                 continue;
@@ -170,6 +182,17 @@ void hud_draw_markers(HudMarker *r, int count)
         n++;
     }
 
+    alphaville_box_first[0] = -1;
+    for (i = 0; i < n && i < count; i++)
+    {
+        if (list[i].x != -0x400)
+        {
+            alphaville_box_first[0] = hud_target_nodes[1 + i].idx;
+            alphaville_box_first[1] = list[i].x;
+            alphaville_box_first[2] = list[i].y;
+            break;
+        }
+    }
     alphaville_boxes_listed = count;
     alphaville_boxes_shown = 0;
     for (i = 0; i < n; i++)
@@ -187,9 +210,12 @@ void hud_draw_markers(HudMarker *r, int count)
         BELLISSIMA(hud_draw_markers)(list, n);
         for (q = nextPrim(hud_ot); q != before && j < 0x400; q = nextPrim(q), j++)
             alphaville_hud_keep(q);
-        /* the rest of hud_update_targets projects from the game's camera */
-        markers_project(&alphaville_cam_game);
-        return;
     }
-    BELLISSIMA(hud_draw_markers)(list, n);
+    else
+        BELLISSIMA(hud_draw_markers)(list, n);
+    if (placed)
+        alphaville_poses_frame(0);
+    /* the rest of hud_update_targets projects from the game's camera */
+    if (moved)
+        markers_project(alphaville_cam_turned ? &alphaville_cam_game : &cam_obj);
 }

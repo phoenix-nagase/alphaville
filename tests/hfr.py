@@ -10,7 +10,8 @@ share 0, those between at a third and two thirds, and between two
 updates, unless the view cut, each frame a third of the way, never the
 same place twice while the camera moves; the other aircraft, the
 missiles and the gun's rounds placed between, nearly all (--quit counts
-them). tests/CMakeLists.txt, the hfr tests.
+them); and the HUD's target boxes and ladder moving as evenly as the
+world. tests/CMakeLists.txt, the hfr tests.
 
     tests/hfr.py WORK
 """
@@ -66,6 +67,52 @@ def motion(text):
     if cuts > 12:
         failures.append(f"{cuts} cuts in the camera's motion, more than the look makes")
     print(f"hfr: the camera moved evenly over {even} updates, cut at {cuts}")
+    return failures + hud(text)
+
+
+HUD = re.compile(r"drawn: frame \d+: (update|between) share \d+ .* box (-?\d+) (-?\d+) (-?\d+) "
+                 r"hud (-?\d+) (-?\d+) (-?\d+)")
+
+
+def hud(text):
+    """The HUD's rules: its first target box (while the same target's) and
+    the heading and roll its ladder shows move a third of the way each
+    frame between two updates, as the world does; a box may jump where the
+    view cuts."""
+    frames = [(m.group(1),) + tuple(int(x) for x in m.groups()[1:]) for m in HUD.finditer(text)]
+    failures = []
+    even = {"box": 0, "heading": 0, "roll": 0}
+    uneven = {"box": [], "heading": [], "roll": []}
+
+    def turn(d):
+        return ((d + 2048) & 4095) - 2048
+
+    def rule(name, whole, steps, at):
+        if all(abs(s - whole / 3) <= whole / 6 + 1 for s in steps):
+            even[name] += 1
+        else:
+            uneven[name].append(f"frame {at}: {whole} in steps of {steps}")
+
+    for k in range(0, len(frames) - 3, 3):
+        seg = frames[k:k + 4]
+        if seg[0][0] != "update" or seg[3][0] != "update":
+            break
+        if all(s[1] == seg[0][1] and s[1] >= 0 for s in seg):
+            whole = abs(seg[3][2] - seg[0][2]) + abs(seg[3][3] - seg[0][3])
+            if whole >= 6:
+                rule("box", whole, [abs(seg[j + 1][2] - seg[j][2]) + abs(seg[j + 1][3] - seg[j][3])
+                                    for j in range(3)], k)
+        for name, i in (("heading", 4), ("roll", 6)):
+            whole = abs(turn(seg[3][i] - seg[0][i]))
+            if 6 <= whole < 1024:
+                rule(name, whole, [abs(turn(seg[j + 1][i] - seg[j][i])) for j in range(3)], k)
+    print(f"hud: moved evenly: {even}; not: { {n: len(u) for n, u in uneven.items()} }")
+    if uneven["heading"] or uneven["roll"]:
+        failures.append("the HUD's ladder moved unevenly: " + "; ".join(uneven["heading"][:2] + uneven["roll"][:2]))
+    if len(uneven["box"]) > max(2, even["box"] // 20):
+        failures.append("the target boxes moved unevenly: " + "; ".join(uneven["box"][:3]))
+    if even["heading"] + even["roll"] < 20:
+        failures.append(f"the HUD's ladder turned in {even['heading'] + even['roll']} updates, too few to tell")
     return failures
 
 

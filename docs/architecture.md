@@ -376,7 +376,9 @@ angles the short way, matrices by their quaternions), and so are the other
 aircraft, the missiles, the gun's rounds and the map's scroll; the newest
 are put back after it. The update's own frame shows the pose before, so
 the picture is one update behind the game; its HUD, which works out some
-of the game's targeting as it draws, runs with the newest. While the
+of the game's targeting as it draws, runs with the newest, and puts the
+frame's poses back for what it draws from them (the target boxes, the
+ladder's angles, the radar and the map). While the
 flight runs so, the game's `VSync` does not wait; the window's swap waits
 for the display (its vertical sync), and `frame.c` keeps the clock: an
 update is due each 30th of a second, and a frame is drawn between while

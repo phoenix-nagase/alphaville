@@ -227,7 +227,8 @@ once a frame drawn):
 - `drawn`: each frame drawn in the flight, the game's update's or one
   between two ([plan](refresh-rate.md)): how far between the last two
   updates it was placed (of 4096), the camera's place and the way it looks,
-  and the player's place.
+  the player's place, the HUD's first target box (its target, -1 for none,
+  and its corner) and the heading, pitch and roll its ladder shows.
 
 ### Running fast: `--fast` and `--quit`
 

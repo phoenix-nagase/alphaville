@@ -21,6 +21,7 @@ REPLACES(hud_frame)
 
 extern int alphaville_cam_turned;
 void alphaville_poses_newest(int on); /* flt_main.c */
+void alphaville_hud_readouts_back(void); /* hud_msg.c */
 extern CamObj alphaville_cam_game;
 void alphaville_view_turn(MATRIX *turn); /* 19078.c */
 extern int alphaville_msg_kept;          /* hud_msg.c */
@@ -140,10 +141,12 @@ static void hud_frame_drawn(int *arg)
 
 /* With frames drawn between the game's (flt_main.c), the HUD of an
    update's frame runs with the newest poses, as its picking and locking of
-   targets is the game's. */
+   targets is the game's; what it draws from the poses, from the frame's
+   (hud_msg.c, hud_targets.c, hud_draw.c). */
 void hud_frame(int *arg)
 {
     alphaville_poses_newest(1);
     hud_frame_drawn(arg);
     alphaville_poses_newest(0);
+    alphaville_hud_readouts_back();
 }

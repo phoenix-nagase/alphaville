@@ -1,9 +1,9 @@
 # High refresh rate: the plan
 
-Being built for 0.4: steps 1 to 4 below are in (`framerate=display`
+Being built for 0.4: steps 1 to 5 below are in (`framerate=display`
 draws the frames between, the camera, the player, the other aircraft, the
 missiles, the gun's rounds and the map's scroll placed between their last
-two poses). This is how the port draws the flight
+two poses, and the HUD's boxes, ladder and radar drawn from them). This is how the port draws the flight
 at the display's rate (60, 120, 144 Hz or more) while the game keeps its
 own.
 
@@ -87,6 +87,19 @@ shot is the same between two updates when its slot is in use at both and
 it is a 30th older; another aircraft, when its slot holds the same model,
 drawn, at both. In a 42-second fight in mission 1, 98% of the things drawn
 were placed between.
+
+What step 5 found: the HUD of an update's frame, run with the newest poses
+for the game's sake, drew its boxes, ladder and radar one update ahead of
+the world, then the frames between drew them behind again: a box went
+forward, back and forward each update. `hud_update_readouts` works out,
+from the pose the HUD is given, both what the game reads (the height above
+the ground, for its warning) and what is only drawn (the heading, pitch and
+roll of the ladder and tapes, the altitude's readout, the radar's turn).
+So the HUD still runs with the newest poses, and the drawings that show the
+poses put the frame's back while they draw: the target boxes (as the
+look's turned view already re-placed them), the radar, the map, and the
+readouts only drawn, worked out again from the frame's pose. Text, numbers
+and blinking stay on the game's frames.
 
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an

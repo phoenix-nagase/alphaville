@@ -846,8 +846,39 @@ static Poses poses_drawn;
 
 /* The game's HUD (1CEC8.c, hud_frame) runs as the game draws, and for its
    update's frame it is also the game's: it picks and locks targets from
-   where they are. It runs then with the newest poses (1), and the frame's
-   put back after (0). */
+   where they are, warns of the ground. It runs then with the newest poses
+   (1), and the frame's put back after (0); its drawings that show the
+   poses put the frame's back meanwhile (alphaville_poses_frame): the
+   target boxes, the radar and the map (hud_targets.c, hud_draw.c), and the
+   readouts' angles (hud_msg.c). Whether the HUD runs so, with the frame's poses elsewhere: */
+int alphaville_poses_hud_newest(void)
+{
+    return poses_placed && !alphaville_drawing_between;
+}
+
+void alphaville_poses_newest(int on);
+
+/* Within the HUD (1), the frame's poses for a drawing, then (0) the newest
+   back, and the camera the HUD had: the turned view's HUD gives the game's
+   own camera to the game's HUD (1CEC8.c). */
+static CamObj hud_camera;
+
+void alphaville_poses_frame(int on)
+{
+    if (!alphaville_poses_hud_newest())
+        return;
+    if (on)
+    {
+        hud_camera = cam_obj;
+        alphaville_poses_newest(0);
+    }
+    else
+    {
+        alphaville_poses_newest(1);
+        cam_obj = hud_camera;
+    }
+}
+
 void alphaville_poses_newest(int on)
 {
     if (!poses_placed || alphaville_drawing_between)
