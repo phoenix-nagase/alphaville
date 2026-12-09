@@ -16,12 +16,23 @@
    they fall in the same place as a face's front (the order table's
    entries draw the last linked first), so the front covers them.
 
+   With model=replay (alphaville.cfg), the aircraft behind it is drawn
+   instead, turned or not, as the replays draw it and as every other
+   aircraft is: from its whole model (the one the enemies flying it use),
+   in the world, as if the camera were the game's own (cam_mode 0) for
+   the call. That model has faces all round, where the one behind it has
+   moving controls and the sun's light. Its exhaust, drawn only with the
+   model behind it, is drawn after as obj_draw_all draws it there.
+
    The gun's muzzle flash, which the game puts on the screen at the nose,
    is left out while the view is turned, behind the aircraft or in the
    cockpit. */
 REPLACES(obj_draw_all)
 REPLACES(mdl_draw_lit)
+REPLACES(mdl_draw_gt)
 REPLACES(obj_draw_exhaust)
+
+extern int alphaville_model_replay; /* src/settings.c: model=replay */
 
 extern int alphaville_cam_turned;                         /* 19078.c */
 extern CamObj alphaville_cam_view;                        /* 19078.c */
@@ -70,6 +81,11 @@ static void view_restore(MATRIX *saved)
 int alphaville_aircraft_turned;
 int alphaville_aircraft_drawn[3], alphaville_aircraft_at[3];
 int alphaville_aircraft_backs; /* and how many faces' backs drawn */
+
+/* Behind the aircraft with model=replay, this frame: whether its whole
+   model was drawn (the camera log). */
+static int whole_ready;
+int alphaville_aircraft_whole;
 
 static void aircraft_places(void)
 {
@@ -229,17 +245,47 @@ static void back_faces(unsigned char *a, Scratch3F24 *w)
     }
 }
 
+/* The exhaust, as obj_draw_all draws it with the model behind the
+   aircraft: in the game's camera's space, turned by the controls'
+   deflection, at the place the game gives the aircraft before it. */
+static void aircraft_exhaust(void)
+{
+    PS *ob = (PS *)obj_table[0];
+    Scratch3F24 *w = FLT_SCRATCH;
+    SVECTOR sv;
+    MATRIX m;
+
+    if ((ob->flags & 0x700) != 0x700 || ob->engines == 0)
+        return;
+    MulMatrix0((MATRIX *)gte_light_matrix, &ob->mat, &m);
+    SetLightMatrix(&m);
+    sv.vx = ob->pitch_defl;
+    sv.vy = ob->yaw_defl;
+    sv.vz = ob->roll_defl;
+    RotMatrix(&sv, &m);
+    SetRotMatrix(&m);
+    m.t[0] = 0;
+    m.t[1] = ob->part_ofs[0][1];
+    m.t[2] = ob->part_ofs[0][2];
+    SetTransMatrix(&m);
+    obj_draw_exhaust(ob, 0, w);
+    if (ob->engines >= 2)
+        obj_draw_exhaust(ob, 1, w);
+}
+
 void obj_draw_all(void)
 {
-    int flash;
+    int flash = 0;
 
     alphaville_aircraft_turned = 0;
-    if (!alphaville_cam_turned)
+    alphaville_aircraft_whole = 0;
+    whole_ready = alphaville_model_replay && cam_mode == 2 && cam_target == 0;
+    if (!alphaville_cam_turned && !whole_ready)
     {
         BELLISSIMA(obj_draw_all)();
         return;
     }
-    view_ready = cam_mode == 2 && cam_target == 0;
+    view_ready = alphaville_cam_turned && cam_mode == 2 && cam_target == 0;
     alphaville_aircraft_turned = view_ready;
     if (view_ready)
     {
@@ -247,12 +293,32 @@ void obj_draw_all(void)
         aircraft_places();
         back_n3 = back_n4 = back_nf = 0;
     }
-    flash = plr_muzzle_flash->flags & 0x100;
-    plr_muzzle_flash->flags &= ~0x100;
-    BELLISSIMA(obj_draw_all)();
+    if (alphaville_cam_turned)
+    {
+        flash = plr_muzzle_flash->flags & 0x100;
+        plr_muzzle_flash->flags &= ~0x100;
+    }
+    if (whole_ready)
+    {
+        cam_mode = 0;
+        BELLISSIMA(obj_draw_all)();
+        cam_mode = 2;
+        aircraft_exhaust();
+    }
+    else
+        BELLISSIMA(obj_draw_all)();
     alphaville_aircraft_backs = back_n3 + back_n4 + back_nf;
     plr_muzzle_flash->flags |= flash;
     view_ready = 0;
+    whole_ready = 0;
+}
+
+/* Counts the player's whole model drawn, for the camera log. */
+void mdl_draw_gt(unsigned char *a, Scratch3F24 *w)
+{
+    if (whole_ready && a == obj_model_lods[obj_table[0]->lod_slot].lod_near)
+        alphaville_aircraft_whole = 1;
+    BELLISSIMA(mdl_draw_gt)(a, w);
 }
 
 void mdl_draw_lit(unsigned char *a, Scratch3F24 *w)

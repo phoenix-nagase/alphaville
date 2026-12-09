@@ -92,9 +92,10 @@ The HUD's corners (the fuel, the radar, the damage, the missiles, the
 time), the radio's messages and the banners stay on the screen, and so,
 behind the aircraft, do the speed and the altitude at its sides. The
 gun's flash is not drawn. Behind the aircraft, seen from below or ahead,
-where the game's camera never is, the model has gaps the game never
-filled: there each face is drawn from its back too, so the far side
-shows through rather than the sky.
+where the game's camera never is, the game's model of it has gaps: there
+each face is drawn from its back too, so the far side shows through
+rather than the sky. `model=replay` ([settings](settings.md)) draws its
+whole model instead, the one the replays use.
 
 The kill camera, the landing's camera and the replays are the game's.
 

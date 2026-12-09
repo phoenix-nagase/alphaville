@@ -131,6 +131,16 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The same with model=replay: the aircraft behind it from its whole
+    # model, turned or not (tests/look.py reads the setting).
+    add_test(NAME look-replay COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/look-replay
+        "-DARGS=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt"
+        "-DBASELINE=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look-baseline.txt"
+        "-DSETTINGS=model=replay"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall

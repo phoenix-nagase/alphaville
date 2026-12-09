@@ -212,7 +212,8 @@ game while the player flies, numbered by the game's frames:
   own) and actor; the way it looks and the way the player's aircraft
   points, each 4096 long; its place from the aircraft's; and the player's
   target (its actor, -1 for none) and the way to it from the camera; the
-  camera's up axis and the aircraft's.
+  camera's up axis and the aircraft's; and whether the aircraft was drawn
+  from its whole model (`model=replay`).
   While the look turns the view, a `view` line follows: the HUD's middle
   shown or not and its shift, the radio's packets kept on the screen, and
   behind the aircraft where it was drawn and how many faces' backs; and a

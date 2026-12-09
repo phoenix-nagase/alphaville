@@ -17,7 +17,7 @@ import sys
 CAMERA = re.compile(r"camera: ([\d.]+) s: frame (\d+): mode (\d+) target (-?\d+) "
                     r"forward (-?\d+) (-?\d+) (-?\d+) player (-?\d+) (-?\d+) (-?\d+) "
                     r"place (-?\d+) (-?\d+) (-?\d+) aim (-?\d+) toward (-?\d+) (-?\d+) (-?\d+) "
-                    r"up (-?\d+) (-?\d+) (-?\d+) player up (-?\d+) (-?\d+) (-?\d+)")
+                    r"up (-?\d+) (-?\d+) (-?\d+) player up (-?\d+) (-?\d+) (-?\d+) whole (\d)")
 
 BOXES = re.compile(r"boxes: frame (\d+): listed (\d+) shown (\d+) added (\d+)")
 
@@ -34,6 +34,7 @@ class Frame:
         self.t = float(g[0])
         self.number = int(g[1])
         self.mode = int(g[2])
+        self.target = int(g[3])  # the camera's actor: 0 the player's
         self.hud = None          # the view's line: shown, dx, dy, kept
         self.gauges = None       # and the speed's and altitude's packets kept
         self.drawn = self.at = self.backs = None
@@ -42,6 +43,7 @@ class Frame:
         self.forward, self.player, self.place = v[0:3], v[3:6], v[6:9]
         self.aim, self.toward = v[9], v[10:13]
         self.up, self.player_up = v[13:16], v[16:19]
+        self.whole = v[19]       # the aircraft drawn from its whole model
 
 
 def dot(a, b):
@@ -105,6 +107,8 @@ def check(ok, what):
 
 def main():
     work = sys.argv[1]
+    cfg = os.path.join(work, "prefs", "alphaville.cfg")
+    replay = os.path.exists(cfg) and "model=replay" in open(cfg).read().split()
     out = open(os.path.join(work, "output.txt")).read()
     frames = [Frame(m) for m in CAMERA.finditer(out)]
     views = {int(m.group(1)): m for m in VIEW.finditer(out)}
@@ -210,11 +214,22 @@ def main():
     check(len(f) > 30 and all(
         math.dist(x.drawn, x.at) < 0.1 * math.sqrt(dot(x.at, x.at)) for x in f),
         f"behind the aircraft, it is drawn where the turned view shows it ({len(f)} frames)")
-    # And from ahead of it, where the game's camera never is, the backs of
-    # the faces that face away drawn too, where its model has gaps.
+    # With model=original (the default), the game's model behind the
+    # aircraft, and from ahead of it, where the game's camera never is, the
+    # backs of the faces that face away drawn too, where that model has
+    # gaps. With model=replay, its whole model behind it, turned or not, as
+    # the replays draw it, and no backs.
+    behind = [x for x in frames if x.mode == 2 and x.target == 0]
     f = between(frames, 18.5, 21.0)
-    check(f and all(x.backs and x.backs > 20 for x in f),
-          f"turned, the aircraft's faces drawn from the back too ({f[0].backs if f else 0} faces)")
+    if replay:
+        check(len(behind) > 200 and all(x.whole == 1 for x in behind),
+              f"model=replay: behind the aircraft, turned or not, its whole model ({len(behind)} frames)")
+        check(f and all(x.backs == 0 for x in f), "model=replay: no faces drawn from the back")
+    else:
+        check(len(behind) > 200 and not any(x.whole for x in frames),
+              f"model=original: behind the aircraft, the game's own model ({len(behind)} frames)")
+        check(f and all(x.backs and x.backs > 20 for x in f),
+              f"turned, the aircraft's faces drawn from the back too ({f[0].backs if f else 0} faces)")
 
     # Behind the aircraft, the speed and the altitude at the screen's sides
     # stay there while the view turns; in the cockpit, the tapes go with

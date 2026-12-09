@@ -233,7 +233,7 @@ Replaced now:
 | `plr_throttle` in the game program's `plr_flight.c` | the analog throttle's rate follows the pull ([Input](#input)) |
 | `hud_msg_draw_box`, `hud_banner_draw` in the game program's `hud_msg.c` | the radio's messages and the banners stay on the screen while the view is turned ([Input](#input)) |
 | `hud_draw_gauges` in the game program's `2CF84.c` | behind the aircraft, the speed and the altitude stay on the screen while the view is turned ([Input](#input)) |
-| `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)) |
+| `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit`, `mdl_draw_gt` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)); with `model=replay`, the aircraft behind it from its whole model |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
@@ -729,7 +729,14 @@ camera's space, at a fixed place before it: its parts and exhaust
 GTE's rotation and translation taken from the game's camera's space into
 the turned view's; and the faces facing away are drawn from their backs
 too, in packets of the port's, so that the gaps the model has where the
-game's camera never looks show its far side. `hud_frame` (`1CEC8.c`) is drawn from the game's
+game's camera never looks show its far side. That model is made for the
+view from behind: parts that move with the controls, lit by the sun, and
+no faces below or ahead. With `model=replay` ([settings](settings.md))
+the aircraft behind it, turned or not, is drawn instead as the replays
+draw it and as every other aircraft is, from its whole model in the
+world, the camera taken for the game's own (`cam_mode` 0) for the call;
+its exhaust, drawn only with the model behind it, after, as the game
+draws it there. `hud_frame` (`1CEC8.c`) is drawn from the game's
 camera, so that the HUD picks and keeps targets as the game would; the
 target boxes are projected again from the turned view
 (`hud_draw_markers`, `hud_targets.c`), with a box added, drawn only, for
