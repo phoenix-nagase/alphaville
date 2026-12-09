@@ -6,6 +6,7 @@
 #include <libgpu.h>
 
 #include "PsyX/PsyX_public.h"
+#include <SDL.h>
 
 #ifdef ALPHAVILLE_SOUND_LOG
 #include <stdio.h>
@@ -46,9 +47,75 @@ _Static_assert(sizeof(DR_ENV) == 0x40, "DR_ENV as the console's");
 _Static_assert(sizeof(DRAWENV) == 0x5C, "DRAWENV as the console's");
 _Static_assert(sizeof(DISPENV) == 0x14, "DISPENV as the console's");
 
+/* --- The flight at the display's rate ------------------------------------ */
+
+static int vsync_waits = 1; /* whether the game's VSync waits */
+static int paced;
+
+void alphaville_frame_paced(int on)
+{
+    paced = on;
+    vsync_waits = !on;
+    /* The window's swap waits for the display (PsyX_BeginScene, at the
+       next frame's start). */
+    g_cfg_swapInterval = on;
+}
+
+void alphaville_frame_unwaited(int on)
+{
+    vsync_waits = !on && !paced;
+}
+
+/* The time owed to the game, in seconds: what passed since the last
+   update, less the updates' 30ths. An update is due when it reaches one. */
+#define UPDATE_TIME (1.0 / 30)
+static double owed;
+static Uint64 last;
+
+int alphaville_frame_between(int first)
+{
+    Uint64 now = SDL_GetPerformanceCounter();
+    double passed = last ? (double)(now - last) / SDL_GetPerformanceFrequency() : 0;
+    double refresh = 0;
+    SDL_DisplayMode mode;
+    SDL_Window *window = SDL_GL_GetCurrentWindow();
+
+    last = now;
+    /* A frame of the display's, close enough, counts as exactly one: the
+       swap's wait for it comes back a little early or late, which would
+       otherwise add up into a frame more or less now and then. */
+    if (window && SDL_GetWindowDisplayMode(window, &mode) == 0 && mode.refresh_rate > 0)
+    {
+        refresh = 1.0 / mode.refresh_rate;
+        if (passed > refresh * 0.9 && passed < refresh * 1.1)
+            passed = refresh;
+    }
+    /* A wait longer than a few updates (the flight's start, the window
+       moved): the clock starts again. */
+    if (passed > 4 * UPDATE_TIME)
+        passed = UPDATE_TIME;
+    owed += passed;
+    if (first)
+    {
+        owed -= UPDATE_TIME;
+        /* Behind by more than an update (frames slower than 30 a
+           second): the next update comes at once, and the rest is let go,
+           the game slower, as the console's. */
+        if (owed > UPDATE_TIME)
+            owed = UPDATE_TIME;
+    }
+    if (owed >= UPDATE_TIME - 1e-6)
+        return 0;
+    /* Frames that took no time (the swap did not wait: vertical sync off,
+       the window hidden) are held to 250 a second. */
+    if (passed < 0.002)
+        SDL_Delay(2);
+    return 1;
+}
+
 int alphaville_VSync(int mode)
 {
-    int count = VSync(mode);
+    int count = mode >= 0 && !vsync_waits ? VSync(-1) : VSync(mode);
 
 #ifdef ALPHAVILLE_SOUND_LOG
     sound_log(VSync(-1));

@@ -364,6 +364,20 @@ blank, the flight and the demo for two since the last wait (30 frames a
 second). PsyCross counts the blanks from the host's clock, so the game
 keeps its rate whatever the window's.
 
+**The flight at the display's rate** (`framerate=display`,
+[settings](settings.md), [plan](refresh-rate.md)). The port's `flt_frame`
+(`src/game/replace/dat00/flt_main.c`) runs the game's frame, then draws
+more frames before the next update. Those frames are the game's frame with
+its update left out, as when paused, without the pause's menu, the camera
+where the update left it and the BIOS's random numbers put back. While the
+flight runs so, the game's `VSync` does not wait; the window's swap waits
+for the display (its vertical sync), and `frame.c` keeps the clock: an
+update is due each 30th of a second, and a frame is drawn between while
+one is not. A swap's wait close to the display's period counts as exactly
+one, so that the count of frames for each update holds steady (four at 120
+Hz) rather than drifting by a frame now and then. The menus keep the
+game's own pace.
+
 A development build's `--fast` ([testing](testing.md)) turns on the fork's
 virtual time instead: no blank follows the clock, and a wait makes the
 blanks it waits for at once, with what each does on the console (the

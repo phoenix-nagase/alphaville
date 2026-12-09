@@ -23,6 +23,7 @@ REPLACES(cam_follow)
 #include "../../../input.h"
 
 extern int alphaville_target_view; /* 47220.c */
+extern int alphaville_drawing_between; /* flt_main.c: a frame between the game's */
 
 /* The camera the game put, and the one turned for the view, while the
    look turns it this frame (until the HUD has been drawn): the HUD picks
@@ -306,6 +307,10 @@ void cam_follow(void)
     int target = tgt_records ? tgt_records[0].target : -1;
     int turned = 0;
 
+    /* The camera moves with the game's frames (flt_draw calls this as it
+       draws one): a frame drawn between them sees it where the last left it. */
+    if (alphaville_drawing_between)
+        return;
     BELLISSIMA(cam_follow)();
     alphaville_cam_turned = 0;
     if ((cam_mode != 1 && cam_mode != 2) || (flt_phase != 1 && flt_phase != 0x100))

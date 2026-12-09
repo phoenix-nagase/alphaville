@@ -131,6 +131,16 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Three frames drawn for each of the game's (--draws 3, as
+    # framerate=display draws them between), and the game the same as with
+    # one (tests/hfr.py).
+    add_test(NAME hfr COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hfr
+        "-DARGS=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt;--draws;3"
+        "-DBASELINE=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hfr.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same with model=replay: the aircraft behind it from its whole
     # model, turned or not (tests/look.py reads the setting).
     add_test(NAME look-replay COMMAND ${CMAKE_COMMAND}

@@ -128,9 +128,15 @@ int alphaville_setting_set(const char *key, const char *value)
    (src/game/replace/dat00/flt_main.c); anything else, the game's own. */
 int alphaville_model_replay;
 
+/* framerate=display: the flight drawn at the display's rate, frames between
+   the game's (src/game/replace/dat00/flt_main.c); anything else, one frame
+   for each of the game's, 30 a second, as on the console. */
+int alphaville_framerate_display;
+
 void alphaville_settings_apply(void)
 {
     const char *model = alphaville_setting("model");
+    const char *framerate = alphaville_setting("framerate");
 
     const char *vertices = alphaville_setting("vertices");
     const char *textures = alphaville_setting("textures");
@@ -149,4 +155,5 @@ void alphaville_settings_apply(void)
     alphaville_view_init(!(widescreen && strcmp(widescreen, "off") == 0),
                          hud && strcmp(hud, "edges") == 0);
     alphaville_model_replay = model && strcmp(model, "replay") == 0;
+    alphaville_framerate_display = framerate && strcmp(framerate, "display") == 0;
 }
