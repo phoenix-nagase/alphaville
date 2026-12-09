@@ -246,7 +246,7 @@ reaches `SECONDS`: for a test, which has to stop.
 The environment variable `ALPHAVILLE_PREFS` names another folder for the
 settings and saves, made if it is not there, instead of the player's.
 
-### Frames between the game's: `--draws` and `--trace-draw`
+### Frames between the game's: `--draws`, `--trace-draw` and `--trace-motion`
 
 `--draws N` draws `N` frames of the flight for each of the game's updates,
 by count rather than by the clock, as `framerate=display` draws them
@@ -266,11 +266,22 @@ heap, and whether it is PsyCross's or the game's. What a frame between
 changes must be only what the next frame builds again (packets, ordering
 tables), never what the game reads.
 
+`--trace-motion PATH[:FROM:COUNT]` writes, for each frame drawn from the
+frame `FROM` for `COUNT` frames (all of them when not given), every
+polygon, line and sprite of the display's lists to `PATH`: what drew it
+(the sky, the ground, the other things, the aircraft behind the camera, the
+HUD, the text), its texture and its corners on the screen, in the console's
+pixels, where PsyCross draws them between pixels. `tools/motion.py PATH`
+follows each polygon from frame to frame and prints, for each kind, how far
+its corners bend from the line through the frames before and after: 0 for
+a polygon moving evenly, half a step for one that steps on one frame and
+not the next.
+
 ### Pictures and crashes
 
-`--shots DIR` (`DIR:SECONDS`; every second when not given) writes the frame
-shown to `DIR` as a BMP every so many seconds, named by its number and the
-milliseconds since the start: to see afterwards where an unattended run
+`--shots DIR` (`DIR:SECONDS`; every second when not given, every frame
+drawn for `DIR:0`) writes the frame shown to `DIR` as a BMP every so many
+seconds, named by its number and the milliseconds since the start: to see afterwards where an unattended run
 went. Not on the web, where the page is the picture.
 
 A crash is written to the log and the standard error, with its stack, as

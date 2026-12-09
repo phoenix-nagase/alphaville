@@ -153,6 +153,15 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hfr.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Four frames drawn for each of the game's while the aircraft rolls and
+    # climbs: the sky and the ground move evenly between the console's
+    # pixels, frame to frame (tests/motion.py, tools/motion.py).
+    add_test(NAME motion COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion
+        "-DARGS=--mission;1;--fly;--quit;8.5;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--trace-motion;${_work}/motion/motion.txt:300:600"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same with model=replay: the aircraft behind it from its whole
     # model, turned or not (tests/look.py reads the setting).
     add_test(NAME look-replay COMMAND ${CMAKE_COMMAND}

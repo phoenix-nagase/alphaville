@@ -1,0 +1,11 @@
+# Rolls and climbs (the motion test, tests/motion.py): mission 1's flight,
+# which starts at about 3.5 seconds; the left stick pressed (L3), then pushed
+# right, back, then left.
+4.0 pad leftstick 1
+4.1 pad leftstick 0
+5.0 pad leftx 1
+5.8 pad leftx 0
+6.0 pad lefty 1
+7.0 pad lefty 0
+7.2 pad leftx -1
+7.8 pad leftx 0

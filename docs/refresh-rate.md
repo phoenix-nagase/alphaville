@@ -101,6 +101,36 @@ look's turned view already re-placed them), the radar, the map, and the
 readouts only drawn, worked out again from the frame's pose. Text, numbers
 and blinking stay on the game's frames.
 
+What the first playtest at 120 Hz found:
+
+- **Behind the aircraft with the view turned** (the right stick), the
+  aircraft and the HUD jumped to the unturned view on every frame between.
+  The look turns the view after the game's camera and says so for the
+  update's frame only (`alphaville_cam_turned`, which the HUD clears); the
+  frames between drew as if it were not turned. The poses now keep it, and
+  a frame between turns as its update did.
+- **The sky flickered**, a pixel up or down. The game draws it flat, from
+  the camera's pitch, height, heading and roll, each rounded to the
+  console's pixels (`sky_draw`), and the frames between moved it in whole
+  steps, unevenly. Its corners are worked out again without the rounding,
+  from the angles placed between with their fractions, and given to
+  PsyCross's sub-pixel table, still flat ([architecture](architecture.md)).
+  The storms' flash and thunder timers (`sky_flash_timer`,
+  `sky_thunder_timer`) count frames drawn, so the frames between put them
+  back.
+- **The ground jiggled.** `map_draw` places the cells from the camera's
+  place rounded to their units, a step of up to a pixel, and bends each by
+  the earth's curve at its middle, so two cells place a corner they share a
+  fraction of a pixel apart and the corner flips between them. The cells'
+  and the buildings' places are worked out again without the rounding, and
+  each cell's corners bent by their own places
+  ([architecture](architecture.md)).
+
+`tools/motion.py` measures how evenly each kind of polygon moves in a
+`--trace-motion` trace ([releases](release.md)): in a turn, nine in ten of
+the ground's corners went from bending up to 0.37 of a pixel from frame to
+frame to 0.12, and the sky's from 0.37 to 0.09.
+
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an
    update, on the console and in the port, and sort them: what the draw
@@ -150,6 +180,8 @@ By logs and rules, as the rest ([testing](testing.md)):
   they are (as the `subpixel` test counts its polygons).
 - **The motion is even.** A log of the camera's pose per frame drawn: while
   it turns, no frame repeats the last one's pose, and the steps between
-  frames vary no more than the logic's own between updates.
+  frames vary no more than the logic's own between updates. A trace of
+  every polygon's corners on the screen: the sky's and the ground's move
+  evenly between the console's pixels (the `motion` test).
 
 A playtest decides the rest; what it finds becomes a rule here.

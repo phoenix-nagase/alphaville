@@ -107,10 +107,11 @@ void alphaville_develop_draw_begin(void);
    one before to the last; the camera's place and the direction it looks
    (its matrix's third column), and the player's place; the HUD's first
    target box (its target, -1 for none, and its corner) and the heading,
-   pitch and roll its ladder and tapes show. */
+   pitch and roll its ladder and tapes show; and whether the aircraft
+   behind the camera was drawn in the look's turned view. */
 void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
                               const int forward[3], const int player[3], const int box[3],
-                              const int angles[3]);
+                              const int angles[3], int turned);
 /* --draws N: N frames drawn for each of the game's in the flight, by count
    rather than by the clock (src/game/replace/dat00/flt_main.c); 0 when not
    given. The frames between are traced alone by --trace-draw then. */
@@ -150,6 +151,19 @@ void alphaville_develop_vsync(void);
    address: ?mission=N, ?finish=won, ?press=cross:3). Returns 0, having
    said why, for one it cannot take. */
 int alphaville_develop_args(int argc, char **argv);
+
+/* --trace-motion PATH[:FROM:COUNT]: the file each drawn packet's corners
+   are written to (src/game/develop/dat00/disp_slot.c, tools/motion.py),
+   or 0; and whether the flight's frame drawn (counted from 0) is among
+   those traced. */
+extern const char *alphaville_develop_motion;
+int alphaville_develop_motion_now(int frame);
+/* A slot of a traced frame, then each of its packets: what drew it, its
+   ordering table's entry, its address, code and corners (x, y each). */
+void alphaville_develop_motion_frame(int frame, int between, int share, int slot);
+void alphaville_develop_motion_packet(int what, int entry, const void *at, int texture, int code, int corners,
+                                      const short *xy);
+
 
 #ifdef __cplusplus
 }

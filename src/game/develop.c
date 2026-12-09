@@ -92,7 +92,7 @@ static void develop_timed(const char *text, char *name, size_t size, double *sec
     {
         double s = strtod(colon + 1, &end);
 
-        if (end != colon + 1 && !*end && s > 0)
+        if (end != colon + 1 && !*end && s >= 0)
         {
             *seconds = s;
             n = (size_t)(colon - text);
@@ -149,13 +149,14 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
 
 void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
                               const int forward[3], const int player[3], const int box[3],
-                              const int angles[3])
+                              const int angles[3], int turned)
 {
     printf("alphaville: drawn: frame %d: %s share %d camera %d %d %d forward %d %d %d "
-           "player %d %d %d box %d %d %d hud %d %d %d\n",
+           "player %d %d %d box %d %d %d hud %d %d %d turned %d\n",
            frame, between ? "between" : "update", share, camera[0], camera[1], camera[2],
            forward[0], forward[1], forward[2], player[0], player[1], player[2], box[0],
-           box[0] < 0 ? 0 : box[1], box[0] < 0 ? 0 : box[2], angles[0], angles[1], angles[2]);
+           box[0] < 0 ? 0 : box[1], box[0] < 0 ? 0 : box[2], angles[0], angles[1], angles[2],
+           turned);
 }
 
 void alphaville_develop_speed(int frame, int speed, int throttle)
@@ -266,6 +267,47 @@ extern unsigned int alphaville_flight_spread[16];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
+const char *alphaville_develop_motion;
+static int motion_from, motion_count = 1 << 30; /* --trace-motion's frames */
+
+static FILE *motion_file;
+
+/* Where PsyCross draws a vertex the GTE projected to (sx, sy) this frame,
+   to the sub-pixel (gte/PsyX_GTE.cpp); 0 if it has none. */
+int Subpixel_FindBoth(short sx, short sy, float *x, float *y, float *z, float *x2, float *y2,
+                      float *z2);
+
+int alphaville_develop_motion_now(int frame)
+{
+    return frame >= motion_from && frame - motion_from < motion_count;
+}
+
+void alphaville_develop_motion_frame(int frame, int between, int share, int slot)
+{
+    if (!motion_file)
+        motion_file = fopen(alphaville_develop_motion, "w");
+    if (motion_file)
+        fprintf(motion_file, "F %d %d %d %d\n", frame, between, share, slot);
+}
+
+void alphaville_develop_motion_packet(int what, int entry, const void *at, int texture, int code, int corners,
+                                      const short *xy)
+{
+    int i;
+
+    if (!motion_file)
+        return;
+    fprintf(motion_file, "P %d %d %llx %x %x", what, entry, (unsigned long long)(size_t)at, code,
+            (unsigned)texture);
+    for (i = 0; i < corners; i++)
+    {
+        float x = xy[i * 2], y = xy[i * 2 + 1], z, x2, y2, z2;
+
+        Subpixel_FindBoth(xy[i * 2], xy[i * 2 + 1], &x, &y, &z, &x2, &y2, &z2);
+        fprintf(motion_file, " %.2f %.2f", x, y);
+    }
+    fputc('\n', motion_file);
+}
 static int trace_updates = 30; /* and how many of the game's frames */
 static int trace_done;
 static unsigned char *trace_before, *trace_written;
@@ -704,7 +746,8 @@ void alphaville_develop_frame(void)
     if (!shots_dir[0] || !window)
         return;
     now = develop_ms();
-    if (now < shots_next)
+    /* every 0 seconds: every frame drawn, those between the game's too */
+    if (shots_every > 0 && now < shots_next)
         return;
     shots_next = now + (Uint32)(shots_every * 1000);
 
@@ -864,6 +907,30 @@ int alphaville_develop_args(int argc, char **argv)
             alphaville_error("--trace-draw takes the seconds from which to trace, and :UPDATES");
             return 0;
         }
+    }
+
+    value = develop_option(argc, argv, "trace-motion");
+    if (value)
+    {
+        static char path[1024];
+        char *colon;
+
+        snprintf(path, sizeof path, "%s", value);
+        colon = strrchr(path, ':');
+        if (colon && colon > path && strchr(path, ':') != colon)
+        {
+            char *first = strchr(path, ':');
+
+            *first = 0;
+            motion_from = atoi(first + 1);
+            motion_count = atoi(colon + 1);
+            if (motion_count <= 0 || motion_from < 0)
+            {
+                alphaville_error("--trace-motion takes a file, and :FROM:COUNT frames drawn");
+                return 0;
+            }
+        }
+        alphaville_develop_motion = path;
     }
 
     value = develop_option(argc, argv, "quit");
