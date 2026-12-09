@@ -111,6 +111,16 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/throttle.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The map with hud=edges, the window resized while flying: the map's
+    # drawing area, moved to the window's corner, drawn on screen, never off
+    # screen into VRAM past its edges (which wrote over the memory after it).
+    add_test(NAME map-resize COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/map-resize
+        "-DARGS=--mission;2;--fly;--window;1280x960;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/map-resize.txt;--quit;18"
+        "-DSETTINGS=hud=edges"
+        "-DEXPECT=: 0 drawings off screen past VRAM's edges"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The look and the target view, in the modern preset; and the game's
     # state the same as without them (tests/look.py).
     set(_look "--mission;1;--fly;--log;state,camera;--quit;27;--script")

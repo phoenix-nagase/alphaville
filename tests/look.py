@@ -16,11 +16,12 @@ import sys
 
 CAMERA = re.compile(r"camera: ([\d.]+) s: frame (\d+): mode (\d+) target (-?\d+) "
                     r"forward (-?\d+) (-?\d+) (-?\d+) player (-?\d+) (-?\d+) (-?\d+) "
-                    r"place (-?\d+) (-?\d+) (-?\d+) aim (-?\d+) toward (-?\d+) (-?\d+) (-?\d+)")
+                    r"place (-?\d+) (-?\d+) (-?\d+) aim (-?\d+) toward (-?\d+) (-?\d+) (-?\d+) "
+                    r"up (-?\d+) (-?\d+) (-?\d+) player up (-?\d+) (-?\d+) (-?\d+)")
 
 BOXES = re.compile(r"boxes: frame (\d+): listed (\d+) shown (\d+) added (\d+)")
 
-VIEW = re.compile(r"view: frame (\d+): hud (shown|hidden) (-?\d+) (-?\d+) kept (\d+)"
+VIEW = re.compile(r"view: frame (\d+): hud (shown|hidden) (-?\d+) (-?\d+) kept (\d+) gauges (\d+)"
                   r"(?: aircraft drawn (-?\d+) (-?\d+) (-?\d+) at (-?\d+) (-?\d+) (-?\d+)"
                   r" backs (\d+))?")
 
@@ -33,12 +34,14 @@ class Frame:
         self.t = float(g[0])
         self.number = int(g[1])
         self.mode = int(g[2])
-        self.hud = None          # the view's line: shown, dx, dy
+        self.hud = None          # the view's line: shown, dx, dy, kept
+        self.gauges = None       # and the speed's and altitude's packets kept
         self.drawn = self.at = self.backs = None
         self.boxes = None        # the target boxes: listed, shown, added
         v = [int(x) for x in g[4:]]
         self.forward, self.player, self.place = v[0:3], v[3:6], v[6:9]
         self.aim, self.toward = v[9], v[10:13]
+        self.up, self.player_up = v[13:16], v[16:19]
 
 
 def dot(a, b):
@@ -69,6 +72,19 @@ def pans(f, to, what):
           all(d < 0.25 * turn for d in steps), f"{what} ({turn:.1f} degrees, {len(steps)} frames)")
 
 
+def square_to(a, f):
+    """a less its part along f: square to it."""
+    u = unit(f)
+    d = dot(a, u)
+    return [x - d * y for x, y in zip(a, u)]
+
+
+def roll(x):
+    """How far, in degrees, the view's up axis is turned from the level
+    view's, looking the same way."""
+    return angle(x.up, square_to([0, 1, 0], x.forward))
+
+
 def right_of(a, b):
     """b is to the right of a, seen from above (y is down)."""
     return a[2] * b[0] - a[0] * b[2] > 0
@@ -96,8 +112,9 @@ def main():
         m = views.get(f.number)
         if m:
             f.hud = (m.group(2) == "shown", int(m.group(3)), int(m.group(4)), int(m.group(5)))
-            if m.group(6):
-                v = [int(x) for x in m.groups()[5:]]
+            f.gauges = int(m.group(6))
+            if m.group(7):
+                v = [int(x) for x in m.groups()[6:]]
                 f.drawn, f.at, f.backs = v[0:3], v[3:6], v[6]
     boxes = {int(m.group(1)): [int(x) for x in m.groups()[1:]] for m in BOXES.finditer(out)}
     for f in frames:
@@ -157,6 +174,12 @@ def main():
     check(all(x.aim > 0 and cos(x.forward, x.toward) > 0.999 for x in f),
           "triangle held looks at the target")
     pans(between(frames, 13.0, 13.8), "toward", "triangle held turns the view to the target gradually")
+    # The aircraft rolled meanwhile, left and then right (13.3 to 14.7 s):
+    # the view rolled as it is, not level.
+    check(all(cos(x.up, square_to(x.player_up, x.forward)) > 0.995 for x in f),
+          "triangle held, the view rolls as the aircraft does")
+    check(max(min(roll(x), 180 - roll(x)) for x in f) > 10,
+          "the aircraft rolled while triangle is held, the view not level")
     pans(between(frames, 15.0, 15.8), "player", "let go, the view turns back gradually")
     before = between(frames, 12.8, 13.0)[-1].aim
     after = between(frames, 15.6, 15.9)
@@ -192,6 +215,16 @@ def main():
     f = between(frames, 18.5, 21.0)
     check(f and all(x.backs and x.backs > 20 for x in f),
           f"turned, the aircraft's faces drawn from the back too ({f[0].backs if f else 0} faces)")
+
+    # Behind the aircraft, the speed and the altitude at the screen's sides
+    # stay there while the view turns; in the cockpit, the tapes go with
+    # the nose.
+    f = [x for x in between(frames, 18.1, 26.0) if x.gauges is not None]
+    check(len(f) > 60 and all(x.gauges > 0 for x in f),
+          f"turned behind the aircraft, the speed and the altitude stay ({len(f)} frames)")
+    f = [x for x in between(frames, 4.2, 7.0) if x.gauges is not None]
+    check(f and all(x.gauges == 0 for x in f),
+          "turned in the cockpit, the speed and the altitude tapes go with the nose")
 
     # From behind, the stick three quarters left (22 to 23 s): the camera
     # goes round to the right of the aircraft, looking left.

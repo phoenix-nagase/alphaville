@@ -13,7 +13,10 @@
 10 pad rightstick 0
 11 pad righty 1         # look down
 12 pad righty 0
-13 pad y 1              # triangle held: the target view
+13 pad y 1              # triangle held: the target view, the aircraft
+13.3 pad leftx 1        # rolled meanwhile, left
+14 pad leftx -1         # then right, back on its way
+14.7 pad leftx 0
 15 pad y 0
 16 pad y 1              # triangle tapped: the next target
 16.1 pad y 0

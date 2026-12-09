@@ -1,0 +1,12 @@
+# The map (□ held) with hud=edges, the window resized between its showings
+# (the map-resize test): mission 2's flight, which starts at about 3.5
+# seconds; tall, then wide, then taller.
+6 window 600x1000
+7 pad x 1
+9 pad x 0
+10 window 1920x800
+11 pad x 1
+13 pad x 0
+14 window 500x1200
+15 pad x 1
+17 pad x 0

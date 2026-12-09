@@ -232,6 +232,7 @@ Replaced now:
 | `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)) |
 | `plr_throttle` in the game program's `plr_flight.c` | the analog throttle's rate follows the pull ([Input](#input)) |
 | `hud_msg_draw_box`, `hud_banner_draw` in the game program's `hud_msg.c` | the radio's messages and the banners stay on the screen while the view is turned ([Input](#input)) |
+| `hud_draw_gauges` in the game program's `2CF84.c` | behind the aircraft, the speed and the altitude stay on the screen while the view is turned ([Input](#input)) |
 | `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
@@ -572,7 +573,10 @@ ranges of those elements where its init functions allocate them
 anchors (`src/game/view.c`), and the fork draws a packet in an anchored
 range moved by the margins, with the drawing area it sets (the radar and the
 map clip their contents to their squares) unless that area spans the
-display. Anchors are on only in a flight with a wide view's margins:
+display. An area so moved is drawn on the screen, clipped there, though the
+margins take it past the display's edges, where the console would take it
+for one off the screen, rendered aside and copied into VRAM (the
+`map-resize` test). Anchors are on only in a flight with a wide view's margins:
 elsewhere that memory holds other things.
 
 ## Geometry
@@ -710,7 +714,9 @@ camera where it follows the aircraft each frame it is drawn, is replaced
 by the game's own followed by the turn: the free look and look back as a
 turn of the aircraft's attitude (the game's `mat_rotate_local`), the
 camera behind the aircraft placed again for it; the target view as the
-game's kill camera aims, level, from the angles to the target, blended
+game's kill camera aims, from the angles to the target, then rolled as
+the aircraft is (its up axis square to the view; leveled as the target
+comes overhead, where the roll has no hold), blended
 in and out over 12 frames (its direction along the shortest turn, its
 place along the line between, both from the aircraft). The game's
 state never reads the camera, which the `look` test checks by the game's
@@ -729,8 +735,10 @@ target boxes are projected again from the turned view
 (`hud_draw_markers`, `hud_targets.c`), with a box added, drawn only, for
 each target the game would list that the view shows and its camera does
 not (in the wide view, past the console's sides, the view not turned
-too); the radio's messages and the banners (`hud_msg.c`) are kept where
-the game puts them; and the packets the rest of the HUD
+too); the radio's messages and the banners (`hud_msg.c`), and behind the
+aircraft the speed and the altitude at the screen's sides
+(`hud_draw_gauges`, `2CF84.c`), are kept where the game puts them; and
+the packets the rest of the HUD
 added to the ordering table (found by the table before and after it) are
 moved where the turned view shows the way the game's camera looks, or not
 drawn past 60 degrees, by PsyCross's `PsyX_Moved_Begin`; the ranges the

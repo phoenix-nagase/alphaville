@@ -35,6 +35,9 @@ extern int alphaville_hud_turned, alphaville_hud_shown, alphaville_hud_dx, alpha
 extern int alphaville_boxes_listed, alphaville_boxes_shown, alphaville_boxes_added;
 /* The radio's messages' and banners' packets kept on the screen (hud_msg.c). */
 extern int alphaville_msg_kept;
+/* The speed's and altitude's packets kept on the screen behind the
+   aircraft (2CF84.c). */
+extern int alphaville_gauges_kept;
 
 /* --log: the game's state and the camera, once a frame of the flight. */
 static void flight_log(void)
@@ -73,7 +76,7 @@ static void flight_log(void)
                                  (pad_axis_mask & 1) ? pad_axes[0] : 0);
     if (alphaville_develop_log & ALPHAVILLE_LOG_CAMERA)
     {
-        int forward[3], player[3], place[3], toward[3];
+        int forward[3], player[3], place[3], toward[3], up[3], player_up[3];
         int aim = tgt_records[0].target;
         const int *at = &cam_obj.m.pos.vx;
 
@@ -81,16 +84,18 @@ static void flight_log(void)
         {
             forward[i] = cam_obj.mat.m[i][2];
             player[i] = plr_actor->mat.m[i][2];
+            up[i] = cam_obj.mat.m[i][1];
+            player_up[i] = plr_actor->mat.m[i][1];
             place[i] = (at[i] - (&plr_actor->m.pos.vx)[i]) >> 11;
             toward[i] = 0;
             if (aim > 0 && aim < 64 && obj_table[aim])
                 toward[i] = ((&obj_table[aim]->m.pos.vx)[i] - at[i]) >> 11;
         }
         alphaville_develop_camera(frame, cam_mode, cam_target, forward, player, place, aim,
-                                  toward);
+                                  toward, up, player_up);
         if (alphaville_hud_turned)
             alphaville_develop_view(frame, alphaville_hud_shown, alphaville_hud_dx,
-                                    alphaville_hud_dy, alphaville_msg_kept,
+                                    alphaville_hud_dy, alphaville_msg_kept, alphaville_gauges_kept,
                                     alphaville_aircraft_turned ? alphaville_aircraft_drawn : NULL,
                                     alphaville_aircraft_turned ? alphaville_aircraft_at : NULL,
                                     alphaville_aircraft_backs);
