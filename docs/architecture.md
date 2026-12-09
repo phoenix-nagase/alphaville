@@ -372,9 +372,11 @@ its update left out, as when paused, without the pause's menu, the camera
 where the update left it and the BIOS's random numbers put back. Each
 frame is drawn with the camera and the player placed between their last
 two poses, by the time since the update (positions in a straight line,
-angles the short way, matrices by their quaternions), and the newest put
-back after it; the update's own frame shows the pose before, so the
-picture is one update behind the game. While the
+angles the short way, matrices by their quaternions), and so are the other
+aircraft, the missiles, the gun's rounds and the map's scroll; the newest
+are put back after it. The update's own frame shows the pose before, so
+the picture is one update behind the game; its HUD, which works out some
+of the game's targeting as it draws, runs with the newest. While the
 flight runs so, the game's `VSync` does not wait; the window's swap waits
 for the display (its vertical sync), and `frame.c` keeps the clock: an
 update is due each 30th of a second, and a frame is drawn between while

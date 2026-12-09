@@ -227,6 +227,10 @@ static void develop_draw_end(void)
 {
     if (draw_traced)
         alphaville_develop_draw_end(&sys_frame_count);
+}
+
+static void develop_drawn(void)
+{
     if (alphaville_develop_log & ALPHAVILLE_LOG_DRAWN)
     {
         int forward[3], i;

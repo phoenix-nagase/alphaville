@@ -261,6 +261,7 @@ int alphaville_develop_draws;
 /* The flight's frames drawn and its updates (src/game/replace/dat00/flt_main.c). */
 extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[16];
+extern unsigned int alphaville_things_between, alphaville_things_newest;
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
 static int trace_updates = 30; /* and how many of the game's frames */
@@ -357,6 +358,8 @@ void alphaville_develop_vsync(void)
             if (alphaville_flight_spread[i])
                 printf(" %u in %d", alphaville_flight_spread[i], i + 1);
         printf("\n");
+        printf("alphaville: develop: %u things placed between, %u drawn where they are\n",
+               alphaville_things_between, alphaville_things_newest);
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
         fflush(stdout);

@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Checks the frames drawn between the game's (docs/refresh-rate.md) in a
-flight flown by tests/scripts/look.txt with --draws 3: three frames drawn
+flight flown by tests/scripts/look.txt (the hfr test) or combat.txt
+(hfr-combat) with --draws 3: three frames drawn
 for each of the game's updates, and the game's state, as --log state
 prints it, and its camera at each update, as --log camera does, the same as
 in the run with one frame for each (the baseline); and the camera the
 frames are drawn from (--log drawn) moving evenly: an update's frame at
 share 0, those between at a third and two thirds, and between two
 updates, unless the view cut, each frame a third of the way, never the
-same place twice while the camera moves. tests/CMakeLists.txt, the hfr
-test.
+same place twice while the camera moves; the other aircraft, the
+missiles and the gun's rounds placed between, nearly all (--quit counts
+them). tests/CMakeLists.txt, the hfr tests.
 
     tests/hfr.py WORK
 """
@@ -22,6 +24,7 @@ STATE = re.compile(r"state: frame (\d+): ([0-9a-f]{8})")
 CAMERA = re.compile(r"camera: [\d.]+ s: (frame \d+: .*)")
 DRAWN = re.compile(r"drawn: frame (\d+): (update|between) share (\d+) camera (-?\d+) (-?\d+) (-?\d+) "
                    r"forward (-?\d+) (-?\d+) (-?\d+)")
+THINGS = re.compile(r"develop: (\d+) things placed between, (\d+) drawn where they are")
 FRAMES = re.compile(r"develop: (\d+) frames drawn for (\d+) of the flight's;")
 
 
@@ -99,7 +102,17 @@ def main():
     else:
         print(f"hfr: {len(cameras)} camera lines the same as the baseline's")
 
-    failures += motion(open(os.path.join(work, "output.txt"), errors="replace").read())
+    text = open(os.path.join(work, "output.txt"), errors="replace").read()
+    failures += motion(text)
+    things = THINGS.search(text)
+    if not things:
+        failures.append("no count of the things placed between (--quit prints it)")
+    else:
+        between, newest = int(things.group(1)), int(things.group(2))
+        print(f"hfr: {between} things placed between, {newest} drawn where they are")
+        if between < 10000 or newest * 20 > between:
+            failures.append(f"{between} things placed between and {newest} where they are: "
+                            "too few between")
 
     for f in failures:
         print("hfr: " + f)

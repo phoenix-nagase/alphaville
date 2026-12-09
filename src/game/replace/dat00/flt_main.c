@@ -363,12 +363,14 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    without the pause's menu; with no button new (pad_pressed, which pauses;
    pad_raw_repeat, which moves the pause menu's cursor); the camera where
    the update left it (19078.c, cam_follow); and the BIOS's random numbers,
-   which the radar's jamming noise draws from, put back after. The game
+   which the radar's jamming noise draws from, put back after, as are the
+   HUD's targeting results (below). The game
    then goes on from what its update left, as with one frame for each (the
    hfr test, docs/testing.md).
 
-   Each frame, the update's and those between, is drawn with the camera
-   and the player placed between their last two poses, by the time since
+   Each frame, the update's and those between, is drawn with the camera,
+   the player, the other actors, the missiles, the gun's rounds and the
+   map's scroll placed between their last two poses, by the time since
    the update (share, of 4096): the update's own frame shows the pose
    before, the frames after it go on towards the newest, which the next
    update's frame then shows. The picture is so one update behind the
@@ -380,7 +382,13 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    same view: the camera's mode and its target the same, not much further
    apart than an aircraft flies in an update, and turned by less than a
    quarter turn; otherwise, as at a cut (the look back), the newest is
-   drawn. With framerate=console, the newest always. */
+   drawn; a thing, when it is the same at both (things_place). With
+   framerate=console, the newest always.
+
+   The HUD (hud_frame) works out some of the game's targeting as it draws:
+   for an update's frame it runs with the newest poses
+   (alphaville_poses_newest), and a frame between puts what it wrote back
+   (draw_between). */
 
 int alphaville_drawing_between;
 unsigned int alphaville_flight_updates, alphaville_flight_frames;
@@ -401,6 +409,7 @@ static void develop_frame_update(void);
 static void develop_frame_logged(void);
 static void develop_draw_begin(void);
 static void develop_draw_end(void);
+static void develop_drawn(void);
 extern int alphaville_develop_draws;
 #endif
 
@@ -408,6 +417,8 @@ extern int alphaville_develop_draws;
 
 #include <math.h>
 #include <stddef.h>
+#include "dat00/hud.h"
+#include "dat00/tgt.h"
 
 /* What the drawing reads of the camera and of the player's record from
    its motion on: position and angles, then the matrices built from them.
@@ -423,11 +434,31 @@ _Static_assert(offsetof(PS, path_mat) - offsetof(PS, m) == offsetof(CamObj, path
    in mission 1). */
 #define POSE_CUT 0x400000
 
+/* Another actor's (obj_table, from 1), a missile's or a gun round's:
+   whether it is there and drawn, what tells it from another in its slot
+   (an actor's model, a shot's age), its place and its angles. */
+typedef struct
+{
+    int live, which;
+    VECTOR pos;
+    Angles rot;
+} Thing;
+
+#define ACTORS 0x40
+#define MISSILES 0x10
+#define ROUNDS 64
+
 typedef struct
 {
     Pose camera, game, player; /* the view, the game's camera, the player */
     int mode, target;          /* cam_mode, cam_target */
+    Thing actors[ACTORS], missiles[MISSILES], rounds[ROUNDS];
+    int scroll[2];             /* map_scroll_x, map_scroll_z */
 } Poses;
+
+/* Things placed between (a development build counts them, and those drawn
+   where they are). */
+unsigned int alphaville_things_between, alphaville_things_newest;
 
 static Poses poses_last, poses_before;
 static int poses_kept;   /* the updates kept, up to 2 */
@@ -439,14 +470,62 @@ extern int alphaville_cam_turned;
 extern CamObj alphaville_cam_game;
 extern int alphaville_camera_held; /* 19078.c: cam_follow leaves the camera */
 
+static void things_keep(Poses *p)
+{
+    int i;
+
+    for (i = 1; i < ACTORS; i++)
+    {
+        Actor *o = obj_table[i];
+        Thing *t = &p->actors[i];
+
+        t->live = o && (o->flags & 0x500) == 0x500;
+        if (!t->live)
+            continue;
+        t->which = (o->model << 8) ^ o->lod_slot;
+        t->pos = o->m.pos;
+        t->rot = o->m.rot;
+    }
+    for (i = 0; i < MISSILES; i++)
+    {
+        Missile *b = &wpn_missiles[i];
+        Thing *t = &p->missiles[i];
+
+        t->live = (b->flags & 0x100) != 0;
+        t->which = b->age;
+        t->pos = b->pos;
+        t->rot = b->rot;
+    }
+    for (i = 0; i < ROUNDS; i++)
+    {
+        Bullet *r = &((Bullet *)wpn_bullets)[i];
+        Thing *t = &p->rounds[i];
+
+        t->live = (r->flags & 0x100) != 0;
+        t->which = r->age;
+        t->pos.vx = r->x;
+        t->pos.vy = r->y;
+        t->pos.vz = r->z;
+    }
+    p->scroll[0] = map_scroll_x;
+    p->scroll[1] = map_scroll_z;
+}
+
+/* Into *p, the poses as they are now. */
+static void poses_take(Poses *p)
+{
+    p->camera = cam_obj;
+    p->game = alphaville_cam_turned ? alphaville_cam_game : cam_obj;
+    p->player = *POSE_PLAYER();
+    p->mode = cam_mode;
+    p->target = cam_target;
+    things_keep(p);
+}
+
 static void poses_keep(void)
 {
     poses_before = poses_last;
-    poses_last.camera = cam_obj;
-    poses_last.game = alphaville_cam_turned ? alphaville_cam_game : cam_obj;
-    poses_last.player = *POSE_PLAYER();
-    poses_last.mode = cam_mode;
-    poses_last.target = cam_target;
+    poses_take(&poses_last);
     if (poses_kept < 2)
         poses_kept++;
 }
@@ -608,8 +687,124 @@ static void pose_between(const Pose *a, const Pose *b, int share, Pose *out)
     turn_between(&a->path_mat, &b->path_mat, share, &out->path_mat, &out->path_imat);
 }
 
-/* The camera and the player placed for the frame (0 when the newest are
-   drawn as they are). */
+/* Whether a thing is the same at both updates and near enough to draw
+   between: there at both, the same model (an actor) or a 30th older (a
+   shot), and close, turned by less than a quarter turn. */
+static int thing_same(const Thing *a, const Thing *b, int aged)
+{
+    if (!a->live || !b->live || (aged ? b->which != a->which + 1 : b->which != a->which))
+        return 0;
+    return abs(b->pos.vx - a->pos.vx) < POSE_CUT && abs(b->pos.vy - a->pos.vy) < POSE_CUT &&
+           abs(b->pos.vz - a->pos.vz) < POSE_CUT &&
+           abs(((b->rot.pitch - a->rot.pitch + 2048) & 4095) - 2048) < 1024 &&
+           abs(((b->rot.yaw - a->rot.yaw + 2048) & 4095) - 2048) < 1024 &&
+           abs(((b->rot.roll - a->rot.roll + 2048) & 4095) - 2048) < 1024;
+}
+
+static void place_between(const Thing *a, const Thing *b, int share, VECTOR *pos, Angles *rot)
+{
+    pos->vx = int_between(a->pos.vx, b->pos.vx, share);
+    pos->vy = int_between(a->pos.vy, b->pos.vy, share);
+    pos->vz = int_between(a->pos.vz, b->pos.vz, share);
+    if (rot)
+        angles_between(&a->rot, &b->rot, share, rot);
+}
+
+/* The map's texture scroll (map_scroll_x, map_scroll_z: kept within
+   0x8000 either way), the short way round. */
+static int scroll_between(int a, int b, int share)
+{
+    int d = ((b - a + 0x4000) & 0x7FFF) - 0x4000;
+
+    return a + (int)((long long)d * share >> 12);
+}
+
+static void things_place(const Poses *a, const Poses *b, int share)
+{
+    int i;
+
+    for (i = 1; i < ACTORS; i++)
+    {
+        if (!b->actors[i].live)
+            continue;
+        if (thing_same(&a->actors[i], &b->actors[i], 0))
+        {
+            place_between(&a->actors[i], &b->actors[i], share, &obj_table[i]->m.pos,
+                          &obj_table[i]->m.rot);
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    for (i = 0; i < MISSILES; i++)
+    {
+        if (!b->missiles[i].live)
+            continue;
+        if (thing_same(&a->missiles[i], &b->missiles[i], 1))
+        {
+            place_between(&a->missiles[i], &b->missiles[i], share, &wpn_missiles[i].pos,
+                          &wpn_missiles[i].rot);
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    for (i = 0; i < ROUNDS; i++)
+    {
+        Bullet *r = &((Bullet *)wpn_bullets)[i];
+        VECTOR pos;
+
+        if (!b->rounds[i].live)
+            continue;
+        if (thing_same(&a->rounds[i], &b->rounds[i], 1))
+        {
+            place_between(&a->rounds[i], &b->rounds[i], share, &pos, NULL);
+            r->x = pos.vx;
+            r->y = pos.vy;
+            r->z = pos.vz;
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
+    map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
+}
+
+static void things_restore(const Poses *b)
+{
+    int i;
+
+    for (i = 1; i < ACTORS; i++)
+    {
+        if (!b->actors[i].live)
+            continue;
+        obj_table[i]->m.pos = b->actors[i].pos;
+        obj_table[i]->m.rot = b->actors[i].rot;
+    }
+    for (i = 0; i < MISSILES; i++)
+    {
+        if (!b->missiles[i].live)
+            continue;
+        wpn_missiles[i].pos = b->missiles[i].pos;
+        wpn_missiles[i].rot = b->missiles[i].rot;
+    }
+    for (i = 0; i < ROUNDS; i++)
+    {
+        Bullet *r = &((Bullet *)wpn_bullets)[i];
+
+        if (!b->rounds[i].live)
+            continue;
+        r->x = b->rounds[i].pos.vx;
+        r->y = b->rounds[i].pos.vy;
+        r->z = b->rounds[i].pos.vz;
+    }
+    map_scroll_x = b->scroll[0];
+    map_scroll_z = b->scroll[1];
+}
+
+/* The camera, the player and the other things placed for the frame (0
+   when the newest are drawn as they are). */
 static int poses_place(int share)
 {
     const Poses *a = &poses_before, *b = &poses_last;
@@ -627,7 +822,43 @@ static int poses_place(int share)
     }
     if (pose_near(&a->player, &b->player))
         pose_between(&a->player, &b->player, share, POSE_PLAYER());
+    things_place(a, b, share);
     return 1;
+}
+
+/* The poses *from put back (taken by poses_take). */
+static void poses_put(const Poses *from)
+{
+    cam_obj = from->camera;
+    if (alphaville_cam_turned)
+    {
+        alphaville_cam_game = from->game;
+        alphaville_cam_view = cam_obj;
+    }
+    *POSE_PLAYER() = from->player;
+    things_restore(from);
+}
+
+/* Whether the poses are placed for the frame being drawn, and those placed
+   while the newest are back (alphaville_poses_newest). */
+static int poses_placed;
+static Poses poses_drawn;
+
+/* The game's HUD (1CEC8.c, hud_frame) runs as the game draws, and for its
+   update's frame it is also the game's: it picks and locks targets from
+   where they are. It runs then with the newest poses (1), and the frame's
+   put back after (0). */
+void alphaville_poses_newest(int on)
+{
+    if (!poses_placed || alphaville_drawing_between)
+        return;
+    if (on)
+    {
+        poses_take(&poses_drawn);
+        poses_put(&poses_last);
+    }
+    else
+        poses_put(&poses_drawn);
 }
 
 /* The newest poses back, as the game left them; and the player's shadow
@@ -637,13 +868,7 @@ static void poses_restore(void)
     int *p = (int *)plr_actor;
     int *s = plr_shadow;
 
-    cam_obj = poses_last.camera;
-    if (alphaville_cam_turned)
-    {
-        alphaville_cam_game = poses_last.game;
-        alphaville_cam_view = cam_obj;
-    }
-    *POSE_PLAYER() = poses_last.player;
+    poses_put(&poses_last);
     if (p[0] & 0x400)
     {
         s[1] = p[9];
@@ -671,16 +896,28 @@ void flt_draw(int a)
     placed = poses_place(share_next);
     /* cam_follow has run: flt_draw's own call leaves the camera so. */
     alphaville_camera_held = 1;
+    poses_placed = placed;
     BELLISSIMA(flt_draw)(a);
+    poses_placed = 0;
     alphaville_camera_held = 0;
 #ifdef ALPHAVILLE_DEVELOPMENT
-    develop_draw_end();
+    develop_drawn();
 #endif
     if (placed)
         poses_restore();
+#ifdef ALPHAVILLE_DEVELOPMENT
+    develop_draw_end();
+#endif
 }
 
 /* --- Frames */
+
+/* What the HUD works out as it draws, which the game reads (paused too):
+   the player's targeting record (its target's grade, the bearing to it),
+   how far the target is from the sight on the screen (plr_flight.c reads
+   it), the map's turn. A frame between puts them back. */
+#define TARGETS_KEPT 0x40
+static TgtRecord targets_kept[TARGETS_KEPT];
 
 static void draw_between(int share)
 {
@@ -688,6 +925,15 @@ static void draw_between(int share)
     int pressed = pad_pressed;
     int repeat = pad_raw_repeat;
     unsigned int seed = psx_rand_seed();
+    int screen_dist = hud_target_screen_dist;
+    int map_angle = hud_map_angle;
+    int targets = tgt_records ? (int)flt_placement_count + 2 : 0;
+    int k;
+
+    if (targets > TARGETS_KEPT)
+        targets = TARGETS_KEPT;
+    for (k = 0; k < targets; k++)
+        targets_kept[k] = tgt_records[k];
 
     alphaville_drawing_between = 1;
     share_next = share;
@@ -700,6 +946,10 @@ static void draw_between(int share)
     pad_pressed = pressed;
     pad_raw_repeat = repeat;
     psx_srand(seed);
+    hud_target_screen_dist = screen_dist;
+    hud_map_angle = map_angle;
+    for (k = 0; k < targets; k++)
+        tgt_records[k] = targets_kept[k];
     alphaville_drawing_between = 0;
     alphaville_flight_frames++;
 }
