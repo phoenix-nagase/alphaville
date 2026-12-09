@@ -8,6 +8,14 @@
    game's camera's space into the turned view's: the rotation and the
    translation they are drawn with are those of the game, then the turn.
 
+   Seen so from where the game's camera never is (below it, ahead of it),
+   the model has gaps: faces never seen behind it were not made, and the
+   game draws only those facing the camera. The view turned, each face is
+   drawn from its back too, lit as the side it shows, so that a gap shows
+   the far side's inside rather than the sky. Those are drawn first where
+   they fall in the same place as a face's front (the order table's
+   entries draw the last linked first), so the front covers them.
+
    The gun's muzzle flash, which the game puts on the screen at the nose,
    is left out while the view is turned, behind the aircraft or in the
    cockpit. */
@@ -61,6 +69,7 @@ static void view_restore(MATRIX *saved)
    in that view; for the camera log (src/game/develop/). */
 int alphaville_aircraft_turned;
 int alphaville_aircraft_drawn[3], alphaville_aircraft_at[3];
+int alphaville_aircraft_backs; /* and how many faces' backs drawn */
 
 static void aircraft_places(void)
 {
@@ -83,6 +92,143 @@ static void aircraft_places(void)
     }
 }
 
+/* The faces' backs, in packets of their own, a frame's for each display
+   buffer as the game's (prim_gt3_buf). */
+#define BACK_MAX 1024
+static POLY_GT3 back_gt3[2][BACK_MAX];
+static POLY_GT4 back_gt4[2][BACK_MAX];
+static POLY_F4 back_f4[2][BACK_MAX];
+static int back_n3, back_n4, back_nf;
+
+/* The normals nv names (four bytes, a byte each), turned round. */
+static void back_normals(const unsigned char *u, u32 nv, SVECTOR v[4])
+{
+    int k;
+
+    for (k = 0; k < 4; k++)
+    {
+        const short *n = (const short *)(u + ((nv >> (k * 8)) & 0xFF) * 8);
+
+        v[k].vx = (short)-n[0];
+        v[k].vy = (short)-n[1];
+        v[k].vz = (short)-n[2];
+        v[k].pad = 0;
+    }
+}
+
+/* The order table's entry for a face of the vertices i, as mdl_draw_lit's:
+   by the farthest; 0 for none. Whether it faces away in *away. */
+static int back_entry(Scratch3F24 *w, const int *i, int n, int *away)
+{
+    u32 m = 0;
+    int k;
+
+    gte_ldsxy3(w->s.mdl.sxy[i[0]], w->s.mdl.sxy[i[1]], w->s.mdl.sxy[i[2]]);
+    gte_nclip();
+    gte_stopz(&w->otz.z);
+    *away = w->otz.z < 0;
+    for (k = 0; k < n; k++)
+        if (m < (u32)w->s.mdl.sz[i[k]])
+            m = w->s.mdl.sz[i[k]];
+    m >>= 6;
+    return m < 0x880 ? (int)m : 0;
+}
+
+/* After mdl_draw_lit has drawn model a's faces that face the camera, with
+   its vertices where it projected them: the backs of the others. */
+static void back_faces(unsigned char *a, Scratch3F24 *w)
+{
+    MdlHeadLit *p = (MdlHeadLit *)a;
+    const MdlFaceLT3 *t;
+    const MdlFaceLT4 *q;
+    unsigned char *u;
+    SVECTOR nv[4];
+    int i, k, m, away;
+    int idx[4];
+    int code;
+
+    if (p->tag != 0x5940 || p->nvert >= 0x9F)
+        return;
+    t = (const MdlFaceLT3 *)(a + p->faces);
+    u = a + p->normals;
+    for (i = 0; i < p->ntri; i++, t++)
+    {
+        POLY_GT3 *prim;
+
+        for (k = 0; k < 3; k++)
+            idx[k] = (t->idx >> (k * 8)) & 0xFF;
+        m = back_entry(w, idx, 3, &away);
+        if (!away || !m || back_n3 >= BACK_MAX)
+            continue;
+        prim = &back_gt3[disp_buf][back_n3++];
+        setPolyGT3(prim);
+        code = 0x34808080;
+        gte_ldrgb(&code);
+        back_normals(u, (u32)t->nv, nv);
+        gte_ldv3(&nv[0], &nv[1], &nv[2]);
+        gte_nct();
+        gte_strgb3(&prim->r0, &prim->r1, &prim->r2);
+        *(int *)&prim->u0 = t->uv[0];
+        *(int *)&prim->u1 = t->uv[1];
+        *(int *)&prim->u2 = t->uv[2];
+        *(int *)&prim->x0 = w->s.mdl.sxy[idx[0]];
+        *(int *)&prim->x1 = w->s.mdl.sxy[idx[1]];
+        *(int *)&prim->x2 = w->s.mdl.sxy[idx[2]];
+        addPrim(w->ot + m, prim);
+    }
+    q = (const MdlFaceLT4 *)t;
+    for (i = 0; i < p->nquad; i++, q++)
+    {
+        for (k = 0; k < 4; k++)
+            idx[k] = (q->idx >> (k * 8)) & 0xFF;
+        m = back_entry(w, idx, 4, &away);
+        if (!away || !m)
+            continue;
+        if (q->uv[2] & 0x2000000)
+        {
+            POLY_GT4 *prim;
+
+            if (back_n4 >= BACK_MAX)
+                continue;
+            prim = &back_gt4[disp_buf][back_n4++];
+            setPolyGT4(prim);
+            code = 0x3C808080;
+            gte_ldrgb(&code);
+            back_normals(u, (u32)q->nv, nv);
+            gte_ldv3(&nv[0], &nv[1], &nv[2]);
+            gte_nct();
+            gte_strgb3(&prim->r0, &prim->r1, &prim->r2);
+            gte_ldv0(&nv[3]);
+            gte_ncs();
+            gte_strgb(&prim->r3);
+            *(int *)&prim->u0 = q->uv[0];
+            *(int *)&prim->u1 = q->uv[1];
+            *(int *)&prim->u2 = q->uv[2];
+            *(int *)&prim->u3 = q->uv[3];
+            *(int *)&prim->x0 = w->s.mdl.sxy[idx[0]];
+            *(int *)&prim->x1 = w->s.mdl.sxy[idx[1]];
+            *(int *)&prim->x2 = w->s.mdl.sxy[idx[2]];
+            *(int *)&prim->x3 = w->s.mdl.sxy[idx[3]];
+            addPrim(w->ot + m, prim);
+        }
+        else
+        {
+            POLY_F4 *prim;
+
+            if (back_nf >= BACK_MAX)
+                continue;
+            prim = &back_f4[disp_buf][back_nf++];
+            setPolyF4(prim);
+            *(u_long *)&prim->r0 = q->nv;
+            *(int *)&prim->x0 = w->s.mdl.sxy[idx[0]];
+            *(int *)&prim->x1 = w->s.mdl.sxy[idx[1]];
+            *(int *)&prim->x2 = w->s.mdl.sxy[idx[2]];
+            *(int *)&prim->x3 = w->s.mdl.sxy[idx[3]];
+            addPrim(w->ot + m, prim);
+        }
+    }
+}
+
 void obj_draw_all(void)
 {
     int flash;
@@ -99,10 +245,12 @@ void obj_draw_all(void)
     {
         alphaville_view_turn(&view_turn);
         aircraft_places();
+        back_n3 = back_n4 = back_nf = 0;
     }
     flash = plr_muzzle_flash->flags & 0x100;
     plr_muzzle_flash->flags &= ~0x100;
     BELLISSIMA(obj_draw_all)();
+    alphaville_aircraft_backs = back_n3 + back_n4 + back_nf;
     plr_muzzle_flash->flags |= flash;
     view_ready = 0;
 }
@@ -114,7 +262,10 @@ void mdl_draw_lit(unsigned char *a, Scratch3F24 *w)
 
     BELLISSIMA(mdl_draw_lit)(a, w);
     if (turned)
+    {
+        back_faces(a, w);
         view_restore(&saved);
+    }
 }
 
 void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)

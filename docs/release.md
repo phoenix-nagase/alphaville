@@ -196,7 +196,7 @@ as a player's controller would, in analog mode:
 
 ### Logs of the flight: `--log`
 
-`--log state,camera` (either, or both) prints a line once a frame of the
+`--log state,camera,speed` (any of them) prints a line once a frame of the
 game while the player flies, numbered by the game's frames:
 
 - `state`: a digest of the game's state, every 30 frames: each actor's
@@ -209,6 +209,14 @@ game while the player flies, numbered by the game's frames:
   own) and actor; the way it looks and the way the player's aircraft
   points, each 4096 long; its place from the aircraft's; and the player's
   target (its actor, -1 for none) and the way to it from the camera.
+  While the look turns the view, a `view` line follows: the HUD's middle
+  shown or not and its shift, the radio's packets kept on the screen, and
+  behind the aircraft where it was drawn and how many faces' backs; and a
+  `boxes` line: the target boxes the game listed, those on the view's
+  screen, and those the view added.
+- `speed`: the game's time; the player's speed as the throttle sets it
+  (the word `plr_throttle` steps, over 4096) and the analog throttle the
+  game reads (-4096 all the way forward, 0 at rest or from the buttons).
 
 ### Running fast: `--fast` and `--quit`
 

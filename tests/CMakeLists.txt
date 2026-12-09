@@ -102,6 +102,15 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/pad_script.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The analog throttle, in the modern preset: the speed rises as fast as
+    # the trigger is pulled (tests/throttle.py).
+    add_test(NAME throttle COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/throttle
+        "-DARGS=--mission;1;--fly;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/throttle.txt;--log;speed;--quit;19"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/throttle.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The look and the target view, in the modern preset; and the game's
     # state the same as without them (tests/look.py).
     set(_look "--mission;1;--fly;--log;state,camera;--quit;27;--script")
@@ -145,6 +154,16 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/subpixel
         "-DARGS=--mission;1;--fly;--window;1280x960;--quit;20"
         "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/subpixel.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # The same near the ground: the title's demo, over the city low, where a
+    # vertex near the camera is projected more than a pixel from the console's
+    # and its polygons must still be drawn in perspective on every frame.
+    add_test(NAME subpixel-near COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/subpixel-near
+        "-DARGS=--quit;116"
+        "-DEXPECT=s: quit"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/subpixel.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endif()

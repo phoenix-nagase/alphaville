@@ -18,8 +18,11 @@ CAMERA = re.compile(r"camera: ([\d.]+) s: frame (\d+): mode (\d+) target (-?\d+)
                     r"forward (-?\d+) (-?\d+) (-?\d+) player (-?\d+) (-?\d+) (-?\d+) "
                     r"place (-?\d+) (-?\d+) (-?\d+) aim (-?\d+) toward (-?\d+) (-?\d+) (-?\d+)")
 
-VIEW = re.compile(r"view: frame (\d+): hud (shown|hidden) (-?\d+) (-?\d+)"
-                  r"(?: aircraft drawn (-?\d+) (-?\d+) (-?\d+) at (-?\d+) (-?\d+) (-?\d+))?")
+BOXES = re.compile(r"boxes: frame (\d+): listed (\d+) shown (\d+) added (\d+)")
+
+VIEW = re.compile(r"view: frame (\d+): hud (shown|hidden) (-?\d+) (-?\d+) kept (\d+)"
+                  r"(?: aircraft drawn (-?\d+) (-?\d+) (-?\d+) at (-?\d+) (-?\d+) (-?\d+)"
+                  r" backs (\d+))?")
 
 failures = []
 
@@ -31,7 +34,8 @@ class Frame:
         self.number = int(g[1])
         self.mode = int(g[2])
         self.hud = None          # the view's line: shown, dx, dy
-        self.drawn = self.at = None
+        self.drawn = self.at = self.backs = None
+        self.boxes = None        # the target boxes: listed, shown, added
         v = [int(x) for x in g[4:]]
         self.forward, self.player, self.place = v[0:3], v[3:6], v[6:9]
         self.aim, self.toward = v[9], v[10:13]
@@ -52,6 +56,17 @@ def cos(a, b):
 
 def angle(a, b):
     return math.degrees(math.acos(max(-1, min(1, cos(a, b)))))
+
+
+def pans(f, to, what):
+    """Over the frames f the view turns to the target (to "toward") or to
+    the aircraft's nose ("player") in more than 6 steps, none of them more
+    than a quarter of the turn."""
+    gone = [angle(x.forward, getattr(x, to)) for x in f]
+    steps = [a - b for a, b in zip(gone, gone[1:])]
+    turn = gone[0] - gone[-1]
+    check(turn > 1 and sum(1 for d in steps if d > 0.02 * turn) > 6 and
+          all(d < 0.25 * turn for d in steps), f"{what} ({turn:.1f} degrees, {len(steps)} frames)")
 
 
 def right_of(a, b):
@@ -80,16 +95,24 @@ def main():
     for f in frames:
         m = views.get(f.number)
         if m:
-            f.hud = (m.group(2) == "shown", int(m.group(3)), int(m.group(4)))
-            if m.group(5):
-                v = [int(x) for x in m.groups()[4:]]
-                f.drawn, f.at = v[0:3], v[3:6]
+            f.hud = (m.group(2) == "shown", int(m.group(3)), int(m.group(4)), int(m.group(5)))
+            if m.group(6):
+                v = [int(x) for x in m.groups()[5:]]
+                f.drawn, f.at, f.backs = v[0:3], v[3:6], v[6]
+    boxes = {int(m.group(1)): [int(x) for x in m.groups()[1:]] for m in BOXES.finditer(out)}
+    for f in frames:
+        f.boxes = boxes.get(f.number)
 
     # The cockpit, the stick a little right and up (4.2 to 4.8 s): the
     # HUD's middle goes with the aircraft's nose, left and down.
     f = between(frames, 4.6, 4.8)
     check(all(x.hud and x.hud[0] and x.hud[1] < -20 and x.hud[2] > 10 for x in f),
           "a little right and up, the HUD's middle moves left and down")
+    # The radio's message meanwhile ("Stay with him!", 4.3 to 5.3 s) stays
+    # where the game puts it on the screen.
+    f = between(frames, 4.3, 5.2)
+    check(sum(1 for x in f if x.hud and x.hud[3] > 0) > 20,
+          "turned, the radio's message stays on the screen")
     f = between(frames, 5.4, 5.6)
     check(all(x.hud and not x.hud[0] for x in f),
           "looking far to the side, the HUD's middle is not drawn")
@@ -121,13 +144,22 @@ def main():
     f = between(frames, 11.6, 12.0)
     check(all(x.forward[1] > 4000 for x in f), "the stick down looks straight down")
 
+    # The view turned down and coming back (11 to 12.5 s): a target the
+    # game's camera does not show, and the game did not list, boxed where
+    # the view shows it.
+    f = between(frames, 11.0, 12.5)
+    check(any(x.boxes and x.boxes[2] > 0 and x.boxes[1] >= x.boxes[2] for x in f),
+          "turned, the view boxes a target the game's camera does not show")
+
     # Triangle held (13 to 15 s): the view on the target; the target the
-    # same after as before.
-    f = between(frames, 13.4, 15.0)
+    # same after as before. It turns there and back gradually.
+    f = between(frames, 13.8, 15.0)
     check(all(x.aim > 0 and cos(x.forward, x.toward) > 0.999 for x in f),
           "triangle held looks at the target")
+    pans(between(frames, 13.0, 13.8), "toward", "triangle held turns the view to the target gradually")
+    pans(between(frames, 15.0, 15.8), "player", "let go, the view turns back gradually")
     before = between(frames, 12.8, 13.0)[-1].aim
-    after = between(frames, 15.1, 15.9)
+    after = between(frames, 15.6, 15.9)
     check(all(x.aim == before for x in after) and
           all(cos(x.forward, x.player) > 0.999 for x in after),
           "let go, the target is the same and the view the aircraft's")
@@ -155,6 +187,11 @@ def main():
     check(len(f) > 30 and all(
         math.dist(x.drawn, x.at) < 0.1 * math.sqrt(dot(x.at, x.at)) for x in f),
         f"behind the aircraft, it is drawn where the turned view shows it ({len(f)} frames)")
+    # And from ahead of it, where the game's camera never is, the backs of
+    # the faces that face away drawn too, where its model has gaps.
+    f = between(frames, 18.5, 21.0)
+    check(f and all(x.backs and x.backs > 20 for x in f),
+          f"turned, the aircraft's faces drawn from the back too ({f[0].backs if f else 0} faces)")
 
     # From behind, the stick three quarters left (22 to 23 s): the camera
     # goes round to the right of the aircraft, looking left.
@@ -165,7 +202,7 @@ def main():
 
     # From behind, triangle held (24 to 26 s): the view on the target, from
     # behind the aircraft on the line to it.
-    f = between(frames, 24.4, 26.0)
+    f = between(frames, 24.8, 26.0)
     check(all(cos(x.forward, x.toward) > 0.999 and cos(x.place, x.toward) < -0.95 for x in f),
           "triangle held looks at the target from behind the aircraft")
 

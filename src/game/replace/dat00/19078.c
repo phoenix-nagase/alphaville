@@ -13,7 +13,10 @@
    round. Both turn it about the aircraft, as the aircraft's own attitude
    turns (mat_rotate_local), so that behind it the camera circles it. The target view looks from the
    aircraft at the player's target, level; behind the aircraft, from
-   behind it on the line to the target, as the game's kill camera does. */
+   behind it on the line to the target, as the game's kill camera does.
+   The view turns to it and back over LOOK_BLEND frames, easing in and
+   out: its direction along the shortest turn, its place along the line
+   between, both following the aircraft. */
 REPLACES(cam_follow)
 
 #include "dat00/tgt.h"
@@ -131,6 +134,124 @@ static void look_turned(void)
     alphaville_cam_turned = 1;
 }
 
+/* The target view's share of the view, 0 to 4096, and the frames it
+   takes to come in whole (at 30 a second); the target view (its matrix,
+   and its place from the aircraft's), as it was last while it was wanted */
+#define LOOK_BLEND 12
+static int look_target_share;
+static MATRIX look_target_mat;
+static int look_target_ofs[3];
+
+/* v at length 4096; left as it is if it has none */
+static void look_unit(int v[3])
+{
+    int n = SquareRoot0(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+
+    if (n > 0)
+    {
+        v[0] = v[0] * 4096 / n;
+        v[1] = v[1] * 4096 / n;
+        v[2] = v[2] * 4096 / n;
+    }
+}
+
+static int look_dot(const int a[3], const int b[3])
+{
+    return (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) >> 12;
+}
+
+static void look_cross(const int a[3], const int b[3], int c[3])
+{
+    c[0] = (a[1] * b[2] - a[2] * b[1]) >> 12;
+    c[1] = (a[2] * b[0] - a[0] * b[2]) >> 12;
+    c[2] = (a[0] * b[1] - a[1] * b[0]) >> 12;
+}
+
+/* The direction w of the way (of 4096) from a to b along the shortest
+   turn, both of length 4096. Turned all the way round, the way is through
+   side, square to a. */
+static void look_slerp(const int a[3], const int b[3], int w, const int side[3], int out[3])
+{
+    int c[3];
+    int sn, angle, i;
+
+    look_cross(a, b, c);
+    sn = SquareRoot0(c[0] * c[0] + c[1] * c[1] + c[2] * c[2]);
+    angle = ratan2(sn, look_dot(a, b)); /* 0 to 2048, half a turn */
+    if (angle < 16)
+    {
+        for (i = 0; i < 3; i++)
+            out[i] = a[i] + (((b[i] - a[i]) * w) >> 12);
+    }
+    else if (sn < 64)
+    {
+        if (w < 2048)
+            look_slerp(a, side, w * 2, side, out);
+        else
+            look_slerp(side, b, w * 2 - 4096, side, out);
+        return;
+    }
+    else
+    {
+        int fa = rsin(((4096 - w) * angle) >> 12);
+        int fb = rsin((w * angle) >> 12);
+        int fs = rsin(angle);
+
+        for (i = 0; i < 3; i++)
+            out[i] = (fa * a[i] + fb * b[i]) / fs;
+    }
+    look_unit(out);
+}
+
+static void look_column(const MATRIX *m, int j, int v[3])
+{
+    v[0] = m->m[0][j];
+    v[1] = m->m[1][j];
+    v[2] = m->m[2][j];
+}
+
+/* The view in cam_obj turned and moved w of the way (of 4096) to the
+   target view's: its forward axis along the shortest turn, its up axis
+   after it, square to it */
+static void look_blend(int w)
+{
+    const PS *p = plr_actor;
+    int fa[3], fb[3], ua[3], ub[3], f[3], u[3], x[3];
+    int i, d;
+
+    look_column(&cam_obj.mat, 2, fa);
+    look_column(&look_target_mat, 2, fb);
+    look_column(&cam_obj.mat, 1, ua);
+    look_column(&look_target_mat, 1, ub);
+    look_slerp(fa, fb, w, ua, f);
+    for (i = 0; i < 3; i++)
+        u[i] = ua[i] + (((ub[i] - ua[i]) * w) >> 12);
+    d = look_dot(u, f);
+    for (i = 0; i < 3; i++)
+        u[i] -= (d * f[i]) >> 12;
+    if (u[0] * u[0] + u[1] * u[1] + u[2] * u[2] < 64 * 64)
+    {
+        d = look_dot(ub, f);
+        for (i = 0; i < 3; i++)
+            u[i] = ub[i] - ((d * f[i]) >> 12);
+    }
+    look_unit(u);
+    look_cross(u, f, x);
+    for (i = 0; i < 3; i++)
+    {
+        cam_obj.mat.m[i][0] = (short)x[i];
+        cam_obj.mat.m[i][1] = (short)u[i];
+        cam_obj.mat.m[i][2] = (short)f[i];
+    }
+    for (i = 0; i < 9; i++)
+        cam_obj.imat.f[i] = cam_obj.mat.m[i / 3][i % 3] << 2;
+    mat_to_angles((short *)&cam_obj.mat, &cam_obj.m.rot.pitch);
+
+    cam_obj.m.pos.vx += (int)(((long long)(p->m.pos.vx + look_target_ofs[0] - cam_obj.m.pos.vx) * w) >> 12);
+    cam_obj.m.pos.vy += (int)(((long long)(p->m.pos.vy + look_target_ofs[1] - cam_obj.m.pos.vy) * w) >> 12);
+    cam_obj.m.pos.vz += (int)(((long long)(p->m.pos.vz + look_target_ofs[2] - cam_obj.m.pos.vz) * w) >> 12);
+}
+
 /* A third of the way to the goal each frame, and there when near. */
 static int look_ease(int now, int goal)
 {
@@ -145,23 +266,17 @@ void cam_follow(void)
     int side, updown;
     int goal_pitch, goal_yaw;
     int target = tgt_records ? tgt_records[0].target : -1;
+    int turned = 0;
 
     BELLISSIMA(cam_follow)();
     alphaville_cam_turned = 0;
     if ((cam_mode != 1 && cam_mode != 2) || (flt_phase != 1 && flt_phase != 0x100))
     {
         look_pitch = look_yaw = 0;
+        look_target_share = 0;
         return;
     }
     alphaville_cam_game = cam_obj;
-
-    if (alphaville_target_view && target > 0 && target < 64 && obj_table[target])
-    {
-        look_at_target(obj_table[target]);
-        look_pitch = look_yaw = 0;
-        look_turned();
-        return;
-    }
 
     alphaville_input_look(&x, &y, &back);
     alphaville_input_look_range(&side, &updown);
@@ -173,9 +288,7 @@ void cam_follow(void)
         goal_yaw = 0x800 + look_yaw;
     else
         goal_yaw = look_yaw;
-    if (goal_yaw == 0 && look_pitch == 0)
-        return;
-
+    if (goal_yaw != 0 || look_pitch != 0)
     {
         int a[4];
 
@@ -185,8 +298,40 @@ void cam_follow(void)
         a[3] = 0;
         mat_rotate_local(a, (int *)&cam_obj.imat, (short *)&cam_obj.mat,
                          (intptr_t)&cam_obj.m.rot.pitch);
+        if (cam_mode == 2)
+            look_place_behind();
+        turned = 1;
     }
-    if (cam_mode == 2)
-        look_place_behind();
-    look_turned();
+
+    if (alphaville_target_view && target > 0 && target < 64 && obj_table[target])
+    {
+        CamObj view = cam_obj;
+
+        look_at_target(obj_table[target]);
+        look_target_mat = cam_obj.mat;
+        look_target_ofs[0] = cam_obj.m.pos.vx - plr_actor->m.pos.vx;
+        look_target_ofs[1] = cam_obj.m.pos.vy - plr_actor->m.pos.vy;
+        look_target_ofs[2] = cam_obj.m.pos.vz - plr_actor->m.pos.vz;
+        cam_obj = view;
+        look_target_share += 4096 / LOOK_BLEND;
+        if (look_target_share > 4096)
+            look_target_share = 4096;
+    }
+    else if (look_target_share > 0)
+    {
+        look_target_share -= 4096 / LOOK_BLEND;
+        if (look_target_share < 0)
+            look_target_share = 0;
+    }
+    if (look_target_share > 0)
+    {
+        /* eased in and out: 3s^2 - 2s^3 */
+        int s = look_target_share;
+        int w = (s * s >> 12) * (3 * 4096 - 2 * s) >> 12;
+
+        look_blend(w);
+        turned = 1;
+    }
+    if (turned)
+        look_turned();
 }
