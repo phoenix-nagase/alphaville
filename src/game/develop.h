@@ -79,6 +79,14 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
                                const int player[3], const int place[3], int aim,
                                const int toward[3]);
 
+/* While the look turns the view (--log camera, after the camera's line):
+   the middle of the HUD shown and moved by dx, dy (the console's pixels),
+   or not shown; and behind the aircraft (cam_mode 2), where it was drawn
+   in the turned view (drawn) and where the world puts it there (at), in
+   the game's units over 1024, or drawn and at NULL. */
+void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, const int drawn[3],
+                             const int at[3]);
+
 /* --script's game controller (SDL's virtual one), with what the script
    sets on it by now: its instance ID, which the input takes in the place
    of any other controller (src/input.c); -1 without one. */

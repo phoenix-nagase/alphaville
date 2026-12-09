@@ -28,6 +28,10 @@ REPLACES(map_find_rows_high)
 
 static int flies_said; /* the player's start of this flight is said */
 
+/* The look's HUD (1CEC8.c); the aircraft's places are this unit's
+   (src/game/replace/dat00/flt_main.c). */
+extern int alphaville_hud_turned, alphaville_hud_shown, alphaville_hud_dx, alphaville_hud_dy;
+
 /* --log: the game's state and the camera, once a frame of the flight. */
 static void flight_log(void)
 {
@@ -77,6 +81,11 @@ static void flight_log(void)
         }
         alphaville_develop_camera(frame, cam_mode, cam_target, forward, player, place, aim,
                                   toward);
+        if (alphaville_hud_turned)
+            alphaville_develop_view(frame, alphaville_hud_shown, alphaville_hud_dx,
+                                    alphaville_hud_dy,
+                                    alphaville_aircraft_turned ? alphaville_aircraft_drawn : NULL,
+                                    alphaville_aircraft_turned ? alphaville_aircraft_at : NULL);
     }
 }
 

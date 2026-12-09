@@ -143,6 +143,16 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
            player[2], place[0], place[1], place[2], aim, toward[0], toward[1], toward[2]);
 }
 
+void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, const int drawn[3],
+                             const int at[3])
+{
+    printf("alphaville: view: frame %d: hud %s %d %d", frame, hud_shown ? "shown" : "hidden", dx, dy);
+    if (drawn && at)
+        printf(" aircraft drawn %d %d %d at %d %d %d", drawn[0], drawn[1], drawn[2], at[0], at[1],
+               at[2]);
+    printf("\n");
+}
+
 /* --- Finishing a flight ------------------------------------------------ */
 
 static int finish_how;          /* --finish: won or lost, or 0 */
@@ -269,7 +279,7 @@ typedef struct
     int pad;          /* "pad": the script's game controller (below) */
     int pad_axis;     /* 1 for an axis, 0 for a button */
     int pad_index;    /* SDL's */
-    int pad_value;    /* -32767 to 32767 for an axis, 0 or 1 for a button */
+    int pad_value;    /* the joystick's axis, -32768 to 32767, or 0 or 1 for a button */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -345,6 +355,9 @@ int alphaville_develop_pad(void)
             script_pad = 0;
             return -1;
         }
+        /* the triggers at rest */
+        SDL_JoystickSetVirtualAxis(pad_joystick, SDL_CONTROLLER_AXIS_TRIGGERLEFT, -32768);
+        SDL_JoystickSetVirtualAxis(pad_joystick, SDL_CONTROLLER_AXIS_TRIGGERRIGHT, -32768);
     }
     for (; script_pad_next < script_count && script[script_pad_next].at <= now; script_pad_next++)
     {
@@ -366,8 +379,11 @@ int alphaville_develop_pad(void)
 #if SDL_VERSION_ATLEAST(2, 24, 0)
 /* "NAME VALUE" of a "pad" line: SDL's name of a button (a, b, x, y, back,
    start, leftstick, leftshoulder, dpup...) and 1 or 0, held or not; or of
-   an axis (leftx, lefty, rightx, righty, lefttrigger, righttrigger) and
-   -1 to 1, up and left negative. Kept until another line changes it. */
+   a stick's axis (leftx, lefty, rightx, righty) and -1 to 1, up and left
+   negative, or a trigger's (lefttrigger, righttrigger) and 0 to 1, at rest
+   to pulled. Kept until another line changes it. SDL gives a trigger of
+   the script's controller from the whole range of its joystick's axis,
+   -32768 at rest. */
 static int develop_pad_line(ScriptLine *l, const char *name, const char *value)
 {
     char *end;
@@ -384,6 +400,12 @@ static int develop_pad_line(ScriptLine *l, const char *name, const char *value)
     }
     l->pad_axis = 1;
     l->pad_index = SDL_GameControllerGetAxisFromString(name);
+    if (l->pad_index == SDL_CONTROLLER_AXIS_TRIGGERLEFT ||
+        l->pad_index == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)
+    {
+        l->pad_value = (int)(v * 65535) - 32768;
+        return v >= 0 && v <= 1;
+    }
     l->pad_value = (int)(v * 32767);
     return l->pad_index != SDL_CONTROLLER_AXIS_INVALID && v >= -1 && v <= 1;
 }

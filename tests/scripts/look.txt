@@ -1,5 +1,9 @@
 # The look, in the modern preset (the look test, tests/look.py): mission
 # 1's flight, which starts at about 3.5 seconds.
+4.2 pad rightx 0.25     # a little right, from the cockpit: the HUD's
+4.2 pad righty -0.25    # middle with the nose, left and down
+4.8 pad rightx 0
+4.8 pad righty 0
 5 pad rightx 0.75       # look right, from the cockpit: three quarters
 5.6 pad rightx 1        # all the way: behind (lookside, 180)
 6.2 pad rightx 0

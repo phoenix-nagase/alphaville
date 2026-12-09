@@ -87,8 +87,9 @@ fixed in a patch release (`v0.2.1`), cut the same way.
 `-DALPHAVILLE_DEVELOPMENT=ON` makes a development build: what only those
 who test the port need, never in a package. It compiles `src/game/develop.c`
 and the development versions of game code in `src/game/develop/<program>/`,
-written as replacements ([architecture](architecture.md#replacing-game-code));
-a unit replaced there and in `src/game/replace/` stops the build.
+written as replacements ([architecture](architecture.md#replacing-game-code)),
+with the replacements of `src/game/replace/` in the same unit where both
+have one.
 
 ### Reaching a mission: `--mission N`
 
@@ -179,10 +180,11 @@ the web.
 A line `SECONDS pad NAME VALUE` moves a game controller of the script's
 own, which SDL makes (a virtual one, SDL 2.24 or later) and the game takes
 in the place of any other: `NAME` is SDL's name of a button (`a`, `y`,
-`back`, `rightstick`, `leftshoulder`, `dpup`), `VALUE` 1 or 0; or of an
-axis (`leftx`, `lefty`, `rightx`, `righty`, `lefttrigger`,
-`righttrigger`), `VALUE` from -1 to 1, up and left negative. It stays so
-until another line changes it. What it does goes through `controls.cfg`
+`back`, `rightstick`, `leftshoulder`, `dpup`), `VALUE` 1 or 0; of a
+stick's axis (`leftx`, `lefty`, `rightx`, `righty`), `VALUE` from -1 to 1,
+up and left negative; or of a trigger (`lefttrigger`, `righttrigger`),
+`VALUE` from 0, at rest, to 1, pulled all the way. It stays so until
+another line changes it. What it does goes through `controls.cfg`
 as a player's controller would, in analog mode:
 
 ```

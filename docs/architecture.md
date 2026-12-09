@@ -230,6 +230,7 @@ Replaced now:
 | `pad_set_act` in the game program's `46CA4.c` | the vibration rumbles the game controller ([Input](#input)) |
 | `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller, and △ held for the target view ([Input](#input)) |
 | `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)) |
+| `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
@@ -240,8 +241,11 @@ A development build (`-DALPHAVILLE_DEVELOPMENT=ON`) also takes the files of
 `src/game/develop/`, written the same way, for what only those who test the
 port use: `title_screen_update` in the game program's `title_screens.c`
 starts the mission `--mission N` names ([Releases and development
-builds](release.md#development-builds)). A unit replaced there and in
-`src/game/replace/` stops the build.
+builds](release.md#development-builds)). A unit may be replaced in both:
+the development file's functions are then replaced as well, its file
+after the other in the unit's copy (`flt_main.c` of the game program);
+one function replaced in both, or a whole unit with a file in the other,
+stops the build.
 
 Bellissima fixes in its own C what a host runs differently from the
 console when the fix keeps the console's bytes (its docs/port.md): two
@@ -692,7 +696,22 @@ turn of the aircraft's attitude (the game's `mat_rotate_local`), the
 camera behind the aircraft placed again for it; the target view as the
 game's kill camera aims, level, from the angles to the target. The game's
 state never reads the camera, which the `look` test checks by the game's
-state, frame by frame ([testing](testing.md)). The target view's button is
+state, frame by frame ([testing](testing.md)).
+
+What the game draws from its own camera follows the turn. Behind the
+aircraft, `obj_draw_all` (`flt_main.c`) draws the player's aircraft in the
+camera's space, at a fixed place before it: its parts and exhaust
+(`mdl_draw_lit`, `obj_draw_exhaust`, drawn only there) are drawn with the
+GTE's rotation and translation taken from the game's camera's space into
+the turned view's. `hud_frame` (`1CEC8.c`) is drawn from the game's
+camera, so that the HUD picks and keeps targets as the game would; the
+target boxes are projected again from the turned view
+(`hud_draw_markers`, `hud_targets.c`), and the packets the rest of the HUD
+added to the ordering table (found by the table before and after it) are
+moved where the turned view shows the way the game's camera looks, or not
+drawn past 60 degrees, by PsyCross's `PsyX_Moved_Begin`; the ranges the
+wide view anchors, the HUD's corners, stay. The `look` test checks both by
+the camera's log. The target view's button is
 the game's next target action (pad bit 0x100, and the previous target's,
 0x200), after KEY CONFIG: the replaced `pad_read` keeps it from the game
 while it is held in flight, gives the game the press when it is let go
