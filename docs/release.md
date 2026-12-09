@@ -194,6 +194,9 @@ as a player's controller would, in analog mode:
 10 pad y 0
 ```
 
+A line `SECONDS window WxH` resizes the window, as a player dragging its
+corner does (`6 window 600x1000`).
+
 ### Logs of the flight: `--log`
 
 `--log state,camera,speed` (any of them) prints a line once a frame of the
@@ -208,7 +211,8 @@ game while the player flies, numbered by the game's frames:
   1 the cockpit, 2 behind the aircraft, 3 the kill camera, 0 the game's
   own) and actor; the way it looks and the way the player's aircraft
   points, each 4096 long; its place from the aircraft's; and the player's
-  target (its actor, -1 for none) and the way to it from the camera.
+  target (its actor, -1 for none) and the way to it from the camera; the
+  camera's up axis and the aircraft's.
   While the look turns the view, a `view` line follows: the HUD's middle
   shown or not and its shift, the radio's packets kept on the screen, and
   behind the aircraft where it was drawn and how many faces' backs; and a

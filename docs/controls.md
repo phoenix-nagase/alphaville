@@ -75,8 +75,8 @@ aircraft, and nothing else: the game plays the same without them (the
   cockpit, behind; from behind the aircraft, from ahead of it, back at it.
 - **The target view:** △ held for a quarter of a second turns the view to
   the player's target, until it is let go; from behind the aircraft, from
-  behind it on the line to the target. The view pans there and back over
-  four tenths of a second. The target stays the one it was. A
+  behind it on the line to the target, rolled as the aircraft is. The view
+  pans there and back over four tenths of a second. The target stays the one it was. A
   shorter press picks the next target, as in the game, when it is let go.
   It is the game's next target button, whichever KEY CONFIG makes it, and
   the previous target button too.
@@ -89,7 +89,8 @@ their labels are wherever the view shows the targets, those the game's
 camera does not see too (and, in the wide view, past the console's
 sides, turned or not); the game still picks and locks only what it sees.
 The HUD's corners (the fuel, the radar, the damage, the missiles, the
-time), the radio's messages and the banners stay on the screen. The
+time), the radio's messages and the banners stay on the screen, and so,
+behind the aircraft, do the speed and the altitude at its sides. The
 gun's flash is not drawn. Behind the aircraft, seen from below or ahead,
 where the game's camera never is, the model has gaps the game never
 filled: there each face is drawn from its back too, so the far side

@@ -135,12 +135,13 @@ void alphaville_develop_state(int frame, unsigned int digest)
 
 void alphaville_develop_camera(int frame, int mode, int target, const int forward[3],
                                const int player[3], const int place[3], int aim,
-                               const int toward[3])
+                               const int toward[3], const int up[3], const int player_up[3])
 {
     printf("alphaville: camera: %.2f s: frame %d: mode %d target %d forward %d %d %d "
-           "player %d %d %d place %d %d %d aim %d toward %d %d %d\n",
+           "player %d %d %d place %d %d %d aim %d toward %d %d %d up %d %d %d player up %d %d %d\n",
            develop_ms() / 1000.0, frame, mode, target, forward[0], forward[1], forward[2], player[0], player[1],
-           player[2], place[0], place[1], place[2], aim, toward[0], toward[1], toward[2]);
+           player[2], place[0], place[1], place[2], aim, toward[0], toward[1], toward[2], up[0], up[1],
+           up[2], player_up[0], player_up[1], player_up[2]);
 }
 
 void alphaville_develop_speed(int frame, int speed, int throttle)
@@ -149,11 +150,11 @@ void alphaville_develop_speed(int frame, int speed, int throttle)
            frame, speed, throttle);
 }
 
-void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, int kept,
+void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, int kept, int gauges,
                              const int drawn[3], const int at[3], int backs)
 {
-    printf("alphaville: view: frame %d: hud %s %d %d kept %d", frame, hud_shown ? "shown" : "hidden",
-           dx, dy, kept);
+    printf("alphaville: view: frame %d: hud %s %d %d kept %d gauges %d", frame,
+           hud_shown ? "shown" : "hidden", dx, dy, kept, gauges);
     if (drawn && at)
         printf(" aircraft drawn %d %d %d at %d %d %d backs %d", drawn[0], drawn[1], drawn[2], at[0],
                at[1], at[2], backs);
@@ -261,6 +262,8 @@ void alphaville_develop_vsync(void)
                total);
         printf("alphaville: develop: the map's ground at most %d of 32 cells across, %d of 23 rows\n",
                map_box_columns, map_box_rows);
+        PsyX_VRAM_ClippedCount(&exact);
+        printf("alphaville: develop: %u drawings off screen past VRAM's edges\n", exact);
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
         fflush(stdout);
@@ -296,6 +299,8 @@ typedef struct
     int pad_axis;     /* 1 for an axis, 0 for a button */
     int pad_index;    /* SDL's */
     int pad_value;    /* the joystick's axis, -32768 to 32767, or 0 or 1 for a button */
+    int window_w;     /* "window": the window's new size, or 0 */
+    int window_h;
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -509,6 +514,14 @@ static int develop_script_args(const char *path)
             return 0;
 #endif
         }
+        else if (strcmp(word, "window") == 0)
+        {
+            char x;
+
+            if (words != 3 || sscanf(list, "%d%c%d", &l->window_w, &x, &l->window_h) != 3 ||
+                x != 'x' || l->window_w <= 0 || l->window_h <= 0)
+                goto bad;
+        }
         else if (strcmp(word, "every") == 0)
         {
             if (words > 3)
@@ -538,7 +551,8 @@ static int develop_script_args(const char *path)
 
 bad:
     alphaville_error("--script: %s, line %d: not \"SECONDS BUTTON\", "
-            "\"SECONDS every BUTTON:SECONDS,...\" or \"SECONDS pad NAME VALUE\", in order",
+            "\"SECONDS every BUTTON:SECONDS,...\", \"SECONDS pad NAME VALUE\" or "
+            "\"SECONDS window WxH\", in order",
             path, number);
     fclose(f);
     return 0;
@@ -553,6 +567,31 @@ static Uint32 shots_next;
 static int shots_count;
 #endif
 
+/* A script's "window" lines: the window resized as a player resizes it,
+   the renderer told as by the window system. */
+static void develop_window_lines(void)
+{
+    static int next;
+    Uint32 now = develop_ms();
+
+    for (; next < script_count && script[next].at <= now; next++)
+    {
+        SDL_Window *window = SDL_GL_GetCurrentWindow();
+        SDL_Event e;
+
+        if (!script[next].window_w || !window)
+            continue;
+        SDL_SetWindowSize(window, script[next].window_w, script[next].window_h);
+        SDL_zero(e);
+        e.type = SDL_WINDOWEVENT;
+        e.window.event = SDL_WINDOWEVENT_RESIZED;
+        e.window.windowID = SDL_GetWindowID(window);
+        e.window.data1 = script[next].window_w;
+        e.window.data2 = script[next].window_h;
+        SDL_PushEvent(&e);
+    }
+}
+
 void alphaville_develop_frame(void)
 {
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
@@ -563,6 +602,7 @@ void alphaville_develop_frame(void)
     Uint32 now;
     int w, h, y;
 
+    develop_window_lines();
     if (!shots_dir[0] || !window)
         return;
     now = develop_ms();

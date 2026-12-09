@@ -12,7 +12,7 @@
    changed), and back as the stick comes back; lookback turns it half
    round. Both turn it about the aircraft, as the aircraft's own attitude
    turns (mat_rotate_local), so that behind it the camera circles it. The target view looks from the
-   aircraft at the player's target, level; behind the aircraft, from
+   aircraft at the player's target, rolled as the aircraft is (look_roll); behind the aircraft, from
    behind it on the line to the target, as the game's kill camera does.
    The view turns to it and back over LOOK_BLEND frames, easing in and
    out: its direction along the shortest turn, its place along the line
@@ -104,6 +104,8 @@ static void look_level(int pitch, int yaw)
     mat_from_angles(&cam_obj.m.rot.pitch, (int *)&cam_obj.imat, (short *)&cam_obj.mat);
 }
 
+static void look_roll(void);
+
 static void look_at_target(Actor *target)
 {
     int level[4] = { 0, 0, 0, 0 }; /* the angles are taken from this attitude */
@@ -126,6 +128,7 @@ static void look_at_target(Actor *target)
     }
     vec_local_angles(level, &cam_obj.m.pos.vx, &target->m.pos.vx, v);
     look_level(v[0], v[1]);
+    look_roll();
 }
 
 static void look_turned(void)
@@ -208,6 +211,41 @@ static void look_column(const MATRIX *m, int j, int v[3])
     v[0] = m->m[0][j];
     v[1] = m->m[1][j];
     v[2] = m->m[2][j];
+}
+
+/* The view in cam_obj, looking where it looks, rolled as the aircraft is:
+   its up axis the aircraft's, square to the view. Where the view is near
+   along the aircraft's up axis (a target overhead), which gives the roll
+   no hold, it is leveled the nearer it is; turned all the way, level. */
+static void look_roll(void)
+{
+    int f[3], up[3], lv[3], u[3], x[3];
+    int i, d, n;
+
+    look_column(&cam_obj.mat, 2, f);
+    look_column(&cam_obj.mat, 1, lv);
+    look_column(&plr_actor->mat, 1, up);
+    d = look_dot(up, f);
+    for (i = 0; i < 3; i++)
+        u[i] = up[i] - ((d * f[i]) >> 12);
+    n = SquareRoot0(u[0] * u[0] + u[1] * u[1] + u[2] * u[2]);
+    if (n < 1024)
+    {
+        for (i = 0; i < 3; i++)
+            u[i] += (lv[i] * (1024 - n)) >> 10;
+        if (u[0] * u[0] + u[1] * u[1] + u[2] * u[2] < 64 * 64)
+            return;
+    }
+    look_unit(u);
+    look_cross(u, f, x);
+    for (i = 0; i < 3; i++)
+    {
+        cam_obj.mat.m[i][0] = (short)x[i];
+        cam_obj.mat.m[i][1] = (short)u[i];
+    }
+    for (i = 0; i < 9; i++)
+        cam_obj.imat.f[i] = cam_obj.mat.m[i / 3][i % 3] << 2;
+    mat_to_angles((short *)&cam_obj.mat, &cam_obj.m.rot.pitch);
 }
 
 /* The view in cam_obj turned and moved w of the way (of 4096) to the

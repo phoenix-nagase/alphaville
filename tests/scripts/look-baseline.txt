@@ -3,6 +3,9 @@
 5 pad a 0               # the script's controller, as there
 8.5 pad y 1             # triangle tapped
 8.6 pad y 0
+13.3 pad leftx 1        # the aircraft rolled left
+14 pad leftx -1         # then right, back on its way
+14.7 pad leftx 0
 16 pad y 1              # triangle tapped: the next target
 16.1 pad y 0
 17 pad leftstick 1      # L3: the view from behind the aircraft

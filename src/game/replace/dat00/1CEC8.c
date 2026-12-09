@@ -8,7 +8,9 @@
    moved to where the turned view shows the way the game's camera looks,
    and not drawn when that is more than 60 degrees off. Its corners (the
    fuel, the radar, the damage, the missiles, the time: the ranges the
-   wide view anchors) stay on the screen.
+   wide view anchors) stay on the screen, as do the radio's messages and
+   the banners (hud_msg.c) and, behind the aircraft, the speed and the
+   altitude at the sides (2CF84.c).
 
    The packets the game's HUD adds to the ordering table this frame are
    found by the table before and after it, and PsyCross moves them when
@@ -21,6 +23,7 @@ extern int alphaville_cam_turned;
 extern CamObj alphaville_cam_game;
 void alphaville_view_turn(MATRIX *turn); /* 19078.c */
 extern int alphaville_msg_kept;          /* hud_msg.c */
+extern int alphaville_gauges_kept;       /* 2CF84.c */
 
 /* This frame's: whether the view was turned for the HUD, and the middle's
    shift and whether it is shown (the camera log, src/game/develop/). */
@@ -110,6 +113,7 @@ void hud_frame(int *arg)
         heads[z] = nextPrim(&ot[z]);
     hud_kept_count = 0;
     alphaville_msg_kept = 0;
+    alphaville_gauges_kept = 0;
 
     turned = cam_obj;
     cam_obj = alphaville_cam_game;

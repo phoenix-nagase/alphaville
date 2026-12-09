@@ -83,16 +83,17 @@ void alphaville_develop_state(int frame, unsigned int digest);
    from the camera (places in the game's units over 2048). */
 void alphaville_develop_camera(int frame, int mode, int target, const int forward[3],
                                const int player[3], const int place[3], int aim,
-                               const int toward[3]);
+                               const int toward[3], const int up[3], const int player_up[3]);
 
 /* While the look turns the view (--log camera, after the camera's line):
    the middle of the HUD shown and moved by dx, dy (the console's pixels),
    or not shown; the packets of the radio's messages and the banners kept
-   where the game puts them (kept); and behind the aircraft (cam_mode 2), where it was drawn
+   where the game puts them (kept), and of the speed and the altitude
+   behind the aircraft (gauges); and behind the aircraft (cam_mode 2), where it was drawn
    in the turned view (drawn) and where the world puts it there (at), in
    the game's units over 1024, and how many of its faces' backs were drawn
    (backs), or drawn and at NULL. */
-void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, int kept,
+void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, int kept, int gauges,
                              const int drawn[3], const int at[3], int backs);
 
 /* --log camera: the target boxes drawn this frame: how many the game
