@@ -230,6 +230,8 @@ Replaced now:
 | `pad_set_act` in the game program's `46CA4.c` | the vibration rumbles the game controller ([Input](#input)) |
 | `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller, and △ held for the target view ([Input](#input)) |
 | `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)) |
+| `plr_throttle` in the game program's `plr_flight.c` | the analog throttle's rate follows the pull ([Input](#input)) |
+| `hud_msg_draw_box`, `hud_banner_draw` in the game program's `hud_msg.c` | the radio's messages and the banners stay on the screen while the view is turned ([Input](#input)) |
 | `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
@@ -479,7 +481,13 @@ and polygons wobble as the camera moves. The fork's coprocessor also
 projects each vertex without rounding and keeps where it fell, for the
 frame and the one before, in a table under its whole-pixel position. When
 a polygon is drawn, each corner found in the table is drawn where it
-fell. Polygons that share a corner find the same entry, so they still
+fell. Near the camera the coprocessor's rounding (it drops the point's
+and the depth's fractions before it divides) can put the whole pixel more
+than one from where the vertex falls: within that bound it is still the
+same vertex, so the near ground's and buildings' polygons keep all their
+corners. Two vertices of different depths at the same whole pixel in a
+frame are both kept, and a polygon takes the one whose depth goes with
+its other corners. Polygons that share a corner find the same entry, so they still
 meet; a corner the game placed itself (the instruments, drawn flat) is
 not in the table and stays where the game put it. In mission 1's flight
 over nine in ten of the polygon corners drawn are found (the `subpixel`
@@ -495,7 +503,10 @@ each vertex's depth, and a polygon whose corners all have theirs is drawn
 with its position scaled by the depth in the vertex shader: the same place
 once the GPU divides it out, and its texture and colours interpolated in
 perspective. A polygon with a corner the table lacks is drawn as the
-console draws it. In mission 1's flight over nine in ten polygons are drawn
+console draws it; were that a near polygon on some frames and not others,
+its texture would flicker between the two, so few have part of their
+corners (under 1% over the demo's low flight over the city, the
+`subpixel-near` test). In mission 1's flight over nine in ten polygons are drawn
 in perspective. `textures=console` turns it off.
 
 ## Widescreen
@@ -682,7 +693,12 @@ the analog pad gives it the left stick alone. `pad_read` in the game
 program's `47220.c` is replaced by the game's own followed by the game
 controller's throttle and yaw (`controls.cfg`, the right stick by
 default), set while they are out of their dead zone, so that the buttons
-for both still work at rest. `pad_set_act` in `46CA4.c` passes the
+for both still work at rest. Pulled part way, the game sets the speed to
+reach by the pull but steps toward it at the button's rate;
+`plr_throttle` (`plr_flight.c`) is replaced, for the analog throttle
+alone, by the game's step (`plr_speed_up`, `plr_speed_down`) times the
+pull's share, toward the speed the pull asks; the same at a full pull.
+`pad_set_act` in `46CA4.c` passes the
 vibration the game sends the first port (the motor on or off, each frame,
 on an analog pad) to the game controller: the share of the last eight
 frames it was on is the strength, through SDL's rumble, or the browser's
@@ -694,7 +710,9 @@ camera where it follows the aircraft each frame it is drawn, is replaced
 by the game's own followed by the turn: the free look and look back as a
 turn of the aircraft's attitude (the game's `mat_rotate_local`), the
 camera behind the aircraft placed again for it; the target view as the
-game's kill camera aims, level, from the angles to the target. The game's
+game's kill camera aims, level, from the angles to the target, blended
+in and out over 12 frames (its direction along the shortest turn, its
+place along the line between, both from the aircraft). The game's
 state never reads the camera, which the `look` test checks by the game's
 state, frame by frame ([testing](testing.md)).
 
@@ -703,10 +721,16 @@ aircraft, `obj_draw_all` (`flt_main.c`) draws the player's aircraft in the
 camera's space, at a fixed place before it: its parts and exhaust
 (`mdl_draw_lit`, `obj_draw_exhaust`, drawn only there) are drawn with the
 GTE's rotation and translation taken from the game's camera's space into
-the turned view's. `hud_frame` (`1CEC8.c`) is drawn from the game's
+the turned view's; and the faces facing away are drawn from their backs
+too, in packets of the port's, so that the gaps the model has where the
+game's camera never looks show its far side. `hud_frame` (`1CEC8.c`) is drawn from the game's
 camera, so that the HUD picks and keeps targets as the game would; the
 target boxes are projected again from the turned view
-(`hud_draw_markers`, `hud_targets.c`), and the packets the rest of the HUD
+(`hud_draw_markers`, `hud_targets.c`), with a box added, drawn only, for
+each target the game would list that the view shows and its camera does
+not (in the wide view, past the console's sides, the view not turned
+too); the radio's messages and the banners (`hud_msg.c`) are kept where
+the game puts them; and the packets the rest of the HUD
 added to the ordering table (found by the table before and after it) are
 moved where the turned view shows the way the game's camera looks, or not
 drawn past 60 degrees, by PsyCross's `PsyX_Moved_Begin`; the ranges the

@@ -56,15 +56,21 @@ int alphaville_develop_finish(int flying);
    numbers it) ends so, or its landing (landing 1). */
 void alphaville_develop_finished(int how, int n, int landing);
 
-/* --log state,camera: what a flight logs, once a frame of the game while
+/* --log state,camera,speed: what a flight logs, once a frame of the game while
    the player flies (develop/dat00/flt_main.c), for the tests of what the
    port changes in the view and not in the game. */
 enum
 {
-    ALPHAVILLE_LOG_STATE = 1, /* the game's state, as a digest */
-    ALPHAVILLE_LOG_CAMERA = 2 /* where the camera looks */
+    ALPHAVILLE_LOG_STATE = 1,  /* the game's state, as a digest */
+    ALPHAVILLE_LOG_CAMERA = 2, /* where the camera looks */
+    ALPHAVILLE_LOG_SPEED = 4   /* the player's speed */
 };
 extern int alphaville_develop_log;
+
+/* The player's speed as the throttle sets it (the word the game steps,
+   plr_throttle), and the throttle the game reads (pad_axes[0], -4096 all
+   the way forward, 4096 back; 0 at rest or from the buttons). */
+void alphaville_develop_speed(int frame, int speed, int throttle);
 
 /* The digest of the game's state (the actors' flags, health, places and
    attitudes, and the player's target), each frame's chained to the last;
@@ -81,11 +87,18 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
 
 /* While the look turns the view (--log camera, after the camera's line):
    the middle of the HUD shown and moved by dx, dy (the console's pixels),
-   or not shown; and behind the aircraft (cam_mode 2), where it was drawn
+   or not shown; the packets of the radio's messages and the banners kept
+   where the game puts them (kept); and behind the aircraft (cam_mode 2), where it was drawn
    in the turned view (drawn) and where the world puts it there (at), in
-   the game's units over 1024, or drawn and at NULL. */
-void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, const int drawn[3],
-                             const int at[3]);
+   the game's units over 1024, and how many of its faces' backs were drawn
+   (backs), or drawn and at NULL. */
+void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, int kept,
+                             const int drawn[3], const int at[3], int backs);
+
+/* --log camera: the target boxes drawn this frame: how many the game
+   listed from its camera, how many are on the view's screen, and how many
+   the view added for targets the game did not list (hud_targets.c). */
+void alphaville_develop_boxes(int frame, int listed, int shown, int added);
 
 /* --script's game controller (SDL's virtual one), with what the script
    sets on it by now: its instance ID, which the input takes in the place

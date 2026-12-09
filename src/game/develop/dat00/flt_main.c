@@ -31,6 +31,10 @@ static int flies_said; /* the player's start of this flight is said */
 /* The look's HUD (1CEC8.c); the aircraft's places are this unit's
    (src/game/replace/dat00/flt_main.c). */
 extern int alphaville_hud_turned, alphaville_hud_shown, alphaville_hud_dx, alphaville_hud_dy;
+/* The target boxes drawn (hud_targets.c). */
+extern int alphaville_boxes_listed, alphaville_boxes_shown, alphaville_boxes_added;
+/* The radio's messages' and banners' packets kept on the screen (hud_msg.c). */
+extern int alphaville_msg_kept;
 
 /* --log: the game's state and the camera, once a frame of the flight. */
 static void flight_log(void)
@@ -64,6 +68,9 @@ static void flight_log(void)
         if (frame % 30 == 0)
             alphaville_develop_state(frame, digest);
     }
+    if (alphaville_develop_log & ALPHAVILLE_LOG_SPEED)
+        alphaville_develop_speed(frame, plr_actor->throttle >> 12,
+                                 (pad_axis_mask & 1) ? pad_axes[0] : 0);
     if (alphaville_develop_log & ALPHAVILLE_LOG_CAMERA)
     {
         int forward[3], player[3], place[3], toward[3];
@@ -83,9 +90,13 @@ static void flight_log(void)
                                   toward);
         if (alphaville_hud_turned)
             alphaville_develop_view(frame, alphaville_hud_shown, alphaville_hud_dx,
-                                    alphaville_hud_dy,
+                                    alphaville_hud_dy, alphaville_msg_kept,
                                     alphaville_aircraft_turned ? alphaville_aircraft_drawn : NULL,
-                                    alphaville_aircraft_turned ? alphaville_aircraft_at : NULL);
+                                    alphaville_aircraft_turned ? alphaville_aircraft_at : NULL,
+                                    alphaville_aircraft_backs);
+        if (alphaville_boxes_listed || alphaville_boxes_added)
+            alphaville_develop_boxes(frame, alphaville_boxes_listed, alphaville_boxes_shown,
+                                     alphaville_boxes_added);
     }
 }
 

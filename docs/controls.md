@@ -45,7 +45,10 @@ The original has none of the look, and △ is the game's.
 
 The game reads an analog throttle and rudder only from an analog
 joystick; the port gives them to any game controller, while they are moved
-(the buttons still work at rest). The controller rumbles with the game's
+(the buttons still work at rest). Pulled part way, the throttle sets a
+speed between cruising and the aircraft's top speed, as in the game, and
+the aircraft gets there as fast as it is pulled: half pulled, at half the
+rate. All the way, it is the game's own rate; never faster. The controller rumbles with the game's
 vibration (on in KEY CONFIG, which has it as VIBRATION), in the browser too
 where it can.
 
@@ -72,7 +75,8 @@ aircraft, and nothing else: the game plays the same without them (the
   cockpit, behind; from behind the aircraft, from ahead of it, back at it.
 - **The target view:** △ held for a quarter of a second turns the view to
   the player's target, until it is let go; from behind the aircraft, from
-  behind it on the line to the target. The target stays the one it was. A
+  behind it on the line to the target. The view pans there and back over
+  four tenths of a second. The target stays the one it was. A
   shorter press picks the next target, as in the game, when it is let go.
   It is the game's next target button, whichever KEY CONFIG makes it, and
   the previous target button too.
@@ -80,10 +84,16 @@ aircraft, and nothing else: the game plays the same without them (the
 While the view is turned, the middle of the HUD (the heading, the speed
 and the altitude, the pitch lines, the sights) stays with the aircraft's
 nose: it moves across the screen as the view turns away from it, and is
-not drawn when the view is more than 60 degrees off. The target boxes are
-where the turned view shows the targets, and the HUD's corners (the fuel,
-the radar, the damage, the missiles, the time) stay on the screen. The
-gun's flash is not drawn.
+not drawn when the view is more than 60 degrees off. The target boxes and
+their labels are wherever the view shows the targets, those the game's
+camera does not see too (and, in the wide view, past the console's
+sides, turned or not); the game still picks and locks only what it sees.
+The HUD's corners (the fuel, the radar, the damage, the missiles, the
+time), the radio's messages and the banners stay on the screen. The
+gun's flash is not drawn. Behind the aircraft, seen from below or ahead,
+where the game's camera never is, the model has gaps the game never
+filled: there each face is drawn from its back too, so the far side
+shows through rather than the sky.
 
 The kill camera, the landing's camera and the replays are the game's.
 

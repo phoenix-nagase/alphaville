@@ -20,13 +20,14 @@ REPLACES(hud_frame)
 extern int alphaville_cam_turned;
 extern CamObj alphaville_cam_game;
 void alphaville_view_turn(MATRIX *turn); /* 19078.c */
+extern int alphaville_msg_kept;          /* hud_msg.c */
 
 /* This frame's: whether the view was turned for the HUD, and the middle's
    shift and whether it is shown (the camera log, src/game/develop/). */
 int alphaville_hud_turned, alphaville_hud_shown, alphaville_hud_dx, alphaville_hud_dy;
 
-/* The target boxes' packets this frame, which keep their place
-   (hud_targets.c). */
+/* The packets this frame that keep their place: the target boxes
+   (hud_targets.c), the radio's messages and the banners (hud_msg.c). */
 #define HUD_KEPT_MAX 0x400
 static const void *hud_kept[HUD_KEPT_MAX];
 static int hud_kept_count;
@@ -108,6 +109,7 @@ void hud_frame(int *arg)
     for (z = 0; z < depth; z++)
         heads[z] = nextPrim(&ot[z]);
     hud_kept_count = 0;
+    alphaville_msg_kept = 0;
 
     turned = cam_obj;
     cam_obj = alphaville_cam_game;

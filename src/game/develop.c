@@ -143,14 +143,27 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
            player[2], place[0], place[1], place[2], aim, toward[0], toward[1], toward[2]);
 }
 
-void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, const int drawn[3],
-                             const int at[3])
+void alphaville_develop_speed(int frame, int speed, int throttle)
 {
-    printf("alphaville: view: frame %d: hud %s %d %d", frame, hud_shown ? "shown" : "hidden", dx, dy);
+    printf("alphaville: speed: %.2f s: frame %d: speed %d throttle %d\n", develop_ms() / 1000.0,
+           frame, speed, throttle);
+}
+
+void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, int kept,
+                             const int drawn[3], const int at[3], int backs)
+{
+    printf("alphaville: view: frame %d: hud %s %d %d kept %d", frame, hud_shown ? "shown" : "hidden",
+           dx, dy, kept);
     if (drawn && at)
-        printf(" aircraft drawn %d %d %d at %d %d %d", drawn[0], drawn[1], drawn[2], at[0], at[1],
-               at[2]);
+        printf(" aircraft drawn %d %d %d at %d %d %d backs %d", drawn[0], drawn[1], drawn[2], at[0],
+               at[1], at[2], backs);
     printf("\n");
+}
+
+void alphaville_develop_boxes(int frame, int listed, int shown, int added)
+{
+    printf("alphaville: boxes: frame %d: listed %d shown %d added %d\n", frame, listed, shown,
+           added);
 }
 
 /* --- Finishing a flight ------------------------------------------------ */
@@ -243,6 +256,9 @@ void alphaville_develop_vsync(void)
         printf("alphaville: develop: %u of %u polygon vertices drawn sub-pixel\n", exact, total);
         PsyX_Subpixel_PerspectiveCounts(&exact, &total);
         printf("alphaville: develop: %u of %u polygons drawn in perspective\n", exact, total);
+        PsyX_Subpixel_PartialCount(&exact);
+        printf("alphaville: develop: %u of %u polygons with some corners projected, not all\n", exact,
+               total);
         printf("alphaville: develop: the map's ground at most %d of 32 cells across, %d of 23 rows\n",
                map_box_columns, map_box_rows);
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
@@ -671,9 +687,11 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_STATE;
             else if (strcmp(name, "camera") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_CAMERA;
+            else if (strcmp(name, "speed") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_SPEED;
             else
             {
-                alphaville_error("--log takes state and camera, comma-separated");
+                alphaville_error("--log takes state, camera and speed, comma-separated");
                 return 0;
             }
         }

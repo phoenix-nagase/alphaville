@@ -1,0 +1,7 @@
+# The analog throttle (the throttle test, tests/throttle.py), in the modern
+# preset, where the right trigger is it: mission 1's flight, which starts at
+# about 3.5 seconds; half pulled, then let go, then all the way.
+5 pad righttrigger 0.5
+9 pad righttrigger 0
+14 pad righttrigger 1
+18 pad righttrigger 0
