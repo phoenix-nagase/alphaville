@@ -136,8 +136,20 @@ if(Python3_FOUND)
     # one (tests/hfr.py).
     add_test(NAME hfr COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hfr
-        "-DARGS=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt;--draws;3"
+        "-DARGS=--mission;1;--fly;--log;state,camera,drawn;--quit;27;--draws;3;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt"
         "-DBASELINE=${_look};${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hfr.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The same while shooting: the gun held, a missile every second and a
+    # half, turning (tests/scripts/combat.txt). The HUD works out what the
+    # game reads as it draws (the target's grade, its distance from the
+    # sight); the frames between must leave it.
+    set(_combat "--mission;1;--fly;--quit;42;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    add_test(NAME hfr-combat COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hfr-combat
+        "-DARGS=${_combat};--log;state,camera,drawn;--draws;3"
+        "-DBASELINE=${_combat};--log;state,camera"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hfr.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)

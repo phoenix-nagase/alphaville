@@ -20,6 +20,7 @@ REPLACES(hud_frame)
 #include "PsyX/PsyX_public.h"
 
 extern int alphaville_cam_turned;
+void alphaville_poses_newest(int on); /* flt_main.c */
 extern CamObj alphaville_cam_game;
 void alphaville_view_turn(MATRIX *turn); /* 19078.c */
 extern int alphaville_msg_kept;          /* hud_msg.c */
@@ -89,7 +90,7 @@ static int hud_nose(int *dx, int *dy)
     return 1;
 }
 
-void hud_frame(int *arg)
+static void hud_frame_drawn(int *arg)
 {
     static void *heads[0x1000];
     DispSlot *slot = (DispSlot *)disp_cur_slot;
@@ -135,4 +136,14 @@ void hud_frame(int *arg)
         }
     }
     alphaville_cam_turned = 0;
+}
+
+/* With frames drawn between the game's (flt_main.c), the HUD of an
+   update's frame runs with the newest poses, as its picking and locking of
+   targets is the game's. */
+void hud_frame(int *arg)
+{
+    alphaville_poses_newest(1);
+    hud_frame_drawn(arg);
+    alphaville_poses_newest(0);
 }

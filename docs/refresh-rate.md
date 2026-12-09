@@ -1,7 +1,9 @@
 # High refresh rate: the plan
 
-Being built for 0.4: steps 1 and 2 below are in (`framerate=display`
-draws the frames between, unmoved). This is how the port draws the flight
+Being built for 0.4: steps 1 to 4 below are in (`framerate=display`
+draws the frames between, the camera, the player, the other aircraft, the
+missiles, the gun's rounds and the map's scroll placed between their last
+two poses). This is how the port draws the flight
 at the display's rate (60, 120, 144 Hz or more) while the game keeps its
 own.
 
@@ -65,6 +67,26 @@ pointers. A frame between is therefore the game's frame drawn as when
 paused, without the pause's menu, the camera left where the update put it
 and the random numbers put back (`--trace-draw` and `tools/drawtrace.py`
 show what a frame changes, [releases](release.md)).
+
+What step 3 found: the camera moves as the game draws (`flt_draw` calls
+`cam_follow` first), so the port's `flt_draw` runs it itself for an
+update's frame, keeps the poses, places them, and has the game's own call
+leave the camera so. The look back turns the view half round in one
+update, as a cut: a turn of more than a quarter between two updates is
+drawn as one. Behind the aircraft the game draws the player in the
+camera's own space, so there the camera's pose alone moves the world; the
+player's placed pose shows in the other views, and with `model=replay`.
+
+What step 4 found: the HUD (`hud_frame`) runs as the game draws, and works
+out some of what the game reads: the player's targeting record (its
+target's grade, the bearing to it), how far the target is from the sight
+on the screen (which the player's flight reads), the map's turn. It does
+so while paused too. So the HUD of an update's frame runs with the newest
+poses, put there for it, and a frame between puts those back after it. A
+shot is the same between two updates when its slot is in use at both and
+it is a 30th older; another aircraft, when its slot holds the same model,
+drawn, at both. In a 42-second fight in mission 1, 98% of the things drawn
+were placed between.
 
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an
