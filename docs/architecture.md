@@ -517,7 +517,21 @@ corners. Two vertices of different depths at the same whole pixel in a
 frame are both kept, and a polygon takes the one whose depth goes with
 its other corners. Polygons that share a corner find the same entry, so they still
 meet; a corner the game placed itself (the instruments, drawn flat) is
-not in the table and stays where the game put it. In mission 1's flight
+not in the table and stays where the game put it.
+
+Some of what the game projects it rounds before the coprocessor sees it,
+and the port gives the fork what it dropped (`src/game/replace/dat00/flt_main.c`).
+The ground's cells and the buildings are placed from the camera's place
+rounded to their units: the port works the translation out again and gives
+it (`PsyX_GTE_SetPreciseTranslation`) for the projections that follow,
+until the game sets another. Each cell is bent by the earth's curve at its
+middle, so two cells put a corner they share a fraction of a pixel apart:
+the port gives the fork its own place for each vertex instead
+(`PsyX_GTE_SetPreciseVertex`), each bent by the curve at its own place.
+The sky is drawn flat, from the camera's angles and height rounded to
+pixels: the port works its corners out again and puts them in the table
+itself (`PsyX_Subpixel_Place`), with no depth, so a wide view still
+widens it as a flat shape. In mission 1's flight
 over nine in ten of the polygon corners drawn are found (the `subpixel`
 test, [testing](testing.md)). The table is keyed by value, not by the
 primitive's address, because the game projects into a scratch buffer and

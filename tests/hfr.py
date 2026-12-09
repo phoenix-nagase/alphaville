@@ -67,7 +67,28 @@ def motion(text):
     if cuts > 12:
         failures.append(f"{cuts} cuts in the camera's motion, more than the look makes")
     print(f"hfr: the camera moved evenly over {even} updates, cut at {cuts}")
-    return failures + hud(text)
+    return failures + hud(text) + turned(text)
+
+
+TURNED = re.compile(r"drawn: frame \d+: (update|between) share \d+ .* turned (\d)")
+
+
+def turned(text):
+    """The look's rule: the aircraft behind the camera is drawn in the
+    turned view on the frames between an update's as on the update's own
+    (they were drawn as if the view were not turned)."""
+    failures = []
+    update, frames, turns = None, 0, 0
+    for m in TURNED.finditer(text):
+        if m.group(1) == "update":
+            update = m.group(2)
+            frames += 1
+            turns += update == "1"
+        elif update is not None and m.group(2) != update and not failures:
+            failures.append("the aircraft behind the camera was drawn turned on an update's frame "
+                            "and not on the frames between, or the other way")
+    print(f"hfr: the aircraft drawn turned in {turns} of {frames} updates, the frames between alike")
+    return failures
 
 
 HUD = re.compile(r"drawn: frame \d+: (update|between) share \d+ .* box (-?\d+) (-?\d+) (-?\d+) "

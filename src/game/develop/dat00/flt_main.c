@@ -241,6 +241,7 @@ static void develop_drawn(void)
             forward[i] = cam_obj.mat.m[i][2];
         alphaville_develop_drawn(sys_frame_count, alphaville_drawing_between, alphaville_drawn_share,
                                  &cam_obj.m.pos.vx, forward, &plr_actor->m.pos.vx,
-                                 alphaville_box_first, alphaville_hud_angles);
+                                 alphaville_box_first, alphaville_hud_angles,
+                                 alphaville_aircraft_turned);
     }
 }

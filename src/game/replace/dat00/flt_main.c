@@ -29,13 +29,18 @@
    cockpit.
 
    And the flight's frame, flt_frame: frames drawn between the game's, at
-   the display's rate (at the end). */
+   the display's rate; and the sky's corners and the ground's cells where
+   they fall between the console's pixels (at the end). */
 REPLACES(flt_frame)
 REPLACES(flt_draw)
 REPLACES(obj_draw_all)
 REPLACES(mdl_draw_lit)
 REPLACES(mdl_draw_gt)
 REPLACES(obj_draw_exhaust)
+REPLACES(sky_draw)
+REPLACES(map_draw)
+REPLACES(map_draw_rows)
+REPLACES(map_draw_objs)
 
 extern int alphaville_model_replay; /* src/settings.c: model=replay */
 
@@ -278,7 +283,27 @@ static void aircraft_exhaust(void)
         obj_draw_exhaust(ob, 1, w);
 }
 
+static void objects_draw(void);
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+void alphaville_motion_mark(int what); /* src/game/develop/dat00/disp_slot.c */
+#define MOTION_MARK(what) alphaville_motion_mark(what)
+#else
+#define MOTION_MARK(what)
+#endif
+
+/* What a development build's --trace-motion calls each packet: drawn
+   between two marks (src/game/develop/dat00/disp_slot.c). */
+enum { MOTION_WORLD, MOTION_OBJECTS, MOTION_PLAYER, MOTION_HUD };
+
 void obj_draw_all(void)
+{
+    MOTION_MARK(MOTION_OBJECTS);
+    objects_draw();
+    MOTION_MARK(MOTION_HUD);
+}
+
+static void objects_draw(void)
 {
     int flash = 0;
 
@@ -331,12 +356,14 @@ void mdl_draw_lit(unsigned char *a, Scratch3F24 *w)
     MATRIX saved;
     int turned = view_apply(&saved);
 
+    MOTION_MARK(MOTION_PLAYER);
     BELLISSIMA(mdl_draw_lit)(a, w);
     if (turned)
     {
         back_faces(a, w);
         view_restore(&saved);
     }
+    MOTION_MARK(MOTION_OBJECTS);
 }
 
 void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
@@ -452,6 +479,7 @@ typedef struct
 {
     Pose camera, game, player; /* the view, the game's camera, the player */
     int mode, target;          /* cam_mode, cam_target */
+    int turned;                /* the look's view turned from the game's camera (19078.c) */
     Thing actors[ACTORS], missiles[MISSILES], rounds[ROUNDS];
     int scroll[2];             /* map_scroll_x, map_scroll_z */
 } Poses;
@@ -516,6 +544,7 @@ static void poses_take(Poses *p)
 {
     p->camera = cam_obj;
     p->game = alphaville_cam_turned ? alphaville_cam_game : cam_obj;
+    p->turned = alphaville_cam_turned;
     p->player = *POSE_PLAYER();
     p->mode = cam_mode;
     p->target = cam_target;
@@ -803,18 +832,34 @@ static void things_restore(const Poses *b)
     map_scroll_z = b->scroll[1];
 }
 
+/* What placing the camera's angles between two updates drops of them, in
+   their units (4096 a turn): the sky, drawn from the angles, moves by most
+   of a pixel for each (sky_precise). 0 when the camera is not placed. */
+static double cam_pitch_part, cam_yaw_part, cam_roll_part;
+
+static double angle_part(int a, int b, int share, int placed)
+{
+    int d = ((b - a + 2048) & 4095) - 2048;
+
+    return a + (double)d * share / 4096.0 - placed;
+}
+
 /* The camera, the player and the other things placed for the frame (0
    when the newest are drawn as they are). */
 static int poses_place(int share)
 {
     const Poses *a = &poses_before, *b = &poses_last;
 
+    cam_pitch_part = cam_yaw_part = cam_roll_part = 0;
     if (share >= 4096 || poses_kept < 2)
         return 0;
     if (a->mode == b->mode && a->target == b->target && pose_near(&a->camera, &b->camera))
     {
         pose_between(&a->camera, &b->camera, share, &cam_obj);
-        if (alphaville_cam_turned)
+        cam_pitch_part = angle_part(a->camera.m.rot.pitch, b->camera.m.rot.pitch, share, cam_obj.m.rot.pitch);
+        cam_yaw_part = angle_part(a->camera.m.rot.yaw, b->camera.m.rot.yaw, share, cam_obj.m.rot.yaw);
+        cam_roll_part = angle_part(a->camera.m.rot.roll, b->camera.m.rot.roll, share, cam_obj.m.rot.roll);
+        if (b->turned)
         {
             pose_between(&a->game, &b->game, share, &alphaville_cam_game);
             alphaville_cam_view = cam_obj;
@@ -830,7 +875,7 @@ static int poses_place(int share)
 static void poses_put(const Poses *from)
 {
     cam_obj = from->camera;
-    if (alphaville_cam_turned)
+    if (from->turned)
     {
         alphaville_cam_game = from->game;
         alphaville_cam_view = cam_obj;
@@ -923,11 +968,19 @@ void flt_draw(int a)
             cam_follow();
         poses_keep();
     }
+    else if (poses_kept)
+    {
+        /* the look's view as cam_follow turned it for the update (19078.c;
+           the HUD, which draws the turned view's, clears it each frame):
+           the aircraft behind the camera and the HUD drawn in it */
+        alphaville_cam_turned = poses_last.turned;
+    }
     alphaville_drawn_share = share_next;
     placed = poses_place(share_next);
     /* cam_follow has run: flt_draw's own call leaves the camera so. */
     alphaville_camera_held = 1;
     poses_placed = placed;
+    MOTION_MARK(MOTION_WORLD);
     BELLISSIMA(flt_draw)(a);
     poses_placed = 0;
     alphaville_camera_held = 0;
@@ -946,7 +999,8 @@ void flt_draw(int a)
 /* What the HUD works out as it draws, which the game reads (paused too):
    the player's targeting record (its target's grade, the bearing to it),
    how far the target is from the sight on the screen (plr_flight.c reads
-   it), the map's turn. A frame between puts them back. */
+   it), the map's turn; and the timers of a storm's lightning, which
+   sky_draw counts in frames drawn. A frame between puts them back. */
 #define TARGETS_KEPT 0x40
 static TgtRecord targets_kept[TARGETS_KEPT];
 
@@ -958,6 +1012,8 @@ static void draw_between(int share)
     unsigned int seed = psx_rand_seed();
     int screen_dist = hud_target_screen_dist;
     int map_angle = hud_map_angle;
+    /* the storms' lightning and thunder (sky_draw): counted by frames drawn */
+    int flash = sky_flash_timer, thunder = sky_thunder_timer;
     int targets = tgt_records ? (int)flt_placement_count + 2 : 0;
     int k;
 
@@ -979,6 +1035,8 @@ static void draw_between(int share)
     psx_srand(seed);
     hud_target_screen_dist = screen_dist;
     hud_map_angle = map_angle;
+    sky_flash_timer = flash;
+    sky_thunder_timer = thunder;
     for (k = 0; k < targets; k++)
         tgt_records[k] = targets_kept[k];
     alphaville_drawing_between = 0;
@@ -1020,4 +1078,572 @@ void flt_frame(void)
     }
     alphaville_flight_spread[i - 1]++;
     alphaville_frame_paced(0);
+}
+
+/* --- The sky between the console's pixels
+
+   sky_draw places the sky flat on the screen, not through the GTE's
+   projection: its bands' corners turned by the camera's roll
+   (ApplyRotMatrix), moved up and down by its pitch and height and the
+   horizon's band along by its heading, each rounded to the console's
+   pixel. In a window larger than the console's picture the sky moved in
+   steps of those pixels, and with frames drawn between the game's
+   (framerate=display), where it moves a fraction of one, it stepped on
+   some frames and not on others. Each corner it placed is worked out
+   again without the rounding, and given to PsyCross's table of where
+   vertices fall between pixels (vertices=precise; PsyX_Subpixel_Place),
+   as the GTE's projections are, still flat (a wide view widens the sky
+   as before): the packets keep the console's pixels. */
+
+void PsyX_Subpixel_Place(short sx, short sy, float x, float y); /* PsyCross */
+
+static MATRIX sky_turn;
+static double sky_m[2][2]; /* the same, without its rounding (sky_turn_precise) */
+
+/* A corner the game turned from (vx, vy) and placed at (dx, dy) from it,
+   with the fractions of vx and vy it rounded: stored where the game's
+   packet has it. */
+static void sky_at(int vx, double x_part, int vy, double y_part, int dx, int dy)
+{
+    SVECTOR v;
+    VECTOR o;
+    double fx = vx + x_part, fy = vy + y_part;
+
+    v.vx = (short)vx;
+    v.vy = (short)vy;
+    v.vz = 0;
+    ApplyRotMatrix(&v, &o);
+    PsyX_Subpixel_Place((short)(o.vx + dx), (short)(o.vy + dy),
+                        (float)(sky_m[0][0] * fx + sky_m[0][1] * fy + dx),
+                        (float)(sky_m[1][0] * fx + sky_m[1][1] * fy + dy));
+}
+
+/* sky_draw's turn by the roll, with the roll's fraction (cam_roll_part):
+   RotMatrixYXZ's by -roll about the view, [c -s; s c]. */
+static void sky_turn_precise(int roll)
+{
+    double t = -(roll + cam_roll_part) * (6.283185307179586 / 4096.0), c = cos(t), s = sin(t);
+
+    sky_m[0][0] = c;
+    sky_m[0][1] = -s;
+    sky_m[1][0] = s;
+    sky_m[1][1] = c;
+}
+
+static void sky_precise(void)
+{
+    int v = cam_obj.m.pos.vy, pitch = cam_obj.m.rot.pitch;
+    int h, b, c, lim, i, n, u, k, side;
+    double bf, cf;
+
+    if (v == -0x3A98000)
+        return;
+    h = map_high ? v + 0x3A98000 : v;
+    lim = 0x148 - abs((h >> 11) / 160);
+    if ((unsigned int)(pitch + 0x4BF) < 0x17F)
+        return;
+    /* the parts sky_draw rounds, and their fractions */
+    c = -(h >> 19);
+    cf = -(h / 524288.0) - c;
+    b = pitch * 0x9B9 >> 12;
+    bf = (pitch + cam_pitch_part) * 0x9B9 / 4096.0 - b;
+    if (abs(c) > 200)
+    {
+        c = c >= 0 ? 200 : -200;
+        cf = 0;
+        lim = 10;
+    }
+    /* sky_draw leaves the GTE with its turn by the roll */
+    gte_ReadRotMatrix(&sky_turn);
+    sky_turn_precise(cam_obj.m.rot.roll);
+    side = abs(pitch) < 0x400 ? 1 : -1;
+    /* x[0], x[1]: the top of the shaded band (p4) */
+    sky_at(-0xCD, 0, -side * 0x78 + b + c, bf + cf, 0xA0, 0x78);
+    sky_at(0xCD, 0, -side * 0x78 + b + c, bf + cf, 0xA0, 0x78);
+    if (lim < pitch && pitch < 0x800 - lim)
+    {
+        if (map_high)
+        {
+            int up = abs(cam_obj_w[4]) <= 0x400 ? -0x26E : 0x26E;
+
+            sky_at(0, 0, up + b, bf, 0x80, 0x58);
+            sky_at(0, 0, up + b, bf, 0xBF, 0x58);
+            sky_at(0, 0, up + b, bf, 0x80, 0x97);
+            sky_at(0, 0, up + b, bf, 0xBF, 0x97);
+            if (!(flt_mission_flags & 0x800))
+            {
+                for (i = 0; i < 6; i++)
+                {
+                    int s = sky_body_offsets[i];
+                    int d = (pitch << 8) / (0x40000 / s);
+                    double df = (pitch + cam_pitch_part) * 256.0 / (0x40000 / s) - d;
+                    int t = sky_body_sizes[i];
+                    int vy;
+                    double vf;
+
+                    s -= d;
+                    vy = abs(pitch) <= 0x400 ? s - 0x26E : 0x26E - s;
+                    vf = abs(pitch) <= 0x400 ? bf - df : bf + df;
+                    vy += b;
+                    sky_at(0, 0, vy, vf, -((t >> 1) - 0xA0), -((t >> 1) - 0x78));
+                    sky_at(0, 0, vy, vf, -((t >> 1) - 0xA0) - 1 + t, -((t >> 1) - 0x78));
+                    sky_at(0, 0, vy, vf, -((t >> 1) - 0xA0), -((t >> 1) - 0x78) - 1 + t);
+                    sky_at(0, 0, vy, vf, -((t >> 1) - 0xA0) - 1 + t, -((t >> 1) - 0x78) - 1 + t);
+                }
+            }
+        }
+    }
+    else
+    {
+        sky_at(-0xCD, 0, -side * 0x190 + b + c, bf + cf, 0xA0, 0x78);
+        sky_at(0xCD, 0, -side * 0x190 + b + c, bf + cf, 0xA0, 0x78);
+    }
+    /* the bottom of the shaded band, and of the fog's (pf) */
+    sky_at(-0xCD, 0, b + c, bf + cf, 0xA0, 0x78);
+    sky_at(0xCD, 0, b + c, bf + cf, 0xA0, 0x78);
+    {
+        int fog = SKY_FOG_DEPTH(h / 0xB8000 - 4);
+
+        if (abs(pitch) < 0x400)
+            fog = -fog;
+        sky_at(-0xCD, 0, fog + b + c, bf + cf, 0xA0, 0x78);
+        sky_at(0xCD, 0, fog + b + c, bf + cf, 0xA0, 0x78);
+    }
+    if ((flt_mission_flags & 0x8000) || map_high)
+        return;
+    /* the horizon's band, along by the heading: k's fraction too */
+    {
+        int along = (cam_obj_w[5] + 0x800) * 0x9C;
+        /* the shift rounds down, so its fraction is the low bits' */
+        double kf = (double)(along & 0xFF) / 256.0 + cam_yaw_part * 0x9C / 256.0;
+
+        k = (along >> 8) % 0x9C;
+        if (k >= 0x4E)
+            k -= 0x9C;
+        k = SKY_BAND_START - k;
+        kf = -kf;
+        for (n = 0, u = 0; n < SKY_BAND_QUADS; u += 0x9C, n++)
+        {
+            int x0 = side > 0 ? k + u : -u - k, x1 = side > 0 ? k + u + 0x9C : -u - k - 0x9C;
+            double xf = side > 0 ? kf : -kf;
+
+            sky_at(x0, xf, -side * 0x40 + b + c, bf + cf, 0xA0, 0x78);
+            sky_at(x1, xf, -side * 0x40 + b + c, bf + cf, 0xA0, 0x78);
+            sky_at(x0, xf, b + c, bf + cf, 0xA0, 0x78);
+            sky_at(x1, xf, b + c, bf + cf, 0xA0, 0x78);
+        }
+    }
+}
+
+void sky_draw(void)
+{
+    BELLISSIMA(sky_draw)();
+    sky_precise();
+}
+
+/* --- The ground between the console's pixels
+
+   map_draw places the ground's cells from the camera's place rounded to
+   the cells' units (map_draw: 2048 of the world's across, 8192 in height;
+   map_draw_rows: four of those across), each cell's translation then
+   turned and rounded again (rtv0, its shift by 12), in units of the
+   cells' vertices. The GTE's projection to the sub-pixel
+   (vertices=precise) starts from that translation, so every vertex of a
+   cell moved by the rounding, a different fraction each frame: the ground
+   jiggled, more the nearer it is, and with frames drawn between the
+   game's, where the camera moves a fraction of a unit, it jiggled at the
+   display's rate. map_draw_rows is the game's, with each cell given its
+   translation without the roundings (cell_precise) for PsyCross's
+   projections to the sub-pixel (PsyX_GTE_SetPreciseTranslation); the
+   GTE's own, and the whole pixels the game reads, are the game's. */
+
+void PsyX_GTE_SetPreciseTranslation(double x, double y, double z); /* PsyCross */
+void PsyX_GTE_SetPreciseVertex(void (*place)(const short v[3], double out[3]));
+
+/* While map_draw draws the low ground (map_draw_rows): the fractions its
+   roundings of the camera's place dropped, in the cells' units. */
+static int cells_precise;
+static double cells_dx, cells_dz, cells_h;
+
+void map_draw(int arg0)
+{
+    const int *s2 = &cam_obj.m.pos.vx;
+
+    cells_precise = arg0 != (int)0xFC568000 && !map_high;
+    if (cells_precise)
+    {
+        int cx = (-s2[0]) >> 11, cz = (-s2[2]) >> 11;
+
+        /* map_draw_rows: dx = (cx - 4 * (0x80 - i) * 1024 + 0x800) >> 2,
+           dz = (cz - ... - 0x800) >> 2; its cells' offsets are whole */
+        cells_dx = (-(double)s2[0] / 2048.0 + 0x800) / 4.0 - ((cx + 0x800) >> 2);
+        cells_dz = (-(double)s2[2] / 2048.0 - 0x800) / 4.0 - ((cz - 0x800) >> 2);
+        cells_h = -(double)s2[1] / 8192.0 - ((-s2[1]) >> 13);
+    }
+    BELLISSIMA(map_draw)(arg0);
+    cells_precise = 0;
+}
+
+/* The cell being drawn: its middle less the camera's place, without the
+   roundings, and the scale of its vertices (twice the middle's units, four
+   times that for a near cell), and the camera's turn. */
+static double cell_at[3], cell_scale;
+static const MATRIX *cell_turn;
+
+/* The earth's curve, as map_draw_rows gives a cell's middle. */
+static void cell_curve(const double p[3], double out[3])
+{
+    double dist = sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+
+    out[0] = p[0] - p[0] / 128.0;
+    out[1] = p[1] + dist / 128.0;
+    out[2] = p[2] - p[2] / 128.0;
+}
+
+/* A vertex of the cell where the curve bends it by its own place, not the
+   cell's middle's: the console's cells overlap or part by a fraction of a
+   pixel at their edges, each bent by its middle, and a corner two share
+   falls at one place between pixels and not at two. */
+static void cell_vertex(const short v[3], double out[3])
+{
+    double p[3], c[3];
+    int i;
+
+    for (i = 0; i < 3; i++)
+        p[i] = cell_at[i] + v[i] / cell_scale;
+    cell_curve(p, c);
+    for (i = 0; i < 3; i++)
+        out[i] = cell_scale * (cell_turn->m[i][0] * c[0] + cell_turn->m[i][1] * c[1] +
+                               cell_turn->m[i][2] * c[2]) / 4096.0;
+}
+
+/* The cell map_draw_rows has just given the GTE (its dx, dz and distance
+   in w, h the camera's height), its place without the roundings, as
+   map_draw_rows works it out. */
+static void cell_precise(Scratch3F24 *w, int h)
+{
+    const MATRIX *r = &w->s.map.cell_m;
+    double sv[3], t[3];
+    int i;
+
+    if (!cells_precise)
+        return;
+    cell_at[0] = w->view.c.dx + cells_dx;
+    cell_at[1] = h + cells_h;
+    cell_at[2] = w->view.c.dz + cells_dz;
+    cell_scale = w->dist < 0x1001 ? 8.0 : 2.0; /* a near cell's vertices at four times the scale */
+    cell_turn = r;
+    if (!(flt_mission_flags & 0x400))
+    {
+        PsyX_GTE_SetPreciseVertex(cell_vertex);
+        return;
+    }
+    /* flat: the translation alone */
+    for (i = 0; i < 3; i++)
+        sv[i] = cell_at[i] * cell_scale / 2.0;
+    for (i = 0; i < 3; i++)
+        t[i] = 2.0 * (r->m[i][0] * sv[0] + r->m[i][1] * sv[1] + r->m[i][2] * sv[2]) / 4096.0;
+    PsyX_GTE_SetPreciseTranslation(t[0], t[1], t[2]);
+}
+
+/* The objects on the ground map_draw_objs places (buildings and the
+   like), the same way: from their places less the camera's, each rounded
+   to 8192 of the world's. */
+static void obj_precise(Scratch3F24 *w, const MapObj *r, const int *pos)
+{
+    const MATRIX *m = &w->s.map.cell_m;
+    double x, y, z, sv[3], t[3];
+    int i;
+
+    if (!cells_precise)
+        return;
+    x = (double)(r->x - pos[0]) / 8192.0;
+    y = (double)(r->y - pos[1]) / 8192.0;
+    z = (double)(r->z - pos[2]) / 8192.0;
+    sv[0] = x - x / 128.0;
+    sv[1] = y;
+    if (r->flags & 0x1000000)
+        sv[1] += sqrt(x * x + y * y + z * z) / 128.0;
+    sv[2] = z - z / 128.0;
+    if (w->dist < 0x1001)
+    {
+        sv[0] *= 4.0;
+        sv[1] *= 4.0;
+        sv[2] *= 4.0;
+    }
+    for (i = 0; i < 3; i++)
+        t[i] = 2.0 * (m->m[i][0] * sv[0] + m->m[i][1] * sv[1] + m->m[i][2] * sv[2]) / 4096.0;
+    PsyX_GTE_SetPreciseTranslation(t[0], t[1], t[2]);
+}
+
+/* The game's (Bellissima's flt_main.c), each with the translation to the
+   sub-pixel after its own. */
+int map_draw_objs(int *pos, Scratch3F24 *w)
+{
+    int i;
+    int n, s;
+    int dx, x, y, z;
+    MapObj *r;
+    MapModel *m;
+    unsigned char *v;
+    unsigned char *a;
+
+    for (i = 0; i < map_obj_count; i++) {
+        r = map_objs + i;
+        if ((r->flags & 0x500) != 0x500)
+            continue;
+        if ((u32)r->cell_x < (u32)w->s.map.area.box.x0)
+            continue;
+        if ((u32)w->s.map.area.box.x1 < (u32)r->cell_x)
+            continue;
+        if ((u32)r->cell_z < (u32)w->s.map.area.box.z0)
+            continue;
+        if ((u32)w->s.map.area.box.z1 < (u32)r->cell_z)
+            continue;
+        dx = r->x - pos[0];
+        x = dx >> 13;
+        y = (r->y - pos[1]) >> 13;
+        z = (r->z - pos[2]) >> 13;
+        if (abs(x) + abs(y) + abs(z) > 0xAFFF)
+            continue;
+        w->dist = x * x + y * y + z * z;
+        if (w->dist > 0x120F7800)
+            continue;
+        w->dist = SquareRoot0(w->dist);
+        w->sv[0] = x - (dx >> 20);
+        if (r->flags & 0x1000000)
+            w->sv[1] = y + (w->dist >> 7);
+        else
+            w->sv[1] = y;
+        w->sv[2] = z - (z >> 7);
+        if (w->dist < 0x1001) {
+            w->sv[0] = (u16)w->sv[0] << 2;
+            w->sv[1] = (u16)w->sv[1] << 2;
+            w->sv[2] = (u16)w->sv[2] << 2;
+        }
+        gte_SetRotMatrix(&w->s.map.cell_m);
+        gte_ldv0(w->sv);
+        gte_rtv0();
+        gte_stlvnl(w->view.c.v);
+        w->s.map.cell_m.t[0] = w->view.c.v[0] << 1;
+        w->s.map.cell_m.t[1] = w->view.c.v[1] << 1;
+        w->s.map.cell_m.t[2] = w->view.c.v[2] << 1;
+        gte_SetTransMatrix(&w->s.map.cell_m);
+        obj_precise(w, r, pos); /* Alphaville: the object's place to the sub-pixel */
+        if (r->flags & 0x10000000) {
+            w->sv[0] = r->rot_x;
+            w->sv[1] = r->rot_y;
+            w->sv[2] = r->rot_z;
+            RotMatrixYXZ((SVECTOR *)w->sv, &w->s.map.zero_m);
+            MulMatrix0(&w->s.map.cell_m, &w->s.map.zero_m, (MATRIX *)w->s.map.sub);
+            SetRotMatrix((MATRIX *)w->s.map.sub);
+        }
+        m = (MapModel *)map_models[r->model];
+        if (m->tag != 0x5907) {
+            dbg_error++;
+            continue;
+        }
+        if (m->nvert >= 0x20) {
+            dbg_error |= 1;
+            continue;
+        }
+        w->top.mask = 0;
+        w->clip_b = 0;
+        w->clip_l = 0;
+        w->clip_r = 0;
+        if (w->dist > 0x1000)
+            v = (unsigned char *)(m + 1);
+        else
+            v = (unsigned char *)m + (m->nvert * 8 + 0x10);
+        n = m->nvert;
+        for (s = 0; s < n;) {
+            gte_ldv3c(v + s * 8);
+            gte_rtpt();
+            s += 3;
+            gte_stsxy3c(&w->s.map.sxy[s - 3]);
+            gte_stsz3c(&w->s.map.sz[s - 3]);
+        }
+        for (s = 0; s < n; s++) {
+            int x = (short)w->s.map.sxy[s];
+            int z;
+            if (x < DISP_CLIP_LEFT)
+                w->clip_l |= 1 << s;
+            else if (x >= DISP_CLIP_RIGHT)
+                w->clip_r |= 1 << s;
+            z = w->s.map.sxy[s] & 0xFFFF0000;
+            if (DISP_CLIP_ABOVE(z))
+                w->top.mask |= 1 << s;
+            else if (DISP_CLIP_BELOW(z))
+                w->clip_b |= 1 << s;
+        }
+        s = (1 << n) - 1;
+        w->otz.z = s;
+        if (w->clip_l == s)
+            continue;
+        if (w->clip_r == s)
+            continue;
+        if (w->top.mask == s)
+            continue;
+        if (w->clip_b == s)
+            continue;
+        a = (unsigned char *)m + m->faces;
+        if (w->dist > 0x1000) {
+            if (m->ntri)
+                map_draw_tris((MapFaceT *)a, m->ntri, w);
+            if (m->nquad)
+                map_draw_quads((MapFaceQ *)(a + m->ntri * 0x24), m->nquad, w);
+        } else {
+            if (m->ntri)
+                map_draw_tris_near((MapFaceT *)a, v, m->ntri, w);
+            if (m->nquad)
+                map_draw_quads_near((MapFaceQ *)(a + m->ntri * 0x24), v, m->nquad, w);
+        }
+    }
+}
+
+void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
+{
+    int i, j, k, b;
+    int n;
+    int x, s;
+    MapModel *m;
+    unsigned char *v;
+    unsigned char *a;
+
+    for (; y <= w->s.map.area.box.z1; y++, idx++) {
+        i = w->s.map.area.box.x0;
+        j = 0;
+        for (; i <= w->s.map.area.box.x1; i++, j++) {
+            int b = 1 << j;
+            if (w->s.map.area.box.rows[idx] & b)
+                goto found; /* FAKE(goto): jumps past the re-test below; a break runs it again after the loop (2 words, a reload of the mask) */
+        }
+        {
+            int b = 1 << j;
+            if (!(w->s.map.area.box.rows[idx] & b))
+                continue;
+        }
+    found:
+        x = w->s.map.area.box.rows[idx];
+        for (k = 0x16; k >= 0; k--) {
+            if (x & (b = 1 << k))
+                break;
+        }
+        if (k < 0)
+            return;
+        j = 0;
+        i = w->s.map.area.box.x0;
+        k = w->s.map.area.box.x1 - i;
+        w->view.c.dz = (w->cz - ((y - 0x81) << 12) - 0x800) >> 2;
+        if (y < 0)
+            w->view.c.row = y & 7;
+        else if (y >= 0x100)
+            w->view.c.row = (y & 7) + 0xF8;
+        else
+            w->view.c.row = y;
+        for (; j <= k; i++, j++) {
+            {
+                int x = (w->cx - ((0x80 - i) << 12) + 0x800) >> 2;
+                w->view.c.dx = x;
+                w->dist = x * x + h * h + w->view.c.dz * w->view.c.dz;
+            }
+            if (w->dist > 0x120F7800)
+                continue;
+            w->dist = SquareRoot0(w->dist);
+            w->sv[0] = w->view.c.dx;
+            w->sv[1] = h;
+            w->sv[2] = w->view.c.dz;
+            if (!(flt_mission_flags & 0x400)) {
+                w->sv[0] = (u16)w->sv[0] - (w->view.c.dx >> 7);
+                w->sv[1] = (u16)w->sv[1] + (w->dist >> 7);
+                w->sv[2] = (u16)w->sv[2] - (w->view.c.dz >> 7);
+            }
+            if (w->dist < 0x1001) {
+                w->sv[0] = (u16)w->sv[0] << 2;
+                w->sv[1] = (u16)w->sv[1] << 2;
+                w->sv[2] = (u16)w->sv[2] << 2;
+            }
+            gte_ldv0(w->sv);
+            gte_rtv0();
+            gte_stlvnl(w->view.c.v);
+            w->s.map.cell_m.t[0] = w->view.c.v[0] << 1;
+            w->s.map.cell_m.t[1] = w->view.c.v[1] << 1;
+            w->s.map.cell_m.t[2] = w->view.c.v[2] << 1;
+            gte_SetTransMatrix(&w->s.map.cell_m);
+            cell_precise(w, h); /* Alphaville: the cell's place to the sub-pixel */
+            if (i < 0)
+                w->view.c.col = i & 7;
+            else if (i >= 0x100)
+                w->view.c.col = (i & 7) + 0xF8;
+            else
+                w->view.c.col = i;
+            s = map_cells[(w->view.c.row << 8) | w->view.c.col];
+            if (s == 0)
+                continue;
+            m = (MapModel *)map_models[s];
+            if (m->tag != 0x5907) {
+                dbg_error++;
+                continue;
+            }
+            if (m->nvert > 0x40) {
+                dbg_error |= 1;
+                continue;
+            }
+            w->top.mask = 0;
+            w->clip_b = 0;
+            w->clip_l = 0;
+            w->clip_r = 0;
+            if (w->dist > 0x1000)
+                v = (unsigned char *)(m + 1);
+            else
+                v = (unsigned char *)m + (m->nvert * 8 + 0x10);
+            n = m->nvert;
+            for (s = 0; s < n;) {
+                gte_ldv3c(v + s * 8);
+                gte_rtpt();
+                s += 3;
+                gte_stsxy3c(&w->s.map.sxy[s - 3]);
+                gte_stsz3c(&w->s.map.sz[s - 3]);
+            }
+            for (s = 0; s < n; s++) {
+                int x, z;
+                if (s >= 0x20)
+                    break;
+                x = (short)w->s.map.sxy[s];
+                if (x < DISP_CLIP_LEFT)
+                    w->clip_l |= 1 << s;
+                else if (x >= DISP_CLIP_RIGHT)
+                    w->clip_r |= 1 << s;
+                z = w->s.map.sxy[s] & 0xFFFF0000;
+                if (DISP_CLIP_ABOVE(z))
+                    w->top.mask |= 1 << s;
+                else if (DISP_CLIP_BELOW(z))
+                    w->clip_b |= 1 << s;
+            }
+            if (n < 0x20) {
+                s = (1 << n) - 1;
+                w->otz.z = s;
+                if (w->clip_l == s)
+                    continue;
+                if (w->clip_r == s)
+                    continue;
+                if (w->top.mask == s)
+                    continue;
+                if (w->clip_b == s)
+                    continue;
+            }
+            a = (unsigned char *)m + m->faces;
+            if (w->dist > 0x1000) {
+                if (m->ntri)
+                    map_draw_tris((MapFaceT *)a, m->ntri, w);
+                if (m->nquad)
+                    map_draw_quads((MapFaceQ *)(a + m->ntri * 0x24), m->nquad, w);
+            } else {
+                if (m->ntri)
+                    map_draw_tris_near((MapFaceT *)a, v, m->ntri, w);
+                if (m->nquad)
+                    map_draw_quads_near((MapFaceQ *)(a + m->ntri * 0x24), v, m->nquad, w);
+            }
+        }
+    }
 }
