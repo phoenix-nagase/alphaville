@@ -29,7 +29,7 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
 - Sanitizers (AddressSanitizer, UndefinedBehaviorSanitizer) over every
   mission and the campaign; CI's checks under both ([testing](testing.md)).
 
-## 0.3: controls
+## 0.3: controls (released 2026-12-08)
 
 - **Presets** in `controls.cfg`: modern (new files), original, and
   original+camera ([controls](controls.md)).
@@ -37,6 +37,7 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   aircraft; **R3 looks back**, **L3 changes the view**. In modern the
   throttle is on the triggers and the rudder on the shoulder buttons.
 - **Hold △ for the target view**; a tap still picks the next target.
+- **Analog throttle** at the pull's share of the aircraft's own rate.
 - **The aircraft's model behind it** a setting: the game's own, or the
   whole model the replays use (`model=replay`).
 - **Every action remappable**, the port's new ones (the look, look back)
