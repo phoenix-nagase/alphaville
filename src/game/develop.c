@@ -19,6 +19,7 @@
 #endif
 
 #include "develop.h"
+#include "memory.h"
 #include "../input.h"
 #include "../log.h"
 
@@ -245,6 +246,81 @@ static void develop_gpudump(void)
     gpudump_path[0] = 0;
 }
 
+/* --- What the drawing writes ------------------------------------------ */
+
+int alphaville_develop_draws;
+/* The flight's frames drawn and its updates (src/game/replace/dat00/flt_main.c). */
+extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
+extern unsigned int alphaville_flight_spread[16];
+
+static double trace_at;       /* --trace-draw: its game seconds, or 0 */
+static int trace_updates = 30; /* and how many of the game's frames */
+static int trace_done;
+static unsigned char *trace_before, *trace_written;
+static int trace_active;
+
+void alphaville_develop_heap(const void *block, int size, long caller)
+{
+    unsigned char *arena;
+    unsigned long arena_size;
+
+    if (trace_at <= 0)
+        return;
+    alphaville_memory_arena(&arena, &arena_size);
+    printf("alphaville: draw-trace: heap %lu %d %ld\n",
+           (unsigned long)((const unsigned char *)block - arena), size, caller);
+}
+
+void alphaville_develop_draw_begin(void)
+{
+    unsigned char *arena;
+    unsigned long size;
+
+    trace_active = 0;
+    if (trace_at <= 0 || trace_done >= trace_updates || develop_ms() < trace_at * 1000)
+        return;
+    alphaville_memory_arena(&arena, &size);
+    if (!trace_before)
+    {
+        trace_before = (unsigned char *)malloc(size);
+        trace_written = (unsigned char *)calloc(size, 1);
+        if (!trace_before || !trace_written)
+            return;
+    }
+    memcpy(trace_before, arena, size);
+    trace_active = 1;
+}
+
+void alphaville_develop_draw_end(const void *reference)
+{
+    unsigned char *arena;
+    unsigned long size, i, start;
+
+    if (!trace_active)
+        return;
+    trace_active = 0;
+    alphaville_memory_arena(&arena, &size);
+    for (i = 0; i < size; i++)
+        trace_written[i] |= arena[i] != trace_before[i];
+    if (++trace_done < trace_updates)
+        return;
+    printf("alphaville: draw-trace: %d updates, reference sys_frame_count %lu\n", trace_updates,
+           (unsigned long)((const unsigned char *)reference - arena));
+    for (i = 0; i < size;)
+    {
+        if (!trace_written[i])
+        {
+            i++;
+            continue;
+        }
+        start = i;
+        while (i < size && trace_written[i])
+            i++;
+        printf("alphaville: draw-trace: %lu %lu\n", start, i - start);
+    }
+    fflush(stdout);
+}
+
 /* --- Quitting ----------------------------------------------------------- */
 
 static double quit_after; /* --quit: the game's seconds, or 0 */
@@ -266,6 +342,12 @@ void alphaville_develop_vsync(void)
                map_box_columns, map_box_rows);
         PsyX_VRAM_ClippedCount(&exact);
         printf("alphaville: develop: %u drawings off screen past VRAM's edges\n", exact);
+        printf("alphaville: develop: %u frames drawn for %u of the flight's;", alphaville_flight_frames,
+               alphaville_flight_updates);
+        for (int i = 0; i < 16; i++)
+            if (alphaville_flight_spread[i])
+                printf(" %u in %d", alphaville_flight_spread[i], i + 1);
+        printf("\n");
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
         fflush(stdout);
@@ -736,6 +818,34 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_error("--log takes state, camera and speed, comma-separated");
                 return 0;
             }
+        }
+    }
+
+    value = develop_option(argc, argv, "draws");
+    if (value)
+    {
+        char *end;
+
+        alphaville_develop_draws = (int)strtol(value, &end, 10);
+        if (end == value || *end || alphaville_develop_draws < 1 || alphaville_develop_draws > 16)
+        {
+            alphaville_error("--draws takes the frames drawn for each of the game's, 1 to 16");
+            return 0;
+        }
+    }
+
+    value = develop_option(argc, argv, "trace-draw");
+    if (value)
+    {
+        char *end;
+
+        trace_at = strtod(value, &end);
+        if (*end == ':')
+            trace_updates = (int)strtol(end + 1, &end, 10);
+        if (end == value || *end || trace_at <= 0 || trace_updates <= 0)
+        {
+            alphaville_error("--trace-draw takes the seconds from which to trace, and :UPDATES");
+            return 0;
         }
     }
 

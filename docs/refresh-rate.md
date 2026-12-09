@@ -1,7 +1,9 @@
 # High refresh rate: the plan
 
-Not built yet. This is how the port means to draw the flight at the
-display's rate (60, 120, 144 Hz or more) while the game keeps its own.
+Being built for 0.4: steps 1 and 2 below are in (`framerate=display`
+draws the frames between, unmoved). This is how the port draws the flight
+at the display's rate (60, 120, 144 Hz or more) while the game keeps its
+own.
 
 ## Where the game is
 
@@ -41,8 +43,10 @@ The port replaces `flt_frame` (`src/game/replace/`, [architecture](architecture.
   two into those objects, rebuilds their matrices from them as the game
   does, runs the draw (step 2) and shows the frame, then puts the newest
   poses back, so the next update starts from exactly what the game left;
-- the game's `VSync(2)` stays the update's clock: the port draws as many
-  frames as the display shows until it comes.
+- the update's clock is the port's (`src/game/frame.c`): while the flight
+  draws at the display's rate the game's `VSync(2)` does not wait, the
+  window's swap waits for the display, and an update is due each 30th of a
+  second; the port draws as many frames as the display shows until then.
 
 An object is placed between two poses only when it was the same object at
 both: alive in that slot in both updates, of the same kind, and not further
@@ -51,6 +55,16 @@ that took a slot another left, or the camera cutting to a new view, is drawn
 where it is now. Angles go the short way round.
 
 ## The order of the work
+
+What steps 1 and 2 found: drawing changes two things the game reads
+later. `flt_draw` runs the camera (`cam_follow`), and the radar's jamming
+noise draws from the BIOS's random numbers, which the game's logic draws
+from too (paused, it seeds them again each frame). Everything else a frame
+writes the next builds again: packets, ordering tables, the packet
+pointers. A frame between is therefore the game's frame drawn as when
+paused, without the pause's menu, the camera left where the update put it
+and the random numbers put back (`--trace-draw` and `tools/drawtrace.py`
+show what a frame changes, [releases](release.md)).
 
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an

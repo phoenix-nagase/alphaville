@@ -21,6 +21,24 @@ extern "C" {
 int alphaville_VSync(int mode);
 DISPENV *alphaville_PutDispEnv(DISPENV *env);
 
+/* The flight at the display's rate (framerate=display, docs/refresh-rate.md):
+   the game's frames, its updates, stay 30 a second, and the port draws
+   frames between them (src/game/replace/dat00/flt_main.c, flt_frame).
+
+   alphaville_frame_paced(1) for the flight's frames: the game's VSync no
+   longer waits, the window's swap waits for the display instead, and
+   alphaville_frame_between says when to draw another frame before the
+   next update. 0 puts back the console's pace, for the menus.
+   alphaville_frame_unwaited(1) for a frame drawn between under virtual
+   time (--fast): VSync does not wait, so the game's time does not move. */
+void alphaville_frame_paced(int on);
+void alphaville_frame_unwaited(int on);
+
+/* After an update's frame was shown (first), or a frame between: whether
+   there is time for another frame before the next update is due, by the
+   clock (the update's 30th of a second, the frames shown since). */
+int alphaville_frame_between(int first);
+
 #ifdef __cplusplus
 }
 #endif

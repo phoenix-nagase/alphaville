@@ -239,6 +239,26 @@ reaches `SECONDS`: for a test, which has to stop.
 The environment variable `ALPHAVILLE_PREFS` names another folder for the
 settings and saves, made if it is not there, instead of the player's.
 
+### Frames between the game's: `--draws` and `--trace-draw`
+
+`--draws N` draws `N` frames of the flight for each of the game's updates,
+by count rather than by the clock, as `framerate=display` draws them
+between ([settings](settings.md), [plan](refresh-rate.md)): for a test
+under `--fast`, where there is no display to keep pace with
+(`framerate=display` alone draws two there). `--quit` then prints the
+frames drawn, the updates, and how many updates were drawn in how many
+frames.
+
+`--trace-draw SECONDS[:UPDATES]` compares the game's memory before and
+after the flight's drawing (`flt_draw`), from the game's time `SECONDS`
+for `UPDATES` of its frames (30 by default), only the frames between with
+`--draws`, and prints each range of bytes the drawing changed. With the
+build's executable, `tools/drawtrace.py OUTPUT EXECUTABLE` names them: the
+symbol each falls in, or the function that took that block of the game's
+heap, and whether it is PsyCross's or the game's. What a frame between
+changes must be only what the next frame builds again (packets, ordering
+tables), never what the game reads.
+
 ### Pictures and crashes
 
 `--shots DIR` (`DIR:SECONDS`; every second when not given) writes the frame

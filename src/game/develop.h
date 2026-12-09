@@ -94,6 +94,22 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
    in the turned view (drawn) and where the world puts it there (at), in
    the game's units over 1024, and how many of its faces' backs were drawn
    (backs), or drawn and at NULL. */
+/* --trace-draw SECONDS[:UPDATES]: from the game's SECONDS on, for UPDATES
+   of its frames (30 by default), the game's memory (the arena) compared
+   before and after the flight's drawing (flt_draw); then each range of
+   bytes the drawing changed in any of them printed, as offsets in the
+   arena, with the offset of sys_frame_count for tools/drawtrace.py to name
+   them (docs/refresh-rate.md). */
+void alphaville_develop_draw_begin(void);
+/* --draws N: N frames drawn for each of the game's in the flight, by count
+   rather than by the clock (src/game/replace/dat00/flt_main.c); 0 when not
+   given. The frames between are traced alone by --trace-draw then. */
+extern int alphaville_develop_draws;
+/* With --trace-draw, a block the game took from its heap: where, how long,
+   and the return address of its caller less sys_heap_alloc's address. */
+void alphaville_develop_heap(const void *block, int size, long caller);
+void alphaville_develop_draw_end(const void *reference);
+
 void alphaville_develop_view(int frame, int hud_shown, int dx, int dy, int kept, int gauges,
                              const int drawn[3], const int at[3], int backs);
 

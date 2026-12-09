@@ -16,10 +16,14 @@
    (19078.c, plr_land): the phase failed, the mission still won. Left
    alone, that takes the game a minute and a half.
 
+   Its part of the flight's frame (src/game/replace/dat00/flt_main.c,
+   flt_frame) is develop_frame_update before the game's update and
+   develop_frame_logged after it.
+
    It also says when the player starts flying (phase 1), once a flight;
    and the largest box of ground the map is drawn from, for the wide view's
    tests (map_find_rows, map_find_rows_high). */
-REPLACES(flt_frame)
+REPLACES(flt_draw)
 REPLACES(map_find_rows)
 REPLACES(map_find_rows_high)
 
@@ -56,7 +60,13 @@ static void flight_log(void)
     if (alphaville_develop_log & ALPHAVILLE_LOG_STATE)
     {
         /* FNV-1a of each actor's first words (flags to the motion state,
-           0x88 bytes, all ints) and the player's target. */
+           0x88 bytes, all ints), the player's target, the flight's phase
+           and its time, and the BIOS's random state (which frames drawn
+           between the game's must leave as they were,
+           src/game/replace/dat00/flt_main.c). Not the camera, which the
+           look turns (--log camera prints it). */
+        const int more[] = { flt_phase, flt_phase_time, (int)psx_rand_seed() };
+
         for (i = 0; i < 64; i++)
         {
             const unsigned char *p = (const unsigned char *)obj_table[i];
@@ -68,6 +78,8 @@ static void flight_log(void)
                 digest = (digest ^ p[n]) * 16777619u;
         }
         digest = (digest ^ (unsigned int)tgt_records[0].target) * 16777619u;
+        for (i = 0; i < (int)(sizeof more / sizeof more[0]); i++)
+            digest = (digest ^ (unsigned int)more[i]) * 16777619u;
         if (frame % 30 == 0)
             alphaville_develop_state(frame, digest);
     }
@@ -105,7 +117,7 @@ static void flight_log(void)
     }
 }
 
-void flt_frame(void)
+static void develop_frame_update(void)
 {
     int landing = flt_phase == 0x100;
 
@@ -139,7 +151,10 @@ void flt_frame(void)
         plr_stage = 0;
         flt_phase_time = 0;
     }
-    BELLISSIMA(flt_frame)();
+}
+
+static void develop_frame_logged(void)
+{
     if (alphaville_develop_log && flt_phase == 1)
         flight_log();
 }
@@ -194,4 +209,17 @@ void map_find_rows_high(Scratch3F24 *w)
     map_sweep(w, BELLISSIMA(map_find_rows_high));
     BELLISSIMA(map_find_rows_high)(w);
     map_box(w);
+}
+
+/* --trace-draw: the game's memory compared around the flight's drawing. */
+void flt_draw(int a)
+{
+    /* With frames between the game's (--draws), those alone. */
+    int traced = alphaville_develop_draws < 2 || alphaville_drawing_between;
+
+    if (traced)
+        alphaville_develop_draw_begin();
+    BELLISSIMA(flt_draw)(a);
+    if (traced)
+        alphaville_develop_draw_end(&sys_frame_count);
 }

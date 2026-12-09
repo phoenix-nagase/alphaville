@@ -36,6 +36,10 @@ extern unsigned int *const alphaville_filetab;
 /* Finds the arena and tells PsyCross where it is, before the game starts. */
 void alphaville_memory_init(void);
 
+/* Where the arena starts and how long it is (a development build's
+   --trace-draw compares it around the game's drawing). */
+void alphaville_memory_arena(unsigned char **start, unsigned long *size);
+
 /* A pointer from the 32 bits of it that the game kept in an int (its file
    table, a destination in its CD requests, the addresses in its loaded
    packs): the address with those bits in the arena, else the console's

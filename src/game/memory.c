@@ -78,6 +78,12 @@ int alphaville_memory_clashes(unsigned long long start, unsigned long long size)
    0, and the data is in its first 16 MB. Elsewhere, the start of the
    executable (Windows), of its data (Linux) or its data segment (macOS),
    which are smaller than that. */
+void alphaville_memory_arena(unsigned char **start, unsigned long *size)
+{
+    *start = (unsigned char *)arena_start;
+    *size = (unsigned long)arena_size;
+}
+
 void alphaville_memory_init(void)
 {
 #if defined(_WIN32)

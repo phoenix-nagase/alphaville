@@ -26,7 +26,11 @@
 
    The gun's muzzle flash, which the game puts on the screen at the nose,
    is left out while the view is turned, behind the aircraft or in the
-   cockpit. */
+   cockpit.
+
+   And the flight's frame, flt_frame: frames drawn between the game's, at
+   the display's rate (at the end). */
+REPLACES(flt_frame)
 REPLACES(obj_draw_all)
 REPLACES(mdl_draw_lit)
 REPLACES(mdl_draw_gt)
@@ -342,4 +346,95 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
     BELLISSIMA(obj_draw_exhaust)(o, k, w);
     if (turned)
         view_restore(&saved);
+}
+
+/* --- The flight at the display's rate (docs/refresh-rate.md) ------------
+
+   flt_frame is the game's frame: it updates the world (unless paused),
+   draws it and shows it, 30 times a second. With framerate=display the
+   port then draws more frames before the next update, as many as the
+   display shows until it is due (src/game/frame.c,
+   alphaville_frame_between); a development build's --draws N draws N - 1,
+   by count, and so does framerate=display under virtual time (--fast), 1.
+
+   A frame between is the game's frame with its update left out, as when
+   paused (sys_paused, which the HUD's counters and blinking heed too), but
+   without the pause's menu; with no button new (pad_pressed, which pauses;
+   pad_raw_repeat, which moves the pause menu's cursor); the camera where
+   the update left it (19078.c, cam_follow); and the BIOS's random numbers,
+   which the radar's jamming noise draws from, put back after. The game
+   then goes on from what its update left, as with one frame for each (the
+   hfr test, docs/testing.md). */
+
+int alphaville_drawing_between;
+unsigned int alphaville_flight_updates, alphaville_flight_frames;
+/* The most frames between two updates: 16 in all at 480 Hz. */
+#define BETWEEN_MAX 15
+/* How many updates were drawn in 1 frame, 2, ... (a development build
+   prints it when it quits). */
+unsigned int alphaville_flight_spread[BETWEEN_MAX + 1];
+
+extern int alphaville_framerate_display; /* src/settings.c */
+extern int PsyX_IsVirtualTime(void);
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* The development build's part (src/game/develop/dat00/flt_main.c). */
+static void develop_frame_update(void);
+static void develop_frame_logged(void);
+extern int alphaville_develop_draws;
+#endif
+
+static void draw_between(void)
+{
+    int paused = sys_paused;
+    int pressed = pad_pressed;
+    int repeat = pad_raw_repeat;
+    unsigned int seed = psx_rand_seed();
+
+    alphaville_drawing_between = 1;
+    if (paused == 0)
+        sys_paused = 2;
+    pad_pressed = 0;
+    pad_raw_repeat = 0;
+    BELLISSIMA(flt_frame)();
+    sys_paused = paused;
+    pad_pressed = pressed;
+    pad_raw_repeat = repeat;
+    psx_srand(seed);
+    alphaville_drawing_between = 0;
+    alphaville_flight_frames++;
+}
+
+void flt_frame(void)
+{
+    int counted = 0; /* the frames for each update, by count; 0 by the clock */
+    int i = 1;
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+    develop_frame_update();
+    counted = alphaville_develop_draws;
+#endif
+    if (!counted && alphaville_framerate_display && PsyX_IsVirtualTime())
+        counted = 2;
+    alphaville_frame_paced(alphaville_framerate_display && !counted);
+    BELLISSIMA(flt_frame)();
+    alphaville_flight_updates++;
+    alphaville_flight_frames++;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    develop_frame_logged();
+#endif
+    if (counted)
+    {
+        alphaville_frame_unwaited(1);
+        for (; i < counted; i++)
+            draw_between();
+        alphaville_frame_unwaited(0);
+    }
+    else if (alphaville_framerate_display)
+    {
+        for (; i <= BETWEEN_MAX && alphaville_frame_between(i == 1); i++)
+            draw_between();
+    }
+    alphaville_flight_spread[i - 1]++;
+    alphaville_frame_paced(0);
 }
