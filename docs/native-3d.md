@@ -86,6 +86,12 @@ earth's curve at its own place, the frames between placed from the poses
 7. **The setting**: `vertices=native` the default; `precise` keeps 0.4's
    reconstruction, `console` the console's whole pixels.
 
+Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d)):
+a depth buffer to try, shading per pixel (the cuts made the game's
+per-vertex shading finer; uncut, it would be coarser), smooth edges,
+texture filtering with smaller copies for the far ground, the HUD's lines
+at the window's resolution, and dithering as a setting.
+
 Also in 0.5, from the [refresh rate](refresh-rate.md)'s plan: the demo and
 the replays drawn between their recorded poses.
 

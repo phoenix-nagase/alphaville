@@ -68,6 +68,32 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   of near cells), no polygons lost near the camera.
 - The demo and the replays drawn between their recorded poses.
 
+What else in the drawing is there for the console's sake, to be done
+natively once the meshes are (each a setting, [by kind](#enhancement-kinds)):
+
+- **A depth buffer** for the meshes (Graphics, to try): what the game's
+  ordering tables sort wrongly, where two things overlap, drawn by depth;
+  the game's order kept for what lies flat on something else (markings on
+  the ground).
+- **Shading per pixel**: where the game shades per vertex (the sun's
+  light on the models, the fog toward the horizon), the same formulas
+  worked out per pixel. Needed as much as wanted: the game's cuts of near
+  polygons also made its shading finer, and the meshes are drawn uncut.
+- **Smooth edges** (Graphics, on): the meshes' edges anti-aliased
+  (multisampling), which the console could not do.
+- **Texture filtering** (Graphics, off: it changes the look): textures
+  filtered after their palettes are looked up, with smaller copies for the
+  far ground so it does not shimmer, as the console's textures, read
+  texel by texel, do at a distance.
+- **The HUD's lines at the window's resolution**: the pitch ladder, the
+  boxes and the radar drawn as thin lines, not as the console's pixels
+  scaled up.
+- **Dithering** (Graphics): the console's pattern on shaded polygons, made
+  to hide its 15-bit colours, a setting, off at high resolutions.
+
+Each comes with its measure in the trace or the state logs, and the tests
+and tools (`tools/motion.py`, the trace's records) follow the meshes.
+
 ## 0.6: delta time
 
 - **Logic at the display's rate**: the flight's per-frame quantities
@@ -76,6 +102,15 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   Kept exact at 30 Hz (the same state digests as the console's logic over
   every mission) and checked against the 30 Hz game at other rates. The
   tools and lessons go to Stagecoach for other ports.
+- **Finer state**: positions, speeds and timers kept in the console's
+  fixed-point units lose their fractions when stepped 144 times a second
+  instead of 30; they are kept in finer units, the 30 Hz digests still the
+  console's.
+- **Input each frame drawn**: with the logic at the display's rate, the
+  picture is no longer an update behind (0.4's interpolation) and the
+  controls are read for each frame, not each 30th of a second.
+- **The tests at any rate**: the state logs and the campaign's checks run
+  at 30, 60 and 144 Hz, with what may differ (and by how much) named.
 
 ## Later
 
@@ -85,13 +120,25 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
 - **Native 4K and 8K:** a render target the size of the display rather than
   of all of VRAM, which caps it at 1,920 lines now.
 - **Draw distance** (Gameplay, off by default): ground, aircraft and targets
-  further out, the fog moved back with them.
+  further out, the fog moved back with them. The game's fixed tables of
+  objects and effects, and its packet buffers, sized for the console's
+  2 MB, made larger with it.
+- **Sharper 2D** (Graphics): the HUD's, the text's and the menus' textures
+  scaled up when they are loaded from the player's disc (a pixel-art
+  scaler), and the movies scaled smoothly, rather than shown as the
+  console's pixels made larger.
+- **Sound resampled** as the console's SPU does (its 4-point
+  interpolation), or better, in place of the linear interpolation now.
 - **Wingman orders in flight** (Gameplay).
 - **Level select** and **model viewer** (Extras), from the game's own debug
   menu and aircraft viewer.
 - **Android**, then other platforms.
 - **The other releases** (Europe, France, Germany, Japan), which Bellissima
   builds from the same source.
+
+Kept as the console's on purpose: the memory card's files (a save is the
+card's file, as an emulator keeps it), the menus at their own pace, and the
+game's order of drawing as the default.
 
 ## Enhancement kinds
 
