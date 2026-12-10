@@ -452,6 +452,20 @@ in every build ([the log](#the-log)).
 `--window WxH` opens the window at that size (in the screen's points)
 instead of 640x480: what each size draws can then be tested.
 
+### What a frame costs: `--frame-times`
+
+`--frame-times FROM:SECONDS` times each frame drawn while the game's time
+is from `FROM` to `FROM` plus `SECONDS`, and at the end prints a line of
+the window's size, the frames, and the median, the 90th percentile and the
+mean, in milliseconds, of three times: the frame's (from the last frame to
+it, the CPU's and the GPU's work overlapping; with `--fast`, what the
+computer takes for it), the main thread's CPU time, and the GPU's, by a
+timer query around the frame's GL commands (none where the GL has no
+timer queries, as on the web). `tools/frametime.py GAME DISC` runs a
+development build so in two heavy scenes (the title's demo over its city,
+mission 16's canyon), at two window sizes and with each graphics setting
+on its own, and prints the table of [native 3D](native-3d.md#frame-cost).
+
 ### What the game draws: `--gpudump`
 
 `--gpudump FILE:SECONDS` writes what the game sends the GPU, from the

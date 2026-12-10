@@ -425,13 +425,16 @@ draws it, on its own time. A loop that reads the counter or the drive
 without waiting gets a blank every 64 reads.
 
 **The screen keeps its frames**, as the console's frame buffer does: on
-the fork, PsyCross draws what is on screen to a render target the size of
-video memory and room at its sides for the wide view (times a scale that
-gives the window a pixel or more for each line of a 240-line display), each
-display area at its place in video memory, and the scene's end shows the
+the fork, PsyCross draws what is on screen to a render target for each
+display area the game shows, the window's size, with room at its sides
+(or above and below) for the wide view, and the scene's end shows the
 display's area in the window, at its shape ([Widescreen](#widescreen)). A frame
 that draws over part of the last one, or draws nothing, shows the rest as
-it was, and each buffer of a double-buffered display keeps its own. The
+it was, and each buffer of a double-buffered display keeps its own: the
+game's two buffers are two display areas, each with its target. A new
+target starts with what video memory holds at its area (what the game
+cleared or loaded there, or its frames as they were copied back), and one
+no display has used for 300 frames is let go. The
 boot program counts on it: its second screen is drawn piece by piece and
 then held for as long as the loading takes, and its fades lay a
 subtracting tile over the held picture each frame. (PsyCross drew straight
@@ -908,11 +911,21 @@ Start.
 
 ## Resolution
 
-The fork draws a frame to a render target the size of video memory (and
-its room for the [wide view](#widescreen)) times a whole scale, the smallest that gives each of the display's 240 lines a
-pixel of the window or more ([The frame](#the-frame)); a 1280x960 window
-draws at four times the console's resolution. Textures stay the console's,
-read texel by texel.
+The fork draws a frame to a render target the window's size, for the
+display area shown ([The frame](#the-frame)): the display and the [wide
+view](#widescreen)'s room at the scale that fills the window, so that the
+picture is the window's pixels one for one; a 1280x960 window draws at four
+times the console's resolution, a 1920x1080 one at four and a half. (Until
+0.5 the target was all of video memory at a whole scale, the smallest that
+gave the window a pixel for each line, shown smaller: eleven million pixels
+at 1280x960, five times the window's, and 44 million at 2560x1920; [what
+that cost](native-3d.md#frame-cost).) Where the scale is not whole, what is
+drawn is placed a 256th of a pixel right and down, so that no edge at a
+whole pixel of the console's falls on the middle of a pixel of the window:
+the GL there takes the texel past a sprite's edge (a bright row under the
+radar's label at 1000x750). A drawing area's scissor is rounded as every
+rectangle of video memory is in the target, so that it meets the polygons'
+edges at every scale. Textures stay the console's, read texel by texel.
 
 **Sub-pixel vertices.** The geometry coprocessor projects a vertex to whole
 pixels, and the game puts those into its polygons; at four times the
@@ -1263,11 +1276,23 @@ is taken from outside it: textures lie side by side in VRAM, and a
 neighbour's would otherwise show along the edges. Polygons that are not
 meshes (the HUD, the text, the menus) are drawn as before.
 `PsyX_SetScreenSamples(4)` (`edges=smooth`) makes the screen's render
-target of multisampled renderbuffers; the texture the window is shown
+targets of multisampled renderbuffers; the texture the window is shown
 from, and that the game's reads of its frame buffer come from, is their
 resolved copy, brought up to date for the rectangle read. `PsyX_SetDither(0)`
 (`dither=off`) leaves out the pattern the shader adds to the polygons the
 console dithers.
+
+**Thin lines.** `PsyX_SetLineWidth(0.5)` (`lines=thin`, in the flight and
+the demo: `src/game/view.c`) draws the console's lines (the HUD's pitch
+ladder, sight, radar, frames and marks) half a console's pixel wide, a
+whole number of the window's pixels and at least one, where the console's
+are a pixel wide at its scale: four of the window's at 1280x960. A line
+lies in the console's pixels it covers: in their middle, or, for a
+polyline of three or four points (the radar's frame is two, each a corner
+of it), against the inside of the shape, its ends too, so that a box's
+corners meet and its sides still touch what fills it (the radar's dark
+square). The places of the lines are the game's; with `lines=console` they
+are drawn as before.
 
 **Far textures and depths** are the fork's too
 ([what they are for](native-3d.md#far-textures-and-depths-done)).
@@ -1279,7 +1304,14 @@ texel along each (up to 16, and 64 in all), within the polygon's
 rectangle, each through its palette; the colour is the mean of those the
 console draws, and the fragment's alpha their share, by which the pixel
 is blended over what is there (a blend of its own, for polygons that are
-not see-through). With it the port gives a far face of the ground its
+not see-through). Filtered too (`filtering=smooth`), each of those places
+is the four texels about it weighed by nearness, at one place a texel
+along each way (up to 8, and 16 in all): a box of bilinear taps, the
+equivalent of a mipmap's trilinear filtering for textures that are
+palettes' indices and lie in VRAM beside others, which moves smoothly as
+the place in the texture does where the nearest texels step from one to
+the next (the filtered far ground's shimmer), and meets the filtered
+texel near. With it the port gives a far face of the ground its
 first set of places in the texture, not the game's half-size copy
 (`flt_main_ground.inc`). `PsyX_Mesh_Depth(mode, nearer)` (`depth=on`)
 sets the depth test of what is added to meshes from then on: written,
@@ -1311,9 +1343,8 @@ the display, as many columns as fill the window's shape (54 in 16:9, 125 in
 21:9, 267 in 32:9, 480 in 48:9); in one narrower, rows above and below it,
 the display keeping the window's width, so the view is never narrower than
 the console's (40 in a square window, 165 in 9:16). It widens the frame's
-projection to take them in. Its render target has room for them around
-video memory's, which grows with the window's shape (from 160 columns and
-no rows), as far as the GPU's largest texture allows. The game projects the
+projection to take them in. The display's render target has room for them,
+the window's width or height. The game projects the
 flight with its centre at the display's, so what it projects past the
 display's edges lands in the margins.
 
@@ -1333,10 +1364,9 @@ keeps the flight at 4:3 too ([settings](settings.md)), with black bars at
 the sides of a wide window and above and below a tall one.
 
 The two buffers the game draws in turn lie one above the other in video
-memory, so a tall view's rows below the first overlap the second's top, and
-its rows above the second the first's bottom. Each frame of the flight
-draws its whole view, margins included, before it is shown, so a frame
-never shows the other's rows.
+memory, so a tall view's rows below the first would overlap the second's
+top; each has a render target of its own, its margins and rows with it,
+and a clear of one buffer clears its own margins and no other's.
 
 **The world for a wider view.** The game also chooses what it draws for
 the console's view, and Bellissima names those choices too (its

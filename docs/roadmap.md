@@ -88,18 +88,24 @@ natively once the meshes are (each a setting, [by kind](#enhancement-kinds)):
   polygons also made its shading finer, and the meshes are drawn uncut.
 - **Smooth edges** (Graphics): the polygons' edges anti-aliased
   (multisampling), which the console could not do. Done as a setting,
-  `edges=smooth`, four samples a pixel; off by default while the render
-  target is the size of all of VRAM, of which it takes four times the
-  memory (to be on once the target is the display's, [later](#later)).
+  `edges=smooth`, four samples a pixel, the default since the render
+  target is the window's size (below).
 - **Texture filtering** (Graphics, off: it changes the look): textures
   filtered after their palettes are looked up. Done as a setting,
   `filtering=smooth`, for the meshes, each polygon within its own part of
   the texture. The far ground does not shimmer either: `far=smooth`, on
   by default, averages a texture where it is drawn smaller than it is
-  ([native 3D](native-3d.md#far-textures-and-depths-done)).
-- **The HUD's lines at the window's resolution**: the pitch ladder, the
-  boxes and the radar drawn as thin lines, not as the console's pixels
-  scaled up.
+  ([native 3D](native-3d.md#far-textures-and-depths-done)), filtered too
+  with `filtering=smooth`, so that it moves smoothly
+  ([native 3D](native-3d.md#the-picture-finished)).
+- **The HUD's lines at the window's resolution** (Graphics): the pitch
+  ladder, the boxes and the radar drawn as thin lines, not as the
+  console's pixels scaled up. Done, the default: `lines=thin`.
+- **The render target the window's size**: the 3D drawn at the window's
+  pixels one for one, not at a whole scale of all of VRAM and shown
+  smaller, so that a frame costs what the window's pixels do. Done
+  ([what a frame costs](native-3d.md#frame-cost)); it is also native 4K
+  and more, as large as the GPU's largest texture.
 - **Dithering** (Graphics): the console's pattern on shaded polygons, made
   to hide its 15-bit colours. Done as a setting: `dither=off` draws them
   plain; the pattern stays the default, as every release has drawn it.
@@ -168,8 +174,6 @@ views after a flight; then the tests at every rate.
 - **Remastered aircraft models** (Graphics; a stretch goal): the player's
   aircraft complete from every side, with the moving controls and the
   sun's light of the game's model behind it, as `model=remastered`.
-- **Native 4K and 8K:** a render target the size of the display rather than
-  of all of VRAM, which caps it at 1,920 lines now.
 - **Draw distance** (Gameplay, off by default): ground, aircraft and targets
   further out, the fog moved back with them. The game's fixed tables of
   objects and effects, and its packet buffers, sized for the console's
