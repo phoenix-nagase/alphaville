@@ -235,9 +235,10 @@ drawn so far, which `--trace-motion` counts by:
   updates it was placed (of 4096), the camera's place and the way it looks,
   the player's place, the HUD's first target box (its target, -1 for none,
   and its corner) and the heading, pitch and roll its ladder shows, whether
-  the aircraft behind the camera was drawn in the look's turned view, and
+  the aircraft behind the camera was drawn in the look's turned view,
   the first other actor that moved in the last update (its slot, 0 for
-  none) and its place.
+  none) and its place, and where the first box's corner is drawn, with its
+  part of a pixel (`boxat`).
 
 - `clock`: the game's step counts (`sys_frame_count`, `flt_phase_time`,
   `plr_stage_time`) against the logic's clock
@@ -353,9 +354,13 @@ and the polygons that drew it.
 the models, with `vertices=native`), their polygons and how many were left
 out, and how many faces of the ground and the buildings, and of the
 models, were given as meshes and how many found no packet left for the
-frame. `--models-polygons` leaves the models the game's polygons, projected
+frame; and the effects given as meshes, by kind (the rounds, the sprites,
+the exhausts' triangles, the debris, the rain's lines, the stars).
+`--models-polygons` leaves the models the game's polygons, projected
 by the geometry coprocessor, while the ground stays meshes: the tests
 compare the models drawn both ways with it, over the same ground.
+`--effects-polygons` does the same for the effects: the game's lines,
+tiles and polygons, over the ground and the models as meshes.
 
 ### Pictures and crashes
 
