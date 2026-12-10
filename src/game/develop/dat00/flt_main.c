@@ -148,12 +148,87 @@ static void flight_log(void)
     }
 }
 
+/* FNV-1a of n bytes. */
+static unsigned int develop_digest(const void *p, int n)
+{
+    const unsigned char *b = p;
+    unsigned int h = 2166136261u;
+
+    while (n-- > 0)
+        h = (h ^ *b++) * 16777619u;
+    return h;
+}
+
+/* The debriefing's log with the places of its track (the entries that are
+   not kills) left out, and those places listed: the port logs the track
+   in the logic step that holds its time, the console in the game's step
+   after, a step's move later (src/game/replace/dat00/441E4.c), so a place
+   may be a cell off. */
+static unsigned int develop_log(int xz[], int *n)
+{
+    unsigned int digest = 2166136261u;
+    int i, k;
+
+    *n = 0;
+    for (i = 0; i < (int)sizeof game_state->log; i += 4)
+    {
+        unsigned int w;
+
+        memcpy(&w, game_state->log + i, 4);
+        if (!(w & 0x20000) && *n < ALPHAVILLE_RESULTS_TRACK)
+        {
+            xz[(*n)++] = w & 0xFFFF;
+            w &= ~0xFFFFu;
+        }
+        for (k = 0; k < 4; k++)
+            digest = (digest ^ ((w >> (k * 8)) & 0xFF)) * 16777619u;
+        if (w & 0x10000)
+            break;
+    }
+    return digest;
+}
+
+/* The results as the last flight left them (develop.h). */
+static void develop_results(void)
+{
+    int values[6];
+    unsigned int digests[3];
+    const SaveSlot *slot = &game_state->slot;
+    int track[ALPHAVILLE_RESULTS_TRACK], tracked;
+
+    values[0] = game_state->stage;
+    values[1] = game_state->end_time;
+    values[2] = game_state->end_hp;
+    values[3] = game_state->events;
+    values[4] = game_state->ok;
+    values[5] = game_state->rank;
+    digests[0] = develop_log(track, &tracked);
+    digests[1] = develop_digest(&game_state->slot, sizeof game_state->slot);
+    digests[2] = develop_digest(&game_state->sys, sizeof game_state->sys);
+    alphaville_develop_results(values, digests);
+    alphaville_develop_results_slot(slot->money, slot->points, slot->play_time,
+                                    develop_digest(slot->stage_kills, sizeof slot->stage_kills),
+                                    develop_digest(slot->stage_time, sizeof slot->stage_time),
+                                    develop_digest(slot, (int)offsetof(SaveSlot, stage_kills)),
+                                    game_state->sys.play_time,
+                                    develop_digest(game_state->sys.best_time, sizeof game_state->sys.best_time));
+    alphaville_develop_results_track(track, tracked);
+}
+
 /* The replay's start said. */
 static int replay_said;
+static int end_said; /* the results of this flight's end are said */
 
 static void develop_frame_update(void)
 {
     int landing = flt_phase == 0x100;
+    int ends = flt_phase == 4 || flt_phase == 0x10;
+
+    /* The flight's end (accomplished or failed) sets the mission's time
+       and the player's hit points at its phase's first step (hud_msg.c). */
+    if (ends && flt_phase_time >= 2 && !end_said)
+        develop_results();
+    end_said = ends && (end_said || flt_phase_time >= 2);
 
     if (flt_phase == 0x40 && !replay_said)
         alphaville_develop_replays(flt_mission, alphaville_flight_frames);
@@ -162,6 +237,7 @@ static void develop_frame_update(void)
     if (flt_phase == 1 && !flies_said)
     {
         flies_said = 1;
+        develop_results();
         alphaville_develop_flies(flt_mission);
     }
     else if (flt_phase != 1 && !landing)

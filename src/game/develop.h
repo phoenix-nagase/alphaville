@@ -33,6 +33,27 @@ void alphaville_develop_started(int n, const char *name);
 /* Says that the player starts flying mission n (the flight's own number,
    as --mission numbers it), once a flight (develop/dat00/flt_main.c). */
 void alphaville_develop_flies(int n);
+/* With it, and as the flight's end has set them, the game's results
+   (game_state): the stage, the mission's time, the player's hit points at
+   its end, the events, whether it went well, the rank, and digests of the
+   debriefing's log (its track's places aside: below), of the campaign's
+   slot and of the shared record: at
+   the end, the flight's (its start clears the time, the hit points, the
+   events and the log); as a flight starts, what the last one's
+   debriefing made of the records. The campaign's tests compare them
+   across logic rates (tests/campaign.py). */
+void alphaville_develop_results(const int values[6], const unsigned int digests[3]);
+/* And the campaign's slot in parts: its money, points and play time, and
+   digests of the kills and the times by stage and of the rest before
+   them (the aircraft, the stages played); and the shared record's play
+   time and a digest of its best times. */
+void alphaville_develop_results_slot(int money, int points, int play_time, unsigned int kills,
+                                     unsigned int times, unsigned int rest, int shared_play,
+                                     unsigned int best);
+/* And the places of the player's track in the debriefing's log, each its
+   cell east and north (the log's digest above leaves them out). */
+enum { ALPHAVILLE_RESULTS_TRACK = 64 };
+void alphaville_develop_results_track(const int xz[], int n);
 
 /* Says that the replay after mission n's flight starts (the phase 0x40),
    or for n 0 the title's demo, with the count of the flight's frames
@@ -78,7 +99,8 @@ enum
     ALPHAVILLE_LOG_OTHERS = 256, /* the camera, the player and the other actors at each game step and in each frame */
     ALPHAVILLE_LOG_REPLAY = 512, /* the same in the replay after a mission and in the title's demo */
     ALPHAVILLE_LOG_AIM = 1024,   /* the gun's lead mark and the first target box in each frame */
-    ALPHAVILLE_LOG_SETTINGS = 2048 /* the settings in effect in each frame drawn, and what they changed in it */
+    ALPHAVILLE_LOG_SETTINGS = 2048, /* the settings in effect in each frame drawn, and what they changed in it */
+    ALPHAVILLE_LOG_DISPLAY = 4096   /* each frame of the display's with logic=display: its time, as taken */
 };
 extern int alphaville_develop_log;
 
@@ -186,6 +208,24 @@ extern int alphaville_develop_draws;
    steps a second; 5/24: 144), whatever the logic setting; 0/0 when not
    given (src/game/replace/dat00/flt_main.c, logic_run). */
 extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
+/* --logic-dt display:R[,R2...][:jitter|:FILE]: the logic stepped as
+   logic=display steps it, by the length of each frame of the display's,
+   but those lengths given here rather than measured (src/game/frame.c,
+   alphaville_frame_step, takes them through alphaville_clock_frame as the
+   measured ones): frames of a display of R a second on time; with jitter,
+   frames late and early, dropped, long hitches, frames that took no time
+   and the window moved, drawn from a fixed sequence of numbers; or the
+   times, in ms, of a file's lines, again and again. With two rates or
+   more, the display changes to the next every 10 seconds of the frames'
+   time (the window dragged to another display). Whether given; and the
+   next frame's time in seconds and the display's rate. */
+extern int alphaville_develop_dt_display;
+int alphaville_develop_frame_time(double *seconds, int *rate);
+/* --log display: a frame of the display's took `seconds` at its `rate`, and
+   was taken as a step of num/den game steps, of the kind
+   alphaville_clock_frame says (src/game/frame.c). A run's lines are a
+   file --logic-dt display:R:FILE reads back. */
+void alphaville_develop_display(double seconds, int rate, int kind, int num, int den);
 /* --log clock: one of the game's step counts (name) is at a multiple of 30
    (set 0) in the logic step that starts at `time`, in game steps on the
    logic's clock; or the game set it to `value` (set 1: it counts from

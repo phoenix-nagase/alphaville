@@ -33,6 +33,10 @@ flight with the console's logic (the baseline), by --log player.
 tests/CMakeLists.txt, the player tests.
 
     tests/player.py N/D SCRIPT WORK
+
+N/D "display": the display's steps (--logic-dt display:...), each frame's
+its own length; the bounds of steps shorter than the game's, a step up to
+a game step long where a logic step's length counts.
 """
 
 import math
@@ -96,8 +100,12 @@ def latency(drawn, times, dt):
     """For each push, the ms from it to the end of the logic step of the
     first frame whose roll moves otherwise than in the frames before. (A
     push the game does not answer at once, the stick held while the
-    aircraft levels off, is left out.)"""
+    aircraft levels off, is left out.) dt None: the display's steps, each
+    frame's its own (the logic's time it shows less the frame before's)."""
     out = []
+    length = {}
+    for a, b in zip(drawn, drawn[1:]):
+        length[id(b)] = b[1] - a[1]
     for t in times:
         before = [f for f in drawn if f[7] <= t]
         after = [f for f in drawn if f[7] > t - 2 * STEP_MS]
@@ -112,8 +120,9 @@ def latency(drawn, times, dt):
             h = f[0] - last[0]
             if h > 0 and abs(turn(last[4][2], f[4][2]) / h - rate) > 2.0:
                 # the frame is shown when its logic step ends
-                if f[7] + float(dt) * STEP_MS - t < 200:
-                    out.append(f[7] + float(dt) * STEP_MS - t)
+                h = float(dt) if dt is not None else length.get(id(f), 0)
+                if f[7] + h * STEP_MS - t < 200:
+                    out.append(f[7] + h * STEP_MS - t)
                 break
             last = f
     return out
@@ -150,7 +159,10 @@ def bounds(run, console):
 
 
 def main():
-    dt, script, work = Fraction(sys.argv[1]), sys.argv[2], sys.argv[3]
+    display = sys.argv[1] == "display"
+    # the display's steps: each its own length, none longer than a game step
+    dt, script, work = Fraction(1, 2) if display else Fraction(sys.argv[1]), sys.argv[2], sys.argv[3]
+    longest = Fraction(1) if display else dt
     text = open(os.path.join(work, "output.txt"), errors="replace").read()
     base = open(os.path.join(work, "baseline.txt"), errors="replace").read()
     failures = []
@@ -198,9 +210,9 @@ def main():
             after = [r for r in reads if r >= t - 1e-6]
             if after and after[0] - t < 3 * STEP_MS:
                 late = max(late, after[0] - t)
-        if late > float(dt) * STEP_MS + 0.5:
+        if late > float(longest) * STEP_MS + 0.5:
             failures.append(f"a change of the controls read {late:.1f} ms after the script's time, more than a "
-                            f"logic step ({float(dt) * STEP_MS:.1f} ms)")
+                            f"logic step ({float(longest) * STEP_MS:.1f} ms)")
         print(f"player: {len(reads)} changes of the controls read, at most {late:.1f} ms after the script's time")
 
         # Every logic step moves the aircraft, from the logic.
@@ -214,7 +226,7 @@ def main():
         for a, b in zip(clock, clock[1:]):
             h = b[0] - a[0]
             whole = int(math.floor(b[0] - 1e-9))
-            if h <= 0 or h > float(dt) + 1e-3 or whole not in run or whole + 1 not in run:
+            if h <= 0 or h > float(longest) + 1e-3 or whole not in run or whole + 1 not in run:
                 continue
             flight = math.dist(run[whole][:3], run[whole + 1][:3])
             moved = math.dist(a[3], b[3])
@@ -244,17 +256,19 @@ def main():
 
     # The latency.
     times = pushes(open(script).read())
-    here = latency(drawn, times, dt)
+    here = latency(drawn, times, None if display else dt)
     there = latency(frames(base), times, Fraction(1))
     if len(here) < 3 or len(there) < 3:
         failures.append(f"the answers to {len(here)} and {len(there)} pushes of the stick found, too few")
     else:
         mean, base_mean = sum(here) / len(here), sum(there) / len(there)
+        how = "the display's steps" if display else f"logic steps of {dt} ({30 / float(dt):.0f} a second)"
         print(f"player: latency, from a push of the stick to the frame that shows the aircraft answer: "
-              f"{mean:.1f} ms ({min(here):.1f} to {max(here):.1f}) with logic steps of {dt} "
-              f"({30 / float(dt):.0f} a second); {base_mean:.1f} ms ({min(there):.1f} to {max(there):.1f}) "
-              f"with the console's logic (30 a second); {len(here)} pushes")
-        if dt < 1 and mean > base_mean * float(dt) + STEP_MS / 2:
+              f"{mean:.1f} ms ({min(here):.1f} to {max(here):.1f}) with {how}; {base_mean:.1f} ms "
+              f"({min(there):.1f} to {max(there):.1f}) with the console's logic (30 a second); {len(here)} pushes")
+        if display and mean > base_mean / 2:
+            failures.append("the latency is not the shorter for the display's steps")
+        if dt < 1 and not display and mean > base_mean * float(dt) + STEP_MS / 2:
             failures.append("the latency is not the shorter for the shorter steps")
 
     for f in failures:

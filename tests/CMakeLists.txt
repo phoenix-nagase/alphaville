@@ -596,13 +596,59 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;1"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
-    # The campaign with steps of 1, as the campaign test plays it.
-    add_test(NAME campaign-logic COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/campaign-logic
-        "-DARGS=--finish;won:5;--press;cross:3,start:5;--quit;1250;--logic-dt;1"
-        "-DSETTINGS=logic=display"
-        "-DEXPECT=s: quit"
-        "-DSEQUENCE=1;2;3;4;6;7;9;10;12;13;15;15L;16;17;19;22;25;28;30;30L;31;1"
+    # The campaign at every rate, as the campaign test plays it: with steps
+    # of 1, of a half, of 5/24 (144 a second) and of a display's own
+    # (jittered 144 a second, frames dropped, hitches, the window moved),
+    # each against the campaign test's own run with the console's logic:
+    # the same missions in the same order, to the ending and a new
+    # campaign, and the same results of each (tests/campaign.py).
+    set_tests_properties(campaign PROPERTIES FIXTURES_SETUP campaign-console)
+    foreach(test logic:1 half:1/2 144:5/24 display:display:144:jitter)
+        string(FIND ${test} ":" colon)
+        string(SUBSTRING ${test} 0 ${colon} kind)
+        math(EXPR colon "${colon} + 1")
+        string(SUBSTRING ${test} ${colon} -1 dt)
+        if(kind STREQUAL "logic")
+            set(name campaign-logic)
+        else()
+            set(name campaign-logic-${kind})
+        endif()
+        add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
+            "-DARGS=--finish;won:5;--press;cross:3,start:5;--quit;1250;--logic-dt;${dt}"
+            "-DSETTINGS=logic=display"
+            "-DEXPECT=s: quit"
+            "-DSEQUENCE=1;2;3;4;6;7;9;10;12;13;15;15L;16;17;19;22;25;28;30;30L;31;1"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/campaign.py;${_work}/campaign/output.txt"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        set_tests_properties(${name} PROPERTIES FIXTURES_REQUIRED campaign-console)
+    endforeach()
+    # The display's own steps (logic=display on a real display, here a
+    # development build's frame times, --logic-dt display:...): mission 1's
+    # flight with a jittered 144 a second (frames late and early, dropped,
+    # hitches longer than a game step, frames that took no time, the window
+    # moved), shooting, the pause and the settings menu
+    # (tests/scripts/display.txt); and mission 4's combat with the display
+    # changed every 10 seconds, 60, 165, 120 and 144 a second, jittered;
+    # the scripts' lines at the game's steps, each against the console's
+    # logic: the same game, the clocks within a game step, the steps
+    # adding up, each game step in one call of the game's frame
+    # (tests/logic.py display).
+    set(_display "--mission;1;--fly;--quit;26;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/display.txt;--log;state,camera,clock")
+    add_test(NAME logic-display-144 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-display-144
+        "-DARGS=${_display};--logic-dt;display:144:jitter;--pad-steps"
+        "-DBASELINE=${_display}"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;display"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    set(_display "--mission;4;--fly;--quit;45;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;state,camera,clock")
+    add_test(NAME logic-display-rates COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-display-rates
+        "-DARGS=${_display};--logic-dt;display:60,165,120,144:jitter;--pad-steps"
+        "-DBASELINE=${_display}"
+        "-DEXPECT=mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;display"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Other steps: the game's own step runs once for each game step the
     # clock completes, and the clock's times are within a game step of its
@@ -738,6 +784,15 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;${dt};${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # And with a display's own steps, a jittered 144 a second: the same
+    # bounds, the latency measured frame by frame.
+    add_test(NAME player-display COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/player-display
+        "-DARGS=${_player};--logic-dt;display:144:jitter"
+        "-DBASELINE=${_player}"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;display;${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The other actors, the views after a mission and a crash on the clock
     # (docs/architecture.md, "The other actors on the clock" and "The views
     # after the flight"; tests/others.py): mission 15's flight, shooting,

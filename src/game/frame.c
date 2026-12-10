@@ -32,6 +32,7 @@ static void sound_log(int vblanks)
 }
 #endif
 
+#include "clock.h"
 #include "frame.h"
 #include "view.h"
 #include "../settings.h"
@@ -117,36 +118,45 @@ int alphaville_frame_between(int first, int *share)
     return 1;
 }
 
-void alphaville_frame_step(int *num, int *den)
+unsigned int alphaville_frame_kinds[ALPHAVILLE_FRAME_KINDS];
+
+int alphaville_frame_step(int *num, int *den)
 {
     static Uint64 before;
-    Uint64 now = SDL_GetPerformanceCounter();
-    double passed = before ? (double)(now - before) / SDL_GetPerformanceFrequency() : 0;
-    int rate = 60;
+    Uint64 now;
+    double passed, freq = (double)SDL_GetPerformanceFrequency();
+    int rate = 60, kind;
     SDL_DisplayMode mode;
     SDL_Window *window = SDL_GL_GetCurrentWindow();
 
+#ifdef ALPHAVILLE_DEVELOPMENT
+    if (alphaville_develop_frame_time(&passed, &rate))
+    {
+        kind = alphaville_clock_frame(passed, rate, num, den);
+        alphaville_frame_kinds[kind]++;
+        alphaville_develop_display(passed, rate, kind, *num, *den);
+        return kind;
+    }
+#endif
+    now = SDL_GetPerformanceCounter();
+    passed = before ? (double)(now - before) / freq : 0;
+    /* Frames that took no time (the swap did not wait) are held to 500 a
+       second, the wait counted in the step. */
+    if (before && passed < 0.002)
+    {
+        SDL_Delay(2);
+        now = SDL_GetPerformanceCounter();
+        passed = (double)(now - before) / freq;
+    }
     before = now;
     if (window && SDL_GetWindowDisplayMode(window, &mode) == 0 && mode.refresh_rate > 0)
         rate = mode.refresh_rate;
-    /* In 64ths of a frame of the display's, so that whole frames of it add
-       up to game steps exactly. */
-    *den = rate * 64;
-    /* The first step, a frame of the display's close enough (as
-       alphaville_frame_between counts it) and a long wait (the window
-       moved) are one frame of the display's. */
-    if (passed <= 0 || (passed > 0.9 / rate && passed < 1.1 / rate) || passed > 4 * UPDATE_TIME)
-        *num = 30 * 64;
-    else
-        *num = (int)(passed / UPDATE_TIME * *den + 0.5);
-    if (*num < 1)
-        *num = 1;
-    if (*num > *den)
-        *num = *den;
-    /* Frames that took no time (the swap did not wait) are held to 250 a
-       second. */
-    if (passed < 0.002)
-        SDL_Delay(2);
+    kind = alphaville_clock_frame(passed, rate, num, den);
+    alphaville_frame_kinds[kind]++;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_develop_display(passed, rate, kind, *num, *den);
+#endif
+    return kind;
 }
 
 int alphaville_VSync(int mode)

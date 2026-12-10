@@ -31,13 +31,21 @@ baseline).
 - The frames between follow the clock (--log drawn, steps of 1/N): an
   update's frame at share 0, those between at the clock's fraction, and
   the camera a share of the way further each frame, unless the view cut.
+- With the display's steps (N/D "display": logic=display's own, or a
+  development build's --logic-dt display:..., each frame's step its own
+  length), the same game and the clocks within a game step; the steps add
+  up: the logic's clock, said at the quit, at the game's steps; a frame
+  drawn for each logic step, each of the game's steps in one call of the
+  game's frame (the gate that ends a call before the step that will
+  complete a game step, by that step's own length), none longer than a
+  game step and at most 32 to a game step.
 
 tests/CMakeLists.txt, the logic tests.
 
     tests/logic.py [N/D] WORK
 
-N/D is the logic step the run was given; without it, what its clock's
-lines say (a half under --fast with logic=display alone).
+N/D is the logic step the run was given, or "display"; without it, what
+its clock's lines say (a half under --fast with logic=display alone).
 """
 
 import math
@@ -52,6 +60,9 @@ CLOCK = re.compile(r"clock: (\w+) (at|set) (-?\d+): time ([\d.]+) dt (\d+)/(\d+)
 DRAWN = re.compile(r"drawn: frame (\d+): (update|between) share (\d+) camera (-?\d+) (-?\d+) (-?\d+) ")
 FRAMES = re.compile(r"develop: (\d+) frames drawn for (\d+) of the flight's;(.*)")
 STEPS = re.compile(r"develop: (\d+) logic steps for (\d+) of the flight's")
+TOTAL = re.compile(r"the logic's clock at ([\d.]+) game steps; the display's frames on time (\d+), measured (\d+), "
+                   r"waits (\d+), capped at a game step (\d+), the shortest (\d+); calls of the game's frame with no game "
+                   r"step (\d+)")
 OTHER = re.compile(r"left to the game's step \d+; the first of those at step (-?\d+)")
 NEAR = 64  # of a camera line's numbers: directions of length 4096, places in 2048ths
 
@@ -116,6 +127,9 @@ def drawn(text, dt):
 
 def main():
     args = sys.argv[1:]
+    display = len(args) > 1 and args[0] == "display"
+    if display:
+        args.pop(0)
     dt = Fraction(args.pop(0)) if len(args) > 1 else None
     work = args[0]
     text = open(os.path.join(work, "output.txt"), errors="replace").read()
@@ -123,12 +137,25 @@ def main():
     failures = []
 
     said = {Fraction(int(m.group(5)), int(m.group(6))) for m in CLOCK.finditer(text)}
-    if dt is None:
+    # a call of the game's frame whose first step would complete no game
+    # step ends it at the next whole time: the flight's first, a step of 1
+    # where the clock stood at a whole time
+    if len(said) > 1:
+        said.discard(Fraction(1))
+    if display:
+        if not said or max(said) > 1 or min(said) < Fraction(1, 32):
+            failures.append(f"the display's steps are from {min(said, default=0)} to {max(said, default=0)}, "
+                            f"not from 1/32 to 1")
+        print(f"logic: the display's steps, {len(said)} lengths from {min(said, default=0)} to "
+              f"{max(said, default=0)} in the clock's lines")
+        # the rules for steps shorter than the game's, bounds a game step
+        dt = Fraction(1, 2)
+    elif dt is None:
         if len(said) != 1:
             print(f"logic: the clock's lines give the steps {sorted(said)}, not one length (--log clock)")
             return 1
         dt = said.pop()
-    elif said - {dt}:
+    elif said - {dt} and not display:
         failures.append(f"the clock's steps are {sorted(said)}, not {dt}")
     if {Fraction(int(m.group(5)), int(m.group(6))) for m in CLOCK.finditer(base)} - {Fraction(1)}:
         failures.append("the baseline's logic steps are not the game's")
@@ -179,7 +206,7 @@ def main():
         failures.append(f"the clock's lines differ from the console's logic's, from line {k} of "
                         f"{len(base_events)} on: {events[k:k + 1]} against {base_events[k:k + 1]}")
     else:
-        allowed = 0 if dt == 1 else max(1.0, float(dt)) + 0.001
+        allowed = 0 if dt == 1 and not display else max(1.0, float(dt)) + 0.001
         for e, b in zip(events, base_events):
             late = max(late, abs(e[3] - b[3]))
             if abs(e[3] - b[3]) > allowed:
@@ -188,9 +215,31 @@ def main():
                 break
 
     # The steps add up.
-    steps, frames = STEPS.search(text), FRAMES.search(text)
-    if not steps or not frames:
+    steps, frames, total = STEPS.search(text), FRAMES.search(text), TOTAL.search(text)
+    if not steps or not frames or not total:
         failures.append("no count of the logic steps or of the frames at the quit")
+    elif display:
+        count, updates = int(steps.group(1)), int(steps.group(2))
+        drawn_frames, time = int(frames.group(1)), float(total.group(1))
+        # (the quit comes within a game step, which the clock has completed)
+        if not updates <= time < updates + 2:
+            failures.append(f"the logic's clock at {time} game steps for {updates} of the game's")
+        if abs(drawn_frames - count) > 1:
+            failures.append(f"{drawn_frames} frames drawn for {count} logic steps, not one each")
+        spread = {int(n): int(c) for c, n in re.findall(r"(\d+) in (\d+)", frames.group(3))}
+        if max(spread, default=0) > 32:
+            failures.append(f"a game step took {max(spread)} logic steps, more than 32")
+        calls = sum(spread.values())
+        if int(total.group(7)):
+            failures.append(f"{total.group(7)} calls of the game's frame ran no game step")
+        if abs(calls - updates) > 1:
+            failures.append(f"{calls} calls of the game's frame ran a game step for {updates} of the game's: "
+                            f"not one each")
+        print(f"logic: {count} logic steps of the display's for {updates} of the game's, the clock at "
+              f"{time:.4f}, {drawn_frames} frames drawn, from {min(spread, default=0)} to "
+              f"{max(spread, default=0)} for each of the game's steps; frames on time {total.group(2)}, "
+              f"measured {total.group(3)}, waits {total.group(4)}, capped at a game step {total.group(5)}, "
+              f"the shortest {total.group(6)}")
     else:
         count, updates = int(steps.group(1)), int(steps.group(2))
         drawn_frames = int(frames.group(1))
@@ -206,7 +255,7 @@ def main():
         elif drawn_frames != updates:
             failures.append(f"{drawn_frames} frames drawn for {updates} of the game's steps, not one each")
         print(f"logic: {count} logic steps of {dt} for {updates} of the game's, {drawn_frames} frames drawn")
-    if DRAWN.search(text) and dt < 1 and dt.numerator == 1:
+    if DRAWN.search(text) and dt < 1 and dt.numerator == 1 and not display:
         failures += drawn(text, dt)
 
     print(f"logic: {len(states)} states and {len(cameras)} camera lines as the console's logic's; "

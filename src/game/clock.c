@@ -16,6 +16,15 @@ static long long div_up(long long a, long long b)
     return a % b > 0 ? q + 1 : q;
 }
 
+/* A fraction of a game step, `at` of `from` parts, in `to` parts: rounded
+   up, short of a whole step (clock.h). */
+static long long rescaled(long long at, int from, int to)
+{
+    long long r = div_up(at * to, from);
+
+    return r < to ? r : to - 1;
+}
+
 int alphaville_clock_begin(int num, int den)
 {
     if (stepping)
@@ -24,9 +33,9 @@ int alphaville_clock_begin(int num, int den)
         num = den = 1;
     if (den != dt_den)
     {
-        /* The same fraction in the new step's parts (rounded down: exact
-           when they divide the old ones). */
-        phase = phase * den / dt_den;
+        /* The same fraction in the new step's parts (exact when they
+           divide the old ones). */
+        phase = rescaled(phase, dt_den, den);
         dt_den = den;
     }
     dt_num = num;
@@ -50,7 +59,46 @@ int alphaville_clock_whole(int num, int den)
 
     if (num < 1 || den < 1)
         num = den = 1;
-    return (int)((at * den / dt_den + num) / den);
+    return (int)((rescaled(at, dt_den, den) + num) / den);
+}
+
+int alphaville_clock_frame(double seconds, int rate, int *num, int *den)
+{
+    double period;
+    int kind;
+
+    if (rate < 1)
+        rate = 60;
+    period = 1.0 / rate;
+    *den = rate * 64;
+    if (seconds <= 0 || seconds > 4.0 / 30)
+    {
+        *num = 30 * 64;
+        kind = ALPHAVILLE_FRAME_WAIT;
+    }
+    else if (seconds > period * 0.9 && seconds < period * 1.1)
+    {
+        *num = 30 * 64;
+        kind = ALPHAVILLE_FRAME_ON_TIME;
+    }
+    else
+    {
+        *num = (int)(seconds * 30 * *den + 0.5);
+        kind = ALPHAVILLE_FRAME_MEASURED;
+    }
+    if (*num > *den)
+    {
+        /* a display slower than 30 a second lands here every frame */
+        *num = *den;
+        if (kind == ALPHAVILLE_FRAME_MEASURED)
+            kind = ALPHAVILLE_FRAME_CAPPED;
+    }
+    if (*num < *den / ALPHAVILLE_FRAME_SHORTEST)
+    {
+        *num = *den / ALPHAVILLE_FRAME_SHORTEST;
+        kind = ALPHAVILLE_FRAME_SHORTEST_KIND;
+    }
+    return kind;
 }
 
 void alphaville_clock_dt(int *num, int *den)

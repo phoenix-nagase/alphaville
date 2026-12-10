@@ -726,8 +726,9 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
 
 int alphaville_drawing_between;
 unsigned int alphaville_flight_updates, alphaville_flight_frames;
-/* The most frames between two updates: 16 in all at 480 Hz. */
-#define BETWEEN_MAX 15
+/* The most frames between two updates: 32 in all at 960 Hz, a logic step
+   of the shortest (ALPHAVILLE_FRAME_SHORTEST, src/game/clock.h). */
+#define BETWEEN_MAX 31
 /* How many updates were drawn in 1 frame, 2, ... (a development build
    prints it when it quits). */
 unsigned int alphaville_flight_spread[BETWEEN_MAX + 1];
@@ -755,7 +756,7 @@ static void develop_logic_step(void);
 static void develop_logic_stepped(int whole);
 static void develop_logic_ended(int fine, int ran);
 extern int alphaville_develop_draws;
-extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
+extern int alphaville_develop_dt_num, alphaville_develop_dt_den, alphaville_develop_dt_display;
 #endif
 
 /* --- Poses */
@@ -870,6 +871,11 @@ static double logic_step_length = 1;
 /* The logic's steps are shorter than the game's, and the frames show the
    time they come to (logic_run). */
 static int logic_fine;
+/* The same, the flight's or a recording's: the logic's steps are the
+   display's frames or shorter than the game's (a display's step of a whole
+   game step, a hitch, is on the clock with the others), read by the
+   player's step and the things stepped in finer units (plr_flight.c). */
+int alphaville_logic_short;
 /* The same, in the flight's replay or the title's demo too: a
    recording's frames drawn toward its next (recorded_next). */
 static int logic_recorded;
@@ -2761,14 +2767,26 @@ static int frames_demo;
    alphaville_frame_step); under virtual time a half; a development
    build's --logic-dt fixes it. */
 unsigned int alphaville_logic_steps;
+/* Calls of the game's frame whose logic steps ran no game step (the gate
+   below told wrong, or 32 steps came to none); the game reads the
+   controls and steps its sound once a call, as once a game step. */
+unsigned int alphaville_logic_idle;
 /* The game steps a logic step longer than the game's completed past its
    first: each is run by a call of its own (logic_run). */
 static int logic_owed;
 
+/* The display's step for the next logic step, taken at the end of the one
+   before, once its frame is shown (logic_next): so that the gate below,
+   which ends a call of the game's frame before a logic step that will
+   complete a game step, knows that step's length, not the last one's. */
+static int next_num, next_den, next_set;
+
 /* The step's length; 0 when the logic is the console's. *interpolated:
-   whether the frames show the poses between the last two game steps. */
-static int logic_dt(int *num, int *den, int *interpolated)
+   whether the frames show the poses between the last two game steps.
+   *varies: whether it is the display's, each frame its own. */
+static int logic_dt(int *num, int *den, int *interpolated, int *varies)
 {
+    *varies = 0;
 #ifdef ALPHAVILLE_DEVELOPMENT
     if (alphaville_develop_draws)
         return 0; /* --draws counts the frames itself */
@@ -2780,21 +2798,49 @@ static int logic_dt(int *num, int *den, int *interpolated)
         alphaville_frame_paced(!PsyX_IsVirtualTime() && *interpolated);
         return 1;
     }
-#endif
-    if (!alphaville_logic_display)
-        return 0;
-    *interpolated = 1;
-    if (PsyX_IsVirtualTime())
+    if (alphaville_develop_dt_display)
     {
-        *num = 1;
-        *den = 2;
-        return 1;
+        /* the display's frames, their times the development build's */
+        *varies = 1;
+        alphaville_frame_paced(!PsyX_IsVirtualTime());
     }
-    alphaville_frame_paced(1);
-    alphaville_frame_step(num, den);
+    else
+#endif
+    {
+        if (!alphaville_logic_display)
+        {
+            next_set = 0;
+            return 0;
+        }
+        *interpolated = 1;
+        if (PsyX_IsVirtualTime())
+        {
+            *num = 1;
+            *den = 2;
+            return 1;
+        }
+        *varies = 1;
+        alphaville_frame_paced(1);
+    }
+    if (next_set)
+    {
+        *num = next_num;
+        *den = next_den;
+        next_set = 0;
+    }
+    else
+        alphaville_frame_step(num, den);
     /* a display of 30 a second or slower shows each game step as it is */
     *interpolated = 30 * 64 < *den;
     return 1;
+}
+
+/* A logic step whose length is the display's has ended, its frame shown:
+   the next one's length is the time since the last was taken. */
+static void logic_next(void)
+{
+    alphaville_frame_step(&next_num, &next_den);
+    next_set = 1;
 }
 
 /* What the clock runs (src/game/timed.h; docs/architecture.md, "What the
@@ -2858,7 +2904,8 @@ static void input_between(void)
    reads them for itself. 0 when the logic is the console's. */
 static int logic_run(void (*frame)(void), void (*between)(void))
 {
-    int num, den, interpolated, whole, steps = 0, ran = 0;
+    int num, den, interpolated, varies, whole, steps = 0, ran = 0;
+    int gate_num, gate_den; /* the next step's length, for the gate */
 
     if (logic_owed)
     {
@@ -2882,12 +2929,19 @@ static int logic_run(void (*frame)(void), void (*between)(void))
     }
     do
     {
-        if (!logic_dt(&num, &den, &interpolated))
+        if (!logic_dt(&num, &den, &interpolated, &varies))
             return 0;
+        gate_num = num;
+        gate_den = den;
         /* A change of framerate or logic waits for the clock at a whole
            step of the game's: this call's first step, which completes one,
-           ends there, and the call with it (frames_run). */
-        if (steps == 0 && alphaville_settings_step_waits())
+           ends there, and the call with it (frames_run). And a call's first
+           step that would complete none (the flight's first, the clock
+           where the last flight left it; the gate below sees to the
+           others) ends at the next whole time: the game reads the controls
+           and steps its sound once a call, so that every call runs its
+           step, as on the console. */
+        if (steps == 0 && (alphaville_settings_step_waits() || !alphaville_clock_whole(num, den)))
         {
             int past, parts;
 
@@ -2897,13 +2951,16 @@ static int logic_run(void (*frame)(void), void (*between)(void))
                 num = parts - past;
                 den = parts;
             }
+            else if (num < den)
+                num = den; /* at a whole time: a step of one */
         }
-        if (steps > 0 && !frames_demo && num < den)
+        if (steps > 0 && !frames_demo && (num < den || varies))
             input_between();
         whole = alphaville_clock_begin(num, den);
         logic_step_length = (double)num / den;
-        logic_fine = num < den && interpolated && !frames_demo;
-        logic_recorded = num < den && interpolated;
+        alphaville_logic_short = (num < den || varies) && interpolated;
+        logic_fine = alphaville_logic_short && !frames_demo;
+        logic_recorded = alphaville_logic_short;
         alphaville_logic_steps++;
 #ifdef ALPHAVILLE_DEVELOPMENT
         develop_logic_step();
@@ -2940,16 +2997,25 @@ static int logic_run(void (*frame)(void), void (*between)(void))
 #endif
         alphaville_clock_end();
 #ifdef ALPHAVILLE_DEVELOPMENT
-        develop_logic_ended(num < den, whole > 0);
+        develop_logic_ended(alphaville_logic_short, whole > 0);
 #endif
         steps++;
-        /* by this step's length, the next completes a game step: it
-           begins the next call */
-    } while (whole < 2 && !alphaville_clock_whole(num, den) && steps <= BETWEEN_MAX &&
+        if (varies)
+        {
+            logic_next();
+            gate_num = next_num;
+            gate_den = next_den;
+        }
+        /* by the next step's length (the display's, as just taken; else
+           this one's, as given), it completes a game step: it begins the
+           next call */
+    } while (whole < 2 && !alphaville_clock_whole(gate_num, gate_den) && steps <= BETWEEN_MAX &&
              !(ran && alphaville_settings_step_waits()));
     logic_owed = whole > 1 ? whole - 1 : 0;
     if (ran)
         alphaville_flight_spread[steps - 1]++;
+    else
+        alphaville_logic_idle++;
     alphaville_frame_paced(0);
     return 1;
 }
@@ -2984,6 +3050,7 @@ static void frames_run(void (*frame)(void), void (*between)(void))
     /* The console's logic: each of the game's steps is a logic step of 1. */
     logic_fine = 0;
     logic_recorded = 0;
+    alphaville_logic_short = 0;
     alphaville_clock_begin(1, 1);
     alphaville_logic_steps++;
 #ifdef ALPHAVILLE_DEVELOPMENT
