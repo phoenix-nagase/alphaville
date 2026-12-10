@@ -750,6 +750,31 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/others.py;${dt};replay"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # Every mission at a rate (docs/testing.md, "Every mission at every
+    # rate"; tests/rates.py): the first seconds of each mission's flight,
+    # shooting as the logic tests do, the scripts' lines at the game's
+    # steps, with logic steps of a half, 5/24 or a quarter in turn (the
+    # logic tests fly each with steps of 1): the same game as the console's
+    # logic, every frame at the logic's time, nothing drawn moving a game
+    # step's way at once, and the things stepped in finer units arriving
+    # where the game's step puts them. tools/rates.py flies every mission
+    # at every rate.
+    set(_rates 1/2 5/24 1/4)
+    foreach(n RANGE 1 33)
+        if(n EQUAL 14 OR n EQUAL 18 OR n EQUAL 20)
+            continue()
+        endif()
+        math(EXPR _k "${n} % 3")
+        list(GET _rates ${_k} dt)
+        set(_flight "--mission;${n};--fly;--quit;16;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;others,state")
+        add_test(NAME rates-${n} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/rates-${n}
+            "-DARGS=${_flight};--trace-fine;${_work}/rates-${n}/fine.txt;--logic-dt;${dt};--pad-steps"
+            "-DBASELINE=${_flight};--trace-fine;${_work}/rates-${n}/fine-baseline.txt"
+            "-DEXPECT=mission ${n} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/rates.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

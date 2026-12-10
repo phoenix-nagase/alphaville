@@ -2689,6 +2689,8 @@ void alphaville_poses_draw(void (*draw)(void))
 #define TARGETS_KEPT 0x40
 static TgtRecord targets_kept[TARGETS_KEPT];
 
+void alphaville_hud_lock_keep(int put); /* hud_targets.c: the seeker and the lock */
+
 static void flight_between(void)
 {
     int paused = sys_paused;
@@ -2707,11 +2709,13 @@ static void flight_between(void)
     for (k = 0; k < targets; k++)
         targets_kept[k] = tgt_records[k];
 
+    alphaville_hud_lock_keep(0);
     if (paused == 0)
         sys_paused = 2;
     pad_pressed = 0;
     pad_raw_repeat = 0;
     BELLISSIMA(flt_frame)();
+    alphaville_hud_lock_keep(1);
     sys_paused = paused;
     pad_pressed = pressed;
     pad_raw_repeat = repeat;
