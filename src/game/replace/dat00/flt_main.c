@@ -697,6 +697,7 @@ extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
 #include <math.h>
 #include <stddef.h>
 #include "clock.h"
+#include "timed.h"
 #include "dat00/hud.h"
 #include "dat00/tgt.h"
 
@@ -1551,6 +1552,41 @@ static int logic_dt(int *num, int *den, int *interpolated)
     return 1;
 }
 
+/* What the clock runs (src/game/timed.h; docs/architecture.md, "What the
+   clock runs"): the systems moved from the game's step to the logic's, each
+   by its unit's replacement, which does what belongs to the times open in
+   this logic step and keeps the game's step from doing it again. Called
+   before a logic step's frame and after its game step. */
+void alphaville_track_timed(void); /* 441E4.c */
+
+static void timed_run(void)
+{
+    alphaville_track_timed();
+    alphaville_timed_close();
+}
+
+static void timed_before(int whole)
+{
+    int counts[ALPHAVILLE_TIMED_COUNTS];
+
+    counts[ALPHAVILLE_TIMED_MODE] = sys_frame_count;
+    counts[ALPHAVILLE_TIMED_PHASE] = flt_phase_time;
+    counts[ALPHAVILLE_TIMED_STAGE] = plr_stage_time;
+    alphaville_timed_before(counts, whole, sys_paused != 0);
+    timed_run();
+}
+
+static void timed_after(void)
+{
+    int counts[ALPHAVILLE_TIMED_COUNTS];
+
+    counts[ALPHAVILLE_TIMED_MODE] = sys_frame_count;
+    counts[ALPHAVILLE_TIMED_PHASE] = flt_phase_time;
+    counts[ALPHAVILLE_TIMED_STAGE] = plr_stage_time;
+    alphaville_timed_after(counts);
+    timed_run();
+}
+
 /* The logic steps of one call of the game's frame: the one that completes
    a game step and runs it (frame), then those that complete none, each a
    frame between (between), up to the next that will: the game reads the
@@ -1590,9 +1626,11 @@ static int logic_run(void (*frame)(void), void (*between)(void))
         /* The frame shows the poses at the clock's fraction past the game
            step before the last, one behind, as the frames between do. */
         share_next = interpolated ? alphaville_clock_share(4096) : 4096;
+        timed_before(whole);
         if (whole)
         {
             frame();
+            timed_after();
             alphaville_flight_updates++;
             ran = 1;
         }
@@ -1648,7 +1686,9 @@ static void frames_run(void (*frame)(void), void (*between)(void))
 #ifdef ALPHAVILLE_DEVELOPMENT
     develop_logic_step();
 #endif
+    timed_before(1);
     frame();
+    timed_after();
     alphaville_flight_updates++;
     alphaville_flight_frames++;
 #ifdef ALPHAVILLE_DEVELOPMENT

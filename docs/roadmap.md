@@ -123,10 +123,13 @@ them; the game's own step, everything not yet converted, runs each time
 the clock completes one. With steps of 1 every mission's flight and the
 campaign are the console's, state for state, and with steps of a half,
 5/24 (144 a second) and 3/2 too, the clock's times within a 30th of a
-second of the console's (the `logic` tests, [testing](testing.md)). Next,
-one system at a time, moved from the game's step to the logic's: what
-reads the clocks (Bellissima's `PERFRAME` timers and periods), then the
-amounts per step.
+second of the console's (the `logic` tests, [testing](testing.md)). The first
+systems are on the clock ([what the clock runs](architecture.md#what-the-clock-runs)):
+the player's track for the debriefing, logged in the logic step that
+holds its time; and the radio's times and the HUD's tones, which the
+frames between no longer repeat or hurry (the `events` tests). Next, the
+amounts per step, and with them the countdowns and periods that feed
+them.
 
 ## Later
 
