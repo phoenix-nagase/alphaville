@@ -19,7 +19,9 @@
    Its part of the flight's frame (src/game/replace/dat00/flt_main.c,
    flt_frame) is develop_frame_update before the game's update and
    develop_frame_logged after it; of its drawing (flt_draw),
-   develop_draw_begin and develop_draw_end. The title's demo's frame
+   develop_draw_begin and develop_draw_end; of each logic step
+   (logic_run, frames_run), develop_logic_step before it and
+   develop_logic_stepped after. The title's demo's frame
    (alphaville_demo_frames) calls develop_demo_frame and
    develop_frame_logged, its drawing (demo_draw) the same two.
 
@@ -194,6 +196,54 @@ static void develop_frame_logged(void)
 {
     if (alphaville_develop_log && (frames_demo || flt_phase == 1 || flt_phase == 0x40))
         flight_log();
+}
+
+/* --log clock: the game's step counts against the logic's clock
+   (src/game/clock.h), by the clock's own tests: each count's time at a
+   multiple of 30 (a second of the game's), said in the logic step it lies
+   in, and a count the game set (a phase or a stage begun), said at the end
+   of the step that did. Not while paused, when the counts stand. */
+static int *const clock_counts[] = { &sys_frame_count, &flt_phase_time, &plr_stage_time };
+static const char *const clock_names[] = { "sys_frame_count", "flt_phase_time", "plr_stage_time" };
+static int clock_before[3], clock_said[3] = { -1, -1, -1 };
+static int clock_paused;
+
+static void develop_logic_step(void)
+{
+    int i;
+
+    clock_paused = sys_paused;
+    for (i = 0; i < 3; i++)
+    {
+        int count = *clock_counts[i];
+        int at = (count + 29) / 30 * 30;
+
+        clock_before[i] = count;
+        if (!(alphaville_develop_log & ALPHAVILLE_LOG_CLOCK) || clock_paused || count < 0)
+            continue;
+        if (alphaville_clock_every(count, 30, 0) && clock_said[i] != at)
+        {
+            clock_said[i] = at;
+            alphaville_develop_clock(clock_names[i], 0, at, alphaville_clock_time());
+        }
+    }
+}
+
+/* ran: the game's step ran in this logic step. */
+static void develop_logic_stepped(int ran)
+{
+    int i;
+
+    for (i = 0; i < 3; i++)
+    {
+        int count = *clock_counts[i];
+
+        if (count == clock_before[i] || count == clock_before[i] + (ran && !sys_paused))
+            continue;
+        clock_said[i] = -1;
+        if (alphaville_develop_log & ALPHAVILLE_LOG_CLOCK)
+            alphaville_develop_clock(clock_names[i], 1, count, alphaville_clock_time_end());
+    }
 }
 
 /* The box map_find_rows leaves in the scratchpad, in cells; an empty one

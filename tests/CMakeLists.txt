@@ -3,9 +3,11 @@
 # it they are skipped.
 
 # The port's own code, without the game or a disc: the player's folder, the
-# memory card's files, the console's addresses, controls.cfg.
+# memory card's files, the console's addresses, controls.cfg, the logic's
+# clock.
 add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
-    ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c)
+    ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
+    ${PROJECT_SOURCE_DIR}/src/game/clock.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game
     ${PROJECT_BINARY_DIR})
 if(MSVC)
@@ -338,6 +340,83 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/subpixel.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+
+    # The logic stepped by the clock (logic=display, docs/architecture.md,
+    # "The clock"; tests/logic.py). With steps of 1 (--logic-dt 1) every
+    # mission's flight, the gun held and missiles fired by
+    # tests/scripts/combat.txt, is the game the console's logic plays: the
+    # same states, the same step counts at the same times. (Two runs of a
+    # flight must play the same for it: these found a missile's side read
+    # from an address, docs/architecture.md, "64-bit hosts".)
+    foreach(n RANGE 1 33)
+        if(n EQUAL 14 OR n EQUAL 18 OR n EQUAL 20)
+            continue()
+        endif()
+        set(_logic "--mission;${n};--fly;--quit;16;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;state,clock")
+        add_test(NAME logic-${n} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-${n}
+            "-DARGS=${_logic};--logic-dt;1"
+            "-DBASELINE=${_logic}"
+            "-DSETTINGS=logic=display"
+            "-DEXPECT=mission ${n} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;1"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # The campaign with steps of 1, as the campaign test plays it.
+    add_test(NAME campaign-logic COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/campaign-logic
+        "-DARGS=--finish;won:5;--press;cross:3,start:5;--quit;1250;--logic-dt;1"
+        "-DSETTINGS=logic=display"
+        "-DEXPECT=s: quit"
+        "-DSEQUENCE=1;2;3;4;6;7;9;10;12;13;15;15L;16;17;19;22;25;28;30;30L;31;1"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Other steps, which for now move only the clock: the game's own step
+    # runs once for each game step the clock completes, so the game is
+    # still the console's, and the clock's times within a game step of its
+    # own. Half steps (60 a second) over the look test's flight, the frames
+    # between drawn at the clock's fraction; 5/24 (144 a second) and 3/2
+    # (20 a second) over the combat's.
+    set(_logic_look "--mission;1;--fly;--quit;27;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
+    add_test(NAME logic-half COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-half
+        "-DARGS=${_logic_look};--log;state,camera,drawn,clock;--logic-dt;1/2"
+        "-DBASELINE=${_logic_look};--log;state,camera,clock"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;1/2"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    foreach(test 144:5/24 slow:3/2)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 kind)
+        list(GET parts 1 dt)
+        add_test(NAME logic-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-${kind}
+            "-DARGS=${_combat};--log;state,camera,clock;--logic-dt;${dt}"
+            "-DBASELINE=${_combat};--log;state,camera,clock"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # The setting alone, which under --fast steps by halves: mission 1 won
+    # four and a half seconds in and its replay, and the title's demo. (Won
+    # at five, --finish would set the flight's counts as they reach 150,
+    # between two of the game's steps: a half step sees them there first.)
+    set(_logic_replay "--mission;1;--fly;--finish;won:4.5;--quit;40;--log")
+    add_test(NAME logic-replay COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-replay
+        "-DARGS=${_logic_replay};state,camera,drawn,clock"
+        "-DBASELINE=${_logic_replay};state,camera,clock"
+        "-DSETTINGS=logic=display"
+        "-DEXPECT=mission 1 replays"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME logic-demo COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-demo
+        "-DARGS=--quit;115;--log;state,camera,clock"
+        "-DBASELINE=--quit;115;--log;state,camera,clock"
+        "-DSETTINGS=logic=display"
+        "-DEXPECT=the demo plays"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

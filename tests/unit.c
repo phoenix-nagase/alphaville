@@ -1,11 +1,12 @@
 /* The port's own code, without the game or a disc (tests/CMakeLists.txt):
-   the player's folder, the memory card's files, the console's addresses and
-   controls.cfg.
+   the player's folder, the memory card's files, the console's addresses,
+   controls.cfg and the logic's clock.
 
        alphaville_unit WORK
 
    WORK is an empty folder for the settings (ctest empties it first). Prints
    each check that fails; exits 1 if any did. */
+#include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +16,7 @@
 #include "../src/input.c"
 
 #include "card.h"
+#include "clock.h"
 #include "memory.h"
 #include "prefs.h"
 
@@ -262,6 +264,130 @@ static void test_controls(const char *work)
     CHECK(alphaville_input_target_hold() == 0);
 }
 
+/* The logic's clock (src/game/clock.h) over 3000 game steps, in logic
+   steps of dt = num/den, the count stepped as the game steps its own: in
+   the logic step that completes a game step. */
+static void clock_run(int num, int den)
+{
+    enum { STEPS = 3000, PERIOD = 7, OFFSET = 3 };
+    int count = 0, at_90 = 0, every = 0, every_30 = 0, steps = 0;
+    int shares_ok = 1, counts_ok = 1, times_ok = 1, late_ok = 1;
+    int n, d;
+
+    alphaville_clock_reset();
+    while (count < STEPS)
+    {
+        int whole = alphaville_clock_begin(num, den);
+        double t = alphaville_clock_time();
+        int e = alphaville_clock_every(count, 30, 0);
+
+        /* the count is the whole part of the clock's time */
+        if (count != (int)t)
+            counts_ok = 0;
+        if (alphaville_clock_crossed(count, 90))
+        {
+            at_90++;
+            /* within a logic step of the 30 a second game's time */
+            if (t < 90 || t >= 90 + (double)num / den)
+                late_ok = 0;
+        }
+        every += alphaville_clock_every(count, PERIOD, OFFSET);
+        every_30 += e;
+        /* a multiple of 30 is crossed in the step it lies in */
+        if (e)
+        {
+            double m = 30 * ceil(t / 30);
+
+            if (m < t || m >= t + (double)num / den)
+                times_ok = 0;
+        }
+        if (alphaville_clock_share(4096) < 0 || alphaville_clock_share(4096) >= 4096)
+            shares_ok = 0;
+        alphaville_clock_end();
+        count += whole;
+        steps++;
+        if (alphaville_clock_time() != t + (double)num / den && den == 2)
+            times_ok = 0;
+    }
+    alphaville_clock_dt(&n, &d);
+    CHECK(n == num && d == den);
+    CHECK(counts_ok);
+    CHECK(shares_ok);
+    CHECK(times_ok);
+    CHECK(late_ok);
+    /* a time is crossed once, whatever the steps' length */
+    CHECK(at_90 == 1);
+    /* the logic steps add up to the game's exactly */
+    CHECK(num > den || (long long)steps * num == (long long)STEPS * den);
+    /* the times with (count + 3) % 7 == 0 below the end, each once */
+    {
+        int want = 0, c;
+
+        for (c = 0; c < count; c++)
+            want += (c + OFFSET) % PERIOD == 0;
+        CHECK(every == want || (num > den && every >= want && every <= want + 1));
+        CHECK(every_30 == (count + 29) / 30 || num > den);
+    }
+}
+
+static void test_clock(void)
+{
+    int count, whole;
+
+    /* Steps of 1: the game's own tests on its counts, and no fraction. */
+    alphaville_clock_reset();
+    for (count = 0; count < 200; count++)
+    {
+        whole = alphaville_clock_begin(1, 1);
+        CHECK(whole == 1);
+        CHECK(alphaville_clock_crossed(count, 120) == (count == 120));
+        CHECK(alphaville_clock_every(count, 8, 0) == ((count & 7) == 0));
+        CHECK(alphaville_clock_every(count, 9, 5) == ((count + 5) % 9 == 0));
+        CHECK(alphaville_clock_every(count, 2, 1) == (count & 1));
+        CHECK(alphaville_clock_share(4096) == 0);
+        CHECK(alphaville_clock_time() == count);
+        alphaville_clock_end();
+    }
+    /* Outside a step nothing is crossed. */
+    CHECK(!alphaville_clock_crossed(200, 200));
+    CHECK(alphaville_clock_every(200, 8, 0) == 0);
+
+    /* 60, 144, 120, 240 and 50 a second, and steps longer than the
+       game's (20 a second, and 24). */
+    clock_run(1, 2);
+    clock_run(5, 24);
+    clock_run(1, 4);
+    clock_run(1, 8);
+    clock_run(3, 5);
+    clock_run(3, 2);
+    clock_run(5, 4);
+
+    /* Half steps: the game's step in every second one, the share of a
+       frame between at a half. */
+    alphaville_clock_reset();
+    CHECK(alphaville_clock_whole(1, 2) == 0 && alphaville_clock_whole(3, 2) == 1);
+    CHECK(alphaville_clock_begin(1, 2) == 0);
+    CHECK(alphaville_clock_crossed(0, 0) && alphaville_clock_share(4096) == 2048);
+    /* the step after this one completes a game step; one of 5/2 from
+       there, three */
+    CHECK(alphaville_clock_whole(1, 2) == 1 && alphaville_clock_whole(5, 2) == 3);
+    alphaville_clock_end();
+    CHECK(alphaville_clock_whole(1, 2) == 1 && alphaville_clock_whole(1, 4) == 0);
+    CHECK(alphaville_clock_begin(1, 2) == 1);
+    CHECK(!alphaville_clock_crossed(0, 0) && !alphaville_clock_crossed(0, 1));
+    CHECK(alphaville_clock_share(4096) == 0 && alphaville_clock_time_end() == 1);
+    alphaville_clock_end();
+    CHECK(alphaville_clock_begin(1, 2) == 0 && alphaville_clock_crossed(1, 1));
+    alphaville_clock_end();
+    /* The step's parts changed mid-way: the fraction kept (a half, as 12
+       of 24), a step of 3 game steps completes three. */
+    CHECK(alphaville_clock_begin(5, 24) == 0 && alphaville_clock_share(24) == 17);
+    alphaville_clock_end();
+    CHECK(alphaville_clock_begin(3, 1) == 3);
+    alphaville_clock_end();
+    alphaville_clock_reset();
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2)
@@ -279,6 +405,7 @@ int main(int argc, char **argv)
     test_card();
     test_memory();
     test_controls(argv[1]);
+    test_clock();
 
     if (failed)
         printf("%d check(s) failed\n", failed);

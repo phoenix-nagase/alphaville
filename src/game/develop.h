@@ -69,7 +69,8 @@ enum
     ALPHAVILLE_LOG_STATE = 1,  /* the game's state, as a digest */
     ALPHAVILLE_LOG_CAMERA = 2, /* where the camera looks */
     ALPHAVILLE_LOG_SPEED = 4,  /* the player's speed */
-    ALPHAVILLE_LOG_DRAWN = 8   /* the camera each frame is drawn from */
+    ALPHAVILLE_LOG_DRAWN = 8,  /* the camera each frame is drawn from */
+    ALPHAVILLE_LOG_CLOCK = 16  /* the step counts against the logic's clock */
 };
 extern int alphaville_develop_log;
 
@@ -125,6 +126,16 @@ void alphaville_develop_drawn(int frame, int between, int share, const int camer
    rather than by the clock (src/game/replace/dat00/flt_main.c); 0 when not
    given. The frames between are traced alone by --trace-draw then. */
 extern int alphaville_develop_draws;
+/* --logic-dt N[/D]: the logic stepped by the clock (src/game/clock.h), each
+   step N/D of the game's (1: the game's own, by way of the clock; 1/2: 60
+   steps a second; 5/24: 144), whatever the logic setting; 0/0 when not
+   given (src/game/replace/dat00/flt_main.c, logic_run). */
+extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
+/* --log clock: one of the game's step counts (name) is at a multiple of 30
+   (set 0) in the logic step that starts at `time`, in game steps on the
+   logic's clock; or the game set it to `value` (set 1: it counts from
+   there) in the step that ends at `time`. */
+void alphaville_develop_clock(const char *name, int set, int value, double time);
 /* With --trace-draw, a block the game took from its heap: where, how long,
    and the return address of its caller less sys_heap_alloc's address. */
 void alphaville_develop_heap(const void *block, int size, long caller);
