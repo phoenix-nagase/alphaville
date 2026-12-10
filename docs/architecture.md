@@ -236,6 +236,7 @@ Replaced now:
 | `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)) |
 | `plr_throttle` in the game program's `plr_flight.c` | the analog throttle's rate follows the pull ([Input](#input)) |
 | `tgt_frame` in the game program's `441E4.c`, `hud_phase_events` in its `hud_msg.c` and `snd_play` in its `497F0.c` | what the logic's clock runs, and the HUD's times and tones in the frames between ([What the clock runs](#what-the-clock-runs)) |
+| `flt_update` in the game program's `plr_flight.c` | the gun's rounds, the missiles, the debris, the smoke and the explosions move by the logic step's share of their amounts, around the game's step ([Amounts per step](#amounts-per-step)) |
 | `hud_msg_draw_box`, `hud_banner_draw` in the game program's `hud_msg.c` | the radio's messages and the banners stay on the screen while the view is turned ([Input](#input)) |
 | `hud_draw_gauges` in the game program's `2CF84.c` | behind the aircraft, the speed and the altitude stay on the screen while the view is turned ([Input](#input)) |
 | `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit`, `mdl_draw_gt` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)); with `model=replay`, the aircraft behind it from its whole model |
@@ -388,7 +389,9 @@ where the update left it and the BIOS's random numbers put back. Each
 frame is drawn with the camera and the player placed between their last
 two poses, by the time since the update (positions in a straight line,
 angles the short way, matrices by their quaternions), and so are the other
-aircraft, the missiles, the gun's rounds and the map's scroll; the newest
+aircraft and the map's scroll; the missiles, the gun's rounds, the debris,
+the smoke and the explosions are drawn where their own finer state was at
+the frame's time ([Amounts per step](#amounts-per-step)); the newest
 are put back after it. The replay after a mission (the flight's phase
 `0x40`) and the title's demo play a recording back, a frame of it each
 update; the demo has a frame of its own (`demo_frame`, `demo_draw`), which
@@ -584,7 +587,8 @@ whose frames between are the same.
 Not converted, and why: the countdowns the game's step sets and steps
 itself (an actor's state, a maneuver's hold, the gun's cycle, a message's
 time on the screen) begin and end on the game's steps until what sets
-them is converted, and with the amounts per step they belong to; the
+them is converted, and with the amounts per step they belong to (the
+first of those are below); the
 periods by which each actor aims or looks again (`count + its number`)
 feed its steering, an amount per step; the smoke and explosions made
 every so many steps draw their places from the BIOS's random numbers,
@@ -592,6 +596,82 @@ which the whole step shares, so the order of the draws is the game's
 state; what is at step 0 of a count belongs with what sets it; and a
 blink (`count & 8`) or a limit (`count < 0x3C`) reads the whole part of
 the count's time, which is the count.
+
+### Amounts per step
+
+What the game moves, it moves by an amount per step (`PERFRAME(step)`): a
+place by its velocity, an angle by its rate, an age by its step. On the
+clock, a thing moves in each logic step by that step's share of the
+amount, `dt` times it, and what it has moved within a game step is a
+fraction the game's record, whole units at whole steps, cannot hold.
+`src/game/fine.c` keeps it beside the record: each value of a thing
+converted, in the game's units with its fraction, at the *fine time*, the
+time up to which those things have been stepped.
+
+The game's step still decides what hits, what ends and what is made, and
+the amounts of the next step, so a game step is run in three parts (the
+port's `flt_update`, `src/game/replace/dat00/plr_flight_fine.inc`):
+
+1. the things move up to the whole time, by what is left of the game
+   step;
+2. the game's own step runs on its records, as on the console;
+3. each thing is seated at its record, with the amount of the step that
+   begins, and moves on by what the logic step holds past the whole time
+   (a twenty-fourth of a game step, at 144 a second, in one step of
+   five).
+
+A logic step that completes no game step moves each thing by `dt` of its
+amount (`alphaville_fine_logic`, before its frame is drawn). Where an
+amount is the same all through a game step, the thing has arrived at the
+whole time exactly where the game's step then puts its record: the port
+counts the arrivals and those that were off, and the game's state at
+every game step is the console's, because it is still the game's. An
+amount the game itself changes each step is a gain: gravity adds 0x744 to
+a debris piece's fall after each step, so the fine velocity rises through
+the step and is the game's at its middle, the piece falls along the
+parabola through the game's places, and arrives on them. A value the game
+wraps (an angle) goes on unwrapped here; one it holds at a limit (a fade
+at 0) is held.
+
+| What | Bellissima's tag | Its amounts per step |
+|---|---|---|
+| A gun round (`flt_update`, `plr_flight.c`) | `PERFRAME(step)`, `PERFRAME(timer)` | its place by its velocity (0x100000 ahead and its aircraft's), its age by 1; at its life it stands for the step that removes it |
+| A missile (`flt_update`) | `PERFRAME(step)`, `PERFRAME(timer)` | its place by the velocity of the step that begins and its angles by that step's turn (at most 7 angle units an axis while it homes), its age by 1. The turn and the velocity are the game's decision for the step, worked out ahead when the thing is seated, with the game's own functions on a copy of the missile |
+| A debris piece (`fx_debris_update`, `19078.c`) | `PERFRAME(step)`, `PERFRAME(timer)` | its place by its velocity, gravity a gain of 0x744 on the fall; its two angles by its spin (0x20 to 0x80 by its slot, 0x40); its life by its rate |
+| A sprite of smoke or an explosion (`fx_sprite_update`, `19078.c`) | `PERFRAME(step)` | its age by its step (the picture shown, a new one each 0x100), its fade by its step down to 0, and for smoke its drift (0x2000, 0x8000 up, 0x2000) and its radius by its growth; the player's shadow is not one of these |
+
+The ages and the life are those things' own counts of steps. Each begins
+on a game step, so the times the game tests them at (a round's life and
+the steps it can hit for, a missile's life and the steps it homes for, a
+piece's end) are whole times, where the game's step tests them; between,
+the count goes on with the clock and keeps its fraction.
+
+A missile arrives where the game's step puts it unless that step changes
+what it homes on before it moves it (its target shot down by the gun, or
+brought back, in the same step): it is then seated where the game put
+it, off by less than a step's turn. None was in the tests' flights.
+
+**Drawn from the fine state.** The values of the last game step and more
+are kept by time. While the camera and the aircraft are placed between
+their last two poses the picture is a game step behind the logic, so a
+frame draws each of these things where its own fine state was a game
+step before the fine time: its record is given those values for the
+drawing (a smoke sprite's corners too, from its age and its radius as
+the game works them out) and the game's are put back after, as the poses
+are. A thing made in the last game step is drawn where it was made. So
+the frames between no longer place the missiles and the rounds between
+two poses, and the debris, the smoke and the explosions, which stood for
+a game step before, move, turn, fade and change pictures with the frames.
+With the console's logic and `framerate=display` the clock's steps are
+the game's, the state kept is that of the game's steps, and the same code
+places the things between the last two. Paused, and in the replays, which
+load the things from a recording, nothing is stepped or placed here.
+
+Collisions stay on the game's steps: a round's swept test covers a game
+step's path, a missile hits when its target is nearer than a game step's
+flight. The puff of smoke a missile leaves each game step
+(`PERFRAME(emit)`) and the rounds the gun makes by its accumulator are
+still made in the game's step.
 
 ## Sound
 
