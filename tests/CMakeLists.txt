@@ -703,6 +703,29 @@ if(Python3_FOUND)
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
         endforeach()
     endforeach()
+    # The replay after a mission and the title's demo at the logic's time
+    # (docs/architecture.md, "The views after the flight"; tests/others.py
+    # with --log replay): mission 1 won four and a half seconds in and its
+    # replay, and the demo. With logic steps of 1 the same game; with a
+    # half, 5/24 and a quarter the same game too, every frame drawn between
+    # the recorded frame the last game step loaded and the next, read ahead,
+    # at the logic's time, nothing moving a game step's way at once, and
+    # the whole times the game's.
+    set(_replay_won "--mission;1;--fly;--finish;won:4.5;--quit;40;--log;replay,state")
+    set(_replay_demo "--quit;115;--log;replay,state")
+    foreach(test won:one:1 won:half:1/2 won:144:5/24 won:quarter:1/4 demo:144:5/24)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 what)
+        list(GET parts 1 kind)
+        list(GET parts 2 dt)
+        add_test(NAME replay-${what}-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/replay-${what}-${kind}
+            "-DARGS=${_replay_${what}};--logic-dt;${dt}"
+            "-DBASELINE=${_replay_${what}}"
+            "-DEXPECT=mission 1 replays|the demo plays"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/others.py;${dt};replay"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

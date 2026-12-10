@@ -749,6 +749,7 @@ extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
 #include <math.h>
 #include <stddef.h>
 #include "clock.h"
+#include "memory.h"
 #include "timed.h"
 #include "dat00/hud.h"
 #include "dat00/tgt.h"
@@ -825,6 +826,9 @@ unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 
 static Poses poses_last, poses_before;
 static int poses_kept;   /* the updates kept, up to 2 */
+/* The two the frame being drawn is placed between: the last two, or the
+   last and a recording's next (alphaville_poses_recorded). */
+static const Poses *place_a = &poses_before, *place_b = &poses_last;
 static int share_next = 4096; /* where flt_frame wants the next frame drawn */
 
 /* The amounts per step the clock runs (plr_flight.c): the gun's rounds,
@@ -852,6 +856,9 @@ static double logic_step_length = 1;
 /* The logic's steps are shorter than the game's, and the frames show the
    time they come to (logic_run). */
 static int logic_fine;
+/* The same, in the flight's replay or the title's demo too: a
+   recording's frames drawn toward its next (recorded_next). */
+static int logic_recorded;
 /* The frame being drawn shows the logic's time with the poses placed
    ahead of the last, along the way from the one before (poses_draw):
    while the player's aircraft is not on the clock. */
@@ -1340,7 +1347,10 @@ static int replayed_found(const Thing *from, int n, int first, const Thing *t)
     return best;
 }
 
-static int round_found(const Thing *from, const Thing *t)
+/* The slot of from[] whose round t was in the frame before (ahead 0: the
+   nearest behind t on its line), or will be in the frame after (ahead 1:
+   the nearest ahead of it), or -1. */
+static int round_found(const Thing *from, const Thing *t, int ahead)
 {
     int best = -1, j;
     double nearest = POSE_CUT;
@@ -1360,6 +1370,8 @@ static int round_found(const Thing *from, const Thing *t)
         l[1] = s->rot.yaw;
         l[2] = s->rot.roll;
         along = d[0] * l[0] + d[1] * l[1] + d[2] * l[2];
+        if (ahead)
+            along = -along;
         dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
         ll = l[0] * l[0] + l[1] * l[1] + l[2] * l[2];
         if (along <= 0 || ll == 0)
@@ -1414,7 +1426,7 @@ static void things_place_replayed(const Poses *a, const Poses *b, int share)
 
         if (!b->rounds[i].live)
             continue;
-        j = round_found(a->rounds, &b->rounds[i]);
+        j = round_found(a->rounds, &b->rounds[i], 0);
         if (j >= 0)
         {
             place_between(&a->rounds[j], &b->rounds[i], share, &pos, NULL);
@@ -1432,6 +1444,248 @@ static void things_place_replayed(const Poses *a, const Poses *b, int share)
                           &alphaville_effects_between, &alphaville_effects_newest);
     map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
     map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
+}
+
+/* --- A recording's next frame
+
+   The replay after a mission and the title's demo play a recording, a
+   frame of it each game step (demo_replay_load_frame), the camera placed
+   from it (demo_replay_camera): what the next game step will load is in
+   the recording already. With logic steps shorter than the game's the
+   frames are drawn at the logic's time, between the frame the last game
+   step loaded and the next, read ahead (recorded_next), not a game step
+   behind between the last two. The next frame's poses: the player's
+   aircraft from its first record; the other actors, the missiles and the
+   gun's rounds from theirs, in the slots the loader would give them; the
+   camera as demo_replay_camera makes it from that aircraft, run on the
+   game's state with all it changes put back; and the map's scroll as the
+   game's frame moves it after. The game's state stays the console's.
+   Where the next game step does not go on so (the recording's loop, a
+   view the player picks in the flight's replay) the frames before it
+   head toward the frame read, and the game step's frame shows the newest,
+   a cut, as before. */
+
+/* The things of the frame before (a) placed share of the way to those
+   of the next (b): each slot of a, which the game draws now, toward the
+   thing of b it becomes (replayed_found, and round_found the other way),
+   or where it is when none. */
+static void things_place_recorded(const Poses *a, const Poses *b, int share)
+{
+    int i, j;
+
+    for (i = 1; i < ACTORS; i++)
+    {
+        if (!a->actors[i].live)
+            continue;
+        j = replayed_found(b->actors, ACTORS, 1, &a->actors[i]);
+        if (j >= 0)
+        {
+            place_between(&a->actors[i], &b->actors[j], share, &obj_table[i]->m.pos,
+                          &obj_table[i]->m.rot);
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    for (i = 0; i < MISSILES; i++)
+    {
+        if (!a->missiles[i].live)
+            continue;
+        j = replayed_found(b->missiles, MISSILES, 0, &a->missiles[i]);
+        if (j >= 0)
+        {
+            place_between(&a->missiles[i], &b->missiles[j], share, &wpn_missiles[i].pos,
+                          &wpn_missiles[i].rot);
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    for (i = 0; i < ROUNDS; i++)
+    {
+        Bullet *r = &((Bullet *)wpn_bullets)[i];
+        VECTOR pos;
+
+        if (!a->rounds[i].live)
+            continue;
+        j = round_found(b->rounds, &a->rounds[i], 1);
+        if (j >= 0)
+        {
+            place_between(&a->rounds[i], &b->rounds[j], share, &pos, NULL);
+            r->x = pos.vx;
+            r->y = pos.vy;
+            r->z = pos.vz;
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    /* the sprites and the debris, from their own finer state, now */
+    alphaville_fine_place(share, &alphaville_things_between, &alphaville_things_newest,
+                          &alphaville_effects_between, &alphaville_effects_newest);
+    map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
+    map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
+}
+
+static Poses poses_next;
+static int next_read; /* poses_next holds the next frame, for poses_last */
+static int next_wanted; /* the frames are to show the recording at the logic's time */
+/* The frame being drawn is placed between poses_last and poses_next. */
+int alphaville_poses_recorded;
+/* Frames so placed; the next frames read whose game step then loaded the
+   same poses (the camera, the player's aircraft, the scroll), and those
+   it did not (a cut). */
+unsigned int alphaville_recorded_frames, alphaville_recorded_arrived, alphaville_recorded_off;
+
+static int pose_same(const Pose *a, const Pose *b)
+{
+    return a->m.pos.vx == b->m.pos.vx && a->m.pos.vy == b->m.pos.vy && a->m.pos.vz == b->m.pos.vz &&
+           a->m.rot.pitch == b->m.rot.pitch && a->m.rot.yaw == b->m.rot.yaw && a->m.rot.roll == b->m.rot.roll;
+}
+
+/* The game step that loaded poses_last against the frame read for it. */
+static void recorded_arrived(void)
+{
+    if (!next_read)
+        return;
+    next_read = 0;
+    if (poses_last.replay == poses_next.replay && pose_same(&poses_last.camera, &poses_next.camera) &&
+        pose_same(&poses_last.player, &poses_next.player) && poses_last.scroll[0] == poses_next.scroll[0] &&
+        poses_last.scroll[1] == poses_next.scroll[1])
+        alphaville_recorded_arrived++;
+    else
+        alphaville_recorded_off++;
+}
+
+/* The scratchpad, as one value. */
+typedef struct
+{
+    unsigned char b[ALPHAVILLE_SCRATCHPAD_SIZE];
+} ScratchKept;
+
+/* Into poses_next, the recording's next frame after poses_last (whose
+   game step has just loaded its frame and moved demo_replay_frame on), as
+   the next game step will load it; 0 for none (the recording loops). */
+static int recorded_next(void)
+{
+    static PS player_kept;
+    static CamObj camera_kept;
+    static ScratchKept scratch_kept;
+    MATRIX gte_kept;
+    const Rec24 *r;
+    PS *s = plr_actor;
+    int frame = demo_replay_frame, f = frame, view = demo_replay_view, view_prev = demo_replay_view_prev;
+    int angle = cam_circle_angle, radius = cam_circle_radius, height = cam_circle_height;
+    int pressed = pad_pressed, n0 = 1, n3 = 0, n4 = 0, i, n, z;
+    SVECTOR sv;
+    VECTOR v;
+
+    if (f >= replay_frames || f < 0)
+        f = 0;
+    if (f == replay_start || !replay_fx_buf || replay_fx_per_frame <= 0)
+        return 0;
+    poses_next = poses_last;
+    poses_next.replay = f + 1;
+    r = (const Rec24 *)(replay_fx_buf + f * replay_fx_per_frame * 24);
+    n = (unsigned short)r->d & 0x3F;
+    for (i = 1; i < ACTORS; i++)
+        poses_next.actors[i].live = 0;
+    for (i = 0; i < MISSILES; i++)
+        poses_next.missiles[i].live = 0;
+    for (i = 0; i < ROUNDS; i++)
+        poses_next.rounds[i].live = 0;
+    /* the things, as demo_replay_load_frame puts them in the slots; what
+       is not in a recording's records (a missile's age) is the slot's */
+    for (i = 1; i < n; i++)
+    {
+        const Rec24 *q = &r[i];
+        Thing *t = NULL;
+
+        switch (q->w0 & 0xF)
+        {
+        case 0:
+            if (n0 < ACTORS)
+            {
+                t = &poses_next.actors[n0++];
+                t->live = (q->w0 & 0x500) == 0x500;
+                t->which = q->d;
+            }
+            break;
+        case 3:
+            if (n3 < MISSILES)
+            {
+                t = &poses_next.missiles[n3++];
+                t->live = (q->w0 & 0x100) != 0;
+            }
+            break;
+        case 4:
+            if (n4 < ROUNDS)
+            {
+                t = &poses_next.rounds[n4++];
+                t->live = (q->w0 & 0x100) != 0;
+            }
+            break;
+        }
+        if (!t)
+            continue;
+        t->pos.vx = q->x;
+        t->pos.vy = q->y;
+        t->pos.vz = q->z;
+        t->rot.pitch = q->a;
+        t->rot.yaw = q->b;
+        t->rot.roll = q->c;
+    }
+
+    /* the player's aircraft and the camera: the game's own, run on its
+       state, which is put back */
+    player_kept = *s;
+    camera_kept = cam_obj;
+    scratch_kept = *(ScratchKept *)alphaville_scratchpad;
+    gte_ReadRotMatrix(&gte_kept);
+    s->flags = r->w0;
+    s->m.rot.pitch = r->a;
+    s->m.rot.yaw = r->b;
+    s->m.rot.roll = r->c;
+    s->m.pos.vx = r->x;
+    s->m.pos.vy = r->y;
+    s->m.pos.vz = r->z;
+    mat_from_angles(&s->m.rot.pitch, s->imat.f, (short *)&s->mat);
+    if (sys_mode == 5)
+        demo_replay_view = ((unsigned short)r->d >> 8) & 3;
+    pad_pressed = 0;
+    demo_replay_frame = f;
+    demo_replay_camera();
+    poses_next.camera = cam_obj;
+    poses_next.game = cam_obj;
+    poses_next.turned = 0;
+    poses_next.player = *POSE_PLAYER();
+    poses_next.view = demo_replay_view;
+    camera_float(&poses_next.turn, &poses_next.game_turn);
+    poses_next.shifted = camera_shift(&poses_next.turn, poses_next.shift);
+    /* the map's scroll, as the frame moves it after (flt_frame, demo_frame) */
+    SetRotMatrix(&s->mat);
+    z = 0x200 - (abs(cam_obj.m.pos.vy + 0x3A98000) >> 16);
+    if (z < 0x40)
+        z = 0x40;
+    sv.vx = sv.vy = 0;
+    sv.vz = (short)(z << 3);
+    ApplyRotMatrix(&sv, &v);
+    poses_next.scroll[0] = (poses_last.scroll[0] - (v.vx >> 3)) % 0x8000;
+    poses_next.scroll[1] = (poses_last.scroll[1] - (v.vz >> 3)) % 0x8000;
+
+    *s = player_kept;
+    cam_obj = camera_kept;
+    *(ScratchKept *)alphaville_scratchpad = scratch_kept;
+    SetRotMatrix(&gte_kept);
+    SetTransMatrix(&gte_kept);
+    demo_replay_frame = frame;
+    demo_replay_view = view;
+    demo_replay_view_prev = view_prev;
+    cam_circle_angle = angle;
+    cam_circle_radius = radius;
+    cam_circle_height = height;
+    pad_pressed = pressed;
+    return 1;
 }
 
 /* Whether two updates are of one piece: both the flight's, or both of a
@@ -2056,7 +2310,7 @@ static void camera_fix_set(int placed, int share)
     if (camera_own)
         f = camera_own_turn;
     else if (placed)
-        turn_place(&poses_before.turn, &poses_last.turn, share / 4096.0, &f);
+        turn_place(&place_a->turn, &place_b->turn, share / 4096.0, &f);
     else
         f = poses_last.turn;
     if (turn_apart(&f, g) > TURN_SAME)
@@ -2086,7 +2340,7 @@ static void camera_fix_set(int placed, int share)
             camera_fix_m[i][j] = f.m[0][i] * inv[0][j] + f.m[1][i] * inv[1][j] + f.m[2][i] * inv[2][j];
     for (i = 0; i < 3; i++)
     {
-        const double *sa = poses_before.shift, *sb = poses_last.shift;
+        const double *sa = place_a->shift, *sb = place_b->shift;
         double sh[3];
 
         for (j = 0; j < 3; j++)
@@ -2099,7 +2353,7 @@ static void camera_fix_set(int placed, int share)
     /* the aircraft behind the camera (camera_attach) */
     {
         const int turned = alphaville_cam_turned && cam_mode == 2 && cam_target == 0;
-        const int shifted = camera_own ? camera_own_shifted : poses_last.shifted && (!placed || poses_before.shifted);
+        const int shifted = camera_own ? camera_own_shifted : place_b->shifted && (!placed || place_a->shifted);
         const PS *ob = plr_actor;
         Turn game;
 
@@ -2109,7 +2363,7 @@ static void camera_fix_set(int placed, int share)
         if (camera_own)
             game = camera_own_game;
         else if (placed)
-            turn_place(&poses_before.game_turn, &poses_last.game_turn, share / 4096.0, &game);
+            turn_place(&place_a->game_turn, &place_b->game_turn, share / 4096.0, &game);
         else
             game = poses_last.game_turn;
         for (i = 0; i < 3; i++)
@@ -2180,7 +2434,7 @@ static void camera_fix_set(int placed, int share)
    placed between their last two poses. */
 static int poses_place(int share)
 {
-    const Poses *a = &poses_before, *b = &poses_last;
+    const Poses *a = place_a, *b = place_b;
     double parts[3];
     int player, follows;
 
@@ -2219,7 +2473,10 @@ static int poses_place(int share)
     {
         unsigned int between = alphaville_things_between, newest = alphaville_things_newest;
 
-        things_place_replayed(a, b, share);
+        if (alphaville_poses_recorded)
+            things_place_recorded(a, b, share);
+        else
+            things_place_replayed(a, b, share);
         alphaville_replayed_between += alphaville_things_between - between;
         alphaville_replayed_newest += alphaville_things_newest - newest;
     }
@@ -2347,6 +2604,11 @@ static void poses_draw(void (*draw)(void), int flight)
             cam_follow();
         alphaville_look_step = 1;
         poses_keep();
+        recorded_arrived();
+        /* the replay after a mission and the title's demo, their cameras
+           the recording's (demo_replay_camera) */
+        next_wanted = logic_recorded && poses_last.replay && (!flight || flt_phase == 0x40);
+        next_read = next_wanted && recorded_next();
     }
     else if (poses_kept)
     {
@@ -2362,7 +2624,21 @@ static void poses_draw(void (*draw)(void), int flight)
     alphaville_poses_ahead = flight && logic_fine && !alphaville_player_shown() && poses_kept >= 2 &&
                              !poses_last.replay && !alphaville_fine_stood();
     share = alphaville_poses_ahead ? share_next + 4096 : share_next;
-    placed = poses_place(share);
+    /* a recording at the logic's time: between its last frame and the
+       next */
+    alphaville_poses_recorded = next_read && logic_recorded && share_next < 4096;
+    place_a = alphaville_poses_recorded ? &poses_last : &poses_before;
+    place_b = alphaville_poses_recorded ? &poses_next : &poses_last;
+    /* with no next frame (the recording loops) the last stands: between
+       the last two would step back */
+    placed = next_wanted && !alphaville_poses_recorded ? (poses_place(4096), 0) : poses_place(share);
+    if (!placed)
+    {
+        alphaville_poses_recorded = 0;
+        place_a = &poses_before;
+        place_b = &poses_last;
+    }
+    alphaville_recorded_frames += alphaville_poses_recorded;
     ahead_drawn = alphaville_poses_ahead && placed;
     camera_fix_set(camera_placed, share);
     /* cam_follow has run: flt_draw's own call leaves the camera so. */
@@ -2595,6 +2871,7 @@ static int logic_run(void (*frame)(void), void (*between)(void))
         whole = alphaville_clock_begin(num, den);
         logic_step_length = (double)num / den;
         logic_fine = num < den && interpolated && !frames_demo;
+        logic_recorded = num < den && interpolated;
         alphaville_logic_steps++;
 #ifdef ALPHAVILLE_DEVELOPMENT
         develop_logic_step();
@@ -2665,6 +2942,7 @@ static void frames_run(void (*frame)(void), void (*between)(void))
     share_next = counted > 1 || (!counted && alphaville_framerate_display) ? 0 : 4096;
     /* The console's logic: each of the game's steps is a logic step of 1. */
     logic_fine = 0;
+    logic_recorded = 0;
     alphaville_clock_begin(1, 1);
     alphaville_logic_steps++;
 #ifdef ALPHAVILLE_DEVELOPMENT
