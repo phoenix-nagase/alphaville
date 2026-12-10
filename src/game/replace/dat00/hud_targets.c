@@ -35,6 +35,7 @@ extern CamObj alphaville_cam_game, alphaville_cam_view;
 void alphaville_hud_keep(const void *packet); /* 1CEC8.c */
 int alphaville_poses_hud_newest(void);         /* flt_main.c */
 void alphaville_poses_frame(int on);
+void alphaville_camera_fix(const CamObj *c, double v[3], double per); /* flt_main.c */
 
 /* The last drawing's boxes, for --log camera (src/game/develop/dat00/flt_main.c):
    the game listed, of those on the view's screen, and added. */
@@ -122,6 +123,9 @@ static int markers_part(const Actor *o, const CamObj *c, int x, int y, float *px
        of an angle is 0.6 of a pixel */
     for (i = 0; i < 3; i++)
         v[i] = (r->m[0][i] * d[0] + r->m[1][i] * d[1] + r->m[2][i] * d[2]) / 4096.0;
+    /* and into the camera's rotation in floating point, as the meshes are
+       (vertices=native: flt_main.c) */
+    alphaville_camera_fix(c, v, 4096.0 / unit);
     if (!(v[2] >= 1.0))
         return 0;
     /* the flight's projection (flt_init_gfx) */

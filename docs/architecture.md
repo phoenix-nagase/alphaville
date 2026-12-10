@@ -958,10 +958,39 @@ by its slot. What the measures showed, and the one picture that differs
 (a missile's smoke around the camera), is in the
 [plan](native-3d.md#the-effects-done).
 
+**The camera in floating point** (`src/game/replace/dat00/flt_main.c`,
+`camera_float`). The game's camera is a matrix in 4096ths made of three
+whole angles, 4096 to a turn; a step of an angle is 0.6 of a pixel. For the
+meshes the port keeps the camera's rotation beside it, in doubles, made at
+each update from what the game made its camera of: the player's attitude
+(a matrix to 14 bits, with the expert controls), the direction between two
+places (the cameras that look at something), or the whole angles; which,
+it tells by the result's being the game's matrix within its roundings, so
+that a camera it does not know is drawn as the game has it. The look's
+free turn is turned in floating point too. Between two updates the
+rotation is placed between theirs without being rounded. Behind an
+aircraft the camera's place follows: the game's offset from the aircraft
+turned by the rotation, not by the whole angles' matrix and rounded to
+half a unit.
+
+Nothing of the game's is changed for it. Each mesh's vertex is worked out
+in the camera's space with the game's matrix and place, as before, and
+then turned by the frame's fix: the rotation, world to camera, times the
+inverse of the game's matrix, so that the result is exactly what the
+rotation gives, and moved by the camera's shift (`camera_fix`). The
+player's aircraft seen from behind, which the game draws at a set place in
+the camera's space, stays there; with the look's view turned it is turned
+about that place by what is between the game's camera's rotation and the
+view's (`camera_attach`). The sky, drawn flat from the camera's angles,
+is given the fractions the rotation has over the frame's whole angles, and
+the target boxes (below) are placed by the same fix. A development build's
+`--camera-game` draws with the game's camera, for the tests to compare.
+What it showed is in the [plan](native-3d.md#the-camera-done).
+
 **The target boxes between pixels.** The HUD's boxes are sprites at the
 whole pixel a target's place lands on. The port's `hud_draw_markers` works
-the same projection out without its roundings, with the camera's matrix as
-the scene is drawn with, and tells the fork the part of a pixel between
+the same projection out without its roundings, with the camera's rotation
+as the scene is drawn with (the meshes' in floating point, above), and tells the fork the part of a pixel between
 the two for the box's packets (`PsyX_Nudge_Add(packet, dx, dy)`: a packet
 drawn that much off its whole pixels, for the frame being built, as a
 [moved set](#input) is): the box, its icon, its label and the range's

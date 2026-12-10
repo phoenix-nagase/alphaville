@@ -34,6 +34,11 @@ int alphaville_camera_held;
    them (hud_targets.c). */
 int alphaville_cam_turned;
 CamObj alphaville_cam_game, alphaville_cam_view;
+/* Whether the view is turned from the game's camera by the free look
+   alone this frame, and by which pitch and yaw (mat_rotate_local's): the
+   meshes' camera in floating point turns its own by them (flt_main.c). */
+int alphaville_look_free;
+int alphaville_look_turn[2];
 
 /* From the game's camera's space into the turned view's, while the view
    is turned (flt_main.c, 1CEC8.c): m * v + t, v in the game's. With G and
@@ -316,6 +321,7 @@ void cam_follow(void)
         return;
     BELLISSIMA(cam_follow)();
     alphaville_cam_turned = 0;
+    alphaville_look_free = 0;
     if ((cam_mode != 1 && cam_mode != 2) || (flt_phase != 1 && flt_phase != 0x100))
     {
         look_pitch = look_yaw = 0;
@@ -347,6 +353,9 @@ void cam_follow(void)
         if (cam_mode == 2)
             look_place_behind();
         turned = 1;
+        alphaville_look_free = 1;
+        alphaville_look_turn[0] = look_pitch;
+        alphaville_look_turn[1] = goal_yaw;
     }
 
     if (alphaville_target_view && target > 0 && target < 64 && obj_table[target])
@@ -377,6 +386,7 @@ void cam_follow(void)
 
         look_blend(w);
         turned = 1;
+        alphaville_look_free = 0;
     }
     if (turned)
         look_turned();

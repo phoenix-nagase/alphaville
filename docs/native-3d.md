@@ -90,6 +90,9 @@ earth's curve at its own place, the frames between placed from the poses
    boxes placed between pixels. *Done* ([below](#the-effects-done)).
 7. **The setting**: `vertices=native` the default; `precise` keeps 0.4's
    reconstruction, `console` the console's whole pixels.
+8. **The camera in floating point**: the meshes' view made of what the
+   game makes its camera of, not of the game's matrix. *Done*
+   ([below](#the-camera-done)).
 
 Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d)):
 a depth buffer to try, shading per pixel (the cuts made the game's
@@ -149,10 +152,10 @@ is in the [architecture](architecture.md#resolution). What it showed:
   city, where it took 2.2; PsyCross parses the frame's tables in under
   half the time, with no vertices to find again
   ([architecture](architecture.md#resolution)).
-- **Not done with it**: the camera's rotation is still the game's, in
-  4096ths (the frames between round the turned matrix to it too); the
-  per-vertex shading that the cuts made finer is the fog's alone on the
-  ground, a palette a face, as before.
+- **Not done with it**: the per-vertex shading that the cuts made finer
+  is the fog's alone on the ground, a palette a face, as before. (The
+  camera's rotation, the game's in 4096ths then, is [in floating
+  point](#the-camera-done) since.)
 
 ## The models, done
 
@@ -198,8 +201,8 @@ What it showed:
 - **The motion is as it was**: in the replay's close views nine in ten of
   the aircraft's corners bend by 0.06 of a pixel at the frames between and
   0.09 at the updates', as before (the `motion-replay` test), with no
-  corner at a whole pixel. What bends them is the camera's rotation, which
-  is still the game's, in 4096ths.
+  corner at a whole pixel. What bent them was the camera's rotation, the
+  game's in 4096ths: 0.01 at both [since](#the-camera-done).
 - **The buildings' measure.** In the title's demo, whose recording flies
   low through a city, none of 42 thousand places followed in the
   buildings' textures jumps, between two cuts of its camera; with
@@ -274,8 +277,83 @@ What it showed:
   The rain's streaks and the stars are given relative to the camera by the
   game's update, 30 times a second.
 
+## The camera, done
+
+With `vertices=native` the meshes are seen by a camera whose rotation is
+kept in floating point, beside the game's; how is in the
+[architecture](architecture.md#resolution). What it showed:
+
+- **A step of an angle is 0.6 of a pixel.** The game makes its camera's
+  matrix from three whole angles, 4096 to a turn, with sines to 14 bits,
+  and cuts it to 12: everything on the screen moved by up to a third of a
+  pixel with the angles' rounding and a tenth with the matrix's, a
+  different fraction each update. The frames between placed the camera's
+  matrix between two such and rounded it to 12 bits again.
+- **Behind the angles there is more.** The game's cameras are made of
+  three things, and the port takes each camera's rotation from the one it
+  was made of, told by its giving the game's matrix within the roundings:
+  - *the player's attitude*, in the cockpit and behind the aircraft. With
+    the expert controls the game keeps the attitude as a matrix to 14
+    bits, turned a step at a time, takes whole angles from it, and makes
+    the camera of those; the camera is the attitude itself now. With the
+    other controls the attitude is the whole angles, and the camera is
+    made of them in floating point;
+  - *the direction to something*: the kill camera, the replays' and the
+    sequences' cameras look from a place at the player, a target or a
+    point they circle, their angles that direction's, rounded. The camera
+    looks along the direction between the two places;
+  - *whole angles*, for any other.
+  The look's free turn of the camera is that turn of the rotation; its
+  view of the target, made in the game's whole numbers, is the matrix it
+  made.
+- **Between the updates** the rotation is placed between the two updates'
+  and not rounded.
+- **The measure.** In the `motion` test's flight (rolling and climbing,
+  four frames drawn for each of the game's), nine in ten of the ground's
+  corners bend from the line through the frames before and after by 0.005
+  of a pixel at the frames between (the trace's step), where they bent by
+  0.065; the buildings' by 0.02 (0.06), the other aircraft's by 0.005
+  (0.07). With the expert controls 0.015, 0.025 and 0.025, where the
+  game's camera gives 0.065, 0.07 and 0.07. In the replay's close views
+  the aircraft's corners bend by 0.005 between and 0.01 at the updates
+  (0.06 and 0.09), the ground's 0.005 between (0.07); the gun's rounds
+  and the smoke of the combat flight 0.02 (0.065). No corner borrowed, at
+  a whole pixel or flipped, as before (the `motion`, `motion-effects`,
+  `motion-replay` and `camera` tests).
+- **What is left at the updates is the flight's own.** At the game's
+  frames the ground still bends by 0.085 in that flight (0.105 before),
+  0.12 with the expert controls (0.155): the aircraft turns by whole
+  steps of an angle each update, one more or fewer from an update to the
+  next, which is a change of 0.6 of a pixel in what the view moves by;
+  the frames between follow it faithfully. That is the logic's, for
+  [0.6](roadmap.md#06-delta-time)'s finer state.
+- **The aircraft seen from behind is carried by the camera.** The game
+  does not place the player's aircraft in that view from where it is: it
+  draws it at a set offset in the camera's space, and puts the camera
+  that offset behind the aircraft, turned by the whole angles' matrix and
+  rounded to half a unit. With the camera's rotation the attitude itself,
+  its place is the offset turned by that (the world is drawn from there),
+  and the aircraft stays where the game draws it. With the look turning
+  the view, the aircraft is turned about its place by what is between the
+  two rotations, in floating point: nine in ten of its corners bend by
+  0.005 of a pixel between the game's frames and 0.075 at them, where the
+  turn through the game's matrices, each cut to 12 bits and the place to a
+  quarter unit, gave 0.43 and 0.6.
+- **The sky and the target boxes follow.** The sky is drawn flat from the
+  camera's angles: it is given the fractions the rotation has over the
+  whole angles. A target box is placed by the same rotation as the mesh
+  under it: nine frames in ten within 0.01 of a pixel of the line through
+  the frames before and after (0.07 before; the `hfr` tests).
+- **The game's camera is untouched**: its angles, its matrices, and all
+  the game reads of them. Each mesh's vertex is worked out with the game's
+  matrix, as before, and then turned by what is between that matrix and
+  the rotation; the state logs are the same.
+
 ## Tests
 
+- The camera in floating point: the bends between the game's frames, with
+  it and with the game's camera, for both kinds of controls (`camera`,
+  `camera-expert`).
 - The textures' moves (above) at zero for the ground (`texels`,
   `texels-high`) and for the buildings (`texels-buildings`), in the
   flights the tests fly; and the pictures drawn both ways alike

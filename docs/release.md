@@ -375,6 +375,17 @@ by the geometry coprocessor, while the ground stays meshes: the tests
 compare the models drawn both ways with it, over the same ground.
 `--effects-polygons` does the same for the effects: the game's lines,
 tiles and polygons, over the ground and the models as meshes.
+`--camera-game` draws the meshes with the game's camera, its matrix in
+4096ths, not the one kept in floating point
+([native 3D](native-3d.md#the-camera-done)); `--quit` prints what the
+cameras in floating point were made of (the player's attitude, the
+direction to a place, whole angles, the look's turn, or the game's matrix
+for want of another), how many were placed by their rotation behind an
+aircraft, and how many frames were drawn with the game's camera because
+the one kept was not the same. `--expert` starts `--mission`'s flight with
+the game's expert controls, whatever the save's options say: the
+aircraft's attitude is then a matrix the game turns each step, not three
+angles.
 
 ### Pictures and crashes
 
