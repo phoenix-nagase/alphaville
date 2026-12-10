@@ -35,6 +35,7 @@
 #include "assets.h"
 #include "alphaville_version.h"
 #include "trace.h"
+#include "overlay.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
@@ -218,6 +219,8 @@ int main(int argc, char **argv)
         alphaville_prefs_init();
         alphaville_settings_apply();
         alphaville_input_init();
+        /* The settings' keys and menu, over the game's picture. */
+        alphaville_overlay_init();
         alphaville_memory_init();
         alphaville_run_programs();
     }
