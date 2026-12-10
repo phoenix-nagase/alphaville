@@ -146,6 +146,16 @@ int alphaville_vertices_native;
 /* vertices=native or precise: what is drawn is placed between the
    console's pixels (the HUD's target boxes with it, hud_targets.c). */
 int alphaville_vertices_between;
+/* far=smooth (the default): with vertices=native, the ground's far faces
+   keep the whole picture of their texture, and PsyCross averages a mesh's
+   texture where it is drawn smaller than it is; console: the game's
+   half-size copies far, and the nearest texel
+   (src/game/replace/dat00/flt_main_ground.inc). */
+int alphaville_far_smooth;
+/* depth=on (the default): with vertices=native, the meshes are drawn by
+   their depths (PsyX_Mesh_Depth; flt_main_ground.inc's ground_depth_mode);
+   off: in the game's order alone. */
+int alphaville_depth_on;
 
 void alphaville_settings_apply(void)
 {
@@ -158,6 +168,8 @@ void alphaville_settings_apply(void)
     const char *widescreen = alphaville_setting("widescreen");
     const char *hud = alphaville_setting("hud");
     const char *trace = alphaville_setting("trace");
+    const char *far_textures = alphaville_setting("far");
+    const char *depth = alphaville_setting("depth");
 
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
@@ -165,6 +177,9 @@ void alphaville_settings_apply(void)
     alphaville_vertices_between = !(vertices && strcmp(vertices, "console") == 0);
     alphaville_vertices_native = !(vertices && (strcmp(vertices, "console") == 0 || strcmp(vertices, "precise") == 0)) &&
                                  !(textures && strcmp(textures, "console") == 0);
+    alphaville_far_smooth = alphaville_vertices_native && !(far_textures && strcmp(far_textures, "console") == 0);
+    PsyX_Mesh_SetAverage(alphaville_far_smooth);
+    alphaville_depth_on = alphaville_vertices_native && !(depth && strcmp(depth, "off") == 0);
     /* textures=console: textures drawn across the screen, as the console
        draws them; anything else, in perspective (with precise vertices). */
     PsyX_Subpixel_Perspective(!(textures && strcmp(textures, "console") == 0));

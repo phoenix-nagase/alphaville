@@ -238,6 +238,8 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
         alphaville_model_faces++;
         if (back)
             model_backs++;
+        /* by its depth; of faces in one plane, the later (ground_depth_mode) */
+        ground_depth_mode(GROUND_DEPTH_WRITTEN, f * GROUND_DEPTH_STEP);
         PsyX_Mesh_Polygon(&model_packets[disp_buf][model_count], code, tpage, clut, v);
         addPrim(w->ot + m, &model_packets[disp_buf][model_count]);
         model_count++;

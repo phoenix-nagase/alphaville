@@ -328,7 +328,7 @@ extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[16];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
-extern unsigned int alphaville_ground_faces, alphaville_ground_full; /* its flt_main_ground.inc */
+extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
 extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
@@ -466,6 +466,8 @@ void alphaville_develop_vsync(void)
                    dropped);
             printf("alphaville: develop: %u faces of the ground given as meshes, %u without a packet\n",
                    alphaville_ground_faces, alphaville_ground_full);
+            printf("alphaville: develop: %u far faces of the ground with the whole picture, not its half-size copy\n",
+                   alphaville_ground_whole);
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
             printf("alphaville: develop: effects given as meshes: %u rounds, %u sprites, %u exhausts' triangles, "
