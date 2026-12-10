@@ -134,6 +134,12 @@ int alphaville_model_replay;
    for each of the game's, 30 a second, as on the console. */
 int alphaville_framerate_display;
 
+/* vertices=native (the default): the ground given to PsyCross as meshes, in
+   3D (src/game/replace/dat00/flt_main_ground.inc); precise or console, as
+   the game's polygons. Meshes are drawn in perspective, so textures=console
+   keeps the polygons too. */
+int alphaville_vertices_native;
+
 void alphaville_settings_apply(void)
 {
     const char *model = alphaville_setting("model");
@@ -148,6 +154,8 @@ void alphaville_settings_apply(void)
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
     PsyX_Subpixel_Enable(!(vertices && strcmp(vertices, "console") == 0));
+    alphaville_vertices_native = !(vertices && (strcmp(vertices, "console") == 0 || strcmp(vertices, "precise") == 0)) &&
+                                 !(textures && strcmp(textures, "console") == 0);
     /* textures=console: textures drawn across the screen, as the console
        draws them; anything else, in perspective (with precise vertices). */
     PsyX_Subpixel_Perspective(!(textures && strcmp(textures, "console") == 0));

@@ -180,15 +180,54 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The same with vertices=precise: the ground's polygons the game's, drawn
+    # where the GTE projected them, as the buildings' still are.
+    add_test(NAME motion-precise COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion-precise
+        "-DARGS=--mission;1;--fly;--quit;8.5;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--trace-motion;${_work}/motion-precise/motion.txt:300:600"
+        "-DSETTINGS=vertices=precise"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Down toward the ground and low over it, four frames drawn for each of
-    # the game's: the ground's textures move evenly on the screen, and jump
-    # no more than today where the game cuts its cells finer
-    # (tests/texels.py, tools/motion.py --texels).
+    # the game's: the ground's textures move evenly on the screen, and do
+    # not jump: the ground is drawn as meshes, uncut (tests/texels.py,
+    # tools/motion.py --texels). With vertices=precise, the game's polygons,
+    # cut finer as they come closer: they jump no more than in 0.4.
+    set(_texels "--mission;1;--fly;--quit;14;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/low.txt")
     add_test(NAME texels COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels
-        "-DARGS=--mission;1;--fly;--quit;14;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/low.txt;--trace-motion;${_work}/texels/motion.txt:900:600"
+        "-DARGS=${_texels};--trace-motion;${_work}/texels/motion.txt:900:600"
         "-DEXPECT=mission 1 flies"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;native"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME texels-precise COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels-precise
+        "-DARGS=${_texels};--trace-motion;${_work}/texels-precise/motion.txt:900:600"
+        "-DSETTINGS=vertices=precise"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;precise"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Up past 15000 units, where the game draws the high ground's pattern,
+    # and the nose down onto it (tests/scripts/high.txt): its textures do
+    # not jump either, the frames the aircraft is up there traced.
+    set(_high "--mission;1;--fly;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/high.txt")
+    add_test(NAME texels-high COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels-high
+        "-DARGS=${_high};--quit;16;--trace-motion;${_work}/texels-high/motion.txt:1340:80"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;high"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The same flight's pictures, the ground as meshes and as the game's
+    # polygons (vertices=precise): nearly the same while the ground is far,
+    # alike over the high ground and near it (tests/native_picture.py).
+    add_test(NAME ground-picture COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/ground-picture
+        "-DARGS=${_high};--quit;19;--window;1280x960;--shots;${_work}/ground-picture/shots:0.5"
+        "-DBASELINE=${_high};--quit;19;--window;1280x960;--shots;${_work}/ground-picture/baseline-shots:0.5"
+        "-DSETTINGS=vertices=precise"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/native_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same with model=replay: the aircraft behind it from its whole
     # model, turned or not (tests/look.py reads the setting).
@@ -241,23 +280,34 @@ if(Python3_FOUND)
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # A flight's polygons are drawn where the geometry coprocessor projected
-    # them, between the console's pixels (tests/subpixel.py).
-    add_test(NAME subpixel COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/subpixel
-        "-DARGS=--mission;1;--fly;--window;1280x960;--quit;20"
-        "-DEXPECT=mission 1 flies"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/subpixel.py"
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # them, between the console's pixels, or as meshes (tests/subpixel.py);
+    # and with vertices=precise, the ground's too found where it projected
+    # them.
+    foreach(vertices native precise)
+        if(vertices STREQUAL native)
+            set(name subpixel)
+        else()
+            set(name subpixel-precise)
+        endif()
+        add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
+            "-DARGS=--mission;1;--fly;--window;1280x960;--quit;20"
+            "-DSETTINGS=vertices=${vertices}"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/subpixel.py"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
-    # The same near the ground: the title's demo, over the city low, where a
-    # vertex near the camera is projected more than a pixel from the console's
-    # and its polygons must still be drawn in perspective on every frame.
-    add_test(NAME subpixel-near COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/subpixel-near
-        "-DARGS=--quit;116"
-        "-DEXPECT=s: quit"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/subpixel.py"
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        # The same near the ground: the title's demo, over the city low, where a
+        # vertex near the camera is projected more than a pixel from the console's
+        # and its polygons must still be drawn in perspective on every frame.
+        add_test(NAME ${name}-near COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}-near
+            "-DARGS=--quit;116"
+            "-DSETTINGS=vertices=${vertices}"
+            "-DEXPECT=s: quit"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/subpixel.py"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

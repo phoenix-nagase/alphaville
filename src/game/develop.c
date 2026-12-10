@@ -266,6 +266,7 @@ int alphaville_develop_draws;
 extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[16];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
+extern unsigned int alphaville_ground_faces, alphaville_ground_full; /* its flt_main_ground.inc */
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
 static int motion_on, motion_from, motion_count = 1 << 30; /* --trace-motion's frames */
@@ -373,13 +374,14 @@ void alphaville_develop_vsync(void)
         printf("\n");
         printf("alphaville: develop: %u things placed between, %u drawn where they are\n",
                alphaville_things_between, alphaville_things_newest);
-        if (alphaville_develop_mesh)
         {
             unsigned int meshes, polygons, dropped;
 
             PsyX_Mesh_Counts(&meshes, &polygons, &dropped);
             printf("alphaville: develop: %u meshes drawn, %u polygons, %u left out\n", meshes, polygons,
                    dropped);
+            printf("alphaville: develop: %u faces of the ground given as meshes, %u without a packet\n",
+                   alphaville_ground_faces, alphaville_ground_full);
         }
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();

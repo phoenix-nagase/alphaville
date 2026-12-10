@@ -10,16 +10,32 @@ GPU draws them, whatever polygon draws them:
     before and after by at most BEND_LIMIT, at the updates' frames and at
     those between;
   - the jumps: a place whose polygons change from one frame to the next
-    bends by at most JUMP_LIMIT. Ace Combat 2 cuts a ground cell's
-    polygons in four, again and again, as it comes closer (map_subdiv_quad,
-    map_subdiv_tri), each cut's places in the texture halved and rounded
-    down, so at each cut the texture moves by up to a texel: today they
-    bend by up to 2.4 pixels (a step of 4.7), at the cuts nearest the
-    camera. JUMP_LIMIT is set just above that, to catch it growing; the
-    ground drawn as meshes, uncut (docs/native-3d.md), is to bring it to
-    0, and then this limit down with it.
+    bends by at most the mode's JUMP_LIMIT. Ace Combat 2 cuts a ground
+    cell's polygons in four, again and again, as it comes closer
+    (map_subdiv_quad, map_subdiv_tri), each cut's places in the texture
+    halved and rounded down, so at each cut the texture moves by up to a
+    texel; and a quad that is not a parallelogram, or not flat, changes its
+    shape and its texture's lie where the cuts begin (the cuts' middle is
+    on the other diagonal than the GPU's).
 
-    tests/texels.py WORK
+The modes, by the vertices setting the run had (docs/settings.md):
+
+  native (the default): the ground as meshes, uncut (docs/native-3d.md).
+    No place jumps: 0 of a million in the test's flight, where the game's
+    polygons jumped by up to 2.36 pixels. The limit is a little above 0,
+    for a place on the edge two polygons share, which either may be found
+    to draw, bending as any place does.
+  precise: the game's polygons, cut, where the GTE projected them (0.4's):
+    up to 2.4 pixels (a step of 4.7), at the cuts nearest the camera.
+  high: native, in the flight of tests/scripts/high.txt (the texels-high
+    test), up through 15000 units, where the game draws the high ground's
+    pattern (map_draw_rows_high), and over, the nose coming down fast: the
+    same limit for the jumps, and no limit for the bends, which the turn
+    makes (the high ground's quads in the fog are fanned in four, each
+    piece with the fog of its own depth, and drawn whole nearer: their
+    textures must not move where that changes).
+
+    tests/texels.py [native|precise|high] WORK
 """
 
 import os
@@ -28,32 +44,48 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import motion  # noqa: E402
 
-BEND_LIMIT = 0.15  # in the console's pixels; 0.07 to 0.12 today, 0.22 with the ground uncut
-JUMP_LIMIT = 2.5   # 2.36 today; to be 0 with the ground as meshes (0.5)
+BEND_LIMIT = 0.15  # in the console's pixels; 0.07 to 0.12, native and precise
+JUMP_LIMIT = {"native": 0.05, "precise": 2.5, "high": 0.15}  # 0.00, 2.36 and 0.11
+PLACES = {"native": 50000, "precise": 50000, "high": 5000}  # at least so many followed
 KIND = "ground"
 SORTS = ("frame between share", "frame update share")
 
 
 def main(argv):
-    out, _ = motion.analyse_texels(os.path.join(argv[1], "motion.txt"), kind=KIND)
+    mode = argv[1] if len(argv) > 2 else "native"
+    out, _ = motion.analyse_texels(os.path.join(argv[-1], "motion.txt"), kind=KIND)
     failures = []
     for sort in SORTS:
         r = out.get((KIND, sort))
         where = f"{KIND} at the {sort.split()[1]} frames"
         bends = sorted(b for b, _ in r["bends"]) if r else []
         jumps = sorted(b for b, _ in r["jumps"]) if r else []
-        if len(bends) < 50000:
+        if len(bends) < PLACES[mode]:
             failures.append(f"{where}: {len(bends)} places in the textures followed, too few")
             continue
         p99 = motion.percentile(bends, 0.99)
         worst = jumps[-1] if jumps else 0.0
-        print(f"texels: {where}: {len(bends) + len(jumps)} places followed, 99 in 100 bend {p99:.2f} "
+        print(f"texels: {mode}: {where}: {len(bends) + len(jumps)} places followed, 99 in 100 bend {p99:.2f} "
               f"or less; {len(jumps)} jump as their polygons change, nine in ten by "
               f"{motion.percentile(jumps, 0.9):.2f} or less, the most {worst:.2f}")
-        if p99 > BEND_LIMIT:
+        if mode != "high" and p99 > BEND_LIMIT:
             failures.append(f"{where}: 99 in 100 bend up to {p99:.2f}, more than {BEND_LIMIT}")
-        if worst > JUMP_LIMIT:
-            failures.append(f"{where}: a jump of {worst:.2f}, more than {JUMP_LIMIT}")
+        if worst > JUMP_LIMIT[mode]:
+            failures.append(f"{where}: a jump of {worst:.2f}, more than {JUMP_LIMIT[mode]}")
+    if mode != "precise":
+        # the ground was given as meshes, every face
+        with open(os.path.join(argv[-1], "output.txt"), errors="replace") as f:
+            text = f.read()
+        import re
+        m = re.search(r"(\d+) faces of the ground given as meshes, (\d+) without a packet", text)
+        d = re.search(r"(\d+) meshes drawn, (\d+) polygons, (\d+) left out", text)
+        if not m or not d:
+            failures.append("the run does not count the ground's meshes")
+        elif int(m.group(1)) < 10000 or int(m.group(2)) or int(d.group(3)):
+            failures.append(f"{m.group(1)} faces of the ground as meshes, {m.group(2)} without a packet, "
+                            f"{d.group(3)} not drawn")
+        else:
+            print(f"texels: {mode}: {m.group(1)} faces of the ground given as meshes, none left out")
     for f in failures:
         print("texels: " + f, file=sys.stderr)
     return 1 if failures else 0

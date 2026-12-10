@@ -1,0 +1,13 @@
+# Up to the high ground and over (the texels-high and ground-picture tests,
+# tests/texels.py, tests/native_picture.py): mission 1's flight, which
+# starts at about 3.5 seconds; the left stick pulled back to a climb of
+# about 50 degrees, at full throttle, past 15000 of the game's units (61.4
+# million of a position's), where the game draws the high ground's pattern
+# for the map's cells, from about 13.6 seconds to 15.2; the stick pushed
+# forward from 12.3 so that the nose comes down onto the ground while the
+# aircraft is still above that height.
+4.0 pad lefty 1
+4.0 pad righttrigger 1
+5.6 pad lefty 0
+12.3 pad lefty -1
+14.6 pad lefty 0

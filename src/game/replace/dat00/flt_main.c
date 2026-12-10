@@ -41,6 +41,7 @@ REPLACES(obj_draw_exhaust)
 REPLACES(sky_draw)
 REPLACES(map_draw)
 REPLACES(map_draw_rows)
+REPLACES(map_draw_rows_high)
 REPLACES(map_draw_objs)
 
 extern int alphaville_model_replay; /* src/settings.c: model=replay */
@@ -133,20 +134,26 @@ static POLY_GT4 back_gt4[2][BACK_MAX];
 static POLY_F4 back_f4[2][BACK_MAX];
 static int back_n3, back_n4, back_nf;
 
-#ifdef ALPHAVILLE_DEVELOPMENT
-/* --mesh-demo (docs/testing.md): the backs given to PsyCross as meshes
-   (PsyX_Mesh_*, docs/architecture.md), each a mesh of its own at its
-   face's place in the order table, its corners in the camera's space:
-   the model's vertices turned and moved as the GTE is set for it, not
-   projected. What the packet would have carried goes to the mesh. */
+/* PsyCross's meshes (PsyX_public.h; docs/architecture.md): the ground's
+   (flt_main_ground.inc), and a development build's --mesh-demo. */
 typedef struct
 {
     float x, y, z;
     unsigned char r, g, b, pad;
     unsigned char u, v;
     unsigned short n;
-} PsyX_MeshVertex; /* PsyCross's (PsyX_public.h) */
+} PsyX_MeshVertex;
+void PsyX_Mesh_Begin(void *packet);
+void PsyX_Mesh_Add(int code, int tpage, int clut, const PsyX_MeshVertex *v);
+void PsyX_Mesh_End(void);
 void PsyX_Mesh_Polygon(void *packet, int code, int tpage, int clut, const PsyX_MeshVertex *v);
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* --mesh-demo (docs/testing.md): the backs given to PsyCross as meshes
+   (PsyX_Mesh_*, docs/architecture.md), each a mesh of its own at its
+   face's place in the order table, its corners in the camera's space:
+   the model's vertices turned and moved as the GTE is set for it, not
+   projected. What the packet would have carried goes to the mesh. */
 extern int alphaville_develop_mesh;
 static DR_PSYX_MESH back_mesh[2][3 * BACK_MAX];
 static int back_nm;
@@ -1384,6 +1391,10 @@ void PsyX_GTE_SetPreciseVertex(void (*place)(const short v[3], double out[3]));
 static int cells_precise;
 static double cells_dx, cells_dz, cells_h;
 
+static void ground_begin(int high);
+static void ground_cell(Scratch3F24 *w, const MapModel *m, int i, int y);
+static int ground_native; /* the ground as meshes (flt_main_ground.inc) */
+
 void map_draw(int arg0)
 {
     const int *s2 = &cam_obj.m.pos.vx;
@@ -1399,9 +1410,13 @@ void map_draw(int arg0)
         cells_dz = (-(double)s2[2] / 2048.0 - 0x800) / 4.0 - ((cz - 0x800) >> 2);
         cells_h = -(double)s2[1] / 8192.0 - ((-s2[1]) >> 13);
     }
+    ground_begin(map_high);
+    if (arg0 == (int)0xFC568000)
+        ground_native = 0;
     PsyX_Trace_Object(ALPHAVILLE_TRACE_GROUND, TRACE_NONE);
     BELLISSIMA(map_draw)(arg0);
     cells_precise = 0;
+    ground_native = 0;
 }
 
 /* The cell being drawn: its middle less the camera's place, without the
@@ -1712,6 +1727,10 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
                 dbg_error |= 1;
                 continue;
             }
+            if (ground_native) {
+                ground_cell(w, m, i, y); /* Alphaville: the cell as meshes (vertices=native) */
+                continue;
+            }
             w->top.mask = 0;
             w->clip_b = 0;
             w->clip_l = 0;
@@ -1770,3 +1789,5 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
         }
     }
 }
+
+#include "flt_main_ground.inc"

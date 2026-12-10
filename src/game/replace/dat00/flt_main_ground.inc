@@ -1,0 +1,498 @@
+/* --- The ground as meshes (docs/native-3d.md; a part of flt_main.c)
+
+   With vertices=native (docs/settings.md) the ground's cells, low
+   (map_draw_rows) and high (map_draw_rows_high), are not projected by the
+   GTE into the console's flat polygons: each face is given to PsyCross as
+   a mesh of its own (PsyX_Mesh_*, docs/architecture.md), its corners in
+   the camera's space in floating point, linked into the order table where
+   the game's polygon would have gone. PsyCross projects it, clips it at
+   the camera and at the screen and lays its texture in perspective.
+
+   The places are worked out from the camera's place without the game's
+   roundings (to half a unit, then to two units; the height to two units)
+   and each vertex is bent by the earth's curve at its own place, as
+   vertices=precise does for the GTE's table (cell_vertex), so that cells
+   meet at the corners they share. The vertices are always the model's
+   near list, in quarter units: the far list is the same points rounded to
+   units. They are given to PsyCross in units, near and far alike.
+
+   What is drawn is what the game draws, face by face:
+   - the cells the game's loops find, less those past its distance; a cell
+     and a face whose corners are all past one side of the view are left
+     out, by the view's planes through the camera (the game's test, by the
+     pixels the vertices land on, also dropped what it projected wrongly
+     from behind the camera: a cell under the aircraft, low);
+   - a face is drawn seen from its front: the camera on the side of the
+     face's plane from which its first three corners run clockwise, which
+     is the game's test of the corners on the screen for a face before the
+     camera, and holds for one that reaches behind it;
+   - the order table's entry is the farthest corner's depth / 16, in
+     units, as the game's (its near faces' depths are in quarter units,
+     / 64); none at entry 0, and none from 0x880 for a far cell;
+   - a far face past entry 0x780 has the neutral colour and its palette's
+     faded copy, a step for every 16 entries; a far quad whose flags' low
+     byte is 4 is fanned in four about its middle, each piece faded by its
+     own depth (map_draw_quad_fan); a far face with bit 30 of its flags
+     has its second set of places in the texture;
+   - no face is cut: where the game cuts a near face in four, again and
+     again as it comes closer (map_subdiv_quad, map_subdiv_tri), it is
+     drawn whole, with its own places in the texture;
+   - a quad the game never cuts (level 0) is the GPU's: the triangles
+     0 1 2 and 1 2 3. One it cuts when near is drawn, at every distance,
+     as the triangles 0 1 3 and 0 3 2, which is what the game's cuts make
+     of it: each cut puts the quad's middle half-way between corners 0 and
+     3, in place and in the texture, so the pieces, cut again and again,
+     come to those two triangles, and a quad that is not flat, or whose
+     texture is not laid evenly across it, has another shape or texture
+     than uncut. The game changes from one to the other where the cuts
+     begin; here it is the near one throughout. Where the game cuts it
+     (its level over the distance in cells) each of the two is drawn if
+     it faces the camera, as the game tests each piece; elsewhere the
+     game's test of the first three corners decides for both.
+
+   The motion trace has each face's corners as its cell's vertices, by
+   their numbers in the model; a fan's middle is 0x100 and the quad's
+   number. */
+
+extern int alphaville_vertices_native; /* src/settings.c */
+
+/* The GTE's projection in the flight (flt_init_gfx): the screen's
+   distance and its middle. */
+#define GROUND_SCREEN 384.0f
+#define GROUND_MID_X 160.0f
+#define GROUND_MID_Y 120.0f
+
+/* The meshes' packets, a frame's for each display buffer. */
+#define GROUND_MAX 16384
+static DR_PSYX_MESH ground_packets[2][GROUND_MAX];
+static int ground_count;
+
+/* The ground's faces given as meshes since the start, and those left out
+   for want of a packet (a development build says them when it quits). */
+unsigned int alphaville_ground_faces, alphaville_ground_full;
+
+/* While map_draw draws the ground as meshes: 1 the low map, 2 the high;
+   and the camera's place there without the roundings, in the cells' half
+   units (across) and two-unit steps (the height). */
+static int ground_native;
+static double ground_cx, ground_cz, ground_h;
+
+/* The cell being drawn: its vertices in the camera's space, in units, and
+   which of them are past each side of the view (a bit a vertex). */
+static float ground_at[64][3];
+static unsigned long long ground_left, ground_right, ground_above, ground_below;
+
+static void ground_begin(int high)
+{
+    const int *pos = &cam_obj.m.pos.vx;
+
+    ground_native = 0;
+    if (!alphaville_vertices_native)
+        return;
+    ground_native = high ? 2 : 1;
+    ground_count = 0;
+    ground_cx = -(double)pos[0] / 2048.0;
+    ground_cz = -(double)pos[2] / 2048.0;
+    if (high)
+    {
+        /* map_draw: the pattern slides by the scrolls' rest */
+        ground_cx += map_scroll_x % 4096;
+        ground_cz += map_scroll_z % 4096;
+        ground_h = ((double)(int)0xFC568000 - (double)pos[1]) / 8192.0;
+    }
+    else
+        ground_h = -(double)pos[1] / 8192.0;
+}
+
+/* The vertices of the model m of the cell at column i, row y of the
+   game's loops, into ground_at, and the sides' masks. The cell's middle
+   less the camera's place, in two-unit steps, as map_draw_rows and
+   map_draw_rows_high work it out, without their roundings; each vertex
+   bent by the curve at its own place. */
+static void ground_vertices(const Scratch3F24 *w, const MapModel *m, int i, int y)
+{
+    const MATRIX *r = &w->s.map.cell_m;
+    const short *s = (const short *)((const unsigned char *)m + 0x10 + m->nvert * 8);
+    const double x0 = (ground_cx - (double)((0x80 - i) << 12) + 0x800) / 4.0;
+    const double z0 = (ground_cz - (double)((y - 0x81) << 12) - 0x800) / 4.0;
+    const int flat = ground_native == 1 && (flt_mission_flags & 0x400);
+    const float left = (float)DISP_CLIP_LEFT - GROUND_MID_X, right = (float)DISP_CLIP_RIGHT - GROUND_MID_X;
+    const float top = (float)DISP_CLIP_TOP - GROUND_MID_Y, bottom = (float)DISP_CLIP_BOTTOM - GROUND_MID_Y;
+    int k, j;
+
+    ground_left = ground_right = ground_above = ground_below = 0;
+    for (k = 0; k < m->nvert && k < 64; k++, s += 4)
+    {
+        double p[3], c[3];
+        float *o = ground_at[k];
+        float hx, hy;
+
+        p[0] = x0 + s[0] / 8.0;
+        p[1] = ground_h + s[1] / 8.0;
+        p[2] = z0 + s[2] / 8.0;
+        if (flat)
+        {
+            c[0] = p[0];
+            c[1] = p[1];
+            c[2] = p[2];
+        }
+        else if (ground_native == 2)
+        {
+            /* the high map's: bent twice as much along z, and the distance
+               taken with that */
+            c[2] = p[2] - p[2] / 64.0;
+            c[0] = p[0] - p[0] / 128.0;
+            c[1] = p[1] + sqrt(p[0] * p[0] + p[1] * p[1] + c[2] * c[2]) / 128.0;
+        }
+        else
+            cell_curve(p, c);
+        for (j = 0; j < 3; j++)
+            o[j] = (float)(2.0 * (r->m[j][0] * c[0] + r->m[j][1] * c[1] + r->m[j][2] * c[2]) / 4096.0);
+        /* past a side of the view: beyond its plane through the camera,
+           which for a vertex before the camera is the game's test of its
+           pixel (DISP_CLIP_*) */
+        hx = o[0] * GROUND_SCREEN;
+        hy = o[1] * GROUND_SCREEN;
+        if (hx < left * o[2])
+            ground_left |= 1ULL << k;
+        if (hx >= right * o[2])
+            ground_right |= 1ULL << k;
+        if (hy < top * o[2])
+            ground_above |= 1ULL << k;
+        if (hy >= bottom * o[2])
+            ground_below |= 1ULL << k;
+    }
+}
+
+/* Whether the vertices of mask are all past one side of the view. */
+static int ground_outside(unsigned long long mask)
+{
+    return (ground_left & mask) == mask || (ground_right & mask) == mask ||
+           (ground_above & mask) == mask || (ground_below & mask) == mask;
+}
+
+/* Whether the camera sees the triangle a b c from the side its corners run
+   clockwise from: on the screen, for one before the camera, the GTE's
+   normal clip above 0. */
+static int ground_faces_camera(const float *a, const float *b, const float *c)
+{
+    const double det = (double)a[0] * ((double)b[1] * c[2] - (double)b[2] * c[1]) -
+                       (double)a[1] * ((double)b[0] * c[2] - (double)b[2] * c[0]) +
+                       (double)a[2] * ((double)b[0] * c[1] - (double)b[1] * c[0]);
+
+    return det > 0;
+}
+
+/* A corner of a mesh's polygon: the place p, the texture word t (u in its
+   low byte, v in the next), the vertex's number n. */
+static void ground_corner(PsyX_MeshVertex *v, const float *p, u32 t, u32 col, int n)
+{
+    v->x = p[0];
+    v->y = p[1];
+    v->z = p[2];
+    v->r = col & 0xFF;
+    v->g = (col >> 8) & 0xFF;
+    v->b = (col >> 16) & 0xFF;
+    v->pad = 0;
+    v->u = t & 0xFF;
+    v->v = (t >> 8) & 0xFF;
+    v->n = (unsigned short)n;
+}
+
+/* A packet for a mesh, or NULL when the frame's are used up. */
+static DR_PSYX_MESH *ground_packet(void)
+{
+    if (ground_count >= GROUND_MAX)
+    {
+        alphaville_ground_full++;
+        return NULL;
+    }
+    alphaville_ground_faces++;
+    return &ground_packets[disp_buf][ground_count++];
+}
+
+/* A polygon of code (0x24 a triangle, 0x2C a quad) to the order table's
+   entry. */
+static void ground_add(Scratch3F24 *w, int entry, int code, int tpage, int clut, const PsyX_MeshVertex *v)
+{
+    DR_PSYX_MESH *p = ground_packet();
+
+    if (!p)
+        return;
+    PsyX_Mesh_Polygon(p, code, tpage, clut, v);
+    addPrim(w->ot + entry, p);
+}
+
+/* A quad of the corners v as its triangles 0 1 3 (first) and 0 3 2
+   (second), those asked for, in one mesh. */
+static void ground_add_halves(Scratch3F24 *w, int entry, int tpage, int clut, const PsyX_MeshVertex *v, int first,
+                              int second)
+{
+    DR_PSYX_MESH *p = ground_packet();
+    PsyX_MeshVertex t[3];
+
+    if (!p)
+        return;
+    PsyX_Mesh_Begin(p);
+    t[0] = v[0];
+    if (first)
+    {
+        t[1] = v[1];
+        t[2] = v[3];
+        PsyX_Mesh_Add(0x24, tpage, clut, t);
+    }
+    if (second)
+    {
+        t[1] = v[3];
+        t[2] = v[2];
+        PsyX_Mesh_Add(0x24, tpage, clut, t);
+    }
+    PsyX_Mesh_End();
+    addPrim(w->ot + entry, p);
+}
+
+/* A depth in units as the GTE has it: whole, 0 to 65535. */
+static int ground_depth(float z)
+{
+    return !(z > 0) ? 0 : z >= 65535.0f ? 65535 : (int)z;
+}
+
+/* The order table's entry of a depth, as the game's: / 16. */
+static int ground_entry(float z)
+{
+    return ground_depth(z) >> 4;
+}
+
+/* The fog's step of a fan's piece (map_draw_quad_fan): from the larger of
+   its two corners' depths and the four corners' mean. */
+static int ground_fan_step(float z0, float z1, int mean)
+{
+    int d = ground_depth(z0 > z1 ? z0 : z1);
+
+    if (d < mean)
+        d = mean;
+    return d <= 0x7800 ? 0 : (d >> 4) - 0x780;
+}
+
+/* A far quad in the fog fanned in four about its middle, as
+   map_draw_quad_fan: a-b-m, m-b-d, m-d-c and m-c-a, each with the fog's
+   step of its own depth, from the first set of places in the texture. The
+   middle is half-way between a and d, in place and in the texture (the
+   game's sum of the halves), as the cuts' middle is, so that the fan is
+   the quad's two triangles a b d and a d c, each in two: the game's is
+   half-way between b and c on the screen, with that place in the texture. */
+static void ground_fan(Scratch3F24 *w, int entry, const MapFaceQ *a, const int *idx, int number)
+{
+    static const int piece[4][3] = { { 0, 1, 4 }, { 4, 1, 3 }, { 4, 3, 2 }, { 4, 2, 0 } };
+    const u32 *t = (const u32 *)a->uv[0];
+    const int tpage = t[1] >> 16, clut = t[0] >> 16;
+    const float *p[5];
+    float mid[3];
+    u32 tex[5];
+    int n[5];
+    int k, j, mean = 0;
+
+    for (k = 0; k < 4; k++)
+    {
+        p[k] = ground_at[idx[k]];
+        tex[k] = t[k];
+        n[k] = idx[k];
+        mean += ground_depth(p[k][2]);
+    }
+    mean >>= 2;
+    for (j = 0; j < 3; j++)
+        mid[j] = (p[0][j] + p[3][j]) / 2;
+    p[4] = mid;
+    tex[4] = ((t[0] & 0xFEFE) >> 1) + ((t[3] & 0xFEFE) >> 1);
+    n[4] = 0x100 + number;
+    for (k = 0; k < 4; k++)
+    {
+        /* the piece's two corners of the quad: the game's depth is theirs
+           and the four corners' mean */
+        const int c0 = piece[k][0] == 4 ? piece[k][1] : piece[k][0];
+        const int c1 = piece[k][2] == 4 ? piece[k][1] : piece[k][2];
+        const int step = ground_fan_step(p[c0][2], p[c1][2], mean);
+        PsyX_MeshVertex v[3];
+
+        if (step >= 0x100)
+            continue;
+        for (j = 0; j < 3; j++)
+            ground_corner(&v[j], p[piece[k][j]], tex[piece[k][j]], 0x808080, n[piece[k][j]]);
+        ground_add(w, entry, 0x24, tpage, clut + ((step >> 4) & 0xF), v);
+    }
+}
+
+/* The faces of the cell's model m, its vertices in ground_at: the
+   triangles' records, then the quads', as the game adds them. near: a cell
+   within 0x1000 (map_draw_tris_near, map_draw_quads_near), else far
+   (map_draw_tris, map_draw_quads). */
+static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
+{
+    const unsigned char *a = (const unsigned char *)m + m->faces;
+    const int cells = w->dist >> 10;
+    int f;
+
+    for (f = 0; f < m->ntri + m->nquad; f++)
+    {
+        const int quad = f >= m->ntri;
+        const int corners = quad ? 4 : 3;
+        /* the triangles' records and the quads' start alike: the vertices,
+           the colour, the first set of texture words */
+        const MapFaceQ *q = (const MapFaceQ *)(quad ? a + m->ntri * sizeof(MapFaceT) + (f - m->ntri) * sizeof(MapFaceQ)
+                                                    : a + f * sizeof(MapFaceT));
+        const int flags = quad ? q->flags : ((const MapFaceT *)q)->flags;
+        const u32 *t = (const u32 *)q->uv[0];
+        const float *p[4];
+        unsigned long long mask = 0;
+        PsyX_MeshVertex v[4];
+        u32 col = q->col;
+        float far_z;
+        int idx[4];
+        int k, entry, front, clut, tpage, cut = 0;
+
+        for (k = 0; k < corners; k++)
+        {
+            idx[k] = (q->idx >> (k * 8)) & 0x3F;
+            p[k] = ground_at[idx[k]];
+            mask |= 1ULL << idx[k];
+        }
+        if (ground_outside(mask))
+            continue;
+        front = ground_faces_camera(p[0], p[1], p[2]);
+        far_z = p[0][2];
+        for (k = 1; k < corners; k++)
+            if (far_z < p[k][2])
+                far_z = p[k][2];
+        entry = ground_entry(far_z);
+        if (entry == 0)
+            continue;
+        tpage = t[1] >> 16;
+        clut = t[0] >> 16;
+        if (near)
+        {
+            if (entry >= 0x880)
+                continue; /* past the table's end, where the game does not look */
+            /* a face the game cuts here (its level over the distance in
+               cells) is kept though it faces away, each piece then drawn
+               if it faces the camera */
+            cut = (flags & 7) > cells;
+            if (!front && !(cut && quad))
+                continue;
+        }
+        else
+        {
+            if (!front || entry >= 0x880)
+                continue;
+            if (flags & 0x40000000)
+                t = (const u32 *)(quad ? q->uv[1] : ((const MapFaceT *)q)->uv[1]);
+            if (entry > 0x780)
+            {
+                if (quad && (flags & 0xFF) == 4)
+                {
+                    ground_fan(w, entry, q, idx, f - m->ntri);
+                    continue;
+                }
+                col = 0x808080;
+                clut += ((entry - 0x780) >> 4) & 0xF;
+            }
+        }
+        for (k = 0; k < corners; k++)
+            ground_corner(&v[k], p[k], t[k], col, idx[k]);
+        if (quad && (flags & 7))
+        {
+            /* a quad the game cuts when near: the two triangles its cuts
+               come to */
+            const int first = !cut || ground_faces_camera(p[0], p[1], p[3]);
+            const int second = !cut || ground_faces_camera(p[0], p[3], p[2]);
+
+            if (first || second)
+                ground_add_halves(w, entry, tpage, clut, v, first, second);
+            continue;
+        }
+        ground_add(w, entry, quad ? 0x2C : 0x24, tpage, clut, v);
+    }
+}
+
+/* The cell at column i, row y of the game's loops, its model m, as
+   meshes. */
+static void ground_cell(Scratch3F24 *w, const MapModel *m, int i, int y)
+{
+    const unsigned long long all = m->nvert >= 64 ? ~0ULL : (1ULL << m->nvert) - 1;
+
+    ground_vertices(w, m, i, y);
+    if (ground_outside(all))
+        return;
+    ground_faces(w, m, w->dist <= 0x1000);
+}
+
+/* The game's (Bellissima's flt_main.c), with the cells as meshes. */
+void map_draw_rows_high(Scratch3F24 *w, int y, int idx, int h)
+{
+    int i, j, k, b;
+    int x;
+    MapModel *m;
+
+    if (!ground_native)
+    {
+        BELLISSIMA(map_draw_rows_high)(w, y, idx, h);
+        return;
+    }
+    for (; y <= w->s.map.area.box.z1; y++, idx++) {
+        i = w->s.map.area.box.x0;
+        j = 0;
+        for (; i <= w->s.map.area.box.x1; i++, j++) {
+            int b = 1 << j;
+            if (w->s.map.area.box.rows[idx] & b)
+                goto found;
+        }
+        {
+            int b = 1 << j;
+            if (!(w->s.map.area.box.rows[idx] & b))
+                continue;
+        }
+    found:
+        x = w->s.map.area.box.rows[idx];
+        for (k = 0x16; k >= 0; k--) {
+            if (x & (b = 1 << k))
+                break;
+        }
+        if (k < 0)
+            return;
+        j = 0;
+        i = w->s.map.area.box.x0;
+        k = w->s.map.area.box.x1 - i;
+        {
+            int t = w->cz - ((y - 0x81) << 12) - 0x800;
+            w->view.c.dz = (t >> 2) - (t >> 8);
+        }
+        w->view.c.row = (y + map_scroll_z / 4096) & 7;
+        for (; j <= k; j++, i++) {
+            {
+                int x = (w->cx - ((0x80 - i) << 12) + 0x800) >> 2;
+                w->view.c.dx = x;
+                w->dist = x * x + h * h + w->view.c.dz * w->view.c.dz;
+            }
+            if (w->dist > 0x120F7800)
+                continue;
+            w->dist = SquareRoot0(w->dist);
+            {
+                int t = (i - map_scroll_x / 4096) & 7;
+                w->view.c.col = t;
+                m = (MapModel *)map_high_models[map_high_cells[(w->view.c.row << 3) | t]];
+            }
+            if (m->tag != 0x5907) {
+                dbg_error++;
+                continue;
+            }
+            if (m->nvert >= 0x20) {
+                dbg_error |= 0x10;
+                continue;
+            }
+            /* the pattern's cell, by its row and column in the plane, for
+               the motion trace */
+            PsyX_Trace_Object(ALPHAVILLE_TRACE_GROUND, ((y + map_scroll_z / 4096) & 0xFF) << 8 |
+                                                           ((i - map_scroll_x / 4096) & 0xFF));
+            ground_cell(w, m, i, y);
+        }
+    }
+}
