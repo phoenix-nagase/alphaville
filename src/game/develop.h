@@ -75,7 +75,8 @@ enum
     ALPHAVILLE_LOG_EVENTS = 32, /* what the game does at a time, and when */
     ALPHAVILLE_LOG_PLACED = 64, /* with --trace-fine: where each frame draws the things */
     ALPHAVILLE_LOG_PLAYER = 128, /* the player's aircraft at each game step, in each frame, and the controls */
-    ALPHAVILLE_LOG_OTHERS = 256  /* the camera, the player and the other actors at each game step and in each frame */
+    ALPHAVILLE_LOG_OTHERS = 256, /* the camera, the player and the other actors at each game step and in each frame */
+    ALPHAVILLE_LOG_SETTINGS = 512 /* the settings in effect in each frame drawn, and what they changed in it */
 };
 extern int alphaville_develop_log;
 
