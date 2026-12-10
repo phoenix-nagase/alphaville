@@ -1,6 +1,6 @@
 /* The port's own code, without the game or a disc (tests/CMakeLists.txt):
    the player's folder, the memory card's files, the console's addresses,
-   controls.cfg and the logic's clock.
+   controls.cfg, the logic's clock and the times it opens (timed).
 
        alphaville_unit WORK
 
