@@ -114,6 +114,17 @@ and tools (`tools/motion.py`, the trace's records) follow the meshes.
 - **The tests at any rate**: the state logs and the campaign's checks run
   at 30, 60 and 144 Hz, with what may differ (and by how much) named.
 
+Done so far: the clock and the harness ([architecture](architecture.md#the-clock)).
+`logic=display` steps the logic by a clock that keeps the fraction of a
+game step beside the game's step counts, with the tests a step asks of
+them; the game's own step, everything not yet converted, runs each time
+the clock completes one. With steps of 1 every mission's flight and the
+campaign are the console's, state for state, and with steps of a half,
+5/24 (144 a second) and 3/2 too, the clock's times within a 30th of a
+second of the console's (the `logic` tests, [testing](testing.md)). Next,
+one system at a time, in the order of Bellissima's `PERFRAME` kinds: the
+timers and the periods on the clock, then the amounts per step.
+
 ## Later
 
 - **Remastered aircraft models** (Graphics; a stretch goal): the player's

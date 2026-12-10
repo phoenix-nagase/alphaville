@@ -44,6 +44,15 @@ void alphaville_clock_end(void)
     phase %= dt_den;
 }
 
+int alphaville_clock_whole(int num, int den)
+{
+    long long at = stepping ? (phase + dt_num) % dt_den : phase;
+
+    if (num < 1 || den < 1)
+        num = den = 1;
+    return (int)((at * den / dt_den + num) / den);
+}
+
 void alphaville_clock_dt(int *num, int *den)
 {
     *num = dt_num;

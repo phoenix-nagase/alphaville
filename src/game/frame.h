@@ -44,7 +44,8 @@ int alphaville_frame_between(int first, int *share);
 /* The logic at the display's rate (logic=display, docs/architecture.md,
    "The clock"): the length of the logic step for the frame the display
    shows next, in game steps (30ths of a second) as *num / *den, by the
-   time since the last call. A frame of the display's is 30/rate exactly; a
+   time since the last call; *den is 64 times the display's rate. A frame
+   of the display's is 30/rate exactly; a
    step is never longer than the game's, so a display slower than 30 a
    second slows the game, as the console's frames did when they took too
    long. Called once a frame drawn, with alphaville_frame_paced on. */

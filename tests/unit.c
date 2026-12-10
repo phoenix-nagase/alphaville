@@ -365,9 +365,14 @@ static void test_clock(void)
     /* Half steps: the game's step in every second one, the share of a
        frame between at a half. */
     alphaville_clock_reset();
+    CHECK(alphaville_clock_whole(1, 2) == 0 && alphaville_clock_whole(3, 2) == 1);
     CHECK(alphaville_clock_begin(1, 2) == 0);
     CHECK(alphaville_clock_crossed(0, 0) && alphaville_clock_share(4096) == 2048);
+    /* the step after this one completes a game step; one of 5/2 from
+       there, three */
+    CHECK(alphaville_clock_whole(1, 2) == 1 && alphaville_clock_whole(5, 2) == 3);
     alphaville_clock_end();
+    CHECK(alphaville_clock_whole(1, 2) == 1 && alphaville_clock_whole(1, 4) == 0);
     CHECK(alphaville_clock_begin(1, 2) == 1);
     CHECK(!alphaville_clock_crossed(0, 0) && !alphaville_clock_crossed(0, 1));
     CHECK(alphaville_clock_share(4096) == 0 && alphaville_clock_time_end() == 1);

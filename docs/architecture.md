@@ -452,6 +452,77 @@ what the game sends the GPU as the console's libgpu would, and the
 `radar-WxH` tests ([testing](testing.md)) check the radar at six window
 sizes.
 
+## The clock
+
+The game's logic has no time in it: the flight runs a step, draws it and
+waits a 30th of a second, and everything it moves is an amount per step
+(Bellissima's [notes on porting](https://github.com/phoenix-nagase/bellissima/blob/main/docs/port.md),
+"What a step is", and its `PERFRAME` tags, which mark each such place and
+say what it becomes with a step of another length). Its times are counts
+of steps: `sys_frame_count` for the flight, `flt_phase_time` for the
+flight's phase, `plr_stage_time` for the player's stage of it. To run the
+logic at the display's rate ([roadmap](roadmap.md), 0.6) each of those
+places is to become a function of the step's length, `dt`, in game steps
+(30ths of a second): a half at 60 a second, 5/24 at 144. This is what they
+are converted on.
+
+**The logic's clock** (`src/game/clock.c`) keeps what the counts cannot:
+the fraction of a game step. A logic step covers the times from `t` up to
+`t + dt`, and a count's time is the count plus the clock's fraction. The
+step's length is a fraction of whole numbers (`alphaville_clock_begin(num,
+den)`), so that a rate's steps add up to game steps exactly: 24 steps of
+5/24 are five game steps, with no drift. For a count as the game reads it
+in a step, the clock answers the two questions the game asks of its
+counts:
+
+- `alphaville_clock_crossed(count, n)`: whether the count's time is at `n`
+  in this step, the game's `count == n` (`PERFRAME(timer)`): true in one
+  step, whatever the steps' length;
+- `alphaville_clock_every(count, period, offset)`: how many of the times
+  with `(count + offset) % period == 0` lie in this step, the game's test
+  for what it does on the steps a count picks, each actor often on its own
+  by its number (`PERFRAME(every)`).
+
+With steps of 1 the fraction stays 0, and both are the game's own tests.
+
+**The game's own step runs when the clock completes a game step.** The
+port's `flt_frame` (`src/game/replace/dat00/flt_main.c`, `logic_run`) runs
+one logic step for each frame it draws. What is not converted yet, which
+for now is all of the game's step, runs in the logic step that completes a
+game step, and there the game counts it: a count is always the whole part
+of its time. A logic step that completes none draws a frame between the
+last two game steps, at the clock's fraction, as `framerate=display` does;
+one that completes two or more (a step longer than the game's) runs the
+game's step for each, one after the other. The game reads the controls
+before each call of `flt_frame`, for its step, so a call starts with the
+logic step that runs the game's and goes on through those that do not
+(told ahead by the step's length), and the game's step has the controls as
+fresh as the console's. So at any step length the game
+is still the console's, state for state, and a system can move from the
+game's step to the logic's steps one at a time, each checked against the
+30 a second game. Three things follow for what is converted later:
+
+- a count the game sets (a phase or a stage begun: `flt_phase_time = 0`)
+  is set in the game's step, which ends the clock's fraction past a whole
+  time; in the next logic step its time is the value plus that fraction,
+  so a test for the value itself (`count == 0`) belongs with what sets it;
+- the fraction is the frame's, not each count's: paused, the counts stand
+  and the fraction goes on, as the game's frames do, and what is converted
+  does not run;
+- a time is at `n` in the step that holds it, up to one logic step before
+  the game's step that reads `count == n` runs: within a 30th of a second
+  of the console's time either way.
+
+`logic=display` ([settings](settings.md)) turns it on: the step's length
+is then the time the display's frame took (`alphaville_frame_step` in
+`frame.c`: 30 over the display's rate exactly for a frame that came on
+time, never more than a game step, so a display slower than 30 a second
+slows the game as the console's long frames did), a half under `--fast`,
+and whatever a development build's `--logic-dt` says
+([releases](release.md)). With `logic=console`, the default, each of the
+game's frames is a logic step of 1 on the same clock, so converted code
+asks it the same way.
+
 ## Sound
 
 The game has its own sound driver over the SDK's libspu: it uploads its

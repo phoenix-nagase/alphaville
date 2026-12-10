@@ -31,6 +31,11 @@ int alphaville_clock_begin(int num, int den);
 /* The logic step ends: the clock is at t + dt. */
 void alphaville_clock_end(void);
 
+/* How many game steps a step of num/den would complete, begun where the
+   clock is (after the step under way, if one is): what
+   alphaville_clock_begin would return, without beginning it. */
+int alphaville_clock_whole(int num, int den);
+
 /* The step's length, as given to alphaville_clock_begin (1/1 before any). */
 void alphaville_clock_dt(int *num, int *den);
 

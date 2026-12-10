@@ -200,7 +200,7 @@ and lets it go (`6 key F9`; SDL's names).
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -238,6 +238,30 @@ drawn so far, which `--trace-motion` counts by:
   the aircraft behind the camera was drawn in the look's turned view, and
   the first other actor that moved in the last update (its slot, 0 for
   none) and its place.
+
+- `clock`: the game's step counts (`sys_frame_count`, `flt_phase_time`,
+  `plr_stage_time`) against the logic's clock
+  ([architecture](architecture.md#the-clock)), in every phase of the
+  flight: `NAME at N` when the count's time is at a multiple of 30 (a
+  second of the game's), in the logic step that holds it, with the clock's
+  time at the step's start, in game steps since the program started, and
+  the step's length; `NAME set N` when the game set the count (a phase or a
+  stage begun), with the time at the end of the step that did. Not while
+  paused.
+
+### The logic's steps: `--logic-dt`
+
+`--logic-dt N` or `N/D` steps the flight's logic by the clock
+([architecture](architecture.md#the-clock)), each step `N/D` of the
+game's own, a 30th of a second, whatever `logic` says in the settings: `1`
+is the game's step by way of the clock, `1/2` two logic steps for each of
+the game's (60 a second), `5/24` 144 a second, `3/2` 20; from `1/16` to
+`4`. With steps shorter than the game's a frame is drawn for each, those
+that complete no game step between the last two, as `--draws` draws them
+(which, given too, counts the frames itself and leaves the logic the
+console's). The length is fixed, not the display's: in a normal run a
+half step on a 120 Hz display plays the game twice as fast; it is for
+tests under `--fast`. `--quit` prints the logic steps and the game's.
 
 ### Running fast: `--fast` and `--quit`
 
