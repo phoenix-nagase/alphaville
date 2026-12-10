@@ -203,8 +203,10 @@ quarter, the same game state for state and every frame within the
 bounds above (`tools/rates.py`, the `rates` tests, the table in
 [testing](testing.md#every-mission-at-every-rate)). The campaign plays
 the same at every rate: with steps of 1, a half, 5/24 and a jittered
-display's, the same missions to the ending and the same results of each
-(the `campaign-logic` tests). The display's own timing
+display's, the same 23 missions to the ending and a new campaign and the
+same results of each (the mission's time, the hit points, the money, the
+points, the records; one place of the debriefing's track a cell off, as
+the track is logged at its time: the `campaign-logic` tests). The display's own timing
 ([architecture](architecture.md#the-displays-own-steps)): each logic step
 as long as the display's last frame, frames on time taken as exactly one
 of the display's, a late frame up to a game step (the game slows, never
