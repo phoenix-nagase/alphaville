@@ -107,6 +107,12 @@ int alphaville_sky_fog_depth(int depth)
 
 static int view_wide;
 static int view_hud_edges;
+static int view_thin_lines;
+
+void alphaville_view_lines(int thin)
+{
+    view_thin_lines = thin;
+}
 
 void alphaville_view_init(int wide, int hud_edges)
 {
@@ -132,6 +138,9 @@ void alphaville_view_frame(void)
     {
         PsyX_SetWideView(0);
     }
+    /* lines=thin: the HUD's lines half a console's pixel wide, at the
+       window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
+    PsyX_SetLineWidth(view_thin_lines && (sys_mode == VIEW_FLIGHT || sys_mode == VIEW_DEMO) ? 0.5f : 1.0f);
     /* The HUD's ranges are the flight's: in other screens the memory holds
        other things. */
     PsyX_Anchor_Enable(view_hud_edges && (margin > 0 || rows > 0));

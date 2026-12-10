@@ -96,12 +96,14 @@ earth's curve at its own place, the frames between placed from the poses
 
 Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d)):
 shading per pixel (the cuts made the game's per-vertex shading finer;
-uncut, it would be coarser) and the HUD's lines at the window's
-resolution, still to come; and, done as [settings](settings.md), far
-textures averaged (`far=smooth`) and the meshes drawn by their depths
-(`depth=on`), both the default ([below](#far-textures-and-depths-done)),
-texture filtering (`filtering=smooth`), smooth edges (`edges=smooth`) and
-the dither's pattern left out (`dither=off`).
+uncut, it would be coarser), still to come; and, done as
+[settings](settings.md), far textures averaged (`far=smooth`) and the
+meshes drawn by their depths (`depth=on`), both the default
+([below](#far-textures-and-depths-done)), texture filtering
+(`filtering=smooth`), smooth edges (`edges=smooth`, the default since the
+render target is the window's, [below](#the-picture-finished)), the
+dither's pattern left out (`dither=off`) and the HUD's lines at the
+window's resolution (`lines=thin`, the default).
 
 Also in 0.5, from the [refresh rate](refresh-rate.md)'s plan: the demo and
 the replays drawn between their recorded poses.
@@ -352,6 +354,119 @@ kept in floating point, beside the game's; how is in the
   matrix, as before, and then turned by what is between that matrix and
   the rotation; the state logs are the same.
 
+## The picture, finished
+
+### Frame cost
+
+`tools/frametime.py` times the frames of two heavy scenes, the title's
+demo low over its city (seven seconds, 211 frames) and mission 16's river
+canyon (five seconds, 151 frames), with each graphics setting changed on
+its own, at 1280x960 and at 2560x1920 ([`--frame-times`](release.md#what-a-frame-costs---frame-times)).
+The medians, in milliseconds, on an Apple M1 (its GL 4.1 on Metal), the
+game running on its own time (`--fast`); "frame" is the host's time for a
+frame, the CPU's and the GPU's work overlapping. Before: the render target
+all of VRAM at a whole scale; after: the window's size. Both builds had
+`edges=console` then, so "default" is without smooth edges and the
+`edges=smooth` row is what the new default costs.
+
+| scene | window | setting | before: frame | cpu | gpu | after: frame | cpu | gpu |
+|---|---|---|---|---|---|---|---|---|
+| city | 1280x960 | default | 4.85 | 1.45 | 4.00 | 3.24 | 1.25 | 2.36 |
+| city | 1280x960 | `vertices=precise` | | | | 2.08 | 1.34 | 1.36 |
+| city | 1280x960 | `filtering=smooth` | | | | 3.22 | 1.23 | 2.35 |
+| city | 1280x960 | `edges=smooth` | 16.65 | 2.34 | 15.60 | 4.56 | 1.29 | 3.68 |
+| city | 1280x960 | `far=console` | | | | 1.83 | 0.78 | 1.18 |
+| city | 1280x960 | `depth=off` | | | | 3.09 | 1.16 | 2.30 |
+| city | 2560x1920 | default | 16.36 | 3.63 | 14.79 | 5.69 | 1.21 | 4.78 |
+| city | 2560x1920 | `vertices=precise` | | | | 4.45 | 2.06 | 3.45 |
+| city | 2560x1920 | `filtering=smooth` | | | | 6.11 | 1.84 | 4.99 |
+| city | 2560x1920 | `edges=smooth` | 73.56 | 2.23 | 72.63 | 12.70 | 3.28 | 11.37 |
+| city | 2560x1920 | `far=console` | | | | 4.66 | 1.48 | 3.73 |
+| city | 2560x1920 | `depth=off` | | | | 5.71 | 1.81 | 4.56 |
+| canyon | 1280x960 | default | 7.16 | 1.84 | 6.16 | 5.85 | 2.28 | 4.78 |
+| canyon | 1280x960 | `vertices=precise` | | | | 4.30 | 2.23 | 3.04 |
+| canyon | 1280x960 | `filtering=smooth` | | | | 5.43 | 2.13 | 4.45 |
+| canyon | 1280x960 | `edges=smooth` | 16.85 | 2.16 | 15.86 | 9.77 | 3.60 | 8.41 |
+| canyon | 1280x960 | `far=console` | | | | 3.94 | 1.85 | 3.04 |
+| canyon | 1280x960 | `depth=off` | | | | 5.79 | 2.25 | 4.81 |
+| canyon | 2560x1920 | default | 20.00 | 4.00 | 18.34 | 11.19 | 3.76 | 9.69 |
+| canyon | 2560x1920 | `vertices=precise` | | | | 8.05 | 3.08 | 6.13 |
+| canyon | 2560x1920 | `filtering=smooth` | | | | 10.43 | 2.75 | 9.25 |
+| canyon | 2560x1920 | `edges=smooth` | 76.45 | 3.96 | 74.99 | 16.74 | 4.39 | 15.14 |
+| canyon | 2560x1920 | `far=console` | | | | 9.04 | 3.41 | 7.67 |
+| canyon | 2560x1920 | `depth=off` | | | | 10.48 | 3.09 | 9.23 |
+
+Other work ran on the computer at the same time, so a time is good to a
+few tenths of a millisecond, and a row within that of the default's
+(filtering, depths) costs nothing to speak of. What it shows:
+
+- **The frame is the GPU's.** The CPU's part is one to four
+  milliseconds in every row; the GPU's is the rest.
+- **The old target cost most of it.** Drawn to all of VRAM at a whole
+  scale, five times the window's pixels at 1280x960 and 44 million at
+  2560x1920, a frame cost the GPU twice to three times what it does at
+  the window's size, and with four samples a pixel four to five times as
+  much again: 73 ms a frame at 2560x1920, too slow to play.
+- **Averaging the far textures is the native path's largest cost**
+  (`far=console` saves 1.2 to 2 ms), the fragment shader fetching up to
+  16 texels a pixel along the far ground; the meshes themselves cost
+  about what `vertices=precise`'s polygons do, a millisecond or so more.
+- **Smooth edges cost 1.3 to 3.6 ms at 1280x960 and 5.5 to 6.6 at
+  2560x1920**: with them the heaviest scene is 15 ms at 2560x1920, less
+  than its frame cost without them before, and within a 60 Hz frame.
+
+### The render target the window's size, and smooth edges on
+
+The screen was drawn to a render target of all of VRAM and the wide
+view's room, at the whole scale that gave the window a pixel or more for
+each of the console's lines, and shown smaller. Now each display area the
+game shows has a target the window's size: what is drawn is the window's
+pixels one for one, at whatever scale fills it (four and a half at
+1920x1080), and a window larger than 1,920 lines is drawn at its own size,
+up to the GPU's largest texture
+([architecture](architecture.md#resolution)). At a whole scale (1280x960)
+the picture is the same pixels as before; at others it is drawn at the
+window's resolution rather than shrunk from a larger one, which differs
+in most pixels by less than a shade.
+
+With it, `edges=smooth` is the default: it fits in a 60 Hz frame on an
+M1 at 2560x1920 in the heaviest scene measured, at 1280x960 it adds one
+to four milliseconds, and its memory is four times the window's picture,
+some 40 MB at 1280x960 for each of the game's two buffers, not
+hundreds. On a slower GPU, or at a high
+refresh rate in a large window, `edges=console` gives the time back.
+
+### Far ground filtered
+
+With `filtering=smooth` and `far=smooth`, the far ground was averaged
+from the nearest texels: each of the places it takes in the texture was
+one texel, and as the ground moved each stepped from one texel to the
+next at once, so the filtered far ground shimmered where the near ground
+was smooth. Each place is now a bilinear tap, the four texels about it
+weighed by nearness, each through its palette and within the face's part
+of the texture, one place a texel along each way: a box of bilinear taps,
+what a mipmap's trilinear filtering does for a texture that is a
+palette's indices beside other textures in VRAM, where a mipmap cannot be
+made. Drawn again a third of a texel nearer, a checker of single texels
+changes by 15 (of 255) a pixel, where it changed by 43 averaged from the
+nearest texels and 103 filtered alone (the `mesh-gpu` test). Without
+`filtering=smooth` the far ground is averaged from the nearest texels, as
+before.
+
+### The HUD's lines at the window's resolution
+
+The console's lines are a pixel of its 320 by 240 wide, four of the
+window's at 1280x960. With `lines=thin`, the default, the HUD's lines in
+the flight and the demo (the pitch ladder, the sight, the radar's frame
+and lines, the tapes' marks) are half that, a whole number of the
+window's pixels and at least one, in the console pixels the line covers:
+in their middle, or, for a polyline of three or four points such as the
+radar's frame, against the inside of the shape, so that the radar's frame
+still meets its dark square on every side and its corners meet. Where
+they are is the game's; the `radar` and `hud` tests check the frame
+against the square at every window size. The menus' lines stay the
+console's.
+
 ## Far textures and depths, done
 
 Three things seen in play, with the ground, the models and the effects
@@ -414,6 +529,12 @@ drawn in the wrong order (a nozzle over the wing). What they were:
 
 ## Tests
 
+- The picture finished: what a frame costs (`frame-time-city`,
+  `frame-time-canyon`, printed; the full table by `tools/frametime.py`),
+  the far ground filtered and averaged moving smoothly and the thin lines
+  and boxes by the pixels (`mesh-gpu`), the pictures with `edges=console`
+  and `lines=console` (`picture-edges`, `picture-lines`), and the radar's
+  frame meeting its square at every window size (`radar-WxH`, `hud-*`).
 - Far textures and depths: mission 2's faces keeping their textures
   (`texels-far`, and `texels-far-console` for what the game does),
   mission 16's river (`far-picture`), the pictures with each setting off
