@@ -3,8 +3,8 @@
 frame-time tests, tests/CMakeLists.txt. A scene of a few seconds in a
 1280x960 window, its frames timed (--frame-times), twice: with the default
 settings (WORK/output.txt) and with the picture's extras off
-(WORK/baseline.txt: far=console, depth=off, as filtering, edges and dither
-are by default). The medians of each frame's wall time, the main thread's
+(WORK/baseline.txt: far=console, depth=off, edges=console, lines=console,
+as filtering and dither are by default). The medians of each frame's wall time, the main thread's
 CPU time and the GPU's are printed; there is no limit, the times being the
 host's and whatever else it runs. Fails only when a run gives none.
 

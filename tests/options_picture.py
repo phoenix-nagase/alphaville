@@ -6,13 +6,13 @@ tests/scripts/turn.txt in a 1280x960 window, a frame every half second,
 twice: with the settings' lines given (WORK/shots) and with none
 (WORK/baseline-shots):
 
-  default: filtering=console, edges=console and dither=console written
+  default: filtering=console, edges=smooth and dither=console written
     out: every frame the same pixels as with no setting, which is what
     the game drew before there were any;
   filtering: filtering=smooth: the frames differ in a share of their
     pixels, the ground's and the aircraft's textures, and not in most;
-  edges: edges=smooth: they differ along the polygons' edges, in a small
-    share of the pixels;
+  edges: edges=console, one sample a pixel where the default has four:
+    they differ along the polygons' edges, in a small share of the pixels;
   dither: dither=off: they differ wherever a polygon is shaded, each
     pixel by no more than a few layers of the pattern (4 of 255 a colour each).
   lines: lines=console, the HUD's lines a console's pixel wide where the

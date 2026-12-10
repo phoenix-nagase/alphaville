@@ -429,15 +429,16 @@ if(Python3_FOUND)
 
     # The picture's settings (tests/options_picture.py): the turning flight's
     # pictures with each and with none. The console's values written out
-    # are the default's pixels; filtering=smooth, edges=smooth and
-    # dither=off each run and change the picture as far as they should.
+    # are the default's pixels (edges=smooth is the default's); filtering=
+    # smooth, edges=console and dither=off each run and change the picture
+    # as far as they should.
     set(_options "--mission;1;--fly;--quit;8.5;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--window;1280x960;--shots")
     # far=console and depth=off, the game's far textures and its order
     # alone, are each another picture than the default, by a little.
     # lines=console, the HUD's lines a console's pixel wide, another by
     # the HUD's lines.
     foreach(_kind default filtering edges dither far depth lines)
-        set(_lines "filtering=console;edges=console;dither=console")
+        set(_lines "filtering=console;edges=smooth;dither=console")
         if(_kind STREQUAL "far")
             set(_lines "far=console")
         elseif(_kind STREQUAL "depth")
@@ -448,7 +449,7 @@ if(Python3_FOUND)
         if(_kind STREQUAL "filtering")
             set(_lines "filtering=smooth")
         elseif(_kind STREQUAL "edges")
-            set(_lines "edges=smooth")
+            set(_lines "edges=console")
         elseif(_kind STREQUAL "dither")
             set(_lines "dither=off")
         endif()
@@ -473,7 +474,7 @@ if(Python3_FOUND)
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-time-${_scene}
             "-DARGS=${_frame_${_scene}};--window;1280x960"
             "-DBASELINE=${_frame_${_scene}};--window;1280x960"
-            "-DBASELINE_SETTINGS=far=console;depth=off"
+            "-DBASELINE_SETTINGS=far=console;depth=off;edges=console;lines=console"
             "-DEXPECT=frame times"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_time.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)

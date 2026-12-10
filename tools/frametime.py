@@ -30,8 +30,8 @@ SCENES = {
     # mission 16's flight starts low in its canyon, over the river
     "canyon": ["--mission", "16", "--fly", "--quit", "9", "--frame-times", "3:5"],
 }
-DEFAULT_SETTINGS = ["default", "vertices=precise", "filtering=smooth", "edges=smooth", "far=console",
-                    "depth=off"]
+DEFAULT_SETTINGS = ["default", "vertices=precise", "filtering=smooth", "edges=console", "far=console",
+                    "depth=off", "lines=console"]
 LINE = re.compile(r"frame times at (\d+)x(\d+), (\d+) frames: (.*)")
 PART = re.compile(r"(frame|cpu|gpu) median ([\d.]+) 90% ([\d.]+) mean ([\d.]+)")
 

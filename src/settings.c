@@ -202,9 +202,9 @@ void alphaville_settings_apply(void)
        polygon's part of the texture; anything else, the console's nearest
        texel. */
     PsyX_Mesh_SetFilter(filtering && strcmp(filtering, "smooth") == 0);
-    /* edges=smooth: four samples a pixel of the screen's render target;
-       anything else, one. */
-    PsyX_SetScreenSamples(edges && strcmp(edges, "smooth") == 0 ? 4 : 1);
+    /* edges=console: one sample a pixel of the screen's render target;
+       anything else (smooth, the default), four. */
+    PsyX_SetScreenSamples(edges && strcmp(edges, "console") == 0 ? 1 : 4);
     /* dither=off: shaded polygons plain; anything else, the console's
        pattern on them. */
     PsyX_SetDither(!(dither && strcmp(dither, "off") == 0));
