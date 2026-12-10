@@ -894,9 +894,17 @@ static void mapobjs_place(void)
 /* Whether the frame is drawn at the time the logic has come to: the
    things stepped here, and the other actors, drawn from their state now
    (else a game step behind, as the camera placed between two poses). */
+extern int alphaville_poses_ahead; /* flt_main.c */
+
 int alphaville_fine_actors_now(void)
 {
-    return player_shown();
+    return player_shown() || alphaville_poses_ahead;
+}
+
+/* Whether the last frame of the game ran no step (paused). */
+int alphaville_fine_stood(void)
+{
+    return fine_stood;
 }
 
 /* For a frame drawn share (of 4096) of the way from the game step before

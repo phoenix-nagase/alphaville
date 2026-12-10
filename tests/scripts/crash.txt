@@ -1,0 +1,5 @@
+# Into the ground (the others tests, tests/others.py): mission 1's flight,
+# which starts at about 3.5 seconds; the left stick pushed forward from 4
+# seconds on, a dive steeper and steeper until the aircraft crashes, some
+# six seconds later.
+4.0 pad lefty -1

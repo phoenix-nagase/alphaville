@@ -288,6 +288,25 @@ void alphaville_develop_player_drawn(double time, double logic, int shown, const
            camera[0], camera[1], camera[2], forward[0], forward[1], forward[2], develop_step_ms());
 }
 
+void alphaville_develop_others(const char *what, int frame, double logic, double shows, int phase, int how,
+                               const int camera[3], const int forward[3], const int player[3],
+                               const int player_rot[3], int n, const int *actors)
+{
+    int i;
+
+    printf("alphaville: others: %s %d logic %.4f shows %.4f phase %x how %d camera %d %d %d forward %d %d %d "
+           "player %d %d %d %d %d %d actors",
+           what, frame, logic, shows, phase, how, camera[0], camera[1], camera[2], forward[0], forward[1],
+           forward[2], player[0], player[1], player[2], player_rot[0], player_rot[1], player_rot[2]);
+    for (i = 0; i < n; i++)
+    {
+        const int *a = actors + 7 * i;
+
+        printf(" %d:%d,%d,%d,%d,%d,%d", a[0], a[1], a[2], a[3], a[4], a[5], a[6]);
+    }
+    printf("\n");
+}
+
 void alphaville_develop_player_input(double logic, int held, const int axes[4])
 {
     printf("alphaville: player: input logic %.4f ms %.2f: held %x axes %d %d %d %d\n", logic,
@@ -1096,10 +1115,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_PLAYER;
             else if (strcmp(name, "placed") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_PLACED;
+            else if (strcmp(name, "others") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_OTHERS;
             else
             {
-                alphaville_error("--log takes state, camera, speed, drawn, clock, events and placed, "
-                                 "comma-separated");
+                alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed "
+                                 "and others, comma-separated");
                 return 0;
             }
         }

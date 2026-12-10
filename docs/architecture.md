@@ -689,15 +689,60 @@ flight. The puff of smoke a missile leaves each game step
 (`PERFRAME(emit)`) and the rounds the gun makes by its accumulator are
 still made in the game's step.
 
-**The other aircraft, planned.** Their steps (`ai_air.c`, the maneuvers)
-decide from the state the last game step left and from the BIOS's random
-numbers, and move by the velocity they then set: they can be split as the
-missile's is, the decision at the whole time and the move over the logic
-steps that follow, once their functions are replaced so; the periods by
-which they aim and look (`PERFRAME(every)`) go with that. Until then they
-are placed between their last two poses, a game step behind the player's
-aircraft and the camera.
+### The other actors on the clock
 
+The other aircraft, the ground units and the ships (the actors in
+`obj_table` past the player's, `ai_update`, `33634.c`) are stepped as
+the things above are, a decision on the game's step and a move shared
+among the logic steps (`plr_flight_fine.inc`, the actors' part). Their
+steps cannot be worked out ahead as a missile's is: an aircraft's
+decision (`ai_fighter_step`, the evasive turns, the scripted paths, the
+maneuvers of `mnv_steps.c`) plays sounds, makes missiles and rounds,
+draws the BIOS's random numbers and writes the target records, so the
+port does not run it on a copy. What it can tell ahead is what the game
+does with the state the last step left:
+
+- An aircraft (`ai_air_update`, `ai_air.c`) moves first (`obj_move`: its
+  place by the velocity of the step before) and decides after. Its place
+  at the next whole time is its record's and that velocity: exact, as a
+  missile's.
+- A ground unit or a ship (`ai_surface_update`) decides first and then
+  moves along its heading by its speed, or is placed by its parent (a
+  turret on its hull); a script moves some by other amounts (the
+  mission 11 units that rise, the mission 27 ones that speed up). Its
+  step is taken as the one before's: its velocity's x and z while it
+  has a speed, else how its place changed in the last step (none past
+  0x100000, a cut: a unit put somewhere else), and a part's as its
+  parent's.
+- The attitude goes on by the turn of the step before (the angles' change
+  the short way). The step's own turn is the decision of the game's step
+  at the whole time, so the attitude arrives off by how much the turn
+  changed: the maneuvers ease their rates by 2 a step and some change
+  them on every other step, a few angle units, at most some 20 over the
+  campaign's flights. What it is off is given back over the game step
+  that follows, in the drawing (the record is seated at the game's
+  value, the frame adds the difference by the part of the game step
+  still to come), so no frame jumps by it.
+
+The map's objects carried by an actor (a ship's superstructure, the
+parts of a base: `flags & 0xFF` names the actor, `flt_update` places
+them by its place and yaw each step) are shifted by as much as their
+actor is for the frame, and put back after. An actor asleep (out of the
+range its kind wakes at), dead or made in the last step is drawn as its
+record has it.
+
+At the whole times the port counts the places and the attitudes that
+arrived and those that were off (`--trace-fine`, the summary at the
+quit). Over the `fine` tests' flight (mission 4, 144 a second) 27449
+places arrived and 1 was off, and the attitudes were off by at most 7
+angle units; a survey of every mission's first ten seconds of flight at
+60 a second found the places arriving but for the scripted ones above,
+the attitudes off by 2 to 8 units in most, 22 at most. The `fine` and
+`others` tests hold the places to 2% off and the attitudes to 40 units.
+The game's own step, run on the records, is the console's, so the
+game's state stays the console's at every game step.
+
+### The player on the clock
 ### The player on the clock
 
 The player's step is the one the game cannot work out ahead: it reads the
@@ -835,15 +880,31 @@ view's share go on by the logic step (a third of the way a game step is
 two thirds kept to the step's power). So the aircraft and the camera
 move in every frame from the logic, at the time the logic has come to,
 not a game step behind between two poses, and the things stepped in
-finer units are drawn at that time too. The update's HUD still runs with
-the game step's own records. The other aircraft are placed between
-their last two poses, a game step behind, until they are on the clock.
-Where the player's step is not shared (the landing, the views after a
-mission ends, a crash, a replay; the console's logic; logic steps of 1
-or longer) the frames place the aircraft and the camera between their
-poses as before; going from one to the other, at the end of a flight,
-the picture steps a game step back, at a cut of the view but for a
-crash.
+finer units and the other actors are drawn at that time too. The
+update's HUD still runs with the game step's own records.
+
+**The views after the flight.** Where the player's step is not shared
+but the flight goes on (the view circling the aircraft when the mission
+is won, the crash, the landing, the end's view; with logic steps shorter
+than the game's) the frames still draw the logic's time: the aircraft,
+its shadow, the camera and the scroll of the ground are placed ahead of
+their last pose, along the way from the one before by the part of the
+game step the logic has stepped past it (`alphaville_poses_ahead`,
+`poses_place` with a share past 4096), and everything stepped on the
+clock is drawn at the logic's time as in the flight. So going from the
+flight to a crash or to the won view the picture goes on, with no step
+back. Where the game's next step does not go on the same way (an
+aircraft that stood begins to roll, the circling view eases its turn),
+the camera and the aircraft are a little off where the step puts them,
+by the change of their move in a step; that is given back over the game
+step that follows, as the actors' turns are. A cut of the view (the
+camera's mode, its target or its place changed by a cut's length) is
+not placed ahead, and its frame shows the newest poses. The replay
+after a mission and the title's demo are recordings, their frames a
+game step each, and stay placed between their last two poses, a game
+step behind; their start is a cut. With the console's logic or logic
+steps of 1 or longer the frames place the aircraft and the camera
+between their poses as before.
 
 **Latency.** With the console's logic a push of the stick shows in the
 frame of the game step that reads it: 33 ms after the read, and the

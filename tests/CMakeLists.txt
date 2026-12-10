@@ -677,6 +677,32 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;${dt};${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # The other actors, the views after a mission and a crash on the clock
+    # (docs/architecture.md, "The other actors on the clock" and "The views
+    # after the flight"; tests/others.py): mission 15's flight, shooting,
+    # won ten seconds in, the view circling the aircraft, and its landing
+    # (tests/scripts/landing.txt); mission 1's, dived into the ground
+    # (tests/scripts/crash.txt). With logic steps of 1 the same game, and
+    # with a half, 5/24 and a quarter, the scripts' lines applied at the
+    # game's steps, the same game too, every frame at the logic's time in
+    # every phase of the flight, nothing drawn moving a game step's way at
+    # once, and the bounds at the whole times.
+    set(_others_won "--mission;15;--fly;--quit;45;--finish;won:10;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/landing.txt;--log;others,state")
+    set(_others_crash "--mission;1;--fly;--quit;16;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/crash.txt;--log;others,state")
+    foreach(flight won crash)
+        foreach(test one:1 half:1/2 144:5/24 quarter:1/4)
+            string(REPLACE ":" ";" parts ${test})
+            list(GET parts 0 kind)
+            list(GET parts 1 dt)
+            add_test(NAME others-${flight}-${kind} COMMAND ${CMAKE_COMMAND}
+                -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/others-${flight}-${kind}
+                "-DARGS=${_others_${flight}};--logic-dt;${dt};--pad-steps"
+                "-DBASELINE=${_others_${flight}}"
+                "-DEXPECT=mission 1[5]? flies"
+                "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/others.py;${dt}"
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        endforeach()
+    endforeach()
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

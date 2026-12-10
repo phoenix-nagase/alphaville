@@ -13,8 +13,12 @@ two poses, and so are a recording's debris, smoke and explosions; its
 missiles and rounds are as below. With `logic=display` the player's
 aircraft and the camera that follows it are not placed between two poses
 either while the player flies: they are the logic's own of each frame
-([architecture](architecture.md#the-player-on-the-clock)), and what is
-said below of them holds for the other aircraft, the replays and the
+([architecture](architecture.md#the-player-on-the-clock)); the other
+aircraft, the ground units and the ships are drawn from the finer state
+too ([architecture](architecture.md#the-other-actors-on-the-clock)); and
+after the flight (the won view, a crash, the landing) the aircraft and
+the camera are placed ahead of their last pose, at the logic's time, not
+between the last two. What is said below holds for the replays and the
 console's logic. This is how the port
 draws the flight at the display's rate (60, 120, 144 Hz or more) while the
 game keeps its own.

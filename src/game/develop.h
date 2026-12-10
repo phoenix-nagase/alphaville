@@ -74,7 +74,8 @@ enum
     ALPHAVILLE_LOG_CLOCK = 16, /* the step counts against the logic's clock */
     ALPHAVILLE_LOG_EVENTS = 32, /* what the game does at a time, and when */
     ALPHAVILLE_LOG_PLACED = 64, /* with --trace-fine: where each frame draws the things */
-    ALPHAVILLE_LOG_PLAYER = 128 /* the player's aircraft at each game step, in each frame, and the controls */
+    ALPHAVILLE_LOG_PLAYER = 128, /* the player's aircraft at each game step, in each frame, and the controls */
+    ALPHAVILLE_LOG_OTHERS = 256  /* the camera, the player and the other actors at each game step and in each frame */
 };
 extern int alphaville_develop_log;
 
@@ -100,6 +101,23 @@ void alphaville_develop_player_step(int frame, const int place[3], const int ang
 void alphaville_develop_player_drawn(double time, double logic, int shown, const double place[3],
                                      const double turn[3], const int camera[3], const int forward[3]);
 void alphaville_develop_player_input(double logic, int held, const int axes[4]);
+
+/* --log others (tests/others.py): the camera, the player's aircraft and
+   the other actors (obj_table, from 1, those drawn) as each game step of
+   the flight leaves them (what "step"), and as each frame draws them
+   ("frame"), in every phase of the flight but the replay. frame: the
+   mode's step count; logic: the time the logic has come to; shows: the
+   time the frame's picture is of (the logic's, or a game step behind it
+   while placed between two poses); phase: flt_phase; how: for a frame,
+   1 the poses placed for it, 2 the camera too, 4 the player's aircraft
+   from the logic (on the clock), 8 the poses placed ahead of the last, at
+   the logic's time, 16 the player's aircraft drawn, 32 the game paused;
+   then the camera's place and the way it looks (4096
+   long), the player's place and angles, and for each actor n its slot,
+   place and angles (7 numbers each, in actors). */
+void alphaville_develop_others(const char *what, int frame, double logic, double shows, int phase, int how,
+                               const int camera[3], const int forward[3], const int player[3],
+                               const int player_rot[3], int n, const int *actors);
 
 /* A logic step has ended. With steps shorter than the game's (fine): the
    part of a game step the logic's clock is past the last one run, and
