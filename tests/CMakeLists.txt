@@ -18,6 +18,24 @@ add_test(NAME unit COMMAND alphaville_unit ${CMAKE_CURRENT_BINARY_DIR}/work/unit
 set_tests_properties(unit-clean PROPERTIES FIXTURES_SETUP unit-work)
 set_tests_properties(unit PROPERTIES FIXTURES_REQUIRED unit-work)
 
+# PsyCross's meshes, without the game or a disc (tests/mesh.c): polygons
+# given in the camera's space land where the same polygons fall projected
+# by the geometry coprocessor, by the motion trace's corners (mesh), and by
+# the pixels drawn in a hidden window, where one crossing the near plane is
+# clipped, not dropped (mesh-gpu; skipped where no window opens).
+add_executable(alphaville_mesh mesh.c)
+if(MSVC)
+    target_link_libraries(alphaville_mesh PRIVATE dbghelp)
+endif()
+target_link_libraries(alphaville_mesh PRIVATE psycross)
+alphaville_fixed_address(alphaville_mesh)
+add_test(NAME mesh-work COMMAND ${CMAKE_COMMAND} -E make_directory ${CMAKE_CURRENT_BINARY_DIR}/work/mesh)
+add_test(NAME mesh COMMAND alphaville_mesh ${CMAKE_CURRENT_BINARY_DIR}/work/mesh)
+add_test(NAME mesh-gpu COMMAND alphaville_mesh ${CMAKE_CURRENT_BINARY_DIR}/work/mesh --gpu)
+set_tests_properties(mesh-work PROPERTIES FIXTURES_SETUP mesh-work)
+set_tests_properties(mesh mesh-gpu PROPERTIES FIXTURES_REQUIRED mesh-work)
+set_tests_properties(mesh-gpu PROPERTIES SKIP_REGULAR_EXPRESSION "alphaville-test: skipped")
+
 set(_work ${CMAKE_CURRENT_BINARY_DIR}/work)
 
 # The campaign from a fresh start, nobody at the keys: every flight won five
@@ -192,6 +210,16 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 replays, frame drawn 2232"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py;ground,sky,objects"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Down toward the ground and low over it, four frames drawn for each of
+    # the game's: the ground's textures move evenly on the screen, and jump
+    # no more than today where the game cuts its cells finer
+    # (tests/texels.py, tools/motion.py --texels).
+    add_test(NAME texels COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels
+        "-DARGS=--mission;1;--fly;--quit;14;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/low.txt;--trace-motion;${_work}/texels/motion.txt:900:600"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same with model=replay: the aircraft behind it from its whole
     # model, turned or not (tests/look.py reads the setting).
     add_test(NAME look-replay COMMAND ${CMAKE_COMMAND}
@@ -201,6 +229,19 @@ if(Python3_FOUND)
         "-DSETTINGS=model=replay"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # PsyCross's meshes in the game: the aircraft's faces drawn from the
+    # back, behind it with the view turned, as meshes (--mesh-demo) and as
+    # the console's polygons, two frames drawn for each of the game's; both
+    # at the same places, in the same order (tests/mesh_demo.py).
+    set(_mesh "--mission;1;--fly;--quit;24;--draws;2;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
+    add_test(NAME mesh-demo COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/mesh-demo
+        "-DARGS=${_mesh};--mesh-demo;--trace-motion;${_work}/mesh-demo/mesh.txt:1040:300"
+        "-DBASELINE=${_mesh};--trace-motion;${_work}/mesh-demo/baseline-mesh.txt:1040:300"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/mesh_demo.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # The HUD's corner elements: with hud=center (the default) where the
@@ -250,7 +291,7 @@ if(Python3_FOUND)
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)
-list(REMOVE_ITEM _tests unit unit-clean)
+list(REMOVE_ITEM _tests unit unit-clean mesh-work mesh mesh-gpu)
 set_tests_properties(${_tests} PROPERTIES
     SKIP_REGULAR_EXPRESSION "alphaville-test: skipped"
     TIMEOUT 900

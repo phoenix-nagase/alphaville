@@ -26,6 +26,7 @@
 int alphaville_develop_mission;
 int alphaville_develop_fly;
 int alphaville_develop_window_w, alphaville_develop_window_h;
+int alphaville_develop_mesh;
 
 /* The game's missions, by their FREE MISSION number: 14, 18 and 20 are not
    missions (the list skips them; their stage is none). */
@@ -389,6 +390,14 @@ void alphaville_develop_vsync(void)
                "in recordings %u and %u\n",
                alphaville_things_between, alphaville_things_newest, alphaville_replayed_between,
                alphaville_replayed_newest);
+        if (alphaville_develop_mesh)
+        {
+            unsigned int meshes, polygons, dropped;
+
+            PsyX_Mesh_Counts(&meshes, &polygons, &dropped);
+            printf("alphaville: develop: %u meshes drawn, %u polygons, %u left out\n", meshes, polygons,
+                   dropped);
+        }
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
         fflush(stdout);
@@ -897,6 +906,16 @@ int alphaville_develop_args(int argc, char **argv)
         {
             alphaville_error("--draws takes the frames drawn for each of the game's, 1 to 16");
             return 0;
+        }
+    }
+
+    {
+        int i;
+
+        for (i = 1; i < argc; i++)
+        {
+            if (strcmp(argv[i], "--mesh-demo") == 0)
+                alphaville_develop_mesh = 1;
         }
     }
 
