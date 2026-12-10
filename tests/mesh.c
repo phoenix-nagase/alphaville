@@ -1022,6 +1022,76 @@ static int test_gpu(void)
         CHECK(far_grey * 10 >= far_all * 8);
     }
 
+    /* The far ground as it moves (PsyX_Mesh_SetAverage with
+       PsyX_Mesh_SetFilter, and without): the same checker of single texels
+       on the ground, drawn twice, the second time a third of a texel
+       nearer. In the far ground's rows, where a pixel covers one to four
+       texels down, the pixels that change between the two: the nearest
+       texel, or the filtered four, glitter (a pixel white, then nothing);
+       averaged, little changes, and averaged and filtered least, its
+       places in the texture weighed by nearness rather than taken whole. */
+    {
+        static const struct { int average, filter; const char *name; } modes[] = {
+            { 0, 0, "the nearest texel" }, { 0, 1, "filtered" }, { 1, 0, "averaged" },
+            { 1, 1, "averaged and filtered" },
+        };
+        double change[4];
+        int mode, shift;
+
+        for (mode = 0; mode < 4; mode++)
+        {
+            unsigned char *pic[2];
+            long sum = 0, count = 0;
+            int row;
+            MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+            SetRotMatrix(&id);
+            SetTransMatrix(&id);
+            PsyX_Mesh_SetAverage(modes[mode].average);
+            PsyX_Mesh_SetFilter(modes[mode].filter);
+            for (shift = 0; shift < 2; shift++)
+            {
+                ClearOTag(arena.ot[1], OT_SLOTS);
+                near_quad(v, 4000);
+                for (i = 0; i < 4; i++)
+                {
+                    /* 70 units a texel along: a third of one nearer */
+                    v[i].x = (i & 1) ? 400 : -400;
+                    v[i].z -= shift * 23.4f;
+                    v[i].u = (unsigned char)((i & 1) ? 127 : 64);
+                    v[i].v = (unsigned char)(i < 2 ? 0 : 63);
+                }
+                PsyX_Mesh_Polygon(&arena.mesh[0], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+                addPrim(arena.ot[1], &arena.mesh[0]);
+                frame(arena.ot[1]);
+                pic[shift] = picture(&w, &h);
+                PsyX_EndScene();
+            }
+            /* 12 rows from the ground's far edge down, across the middle,
+               where a pixel covers one to four texels down */
+            for (row = 2; row < 14; row++)
+                for (x = w / 2 - 80; x < w / 2 + 80; x++)
+                {
+                    const long at = ((long)(h - (SCREEN_H / 2 + 4) * 4 - row) * w + x) * 4;
+
+                    sum += abs(pic[0][at] - pic[1][at]);
+                    count++;
+                }
+            change[mode] = (double)sum / count;
+            free(pic[0]);
+            free(pic[1]);
+        }
+        PsyX_Mesh_SetAverage(0);
+        PsyX_Mesh_SetFilter(0);
+        printf("mesh: gpu: the far ground a third of a texel nearer: its pixels change by %.1f of 255 on average with %s, "
+               "%.1f %s, %.1f %s, %.1f %s\n",
+               change[0], modes[0].name, change[1], modes[1].name, change[2], modes[2].name, change[3],
+               modes[3].name);
+        CHECK(change[2] * 2 < change[0]);
+        CHECK(change[3] < change[2]);
+        CHECK(change[3] * 2 < change[1]);
+    }
+
     /* Depths (PsyX_Mesh_Depth). A table drawn in the wrong order: a green
        wall 1000 ahead first, then a red one 2000 ahead behind it and
        larger. In the table's order alone the red covers the green; by
@@ -1155,6 +1225,102 @@ static int test_gpu(void)
         CHECK(dropped == 0);
         printf("mesh: gpu: a frame of %d quads, built and drawn: %.2f ms projected into packets, "
                "%.2f ms as meshes\n", POLYGONS, 1000 * t[0] / frames, 1000 * t[1] / frames);
+    }
+
+    /* Thin lines (PsyX_SetLineWidth): a line across, and a box of two
+       LINE_F3 corners about a red tile that fills it, as the radar's frame
+       and square are. A console's pixel wide the line is four of the
+       target's rows; half of one, two, in the middle of the four. The box's
+       sides keep against the inside: the tile still touches them, with no
+       pixel of what is behind between, and its corners meet. */
+    {
+        static LINE_F2 across;
+        static LINE_F3 corner[2];
+        static TILE fill;
+        int rows[2], gap[2], outside[2], width[2], pass;
+
+        for (pass = 0; pass < 2; pass++)
+        {
+            int top = -1, row;
+
+            PsyX_SetLineWidth(pass ? 0.5f : 1.0f);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            setLineF2(&across);
+            setRGB0(&across, 255, 255, 255);
+            setXY2(&across, 40, 100, 100, 100);
+            addPrim(arena.ot[1], &across);
+            setLineF3(&corner[0]);
+            setRGB0(&corner[0], 255, 255, 255);
+            setXY3(&corner[0], 150, 50, 210, 50, 210, 110);
+            addPrim(arena.ot[1], &corner[0]);
+            setLineF3(&corner[1]);
+            setRGB0(&corner[1], 255, 255, 255);
+            setXY3(&corner[1], 210, 110, 150, 110, 150, 50);
+            addPrim(arena.ot[1], &corner[1]);
+            setTile(&fill);
+            setRGB0(&fill, 200, 0, 0);
+            setXY0(&fill, 151, 51);
+            setWH(&fill, 59, 59);
+            addPrim(arena.ot[1], &fill);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            /* the line's column at x 70 (the first row the GL reads is the bottom one) */
+            rows[pass] = 0;
+            for (row = 0; row < h; row++)
+            {
+                const unsigned char *px = a + ((long)(h - 1 - row) * w + 70 * 4) * 4;
+
+                if (px[0] > 200 && px[1] > 200)
+                {
+                    rows[pass]++;
+                    if (top < 0)
+                        top = row;
+                }
+            }
+            CHECK(top == 400 + (pass ? 1 : 0));
+            /* across the box's middle row, from left of it to right: white,
+               red, white with nothing between; and outside the box's corner
+               cell, nothing */
+            gap[pass] = 0;
+            {
+                int first = -1, last = -1;
+
+                for (x = 140 * 4; x < 220 * 4; x++)
+                {
+                    const unsigned char *px = a + ((long)(h - 1 - 80 * 4) * w + x) * 4;
+
+                    if (px[0] > 150)
+                    {
+                        if (first < 0)
+                            first = x;
+                        last = x;
+                    }
+                }
+                for (x = first; x <= last && first >= 0; x++)
+                    gap[pass] += a[((long)(h - 1 - 80 * 4) * w + x) * 4] <= 150;
+                width[pass] = last - first + 1;
+            }
+            outside[pass] = 0;
+            for (y = 50 * 4; y < 51 * 4; y++)
+                for (x = 150 * 4; x < 151 * 4; x++)
+                {
+                    const unsigned char *px = a + ((long)(h - 1 - y) * w + x) * 4;
+
+                    outside[pass] += px[0] < 50;
+                }
+            free(a);
+        }
+        PsyX_SetLineWidth(1.0f);
+        printf("mesh: gpu: a line a console's pixel wide %d rows of the target, half of one %d; "
+               "a thin box about a tile: %d pixels between them across, %d of its corner's cell left out of 16\n",
+               rows[0], rows[1], gap[1], outside[1]);
+        CHECK(rows[0] == 4 && rows[1] == 2);
+        CHECK(gap[0] == 0 && gap[1] == 0);
+        CHECK(width[0] == 61 * 4 && width[1] == 60 * 4); /* the frame half a pixel in at each side */
+        CHECK(outside[0] == 0);
+        /* the corner cell: its inner two by two drawn, the rest not */
+        CHECK(outside[1] == 12);
     }
 
     /* Dithering (PsyX_SetDither): a shaded polygon of one colour is drawn

@@ -429,22 +429,27 @@ if(Python3_FOUND)
 
     # The picture's settings (tests/options_picture.py): the turning flight's
     # pictures with each and with none. The console's values written out
-    # are the default's pixels; filtering=smooth, edges=smooth and
-    # dither=off each run and change the picture as far as they should.
+    # are the default's pixels (edges=smooth is the default's); filtering=
+    # smooth, edges=console and dither=off each run and change the picture
+    # as far as they should.
     set(_options "--mission;1;--fly;--quit;8.5;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--window;1280x960;--shots")
     # far=console and depth=off, the game's far textures and its order
     # alone, are each another picture than the default, by a little.
-    foreach(_kind default filtering edges dither far depth)
-        set(_lines "filtering=console;edges=console;dither=console")
+    # lines=console, the HUD's lines a console's pixel wide, another by
+    # the HUD's lines.
+    foreach(_kind default filtering edges dither far depth lines)
+        set(_lines "filtering=console;edges=smooth;dither=console")
         if(_kind STREQUAL "far")
             set(_lines "far=console")
         elseif(_kind STREQUAL "depth")
             set(_lines "depth=off")
+        elseif(_kind STREQUAL "lines")
+            set(_lines "lines=console")
         endif()
         if(_kind STREQUAL "filtering")
             set(_lines "filtering=smooth")
         elseif(_kind STREQUAL "edges")
-            set(_lines "edges=smooth")
+            set(_lines "edges=console")
         elseif(_kind STREQUAL "dither")
             set(_lines "dither=off")
         endif()
@@ -456,6 +461,25 @@ if(Python3_FOUND)
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/options_picture.py;${_kind}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
+    # What a frame costs (tests/frame_time.py; tools/frametime.py times
+    # every setting): the frames of the demo's city and of mission 16's
+    # canyon in a 1280x960 window, with the default settings and with the
+    # picture's extras off, their wall, CPU and GPU times printed.
+    set(_frame_city "--quit;111;--frame-times;103:7")
+    set(_frame_canyon "--mission;16;--fly;--quit;9;--frame-times;3:5")
+    foreach(_scene city canyon)
+        add_test(NAME frame-time-${_scene} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-time-${_scene}
+            "-DARGS=${_frame_${_scene}};--window;1280x960"
+            "-DBASELINE=${_frame_${_scene}};--window;1280x960"
+            "-DBASELINE_SETTINGS=far=console;depth=off;edges=console;lines=console"
+            "-DEXPECT=frame times"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_time.py"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        # alone: the times are the GPU's, which other tests share
+        set_tests_properties(frame-time-${_scene} PROPERTIES RUN_SERIAL TRUE)
     endforeach()
 
     # The HUD's corner elements: with hud=center (the default) where the

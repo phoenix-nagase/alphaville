@@ -918,6 +918,88 @@ bad:
     return 0;
 }
 
+/* --- What a frame costs ------------------------------------------------ */
+
+/* --frame-times FROM:SECONDS: each frame drawn in that span of the game's
+   time, its wall time (from the frame before to it: with --fast, what the
+   host takes for a frame, the CPU's and the GPU's work overlapping), the
+   main thread's CPU time and the GPU's (PsyX_FrameTimes_Gpu), summed up
+   at the span's end. */
+#define FRAME_TIMES_MAX 20000
+static double frame_times_from, frame_times_for;
+static double *frame_wall, *frame_cpu, *frame_gpu;
+static int frame_wall_n, frame_cpu_n, frame_gpu_n, frame_times_done;
+
+static int develop_compare(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+
+    return x < y ? -1 : x > y;
+}
+
+/* "name: median M, 90% P, mean A ms" of n times (sorted) */
+static void develop_times_line(const char *name, double *t, int n)
+{
+    double sum = 0;
+    int i;
+
+    if (!n)
+    {
+        printf(" %s none;", name);
+        return;
+    }
+    qsort(t, (size_t)n, sizeof *t, develop_compare);
+    for (i = 0; i < n; i++)
+        sum += t[i];
+    printf(" %s median %.2f 90%% %.2f mean %.2f;", name, t[n / 2], t[n * 9 / 10], sum / n);
+}
+
+static void develop_frame_times(void)
+{
+    static Uint64 wall_before;
+    static double cpu_before;
+    Uint64 wall_now;
+    double cpu_now, gpu;
+    int in_span;
+
+    if (frame_times_for <= 0 || frame_times_done)
+        return;
+    if (!wall_before)
+        PsyX_FrameTimes_Enable(1);
+    wall_now = SDL_GetPerformanceCounter();
+    cpu_now = PsyX_ThreadSeconds();
+    in_span = develop_ms() >= frame_times_from * 1000;
+    if (in_span && wall_before && frame_wall_n < FRAME_TIMES_MAX)
+    {
+        frame_wall[frame_wall_n++] = (double)(wall_now - wall_before) * 1000 / SDL_GetPerformanceFrequency();
+        frame_cpu[frame_cpu_n++] = (cpu_now - cpu_before) * 1000;
+    }
+    wall_before = wall_now;
+    cpu_before = cpu_now;
+    /* the GPU's times come a few frames late: those of frames before the
+       span are dropped until the span starts */
+    while (PsyX_FrameTimes_Gpu(&gpu))
+    {
+        if (in_span && frame_gpu_n < FRAME_TIMES_MAX)
+            frame_gpu[frame_gpu_n++] = gpu;
+    }
+    if (develop_ms() < (frame_times_from + frame_times_for) * 1000)
+        return;
+    frame_times_done = 1;
+    {
+        int w = 0, h = 0;
+        SDL_Window *window = SDL_GL_GetCurrentWindow();
+
+        if (window)
+            SDL_GL_GetDrawableSize(window, &w, &h);
+        printf("alphaville: develop: frame times at %dx%d, %d frames:", w, h, frame_wall_n);
+    }
+    develop_times_line("frame", frame_wall, frame_wall_n);
+    develop_times_line("cpu", frame_cpu, frame_cpu_n);
+    develop_times_line("gpu", frame_gpu, frame_gpu_n);
+    printf("\n");
+}
+
 /* --- Pictures of the frames -------------------------------------------- */
 
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
@@ -978,6 +1060,7 @@ void alphaville_develop_frame(void)
     int w, h, y;
 
     develop_window_lines();
+    develop_frame_times();
     if (!shots_dir[0] || !window)
         return;
     now = develop_ms();
@@ -1237,6 +1320,24 @@ int alphaville_develop_args(int argc, char **argv)
         /* until the flight's frames traced */
         PsyX_Trace_Pause(1);
         motion_on = 1;
+    }
+
+    value = develop_option(argc, argv, "frame-times");
+    if (value)
+    {
+        char from[32];
+
+        develop_timed(value, from, sizeof from, &frame_times_for, 5);
+        frame_times_from = strtod(from, NULL);
+        frame_wall = (double *)malloc(FRAME_TIMES_MAX * sizeof *frame_wall);
+        frame_cpu = (double *)malloc(FRAME_TIMES_MAX * sizeof *frame_cpu);
+        frame_gpu = (double *)malloc(FRAME_TIMES_MAX * sizeof *frame_gpu);
+        if (frame_times_from < 0 || frame_times_for <= 0 || !frame_wall || !frame_cpu || !frame_gpu)
+        {
+            alphaville_error("--frame-times takes the game's seconds from which to time the frames, "
+                             "and :SECONDS");
+            return 0;
+        }
     }
 
     value = develop_option(argc, argv, "quit");
