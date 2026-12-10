@@ -1022,6 +1022,76 @@ static int test_gpu(void)
         CHECK(far_grey * 10 >= far_all * 8);
     }
 
+    /* The far ground as it moves (PsyX_Mesh_SetAverage with
+       PsyX_Mesh_SetFilter, and without): the same checker of single texels
+       on the ground, drawn twice, the second time a third of a texel
+       nearer. In the far ground's rows, where a pixel covers one to four
+       texels down, the pixels that change between the two: the nearest
+       texel, or the filtered four, glitter (a pixel white, then nothing);
+       averaged, little changes, and averaged and filtered least, its
+       places in the texture weighed by nearness rather than taken whole. */
+    {
+        static const struct { int average, filter; const char *name; } modes[] = {
+            { 0, 0, "the nearest texel" }, { 0, 1, "filtered" }, { 1, 0, "averaged" },
+            { 1, 1, "averaged and filtered" },
+        };
+        double change[4];
+        int mode, shift;
+
+        for (mode = 0; mode < 4; mode++)
+        {
+            unsigned char *pic[2];
+            long sum = 0, count = 0;
+            int row;
+            MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+            SetRotMatrix(&id);
+            SetTransMatrix(&id);
+            PsyX_Mesh_SetAverage(modes[mode].average);
+            PsyX_Mesh_SetFilter(modes[mode].filter);
+            for (shift = 0; shift < 2; shift++)
+            {
+                ClearOTag(arena.ot[1], OT_SLOTS);
+                near_quad(v, 4000);
+                for (i = 0; i < 4; i++)
+                {
+                    /* 70 units a texel along: a third of one nearer */
+                    v[i].x = (i & 1) ? 400 : -400;
+                    v[i].z -= shift * 23.4f;
+                    v[i].u = (unsigned char)((i & 1) ? 127 : 64);
+                    v[i].v = (unsigned char)(i < 2 ? 0 : 63);
+                }
+                PsyX_Mesh_Polygon(&arena.mesh[0], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+                addPrim(arena.ot[1], &arena.mesh[0]);
+                frame(arena.ot[1]);
+                pic[shift] = picture(&w, &h);
+                PsyX_EndScene();
+            }
+            /* 12 rows from the ground's far edge down, across the middle,
+               where a pixel covers one to four texels down */
+            for (row = 2; row < 14; row++)
+                for (x = w / 2 - 80; x < w / 2 + 80; x++)
+                {
+                    const long at = ((long)(h - (SCREEN_H / 2 + 4) * 4 - row) * w + x) * 4;
+
+                    sum += abs(pic[0][at] - pic[1][at]);
+                    count++;
+                }
+            change[mode] = (double)sum / count;
+            free(pic[0]);
+            free(pic[1]);
+        }
+        PsyX_Mesh_SetAverage(0);
+        PsyX_Mesh_SetFilter(0);
+        printf("mesh: gpu: the far ground a third of a texel nearer: its pixels change by %.1f of 255 on average with %s, "
+               "%.1f %s, %.1f %s, %.1f %s\n",
+               change[0], modes[0].name, change[1], modes[1].name, change[2], modes[2].name, change[3],
+               modes[3].name);
+        CHECK(change[2] * 2 < change[0]);
+        CHECK(change[3] < change[2]);
+        CHECK(change[3] * 2 < change[1]);
+    }
+
     /* Depths (PsyX_Mesh_Depth). A table drawn in the wrong order: a green
        wall 1000 ahead first, then a red one 2000 ahead behind it and
        larger. In the table's order alone the red covers the green; by
