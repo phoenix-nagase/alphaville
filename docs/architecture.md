@@ -1504,7 +1504,8 @@ palette and its own colour (the game gives a faded face the neutral
 colour, a jump of the whole face's shade where it begins to fade), is
 not fanned in four, and is drawn, up to the fog's end, when its farthest
 corner is past it. The setting is read for every cell and model given, so
-it can change between two frames: `alphaville_settings_apply` sets
+it changes between two frames, as a row of the settings' table: its
+apply function (`apply_geometry`, `src/settings.c`) sets
 `alphaville_shading_pixel` and nothing else.
 
 **The target boxes between pixels.** The HUD's boxes are sprites at the
