@@ -756,8 +756,10 @@ int main(int argc, char **argv)
     else
         printf("mesh: all checks passed\n");
     fflush(stdout);
-    /* PsyCross's shutdown is the process's */
+    /* With a window, leave without PsyCross's shutdown (its exit handler):
+       under Mesa's software GL in CI, deleting its GL objects there crashed
+       after the checks had passed. */
     if (argc > 2)
-        exit(failed ? 1 : 0);
+        _Exit(failed ? 1 : 0);
     return failed ? 1 : 0;
 }
