@@ -15,9 +15,12 @@ draws them between the console's pixels (vertices=precise):
     building's at the ground's moves it and leans its texture), and no
     texture in perspective in one frame and not the next.
 
-tools/motion.py measures them; tests/CMakeLists.txt.
+tools/motion.py measures them; tests/CMakeLists.txt. KINDS, if given, is
+the kinds checked, by commas (the ground, the sky and the buildings when
+not; "objects" for the missiles and the other aircraft: the motion-replay
+test, in the replay after a mission).
 
-    tests/motion.py WORK
+    tests/motion.py [KINDS] WORK
 """
 
 import os
@@ -32,9 +35,10 @@ SORTS = ("frame between share", "frame update share")
 
 
 def main(argv):
-    out, _ = motion.analyse(os.path.join(argv[1], "motion.txt"))
+    out, _ = motion.analyse(os.path.join(argv[-1], "motion.txt"))
+    kinds = argv[1].split(",") if len(argv) > 2 else KINDS
     failures = []
-    for kind in KINDS:
+    for kind in kinds:
         for sort in SORTS:
             r = out.get((kind, sort))
             where = f"{kind} at the {sort.split()[1]} frames"
