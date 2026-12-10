@@ -293,6 +293,13 @@ and not the next), how many go in and out of perspective, and how many
 corners were drawn at another group's vertex; `--worst N` lists the worst
 of each, with the frame.
 
+`--mesh-demo` gives PsyCross the aircraft's faces the port draws from the
+back (behind the aircraft, the view turned) as meshes, each face's corners
+in the camera's space, in place of the polygons the geometry coprocessor
+projects ([architecture](architecture.md#resolution)); `--quit` then
+prints how many meshes were drawn and how many left out. Nothing else of
+the game is drawn so yet.
+
 ### Pictures and crashes
 
 `--shots DIR` (`DIR:SECONDS`; every second when not given, every frame
