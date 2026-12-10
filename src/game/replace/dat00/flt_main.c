@@ -30,12 +30,8 @@
 
    And the flight's frame, flt_frame: frames drawn between the game's, at
    the display's rate; and the sky's corners and the ground's cells where
-   they fall between the console's pixels (at the end).
-
-   And what a missile may hit, col_find_obj, which reads the missile's
-   side at the console's offset (with the frame's code, below). */
+   they fall between the console's pixels (at the end). */
 REPLACES(flt_frame)
-REPLACES(col_find_obj)
 REPLACES(flt_draw)
 REPLACES(obj_draw_all)
 REPLACES(mdl_draw_lit)
@@ -1500,29 +1496,6 @@ static void flight_between(void)
 
 /* The demo's frames (demo_main.c) are logged as the flight's are. */
 static int frames_demo;
-
-/* --- What a missile may hit
-
-   col_find_obj finds the first actor of another side within reach of a
-   missile, which it takes as words: the place in the first three, and the
-   side's bits in the word at the console's 0x48, the missile's flags. On a
-   64-bit host the owner's pointer before them is eight bytes long, and the
-   word there is half of that pointer: the side read was four bits of the
-   owner's address, another each time the program is loaded, so a missile
-   hit its own side's aircraft or flew through an enemy's by chance, and
-   two runs of a flight did not always play the same. The game's function
-   is given the words where it reads them. */
-int col_find_obj(int *a)
-{
-    const Missile *m = (const Missile *)a;
-    int words[19] = { 0 };
-
-    words[0] = m->pos.vx;
-    words[1] = m->pos.vy;
-    words[2] = m->pos.vz;
-    words[18] = m->flags;
-    return BELLISSIMA(col_find_obj)(words);
-}
 
 /* --- The logic's steps
 
