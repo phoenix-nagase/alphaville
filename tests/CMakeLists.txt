@@ -202,6 +202,30 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py;effects"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The meshes' camera in floating point (tests/camera.py): the same
+    # flight with it and with the game's camera (--camera-game), the
+    # ground, the buildings and the other aircraft moving evenly between
+    # the game's frames; with the expert controls too (--expert), whose
+    # aircraft's attitude the game keeps as a matrix.
+    foreach(test camera:none camera-expert:--expert)
+        string(REPLACE ":" ";" test ${test})
+        list(GET test 0 _name)
+        list(GET test 1 _how)
+        set(_camera "--mission;1;--fly;--quit;8.5;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt")
+        if(NOT _how STREQUAL "none")
+            list(APPEND _camera ${_how})
+            set(_check "${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/camera.py;expert")
+        else()
+            set(_check "${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/camera.py")
+        endif()
+        add_test(NAME ${_name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${_name}
+            "-DARGS=${_camera};--trace-motion;${_work}/${_name}/motion.txt:300:600"
+            "-DBASELINE=${_camera};--camera-game;--trace-motion;${_work}/${_name}/game.txt:300:600"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${_check}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
     # The recordings played back, drawn between their frames as the flight
     # is (tests/hfr_replays.py): the replay after mission 1, won five seconds
     # in, which loops every seven seconds through the replay's views; and the
@@ -288,7 +312,7 @@ if(Python3_FOUND)
     add_test(NAME ground-picture COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/ground-picture
         "-DARGS=${_high};--quit;19;--window;1280x960;--shots;${_work}/ground-picture/shots:0.5"
-        "-DBASELINE=${_high};--quit;19;--window;1280x960;--shots;${_work}/ground-picture/baseline-shots:0.5"
+        "-DBASELINE=${_high};--quit;19;--camera-game;--window;1280x960;--shots;${_work}/ground-picture/baseline-shots:0.5"
         "-DSETTINGS=vertices=precise"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/native_picture.py"
@@ -304,6 +328,9 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # (These tests compare the meshes with the game's polygons, which the
+    # game's camera places: their meshes are drawn with it too,
+    # --camera-game; the camera in floating point has its own, above.)
     # The models as meshes: the look test's flight, two frames drawn for each
     # of the game's, with vertices=precise (the models' faces the console's
     # polygons) and with the default (meshes); the same polygons at the same
@@ -312,7 +339,7 @@ if(Python3_FOUND)
     add_test(NAME models-mesh COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-mesh
         "-DARGS=${_mesh};--trace-motion;${_work}/models-mesh/precise.txt:1040:300"
-        "-DBASELINE=${_mesh};--trace-motion;${_work}/models-mesh/mesh.txt:1040:300"
+        "-DBASELINE=${_mesh};--camera-game;--trace-motion;${_work}/models-mesh/mesh.txt:1040:300"
         "-DSETTINGS=vertices=precise"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_mesh.py"
@@ -322,7 +349,7 @@ if(Python3_FOUND)
     # camera looks at the aircraft from close by: the models as meshes and
     # as the game's polygons (--models-polygons), over the same ground,
     # alike (tests/models_picture.py).
-    set(_pictures "--window;1280x960;--shots;${_work}/models-picture")
+    set(_pictures "--camera-game;--window;1280x960;--shots;${_work}/models-picture")
     set(_picture_look "--mission;1;--fly;--quit;27;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
     add_test(NAME models-picture COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture
@@ -352,13 +379,37 @@ if(Python3_FOUND)
         list(GET test 1 _mission)
         list(GET test 2 _script)
         list(GET test 3 _quit)
-        set(_effects "--mission;${_mission};--fly;--quit;${_quit};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/${_script};--window;1280x960;--shots")
+        set(_effects "--mission;${_mission};--fly;--quit;${_quit};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/${_script};--camera-game;--window;1280x960;--shots")
         add_test(NAME effects-picture-${_kind} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/effects-picture-${_kind}
             "-DARGS=${_effects};${_work}/effects-picture-${_kind}/shots:0.5;--effects-polygons"
             "-DBASELINE=${_effects};${_work}/effects-picture-${_kind}/baseline-shots:0.5"
             "-DEXPECT=mission ${_mission} flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/effects_picture.py;${_kind}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
+    # The picture's settings (tests/options_picture.py): the turning flight's
+    # pictures with each and with none. The console's values written out
+    # are the default's pixels; filtering=smooth, edges=smooth and
+    # dither=off each run and change the picture as far as they should.
+    set(_options "--mission;1;--fly;--quit;8.5;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--window;1280x960;--shots")
+    foreach(_kind default filtering edges dither)
+        set(_lines "filtering=console;edges=console;dither=console")
+        if(_kind STREQUAL "filtering")
+            set(_lines "filtering=smooth")
+        elseif(_kind STREQUAL "edges")
+            set(_lines "edges=smooth")
+        elseif(_kind STREQUAL "dither")
+            set(_lines "dither=off")
+        endif()
+        add_test(NAME picture-${_kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/picture-${_kind}
+            "-DARGS=${_options};${_work}/picture-${_kind}/shots:0.5"
+            "-DBASELINE=${_options};${_work}/picture-${_kind}/baseline-shots:0.5"
+            "-DSETTINGS=${_lines}"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/options_picture.py;${_kind}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 

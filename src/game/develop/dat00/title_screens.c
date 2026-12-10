@@ -36,6 +36,10 @@ void title_screen_update(void)
         alphaville_develop_mission = 0;
         alphaville_develop_started(i, msel_choice_names[i - 1]);
 
+        /* --expert: the options' expert controls, whatever the save has
+           (the title's own start of a game sets the word from this bit) */
+        if (alphaville_develop_expert)
+            pad_mode_flags &= ~1;
         W->expert_ctrl = (pad_mode_flags & 1) ? 1 : 0;
         W->level = 1;
         W->ac_set = 0;

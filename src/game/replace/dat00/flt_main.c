@@ -782,9 +782,20 @@ typedef struct
 #define SPRITES 32
 #define DEBRIS 0x40
 
+/* A rotation in floating point: a camera's axes in the world, a column
+   each, as the game's matrices have them. */
+typedef struct
+{
+    double m[3][3];
+} Turn;
+
 typedef struct
 {
     Pose camera, game, player; /* the view, the game's camera, the player */
+    Turn turn;                 /* the view's rotation without its roundings (camera_float) */
+    Turn game_turn;            /* the game's camera's, the same, while the look turns the view */
+    double shift[3];           /* the view's place by its rotation, less the game's (camera_shift) */
+    int shifted;               /* the view is placed by its rotation, behind the aircraft */
     int mode, target;          /* cam_mode, cam_target */
     int turned;                /* the look's view turned from the game's camera (19078.c) */
     Thing actors[ACTORS], missiles[MISSILES], rounds[ROUNDS];
@@ -916,12 +927,17 @@ static void poses_take(Poses *p)
     things_keep(p);
 }
 
+static void camera_float(Turn *out, Turn *game);
+static int camera_shift(const Turn *t, double shift[3]);
+
 static void poses_keep(void)
 {
     poses_before = poses_last;
     poses_last.replay = alphaville_replay_loaded;
     alphaville_replay_loaded = 0;
     poses_take(&poses_last);
+    camera_float(&poses_last.turn, &poses_last.game_turn);
+    poses_last.shifted = camera_shift(&poses_last.turn, poses_last.shift);
     if (poses_kept < 2)
         poses_kept++;
     alphaville_fine_kept();
@@ -1398,12 +1414,622 @@ static void things_restore(const Poses *b)
    their units (4096 a turn): the sky, drawn from the angles, moves by most
    of a pixel for each (sky_precise). 0 when the camera is not placed. */
 static double cam_pitch_part, cam_yaw_part, cam_roll_part;
+static int camera_placed; /* the camera is placed between two updates, this frame */
 
 static double angle_part(int a, int b, int share, int placed)
 {
     int d = ((b - a + 2048) & 4095) - 2048;
 
     return a + (double)d * share / 4096.0 - placed;
+}
+
+/* --- The camera in floating point (docs/native-3d.md)
+
+   The game makes the camera's matrix from three whole angles, 4096 to a
+   turn (mat_from_angles: its sines to 14 bits, the matrix cut to 12): a
+   step of an angle is 0.6 of a pixel in the middle of the screen, and the
+   matrix's own rounding a tenth. Everything the camera shows moves by
+   those, a different fraction each update. Behind the angles there is
+   often more: the player's attitude is a matrix the game turns a step at
+   a time (mat_rotate_local) and takes the angles from, rounded, for the
+   camera to be made of again; a camera that looks at something has its
+   angles from two places (vec_local_angles).
+
+   For the meshes (vertices=native) the camera's rotation is kept beside
+   the game's, in floating point, from what the game's is made of
+   (camera_float, at each update), and placed between two updates without
+   being rounded (turn_place). The game's camera, its angles and matrices,
+   and all it reads of them are untouched: each mesh's vertex, worked out
+   in the camera's space from the game's matrix (flt_main_ground.inc and
+   the others), is turned by what is between the two (camera_fix), and so
+   are the sky's angles' fractions (sky_precise) and the target boxes'
+   places (hud_targets.c). */
+
+/* The rotation of the angles, 4096 a turn, with their fractions: the
+   game's order (mat_from_angles, RotMatrixYXZ), about y by the yaw, x by
+   the pitch, z by the roll. */
+static void turn_from_angles(double pitch, double yaw, double roll, Turn *out)
+{
+    const double k = 6.283185307179586 / 4096.0;
+    const double sp = sin(pitch * k), cp = cos(pitch * k), sy = sin(yaw * k), cy = cos(yaw * k);
+    const double sr = sin(roll * k), cr = cos(roll * k);
+
+    out->m[0][0] = cy * cr + sy * sp * sr;
+    out->m[0][1] = -cy * sr + sy * sp * cr;
+    out->m[0][2] = sy * cp;
+    out->m[1][0] = cp * sr;
+    out->m[1][1] = cp * cr;
+    out->m[1][2] = -sp;
+    out->m[2][0] = -sy * cr + cy * sp * sr;
+    out->m[2][1] = sy * sr + cy * sp * cr;
+    out->m[2][2] = cy * cp;
+}
+
+/* The rotation nearest a matrix of the game's (f, its nine numbers, one
+   being unit): its third column's direction, the second square to it, the
+   first square to both. */
+static void turn_from_ints(const int *f, Turn *out)
+{
+    double x[3], y[3], z[3], d, n;
+    int i;
+
+    for (i = 0; i < 3; i++)
+    {
+        y[i] = f[i * 3 + 1];
+        z[i] = f[i * 3 + 2];
+    }
+    n = sqrt(z[0] * z[0] + z[1] * z[1] + z[2] * z[2]);
+    for (i = 0; i < 3; i++)
+        z[i] /= n;
+    d = y[0] * z[0] + y[1] * z[1] + y[2] * z[2];
+    for (i = 0; i < 3; i++)
+        y[i] -= d * z[i];
+    n = sqrt(y[0] * y[0] + y[1] * y[1] + y[2] * y[2]);
+    for (i = 0; i < 3; i++)
+        y[i] /= n;
+    x[0] = y[1] * z[2] - y[2] * z[1];
+    x[1] = y[2] * z[0] - y[0] * z[2];
+    x[2] = y[0] * z[1] - y[1] * z[0];
+    /* the game's matrices are rotations (determinant 1): the first column
+       is the other two's cross product, which the one given confirms */
+    if (x[0] * f[0] + x[1] * f[3] + x[2] * f[6] < 0)
+    {
+        for (i = 0; i < 3; i++)
+            x[i] = -x[i];
+    }
+    for (i = 0; i < 3; i++)
+    {
+        out->m[i][0] = x[i];
+        out->m[i][1] = y[i];
+        out->m[i][2] = z[i];
+    }
+}
+
+static void turn_from_matrix(const MATRIX *m, Turn *out)
+{
+    int f[9], i;
+
+    for (i = 0; i < 9; i++)
+        f[i] = m->m[i / 3][i % 3];
+    turn_from_ints(f, out);
+}
+
+/* How far a rotation is from the game's matrix: the largest difference of
+   their numbers, in the matrix's 4096ths. */
+static double turn_apart(const Turn *t, const MATRIX *m)
+{
+    double most = 0;
+    int i, j;
+
+    for (i = 0; i < 3; i++)
+    {
+        for (j = 0; j < 3; j++)
+        {
+            double d = fabs(t->m[i][j] * 4096.0 - m->m[i][j]);
+
+            if (most < d)
+                most = d;
+        }
+    }
+    return most;
+}
+
+static void turn_times(const Turn *a, const Turn *b, Turn *out)
+{
+    Turn r;
+    int i, j;
+
+    for (i = 0; i < 3; i++)
+        for (j = 0; j < 3; j++)
+            r.m[i][j] = a->m[i][0] * b->m[0][j] + a->m[i][1] * b->m[1][j] + a->m[i][2] * b->m[2][j];
+    *out = r;
+}
+
+/* The rotation u of the way from a to b, the short way, as turn_between's
+   but in doubles and not rounded. */
+static void turn_place(const Turn *a, const Turn *b, double u, Turn *out)
+{
+    double qa[4], qb[4], q[4], n, s;
+    const Turn *t = a;
+    double *o = qa;
+    int k;
+
+    for (k = 0; k < 2; k++, t = b, o = qb)
+    {
+        const double (*m)[3] = t->m;
+        const double tr = m[0][0] + m[1][1] + m[2][2];
+
+        if (tr > 0)
+        {
+            s = sqrt(tr + 1) * 2;
+            o[0] = s / 4;
+            o[1] = (m[2][1] - m[1][2]) / s;
+            o[2] = (m[0][2] - m[2][0]) / s;
+            o[3] = (m[1][0] - m[0][1]) / s;
+        }
+        else if (m[0][0] > m[1][1] && m[0][0] > m[2][2])
+        {
+            s = sqrt(1 + m[0][0] - m[1][1] - m[2][2]) * 2;
+            o[0] = (m[2][1] - m[1][2]) / s;
+            o[1] = s / 4;
+            o[2] = (m[0][1] + m[1][0]) / s;
+            o[3] = (m[0][2] + m[2][0]) / s;
+        }
+        else if (m[1][1] > m[2][2])
+        {
+            s = sqrt(1 + m[1][1] - m[0][0] - m[2][2]) * 2;
+            o[0] = (m[0][2] - m[2][0]) / s;
+            o[1] = (m[0][1] + m[1][0]) / s;
+            o[2] = s / 4;
+            o[3] = (m[1][2] + m[2][1]) / s;
+        }
+        else
+        {
+            s = sqrt(1 + m[2][2] - m[0][0] - m[1][1]) * 2;
+            o[0] = (m[1][0] - m[0][1]) / s;
+            o[1] = (m[0][2] + m[2][0]) / s;
+            o[2] = (m[1][2] + m[2][1]) / s;
+            o[3] = s / 4;
+        }
+    }
+    if (qa[0] * qb[0] + qa[1] * qb[1] + qa[2] * qb[2] + qa[3] * qb[3] < 0)
+    {
+        for (k = 0; k < 4; k++)
+            qb[k] = -qb[k];
+    }
+    for (k = 0; k < 4; k++)
+        q[k] = qa[k] + (qb[k] - qa[k]) * u;
+    n = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+    s = n > 0 ? 2 / n : 0;
+    out->m[0][0] = 1 - s * (q[2] * q[2] + q[3] * q[3]);
+    out->m[0][1] = s * (q[1] * q[2] - q[0] * q[3]);
+    out->m[0][2] = s * (q[1] * q[3] + q[0] * q[2]);
+    out->m[1][0] = s * (q[1] * q[2] + q[0] * q[3]);
+    out->m[1][1] = 1 - s * (q[1] * q[1] + q[3] * q[3]);
+    out->m[1][2] = s * (q[2] * q[3] - q[0] * q[1]);
+    out->m[2][0] = s * (q[1] * q[3] - q[0] * q[2]);
+    out->m[2][1] = s * (q[2] * q[3] + q[0] * q[1]);
+    out->m[2][2] = 1 - s * (q[1] * q[1] + q[2] * q[2]);
+}
+
+/* How far, in the matrix's 4096ths, a rotation in floating point may be
+   from the game's matrix and still be the same camera's: the matrix made
+   of whole angles is within 3 of the angles' own (its sines' table, its
+   cut to 12 bits); the angles taken from a matrix or from two places are
+   within a step or two, 6.3 each. Further, it is another camera (one the
+   port does not know how the game made), and the game's own is drawn. */
+#define TURN_EXACT 3.0
+#define TURN_SAME 24.0
+
+/* The cameras kept in floating point since the start, by what they were
+   made of: 0 the game's matrix as it is (not known otherwise), 1 its
+   whole angles, 2 the player's attitude, 3 the direction between two
+   places, 4 the look's turn of one of the others; and the frames drawn
+   with the game's own for being too far from it (a development build
+   says them when it quits). */
+unsigned int alphaville_camera_made[5], alphaville_camera_far;
+/* And the updates whose camera's place was put by that rotation
+   (camera_shift). */
+unsigned int alphaville_camera_shifted;
+
+extern int alphaville_look_free;    /* 19078.c */
+extern int alphaville_look_turn[2];
+
+/* The angles (pitch and yaw, 4096 a turn, with their fractions) of the
+   direction from a place to another, as vec_local_angles gives them
+   whole for a level frame. */
+static void angles_toward(const VECTOR *from, const VECTOR *to, double *pitch, double *yaw)
+{
+    const double k = 4096.0 / 6.283185307179586;
+    const double x = (double)to->vx - from->vx, y = (double)to->vy - from->vy, z = (double)to->vz - from->vz;
+
+    *yaw = atan2(x, z) * k;
+    *pitch = -atan2(y, sqrt(x * x + z * z)) * k;
+}
+
+static double angle_apart(double a, int b)
+{
+    double d = fmod(a - b, 4096.0);
+
+    if (d > 2048.0)
+        d -= 4096.0;
+    if (d < -2048.0)
+        d += 4096.0;
+    return d;
+}
+
+/* Whether n ints at a and at b are the same. */
+static int ints_same(const void *a, const void *b, int n)
+{
+    const int *x = a, *y = b;
+    int i;
+
+    for (i = 0; i < n; i++)
+        if (x[i] != y[i])
+            return 0;
+    return 1;
+}
+
+/* The rotation of camera c without the game's roundings, from what the
+   game made it of; following: it is the camera cam_follow put for the
+   flight (c the game's, before the look turns it). What it was made of is
+   told by the result's being the game's matrix within its roundings, not
+   by which of the game's functions ran:
+   - the player's attitude, when the camera has the player's angles (the
+     cockpit and the view from behind, cam_follow) and the player's matrix
+     is not made of them: it is the matrix the game turns each step
+     (plr_update_matrices), the angles taken from it;
+   - the direction from the camera or the player to the camera's target,
+     the player or the point the camera circles, when the camera is level
+     and its whole angles are that direction's (the kill camera, the
+     replays' and the sequences' cameras: vec_local_angles);
+   - else the whole angles themselves, when the matrix is made of them;
+   - else the matrix. */
+static int camera_true(const CamObj *c, int following, Turn *out)
+{
+    const PS *p = plr_actor;
+    Turn t;
+
+    turn_from_angles(c->m.rot.pitch, c->m.rot.yaw, c->m.rot.roll, &t);
+    if (turn_apart(&t, &c->mat) > TURN_EXACT)
+    {
+        turn_from_matrix(&c->mat, out);
+        return 0;
+    }
+    if (following && p && ints_same(&c->m.rot, &p->m.rot, 3) && !ints_same(&c->imat, &p->imat, 9))
+    {
+        Turn own;
+
+        turn_from_ints(p->imat.f, &own);
+        if (turn_apart(&own, &c->mat) <= TURN_SAME)
+        {
+            *out = own;
+            return 2;
+        }
+    }
+    if (c->m.rot.roll == 0 && !following)
+    {
+        const Actor *o = (unsigned int)cam_target < 0x40 ? obj_table[cam_target] : NULL;
+        const VECTOR *from[2], *to[3];
+        int i, j, n = 0;
+
+        from[0] = &c->m.pos;
+        from[1] = p ? &p->m.pos : NULL;
+        if (o)
+            to[n++] = &o->m.pos;
+        if (p)
+            to[n++] = &p->m.pos;
+        to[n++] = &c->m.vel;
+        for (i = 0; i < 2; i++)
+        {
+            for (j = 0; from[i] && j < n; j++)
+            {
+                double pitch, yaw;
+
+                if (from[i] == to[j] || ints_same(from[i], to[j], 3))
+                    continue;
+                angles_toward(from[i], to[j], &pitch, &yaw);
+                if (fabs(angle_apart(pitch, c->m.rot.pitch)) <= 1.5 && fabs(angle_apart(yaw, c->m.rot.yaw)) <= 1.5)
+                {
+                    turn_from_angles(pitch, yaw, 0, out);
+                    return 3;
+                }
+            }
+        }
+    }
+    *out = t;
+    return 1;
+}
+
+/* The view's rotation without the game's roundings, as the update leaves
+   the camera (poses_keep), and the game's camera's (the same but while
+   the look turns the view). The look's free turn of the game's camera
+   (19078.c) is that turn of the game's camera's; its other views (the
+   target's, and the way there) are made in the game's whole numbers, and
+   are the matrix they made. */
+static void camera_float(Turn *out, Turn *game)
+{
+    const int flight = (cam_mode == 1 || cam_mode == 2) && cam_target == 0;
+    int made;
+
+    if (!alphaville_cam_turned)
+    {
+        made = camera_true(&cam_obj, flight, out);
+        *game = *out;
+    }
+    else
+    {
+        camera_true(&alphaville_cam_game, flight, game);
+        if (alphaville_look_free)
+        {
+            Turn look;
+
+            turn_from_angles(alphaville_look_turn[0], alphaville_look_turn[1], 0, &look);
+            turn_times(game, &look, out);
+            made = 4;
+        }
+        else
+        {
+            turn_from_matrix(&cam_obj.mat, out);
+            made = 0;
+        }
+    }
+    if (turn_apart(out, &cam_obj.mat) > TURN_SAME)
+    {
+        turn_from_matrix(&cam_obj.mat, out);
+        made = 0;
+    }
+    alphaville_camera_made[made]++;
+}
+
+/* Where the camera would be by its rotation t without the roundings,
+   less where the game put it, in the world (4096 a unit), into shift;
+   whether it is so placed. Behind an aircraft (cam_mode 2: cam_follow,
+   and the look's turn of it, 19078.c) the camera is put at a set offset
+   in its own space from the aircraft, the offset turned by a matrix made
+   of the whole angles and rounded to half a unit. With the rotation in
+   floating point the place is the offset turned by that: the player's
+   aircraft, which the game draws at that offset in the camera's space and
+   not from its place (obj_draw_all), is then where the world has it. The
+   offset is the one it is drawn at (the game halves it and doubles it
+   again, dropping a quarter unit when odd). Told, as the rotation is, by
+   its being the game's place within the roundings. */
+static int camera_shift(const Turn *t, double shift[3])
+{
+    const Actor *q = (unsigned int)cam_target < 0x40 ? obj_table[cam_target] : NULL;
+    double s[3];
+    int i;
+
+    shift[0] = shift[1] = shift[2] = 0;
+    if (cam_mode != 2 || !q)
+        return 0;
+    s[0] = 0;
+    s[1] = cam_target == 0 ? plr_actor->part_ofs[0][1] / 2.0 : 0x20;
+    s[2] = cam_target == 0 ? plr_actor->part_ofs[0][2] / 2.0 : 0x12C;
+    for (i = 0; i < 3; i++)
+    {
+        const double at = (double)(&q->m.pos.vx)[i] -
+                          (t->m[i][0] * s[0] + t->m[i][1] * s[1] + t->m[i][2] * s[2]) * 2048.0;
+
+        shift[i] = at - (&cam_obj.m.pos.vx)[i];
+    }
+    /* the game's is within a half unit's rounding, and what the whole
+       angles turn the offset by */
+    if (fabs(shift[0]) > 3 * 2048 || fabs(shift[1]) > 3 * 2048 || fabs(shift[2]) > 3 * 2048)
+    {
+        shift[0] = shift[1] = shift[2] = 0;
+        return 0;
+    }
+    alphaville_camera_shifted++;
+    return 1;
+}
+
+/* The frame's: what turns a place in the camera's space as the game's
+   matrix has it (cam_obj.mat, as the frame is drawn) into the place the
+   camera's rotation in floating point gives; and that matrix, which the
+   fix is for. camera_fixed: there is one, this frame. */
+static int camera_fixed;
+static double camera_fix_m[3][3], camera_fix_t[3];
+static MATRIX camera_fix_of;
+
+extern int alphaville_vertices_native; /* src/settings.c */
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* --camera-game (docs/release.md): the meshes drawn by the game's camera,
+   its matrix in 4096ths, for the tests that compare the two. */
+extern int alphaville_develop_camera_game;
+#endif
+
+/* A place in the camera's space by the game's matrix and the game's place
+   of the camera, in units of which there are per to the world's unit (1
+   in units, 4 in a near model's quarter units): by the camera's rotation
+   without its roundings, from the camera's place by that rotation. */
+static void camera_fix(double v[3], double per)
+{
+    double x, y, z;
+
+    if (!camera_fixed)
+        return;
+    x = v[0];
+    y = v[1];
+    z = v[2];
+    v[0] = camera_fix_m[0][0] * x + camera_fix_m[0][1] * y + camera_fix_m[0][2] * z + camera_fix_t[0] * per;
+    v[1] = camera_fix_m[1][0] * x + camera_fix_m[1][1] * y + camera_fix_m[1][2] * z + camera_fix_t[1] * per;
+    v[2] = camera_fix_m[2][0] * x + camera_fix_m[2][1] * y + camera_fix_m[2][2] * z + camera_fix_t[2] * per;
+}
+
+/* The player's aircraft behind the camera (cam_mode 2, cam_target 0),
+   which the game draws in its camera's space at a set place
+   (camera_attach_0: obj_draw_all), not from where it is: a place of its
+   in the game's camera's space, in quarter units, into the view's. The
+   view not turned, the camera's rotation is the aircraft's attitude and
+   its place that offset behind it (camera_shift), and the aircraft is
+   where the game draws it. The look turning the view (19078.c), it is
+   turned about its place by what is between the game's camera's rotation
+   and the view's, both in floating point, to where the view has its
+   place: the offset again while the view is placed by its rotation, else
+   the player's place less the view's. */
+static double camera_attach_m[3][3], camera_attach_0[3], camera_attach_at[3];
+
+static void camera_attach(double v[3])
+{
+    double d[3];
+    int i;
+
+    for (i = 0; i < 3; i++)
+        d[i] = v[i] - camera_attach_0[i];
+    for (i = 0; i < 3; i++)
+        v[i] = camera_attach_at[i] + camera_attach_m[i][0] * d[0] + camera_attach_m[i][1] * d[1] +
+               camera_attach_m[i][2] * d[2];
+}
+
+/* The same for the HUD (hud_targets.c): a place in the space of camera c,
+   when c is the camera the frame is drawn with. */
+void alphaville_camera_fix(const CamObj *c, double v[3], double per)
+{
+    int i;
+
+    if (!camera_fixed)
+        return;
+    for (i = 0; i < 9; i++)
+        if (c->mat.m[i / 3][i % 3] != camera_fix_of.m[i / 3][i % 3])
+            return;
+    camera_fix(v, per);
+}
+
+/* The frame's fix, the camera placed for it in cam_obj: its rotation in
+   floating point is the newest update's, or share of the way from the
+   one before when the camera is placed between them. The fix is that
+   rotation, world to camera (its transpose), times the inverse of the
+   game's matrix's, so that a place worked out with the game's matrix is
+   exactly the one the rotation gives; less the camera's shift (its place
+   by the rotation less the game's, placed between as the rotation is),
+   turned into the camera's space. The sky's angles' fractions follow
+   (cam_pitch_part and the others): what the rotation is from the frame's
+   whole angles, in each angle's steps. */
+static void camera_fix_set(int placed, int share)
+{
+    const MATRIX *g = &cam_obj.mat;
+    Turn f, a, e;
+    double w[3][3], inv[3][3], det, c[3][3], d[3], part[3];
+    int i, j, k;
+
+    camera_fixed = 0;
+    if (!alphaville_vertices_native || !poses_kept)
+        return;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    if (alphaville_develop_camera_game)
+        return;
+#endif
+    if (placed)
+        turn_place(&poses_before.turn, &poses_last.turn, share / 4096.0, &f);
+    else
+        f = poses_last.turn;
+    if (turn_apart(&f, g) > TURN_SAME)
+    {
+        alphaville_camera_far++;
+        return;
+    }
+    /* world to camera by the game's matrix: its transpose */
+    for (i = 0; i < 3; i++)
+        for (j = 0; j < 3; j++)
+            w[i][j] = g->m[j][i] / 4096.0;
+    det = w[0][0] * (w[1][1] * w[2][2] - w[1][2] * w[2][1]) - w[0][1] * (w[1][0] * w[2][2] - w[1][2] * w[2][0]) +
+          w[0][2] * (w[1][0] * w[2][1] - w[1][1] * w[2][0]);
+    if (!(fabs(det) > 0.5))
+        return;
+    for (i = 0; i < 3; i++)
+    {
+        for (j = 0; j < 3; j++)
+        {
+            const int i1 = (i + 1) % 3, i2 = (i + 2) % 3, j1 = (j + 1) % 3, j2 = (j + 2) % 3;
+
+            inv[j][i] = (w[i1][j1] * w[i2][j2] - w[i1][j2] * w[i2][j1]) / det;
+        }
+    }
+    for (i = 0; i < 3; i++)
+        for (j = 0; j < 3; j++)
+            camera_fix_m[i][j] = f.m[0][i] * inv[0][j] + f.m[1][i] * inv[1][j] + f.m[2][i] * inv[2][j];
+    for (i = 0; i < 3; i++)
+    {
+        const double *sa = poses_before.shift, *sb = poses_last.shift;
+        double sh[3];
+
+        for (j = 0; j < 3; j++)
+            sh[j] = placed ? sa[j] + (sb[j] - sa[j]) * share / 4096.0 : sb[j];
+        camera_fix_t[i] = -(f.m[0][i] * sh[0] + f.m[1][i] * sh[1] + f.m[2][i] * sh[2]) / 4096.0;
+    }
+    camera_fix_of = *g;
+    camera_fixed = 1;
+
+    /* the aircraft behind the camera (camera_attach) */
+    {
+        const int turned = alphaville_cam_turned && cam_mode == 2 && cam_target == 0;
+        const int shifted = poses_last.shifted && (!placed || poses_before.shifted);
+        const PS *ob = plr_actor;
+        Turn game;
+
+        camera_attach_0[0] = 0;
+        camera_attach_0[1] = ob ? ob->part_ofs[0][1] : 0;
+        camera_attach_0[2] = ob ? ob->part_ofs[0][2] : 0;
+        if (placed)
+            turn_place(&poses_before.game_turn, &poses_last.game_turn, share / 4096.0, &game);
+        else
+            game = poses_last.game_turn;
+        for (i = 0; i < 3; i++)
+        {
+            for (j = 0; j < 3; j++)
+                camera_attach_m[i][j] = !turned ? (i == j) : f.m[0][i] * game.m[0][j] + f.m[1][i] * game.m[1][j] +
+                                                             f.m[2][i] * game.m[2][j];
+            if (turned && !shifted && ob)
+                camera_attach_at[i] = (f.m[0][i] * ((double)ob->m.pos.vx - cam_obj.m.pos.vx) +
+                                       f.m[1][i] * ((double)ob->m.pos.vy - cam_obj.m.pos.vy) +
+                                       f.m[2][i] * ((double)ob->m.pos.vz - cam_obj.m.pos.vz)) / 1024.0;
+            else
+                camera_attach_at[i] = camera_attach_0[i];
+        }
+    }
+
+    /* The angles' fractions: the small turn e from the whole angles'
+       rotation a to f (f = e a), as a sum of the turns a step of each
+       angle makes (the columns c, found by taking the step). */
+    turn_from_angles(cam_obj.m.rot.pitch, cam_obj.m.rot.yaw, cam_obj.m.rot.roll, &a);
+    for (k = -1; k < 3; k++)
+    {
+        Turn b;
+        double *o = k < 0 ? d : c[k];
+
+        if (k < 0)
+            b = f;
+        else
+            turn_from_angles(cam_obj.m.rot.pitch + (k == 0), cam_obj.m.rot.yaw + (k == 1),
+                             cam_obj.m.rot.roll + (k == 2), &b);
+        /* e = b a^T, its turn's vector from its skew part */
+        for (i = 0; i < 3; i++)
+            for (j = 0; j < 3; j++)
+                e.m[i][j] = b.m[i][0] * a.m[j][0] + b.m[i][1] * a.m[j][1] + b.m[i][2] * a.m[j][2];
+        o[0] = (e.m[2][1] - e.m[1][2]) / 2;
+        o[1] = (e.m[0][2] - e.m[2][0]) / 2;
+        o[2] = (e.m[1][0] - e.m[0][1]) / 2;
+    }
+    /* d = c[0] pitch + c[1] yaw + c[2] roll, by Cramer's rule */
+    det = c[0][0] * (c[1][1] * c[2][2] - c[1][2] * c[2][1]) - c[1][0] * (c[0][1] * c[2][2] - c[0][2] * c[2][1]) +
+          c[2][0] * (c[0][1] * c[1][2] - c[0][2] * c[1][1]);
+    if (!(fabs(det) > 1e-12))
+        return;
+    for (k = 0; k < 3; k++)
+    {
+        const double *x = k == 0 ? d : c[0], *y = k == 1 ? d : c[1], *z = k == 2 ? d : c[2];
+
+        part[k] = (x[0] * (y[1] * z[2] - y[2] * z[1]) - y[0] * (x[1] * z[2] - x[2] * z[1]) +
+                   z[0] * (x[1] * y[2] - x[2] * y[1])) / det;
+    }
+    /* near straight up or down the yaw and the roll turn about the same
+       line, and their parts are not small: the angles' own are kept */
+    if (fabs(part[0]) > 4 || fabs(part[1]) > 4 || fabs(part[2]) > 4)
+        return;
+    cam_pitch_part = part[0];
+    cam_yaw_part = part[1];
+    cam_roll_part = part[2];
 }
 
 /* The camera, the player and the other things placed for the frame (0
@@ -1413,6 +2039,7 @@ static int poses_place(int share)
     const Poses *a = &poses_before, *b = &poses_last;
 
     cam_pitch_part = cam_yaw_part = cam_roll_part = 0;
+    camera_placed = 0;
     alphaville_fine_unplaced();
     if (share >= 4096 || poses_kept < 2 || !poses_continue(a, b))
         return 0;
@@ -1420,6 +2047,7 @@ static int poses_place(int share)
         pose_near(&a->camera, &b->camera))
     {
         pose_between(&a->camera, &b->camera, share, &cam_obj);
+        camera_placed = 1;
         cam_pitch_part = angle_part(a->camera.m.rot.pitch, b->camera.m.rot.pitch, share, cam_obj.m.rot.pitch);
         cam_yaw_part = angle_part(a->camera.m.rot.yaw, b->camera.m.rot.yaw, share, cam_obj.m.rot.yaw);
         cam_roll_part = angle_part(a->camera.m.rot.roll, b->camera.m.rot.roll, share, cam_obj.m.rot.roll);
@@ -1552,12 +2180,14 @@ static void poses_draw(void (*draw)(void), int flight)
     }
     alphaville_drawn_share = share_next;
     placed = poses_place(share_next);
+    camera_fix_set(camera_placed, share_next);
     /* cam_follow has run: flt_draw's own call leaves the camera so. */
     alphaville_camera_held = 1;
     poses_placed = placed;
     alphaville_trace_scene((int)alphaville_flight_frames, alphaville_drawing_between, share_next);
     draw();
     PsyX_Trace_Object(0, 0);
+    camera_fixed = 0;
     poses_placed = 0;
     alphaville_camera_held = 0;
 #ifdef ALPHAVILLE_DEVELOPMENT

@@ -29,6 +29,8 @@ int alphaville_develop_fly;
 int alphaville_develop_window_w, alphaville_develop_window_h;
 int alphaville_develop_models_polygons;
 int alphaville_develop_effects_polygons;
+int alphaville_develop_expert;
+int alphaville_develop_camera_game;
 
 /* The game's missions, by their FREE MISSION number: 14, 18 and 20 are not
    missions (the list skips them; their stage is none). */
@@ -332,6 +334,7 @@ extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
 extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
+extern unsigned int alphaville_camera_made[5], alphaville_camera_far, alphaville_camera_shifted; /* its camera in floating point */
 /* The things stepped by the clock that arrived where the game's step put
    them, and that did not: the rounds, the missiles, the debris, the
    sprites (src/game/replace/dat00/plr_flight_fine.inc). */
@@ -475,6 +478,12 @@ void alphaville_develop_vsync(void)
                    alphaville_effect_shapes[0], alphaville_effect_shapes[1], alphaville_effect_shapes[2],
                    alphaville_effect_shapes[3], alphaville_effect_shapes[4], alphaville_effect_shapes[5],
                    alphaville_effect_full);
+            printf("alphaville: develop: the camera in floats: %u updates from the player's attitude, "
+                   "%u from the direction to a place, %u from its whole angles, %u the look's turn, "
+                   "%u the game's matrix; %u placed by it; %u frames drawn with the game's\n",
+                   alphaville_camera_made[2], alphaville_camera_made[3], alphaville_camera_made[1],
+                   alphaville_camera_made[4], alphaville_camera_made[0], alphaville_camera_shifted,
+                   alphaville_camera_far);
         }
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
@@ -1026,6 +1035,10 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_models_polygons = 1;
             if (strcmp(argv[i], "--effects-polygons") == 0)
                 alphaville_develop_effects_polygons = 1;
+            if (strcmp(argv[i], "--expert") == 0)
+                alphaville_develop_expert = 1;
+            if (strcmp(argv[i], "--camera-game") == 0)
+                alphaville_develop_camera_game = 1;
         }
     }
 

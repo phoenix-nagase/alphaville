@@ -170,6 +170,9 @@ void alphaville_settings_apply(void)
     const char *trace = alphaville_setting("trace");
     const char *far_textures = alphaville_setting("far");
     const char *depth = alphaville_setting("depth");
+    const char *filtering = alphaville_setting("filtering");
+    const char *edges = alphaville_setting("edges");
+    const char *dither = alphaville_setting("dither");
 
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
@@ -191,6 +194,16 @@ void alphaville_settings_apply(void)
     alphaville_model_replay = model && strcmp(model, "replay") == 0;
     alphaville_framerate_display = framerate && strcmp(framerate, "display") == 0;
     alphaville_logic_display = logic && strcmp(logic, "display") == 0;
+    /* filtering=smooth: the meshes' textures filtered, each within its own
+       polygon's part of the texture; anything else, the console's nearest
+       texel. */
+    PsyX_Mesh_SetFilter(filtering && strcmp(filtering, "smooth") == 0);
+    /* edges=smooth: four samples a pixel of the screen's render target;
+       anything else, one. */
+    PsyX_SetScreenSamples(edges && strcmp(edges, "smooth") == 0 ? 4 : 1);
+    /* dither=off: shaded polygons plain; anything else, the console's
+       pattern on them. */
+    PsyX_SetDither(!(dither && strcmp(dither, "off") == 0));
     /* trace=on: the last frames drawn kept for F9 (trace.c). */
     alphaville_trace_apply(trace && strcmp(trace, "on") == 0);
 }
