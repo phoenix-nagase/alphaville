@@ -44,6 +44,11 @@ void alphaville_clock_dt(int *num, int *den);
    game's steps, src/game/replace/dat00/flt_main.c). */
 int alphaville_clock_share(int of);
 
+/* The same fraction as it is, num/den of a game step (den the step's):
+   for what is stepped by the clock in parts of a step (src/game/fine.h),
+   the part of a step that completes a game step past its whole time. */
+void alphaville_clock_past(int *num, int *den);
+
 /* The clock's time in game steps since the program started (or the last
    alphaville_clock_reset): at the start of the step under way, and what it
    will be at its end. */

@@ -140,9 +140,17 @@ second of the console's (the `logic` tests, [testing](testing.md)). The first
 systems are on the clock ([what the clock runs](architecture.md#what-the-clock-runs)):
 the player's track for the debriefing, logged in the logic step that
 holds its time; and the radio's times and the HUD's tones, which the
-frames between no longer repeat or hurry (the `events` tests). Next, the
-amounts per step, and with them the countdowns and periods that feed
-them.
+frames between no longer repeat or hurry (the `events` tests). The first
+amounts per step ([architecture](architecture.md#amounts-per-step)): the
+gun's rounds, the missiles, the debris, the smoke and the explosions move
+in each logic step by its share of their amounts, in finer units kept
+beside the game's records, with their ages; they arrive at every game
+step exactly where the game's own step puts them, and the frames are
+drawn from that state, so the debris, the smoke and the explosions move
+with the display too, in the replays as well (the `fine` tests). Next:
+the other aircraft and the player's own (speed, turn rates, place), with
+the periods and countdowns that steer them; then the camera, after which
+the picture need no longer be a game step behind.
 
 ## Later
 

@@ -9,6 +9,14 @@
    faster, the speeds the same. The buttons, and the throttle at rest, are
    the game's. */
 REPLACES(plr_throttle)
+/* The game's step, around which the things stepped by the logic's clock
+   move (plr_flight_fine.inc). */
+REPLACES(flt_update)
+
+#include <stddef.h>
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
 
 /* The step the game took, from before, times the pull's share of g (of
    4096 either way). */
@@ -60,3 +68,5 @@ void plr_throttle(PS *o)
     else
         plr_thrust_brake(o);
 }
+
+#include "plr_flight_fine.inc"

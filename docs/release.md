@@ -200,7 +200,7 @@ and lets it go (`6 key F9`; SDL's names).
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -261,6 +261,8 @@ drawn so far, which `--trace-motion` counts by:
   game's HUD as a step's frame was drawn; `between`, its HUD in a frame
   between. The time is the clock's at the logic step's start, or at its
   end for the HUD's, which reads the counts the step has come to.
+- `placed`: with `--trace-fine`, below: where each frame draws the things
+  the clock steps in finer units, written to its file.
 
 ### The logic's steps: `--logic-dt`
 
@@ -275,6 +277,31 @@ that complete no game step between the last two, as `--draws` draws them
 console's). The length is fixed, not the display's: in a normal run a
 half step on a 120 Hz display plays the game twice as fast; it is for
 tests under `--fast`. `--quit` prints the logic steps and the game's.
+
+### The amounts per step: `--trace-fine`
+
+`--trace-fine PATH` writes to `PATH` the things the logic's clock steps
+in finer units ([architecture](architecture.md#amounts-per-step)): the
+gun's rounds, the missiles, the debris and the sprites, a line for each
+at every logic step of the flight:
+
+```
+WHAT TIME KIND SLOT: VALUES by RATES
+```
+
+`TIME` is the fine time, in game steps; the values are a round's place and
+age, a missile's place, angles and age, a debris piece's place, two
+angles and life, a sprite's place, age, fade and radius, in the game's
+units with their fractions; the rates are theirs a game step. `at` is the
+thing as a logic step leaves it (one that runs no game step, or goes on
+past one); `arrived`, as it came to a whole time, before the game's step;
+`seated`, the game's record after that step, with the amounts of the step
+that begins in the rates' place; `made`, the same for a thing new there.
+With `--log placed` each frame drawn adds `drawn`, the values it draws the
+thing with and the time they are of, or `drawn-new` for a thing not there
+yet at that time. `--quit` prints, for each kind, how many arrived where
+the game's step put them and how many were off. `tests/fine.py` reads the
+file.
 
 ### Running fast: `--fast` and `--quit`
 

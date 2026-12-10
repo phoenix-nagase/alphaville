@@ -72,7 +72,8 @@ enum
     ALPHAVILLE_LOG_SPEED = 4,  /* the player's speed */
     ALPHAVILLE_LOG_DRAWN = 8,  /* the camera each frame is drawn from */
     ALPHAVILLE_LOG_CLOCK = 16, /* the step counts against the logic's clock */
-    ALPHAVILLE_LOG_EVENTS = 32 /* what the game does at a time, and when */
+    ALPHAVILLE_LOG_EVENTS = 32, /* what the game does at a time, and when */
+    ALPHAVILLE_LOG_PLACED = 64  /* with --trace-fine: where each frame draws the things */
 };
 extern int alphaville_develop_log;
 
@@ -147,6 +148,22 @@ void alphaville_develop_clock(const char *name, int set, int value, double time)
    The time is the logic step's start, or its end for the HUD's, which
    reads the counts the step has come to. */
 void alphaville_develop_event(const char *name, int value, const char *how);
+/* --trace-fine PATH: the things stepped by the logic's clock in finer
+   units (src/game/fine.h; src/game/replace/dat00/plr_flight_fine.inc)
+   written to PATH, a line a thing each logic step (tests/fine.py):
+   whether it is on, and a line of it. The `kind`'s thing in `slot`, at the
+   fine time `time` (game steps). what: "at", its n values as a logic step
+   that runs no game step, or goes on past one, leaves them, and their
+   rates a game step; "arrived", as it came to a whole time, before the
+   game's step; then "seated", the game's record after that step and the
+   amounts of the step that begins, or "made" for a thing that is new
+   there. With --log placed: "drawn", the values a frame draws it with,
+   its own of the time `time`, a game step behind the logic's while the
+   camera is placed between its poses; "drawn-new" for a thing not there
+   yet at that time, drawn where it was made. */
+extern int alphaville_develop_fine_traced;
+void alphaville_develop_fine(const char *what, double time, const char *kind, int slot, int n,
+                             const double *values, const double *rates);
 /* With --trace-draw, a block the game took from its heap: where, how long,
    and the return address of its caller less sys_heap_alloc's address. */
 void alphaville_develop_heap(const void *block, int size, long caller);

@@ -9,8 +9,13 @@ REPLACES(demo_replay_load_frame)
    none. */
 int alphaville_replay_loaded;
 
+/* The sprites and the debris, which a recording's frame steps as the
+   flight does, move by the logic's clock around it (plr_flight.c;
+   docs/architecture.md, "Amounts per step"). */
+void alphaville_fine_replay(void (*load)(void));
+
 void demo_replay_load_frame(void)
 {
-    BELLISSIMA(demo_replay_load_frame)();
+    alphaville_fine_replay(BELLISSIMA(demo_replay_load_frame));
     alphaville_replay_loaded = demo_replay_frame + 1;
 }

@@ -8,7 +8,8 @@
 add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
     ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
     ${PROJECT_SOURCE_DIR}/src/game/clock.c
-    ${PROJECT_SOURCE_DIR}/src/game/timed.c)
+    ${PROJECT_SOURCE_DIR}/src/game/timed.c
+    ${PROJECT_SOURCE_DIR}/src/game/fine.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game
     ${PROJECT_BINARY_DIR})
 if(MSVC)
@@ -565,6 +566,37 @@ if(Python3_FOUND)
             "-DBASELINE=${_events${n}}"
             "-DEXPECT=mission ${n} flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/events.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # The amounts per step the clock runs (docs/architecture.md, "Amounts
+    # per step"; tests/fine.py): the gun's rounds, the missiles, the debris
+    # and the sprites move by the logic step's share of their amounts, in
+    # finer units (--trace-fine), arrive at each game step where the game's
+    # step puts them, and are drawn from that state a game step behind
+    # (--log placed). With steps of a half over the combat's flight to
+    # where debris falls; of 5/24 over mission 4's, where missiles home on
+    # the player; with the console's logic and three frames drawn for
+    # each of the game's steps, which places them the same way; and with
+    # steps of a half over a flight won six seconds in and its replay,
+    # whose frames step the sprites and the debris.
+    set(_fine1 "--mission;1;--fly;--quit;50;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    set(_fine4 "--mission;4;--fly;--quit;62;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    set(_fineR "--mission;1;--fly;--finish;won:6;--quit;40;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    foreach(test half:1:1/2:--logic-dt:1/2:placed 144:4:5/24:--logic-dt:5/24:clock
+            draws:1:1:--draws:3:placed replay:R:1/2:--logic-dt:1/2:placed)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 kind)
+        list(GET parts 1 n)
+        list(GET parts 2 dt)
+        list(GET parts 3 option)
+        list(GET parts 4 value)
+        list(GET parts 5 logs)
+        add_test(NAME fine-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/fine-${kind}
+            "-DARGS=${_fine${n}};--trace-fine;${_work}/fine-${kind}/fine.txt;--log;${logs};${option};${value}"
+            "-DBASELINE=${_fine${n}};--trace-fine;${_work}/fine-${kind}/fine-baseline.txt"
+            "-DEXPECT=mission [14] flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/fine.py;${dt}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 endif()
