@@ -13,8 +13,11 @@ add_library(imgui STATIC
 target_include_directories(imgui PUBLIC ${IMGUI_DIR} ${IMGUI_DIR}/backends)
 # SDL2, found or from Emscripten's ports, as PsyCross has it (cmake/PsyCross.cmake).
 target_link_libraries(imgui PUBLIC psycross)
-# Nothing the overlay does not use: no demo window, no debug tools' log files.
-target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_DEBUG_TOOLS)
+# Nothing the overlay does not use: no demo window, no debug tools, and of
+# the two fonts ImGui carries only its scalable one, ProggyForever (MIT, its
+# notice in packaging/licenses/proggyforever.txt).
+target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_DEBUG_TOOLS
+    IMGUI_DISABLE_DEFAULT_FONT_BITMAP)
 if(EMSCRIPTEN)
     target_compile_definitions(imgui PUBLIC IMGUI_IMPL_OPENGL_ES2)
 endif()

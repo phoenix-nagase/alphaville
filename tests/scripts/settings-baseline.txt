@@ -1,0 +1,4 @@
+# What tests/scripts/settings.txt does to the game, without its settings'
+# changes: the game's state must be the same (the settings test,
+# tests/settings.py). Mission 1's flight starts at about 3.5 seconds.
+4.5 select              # the view from behind the aircraft (model)
