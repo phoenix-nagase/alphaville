@@ -82,8 +82,8 @@ int alphaville_clock_every(int count, int period, int offset);
      the swap's wait comes back a little early or late from: exactly one
      frame of the display's (30/rate), so that the steps keep the display's
      count rather than drifting by a frame now and then;
-   - ALPHAVILLE_FRAME_MEASURED: its time, to the 64th of a frame of the
-     display's (frames dropped, vertical sync off, a display that varies);
+   - ALPHAVILLE_FRAME_MEASURED: its time, in parts of 1/(64 x rate) of a
+     game step, 1/1920 of a frame of the display's (frames dropped, vertical sync off, a display that varies);
    - ALPHAVILLE_FRAME_WAIT: longer than four game steps (the window moved
      or dragged, the program stopped, the first frame): one frame of the
      display's, the time let go;
