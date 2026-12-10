@@ -95,12 +95,13 @@ earth's curve at its own place, the frames between placed from the poses
    ([below](#the-camera-done)).
 
 Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d)):
-a depth buffer to try, shading per pixel (the cuts made the game's
-per-vertex shading finer; uncut, it would be coarser) and the HUD's lines
-at the window's resolution, still to come; and, done as
-[settings](settings.md), texture filtering (`filtering=smooth`; smaller
-copies for the far ground still to come), smooth edges (`edges=smooth`)
-and the dither's pattern left out (`dither=off`).
+shading per pixel (the cuts made the game's per-vertex shading finer;
+uncut, it would be coarser) and the HUD's lines at the window's
+resolution, still to come; and, done as [settings](settings.md), far
+textures averaged (`far=smooth`) and the meshes drawn by their depths
+(`depth=on`), both the default ([below](#far-textures-and-depths-done)),
+texture filtering (`filtering=smooth`), smooth edges (`edges=smooth`) and
+the dither's pattern left out (`dither=off`).
 
 Also in 0.5, from the [refresh rate](refresh-rate.md)'s plan: the demo and
 the replays drawn between their recorded poses.
@@ -351,8 +352,73 @@ kept in floating point, beside the game's; how is in the
   matrix, as before, and then turned by what is between that matrix and
   the rotation; the state logs are the same.
 
+## Far textures and depths, done
+
+Three things seen in play, with the ground, the models and the effects
+all meshes: mission 16's river "looks terrible", mission 2's ground "still
+readjusts" as the aircraft comes closer, and parts of an aircraft are
+drawn in the wrong order (a nozzle over the wing). What they were:
+
+- **The game has two pictures of the ground.** A face's record has two
+  sets of places in its texture, and a far cell's face with bit 30 of its
+  flags is drawn with the second: a half-size copy of the same picture,
+  beside it in the texture page. It is the game's remedy for the far
+  ground's glitter, the console taking the nearest texel. Two cells from
+  the aircraft a face changes from the copy to the whole picture, twice
+  as fine and not quite the same: the readjusting. Mission 2's mountains
+  have the copies (70 faces change in the test's twelve seconds low over
+  them), mission 12's hills none, which is why they looked stable; mission
+  1's sea has none either, so the ground's tests never saw it. With
+  `far=smooth` a face has the whole picture at every distance (no face
+  changes: the `texels-far` test).
+- **Which needs the far ground averaged.** PsyCross now averages a mesh's
+  texture where it is drawn smaller than it is: a pixel that covers more
+  than a texel, across or down, is the mean of the texels it covers, up to
+  64 of them, each through its palette, none from outside the face's own
+  part of the texture. Texels the console does not draw take no part in
+  the colour, and the pixel is drawn by the share of those that are.
+- **The river is a few bright texels among undrawn ones**, over the
+  canyon's walls drawn again below the water's level, upside down: the
+  reflection. Seen along the water a pixel covers tens of texels down and
+  under one across, so the nearest texel is a bright line a pixel high
+  wherever a row of pixels happens on a glint, other rows each frame; at
+  four times the console's resolution, four times as many, finer: noise.
+  It was so with `vertices=precise` too. Averaged it is a faint even
+  sheen with soft glints near the aircraft (a quarter of the bright lines,
+  the `far-picture` test).
+- **The game's order is by a table of places, a face at its farthest
+  corner's.** A part of an aircraft is a model of its own, and a face of
+  one part can be at a nearer place than a face of another that is before
+  it: in the title's demo the aircraft's nozzle is drawn over its wing,
+  and with the look's view turned, a panel of the fuselage's far side over
+  the near one. Hillsides sort wrongly the same way. It is the game's own
+  order, the same with `vertices=precise` and on the console, only clearer
+  at the window's resolution. With `depth=on` the meshes are drawn by
+  their depths: what is not see-through is tested and written; of faces
+  in one plane, which a depth cannot tell apart, the later of a model
+  still wins, as in the game's order, each face tested a few millionths
+  of its depth nearer than the one before it, and a map object a
+  two-thousandth nearer than the ground it stands on. What is see-through
+  (smoke, explosions, exhausts, the gun's rounds) is tested, writes
+  nothing, and is drawn after the scene's other meshes, so that it is over
+  everything behind it. The shadow, which lies in the ground, the rain and
+  the stars stay in the game's order. The HUD and everything else of the
+  console's is drawn as before and has no depth.
+- **The earlier trouble with the depth test** ([above](#the-ground-done))
+  was the console's polygons all at one depth among the meshes. Now only
+  meshes that ask are tested, in runs of their own; the depths are cleared
+  before each table's first; and a fragment writes its depth itself, the
+  logarithm of its distance, so that a step of the 24-bit buffer is the
+  same part of the distance near and far (under a millionth) and faces in
+  one plane can be told apart by so little.
+
 ## Tests
 
+- Far textures and depths: mission 2's faces keeping their textures
+  (`texels-far`, and `texels-far-console` for what the game does),
+  mission 16's river (`far-picture`), the pictures with each setting off
+  (`picture-far`, `picture-depth`), and PsyCross's averaging and depths by
+  the pixels (`mesh-gpu`).
 - The camera in floating point: the bends between the game's frames, with
   it and with the game's camera, for both kinds of controls (`camera`,
   `camera-expert`).

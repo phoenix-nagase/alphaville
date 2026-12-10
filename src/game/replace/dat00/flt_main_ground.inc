@@ -39,8 +39,18 @@
    - a far face past entry 0x780 has the neutral colour and its palette's
      faded copy, a step for every 16 entries; a far quad whose flags' low
      byte is 4 is fanned in four about its middle, each piece faded by its
-     own depth (map_draw_quad_fan); a far face with bit 30 of its flags
-     has its second set of places in the texture;
+     own depth (map_draw_quad_fan);
+   - with far=smooth (the default, docs/settings.md) a face has its first
+     set of places in the texture at every distance.
+     The game's far face with bit 30 of its flags has the second set, a
+     half-size copy of the same picture beside it in the page (the
+     console's GPU takes the nearest texel, and a far face of the whole
+     picture would glitter): two cells from the camera the ground changed
+     from one picture to the other, the copy's texels twice as large and
+     not quite the same. PsyCross averages a mesh's texture where it is
+     drawn smaller than it is (docs/architecture.md), so the whole picture
+     serves far too. With far=console the far faces have the copy, as the
+     game's;
    - no face is cut: where the game cuts a near face in four, again and
      again as it comes closer (map_subdiv_quad, map_subdiv_tri), it is
      drawn whole, with its own places in the texture;
@@ -62,6 +72,32 @@
    the quad's number. */
 
 extern int alphaville_vertices_native; /* src/settings.c */
+extern int alphaville_far_smooth, alphaville_depth_on;
+
+/* The depth test of the meshes added from now on (PsyX_Mesh_Depth), with
+   depth=on (docs/settings.md); off, none: the game's order alone.
+   - What is not see-through is tested and its depth written
+     (GROUND_DEPTH_WRITTEN): the ground, the map's objects, the models, the
+     debris. The game's order still decides between faces in one plane: a
+     face is `nearer` by a few millionths of its depth for each face before
+     it in its model (GROUND_DEPTH_STEP), and a map object's by a
+     two-thousandth more than the ground it stands on (GROUND_DEPTH_OBJECT).
+   - What is see-through is tested and drawn after the scene's other meshes
+     (GROUND_DEPTH_TESTED): the smoke, the explosions, the exhausts, the
+     gun's rounds.
+   - The shadow, the rain and the stars are in the game's order
+     (GROUND_DEPTH_NONE): the shadow lies in the ground, the rain is about
+     the camera, and the stars are drawn first. */
+#define GROUND_DEPTH_NONE 0
+#define GROUND_DEPTH_WRITTEN 1
+#define GROUND_DEPTH_TESTED 2
+#define GROUND_DEPTH_STEP 4.0e-6f
+#define GROUND_DEPTH_OBJECT (1.0f / 2048.0f)
+
+static void ground_depth_mode(int mode, float nearer)
+{
+    PsyX_Mesh_Depth(alphaville_depth_on ? mode : GROUND_DEPTH_NONE, nearer);
+}
 
 /* The GTE's projection in the flight (flt_init_gfx): the screen's
    distance and its middle. */
@@ -78,12 +114,18 @@ static int ground_count;
    start, and those left out for want of a packet (a development build
    says them when it quits). */
 unsigned int alphaville_ground_faces, alphaville_ground_full;
+/* The far faces drawn with the whole picture where the game has its
+   half-size copy. */
+unsigned int alphaville_ground_whole;
 
 /* While map_draw draws the ground as meshes: 1 the low map, 2 the high;
    and the camera's place there without the roundings, in the cells' half
    units (across) and two-unit steps (the height). */
 static int ground_native;
 static double ground_cx, ground_cz, ground_h;
+/* How much nearer the faces being drawn are tested (ground_depth_mode):
+   0 a cell's, GROUND_DEPTH_OBJECT a map object's. */
+static float ground_nearer;
 
 /* The cell being drawn: its vertices in the camera's space, in units, and
    which of them are past each side of the view (a bit a vertex). */
@@ -406,6 +448,7 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
         int idx[4];
         int k, entry, front, clut, tpage, cut = 0;
 
+        ground_depth_mode(GROUND_DEPTH_WRITTEN, ground_nearer + f * GROUND_DEPTH_STEP);
         for (k = 0; k < corners; k++)
         {
             idx[k] = (q->idx >> (k * 8)) & 0x3F;
@@ -439,8 +482,16 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
         {
             if (!front || entry >= 0x880)
                 continue;
+            /* the game's far face with bit 30 of its flags has its second
+               set of places in the texture, a half-size copy of the
+               picture: here it keeps the first, as near (above) */
             if (flags & 0x40000000)
-                t = (const u32 *)(quad ? q->uv[1] : ((const MapFaceT *)q)->uv[1]);
+            {
+                if (alphaville_far_smooth)
+                    alphaville_ground_whole++;
+                else
+                    t = (const u32 *)(quad ? q->uv[1] : ((const MapFaceT *)q)->uv[1]);
+            }
             if (entry > 0x780)
             {
                 if (quad && (flags & 0xFF) == 4)
@@ -478,6 +529,7 @@ static void ground_cell(Scratch3F24 *w, const MapModel *m, int i, int y)
     ground_vertices(w, m, i, y);
     if (ground_outside(all))
         return;
+    ground_nearer = 0.0f;
     ground_faces(w, m, w->dist <= 0x1000);
 }
 
@@ -488,6 +540,7 @@ static void ground_object(Scratch3F24 *w, const MapModel *m, const MapObj *r, co
     ground_object_vertices(w, m, r, pos);
     if (ground_outside((1ULL << m->nvert) - 1))
         return;
+    ground_nearer = GROUND_DEPTH_OBJECT;
     ground_faces(w, m, w->dist <= 0x1000);
 }
 

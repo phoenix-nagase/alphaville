@@ -942,7 +942,8 @@ the ends' places; a point a square about its place.
   colours are interpolated in perspective. Nothing is culled by its facing
   or sorted by depth: the game still leaves out what faces away and
   chooses the table's entries, and a mesh covers whatever was drawn before
-  it. (The render target has a depth buffer, PGXP's, and the fork's GL
+  it, unless the game asks for the meshes' depth test (`PsyX_Mesh_Depth`,
+  below). (The render target has a depth buffer, PGXP's, and the fork's GL
   tested it for every opaque polygon; the console's are all at one depth,
   so only meshes, whose vertices have theirs for the clipping, ever failed
   it, wherever a polygon had been drawn before: the test is now PGXP's
@@ -995,9 +996,11 @@ as meshes instead of projecting them
   nor, for a far cell, from 0x880; past entry 0x780 a far face has the
   neutral colour and its palette's faded copy, a step every 16 entries,
   and a far quad of level 4 is fanned in four, each piece faded by its own
-  depth; a far face with the flag for it has its second, half-size set of
-  texture places. Each face is a mesh of its own, linked at its entry in
-  the order the game adds its polygons, so what covers what is unchanged.
+  depth; with `far=console` a far face with the flag for it has its
+  second, half-size set of texture places, and with the default its first
+  at every distance (below). Each face is a mesh of its own, linked at its
+  entry in the order the game adds its polygons, so what covers what is
+  unchanged with `depth=off`, and decided by the depths with the default.
 - **Nothing is cut.** The game cuts a near face in four, up to four times
   as it comes closer, each cut's texture places halved and rounded down;
   here it is drawn whole with its own. The cuts do one more thing: each
@@ -1162,6 +1165,30 @@ from, and that the game's reads of its frame buffer come from, is their
 resolved copy, brought up to date for the rectangle read. `PsyX_SetDither(0)`
 (`dither=off`) leaves out the pattern the shader adds to the polygons the
 console dithers.
+
+**Far textures and depths** are the fork's too
+([what they are for](native-3d.md#far-textures-and-depths-done)).
+`PsyX_Mesh_SetAverage(1)` (`far=smooth`) averages a mesh's texture where
+it is drawn smaller than it is: the fragment shader takes how far the
+place in the texture moves from a pixel to the next, across and down, and
+where either is more than a texel it fetches the texels at two places a
+texel along each (up to 16, and 64 in all), within the polygon's
+rectangle, each through its palette; the colour is the mean of those the
+console draws, and the fragment's alpha their share, by which the pixel
+is blended over what is there (a blend of its own, for polygons that are
+not see-through). With it the port gives a far face of the ground its
+first set of places in the texture, not the game's half-size copy
+(`flt_main_ground.inc`). `PsyX_Mesh_Depth(mode, nearer)` (`depth=on`)
+sets the depth test of what is added to meshes from then on: written,
+tested only, or none. Depth-tested meshes are drawn in runs of their own
+with the GL's test on; everything else, the console's packets and the
+meshes that do not ask, with it off, and writes none. The depth is the
+fragment's own, the logarithm of the vertex's distance times one less
+`nearer`, and the buffer is cleared before the first such run of each
+table drawn. What is tested only is held back and drawn, in its order,
+when the next packet that is not a mesh comes, or at the table's end.
+The port's choice of mode for each kind of thing is `ground_depth_mode`'s
+(`flt_main_ground.inc`).
 
 **The target boxes between pixels.** The HUD's boxes are sprites at the
 whole pixel a target's place lands on. The port's `hud_draw_markers` works

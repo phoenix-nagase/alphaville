@@ -110,6 +110,8 @@ static DR_PSYX_MESH *effect_begin(int object)
     p = &effect_packets[disp_buf][effect_count++];
     PsyX_Trace_Object(ALPHAVILLE_TRACE_EFFECTS, object);
     PsyX_Mesh_Begin(p);
+    /* in the game's order, unless its kind says otherwise (ground_depth_mode) */
+    ground_depth_mode(GROUND_DEPTH_NONE, 0.0f);
     return p;
 }
 
@@ -222,6 +224,7 @@ static void effects_rounds(Scratch3F24 *w)
             continue;
         effect_corner(&v[0], t, 0, col, 0);
         effect_corner(&v[1], e, 0, col, 1);
+        ground_depth_mode((col >> 24) & 2 ? GROUND_DEPTH_TESTED : GROUND_DEPTH_WRITTEN, 0.0f);
         PsyX_Mesh_Line(0x40 | ((col >> 24) & 2), v, 1.0f);
         alphaville_effect_shapes[EFFECT_ROUND >> 8]++;
         effect_end(w, z, p);
@@ -286,6 +289,9 @@ static void effects_sprites(FxSprite *a0, const MATRIX *roll, Scratch3F24 *w)
             continue;
         for (k = 0; k < 4; k++)
             effect_corner(&v[k], c[k], t[k], col, k);
+        /* the shadow and the like, laid in the ground: in the game's order */
+        ground_depth_mode((r->flags & 3) ? GROUND_DEPTH_NONE
+                                         : (col >> 24) & 2 ? GROUND_DEPTH_TESTED : GROUND_DEPTH_WRITTEN, 0.0f);
         PsyX_Mesh_Add(0x2C | ((col >> 24) & 3), (u32)t[1] >> 16, (u32)t[0] >> 16, v);
         alphaville_effect_shapes[EFFECT_SPRITE >> 8]++;
         effect_end(w, entry, p);
@@ -330,6 +336,7 @@ static void effects_exhaust(PS *o, int k, Scratch3F24 *w, int turned)
             ground_corner(&v[0], model_at[0], 0, col, 0);
             ground_corner(&v[1], model_at[fan[i][0]], 0, col, fan[i][0]);
             ground_corner(&v[2], model_at[fan[i][1]], 0, col, fan[i][1]);
+            ground_depth_mode(GROUND_DEPTH_TESTED, 0.0f);
             PsyX_Mesh_Add(0x22, 0, 0, v);
             alphaville_effect_shapes[EFFECT_EXHAUST >> 8]++;
         }
@@ -474,8 +481,10 @@ static void effects_debris(Scratch3F24 *w, int count)
             at.g = (dot >> 8) & 0xFF;
             at.b = (dot >> 16) & 0xFF;
             at.n = 3;
+            ground_depth_mode((dot >> 24) & 2 ? GROUND_DEPTH_TESTED : GROUND_DEPTH_WRITTEN, 0.0f);
             PsyX_Mesh_Point(0x60 | ((dot >> 24) & 2), &at, 1.0f);
         }
+        ground_depth_mode((col >> 24) & 2 ? GROUND_DEPTH_TESTED : GROUND_DEPTH_WRITTEN, 0.0f);
         PsyX_Mesh_Add(0x20 | ((col >> 24) & 2), 0, 0, v);
         alphaville_effect_shapes[EFFECT_DEBRIS >> 8] += 2;
         effect_end(w, d, p);
