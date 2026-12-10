@@ -545,7 +545,8 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    run, which it calls itself first), places them for the drawing, and
    puts the newest back after it, so that the game goes on from exactly
    what it left. A pose is placed between only when the two are of the
-   same view: the camera's mode and its target the same, not much further
+   same view: the camera's mode and its target (and a replay's view) the
+   same, not much further
    apart than an aircraft flies in an update, and turned by less than a
    quarter turn; otherwise, as at a cut (the look back), the newest is
    drawn; a thing, when it is the same at both (things_place). With
