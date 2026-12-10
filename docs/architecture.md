@@ -242,6 +242,7 @@ Replaced now:
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
 | `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `menu_link_parts` (`65F84.c`), `flt_link_mission` (`2CF84.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
+| `flt_frame`, `flt_draw`, `sky_draw`, `map_draw`, `map_draw_rows`, `map_draw_objs`, `mdl_draw_gt` and `mdl_draw_ft` in the game program's `flt_main.c`, `demo_frame` and `demo_draw` in its `demo_main.c`, and `demo_replay_load_frame` in its `demo_replay.c` | the flight, its replay and the title's demo drawn between the game's frames, and what they place between the console's pixels ([The frame](#the-frame)) |
 | `menu_print_typed` in the game program's `menu_widgets.c` | it writes into the game's string constants, which a native host keeps read-only ([64-bit hosts](#64-bit-hosts)) |
 
 A development build (`-DALPHAVILLE_DEVELOPMENT=ON`) also takes the files of
@@ -378,7 +379,15 @@ frame is drawn with the camera and the player placed between their last
 two poses, by the time since the update (positions in a straight line,
 angles the short way, matrices by their quaternions), and so are the other
 aircraft, the missiles, the gun's rounds and the map's scroll; the newest
-are put back after it. The update's own frame shows the pose before, so
+are put back after it. The replay after a mission (the flight's phase
+`0x40`) and the title's demo play a recording back, a frame of it each
+update; the demo has a frame of its own (`demo_frame`, `demo_draw`), which
+the port replaces the same way (`src/game/replace/dat00/demo_main.c`), and
+between two frames of a recording each thing is placed between its place
+in the frame before, found by where it was (the recording packs the
+things into the slots in its order), and the newest; the recording's
+start, its loop and a change of the replay's view are cuts
+([plan](refresh-rate.md)). The update's own frame shows the pose before, so
 the picture is one update behind the game; its HUD, which works out some
 of the game's targeting as it draws, runs with the newest, and puts the
 frame's poses back for what it draws from them (the target boxes, the
@@ -529,10 +538,14 @@ it.
 
 Some of what the game projects it rounds before the coprocessor sees it,
 and the port gives the fork what it dropped (`src/game/replace/dat00/flt_main.c`).
-The ground's cells and the buildings are placed from the camera's place
-rounded to their units: the port works the translation out again and gives
-it (`PsyX_GTE_SetPreciseTranslation`) for the projections that follow,
-until the game sets another. Each cell is bent by the earth's curve at its
+The ground's cells, the buildings, and the missiles and actors drawn as
+models are placed from the camera's place rounded to their units: the port
+works the translation out again and gives it
+(`PsyX_GTE_SetPreciseTranslation`) for the projections that follow, until
+the game sets another. For the models it lists, before the game's
+`obj_draw_all`, those it will draw and in what order, by the game's own
+tests, and gives each its translation only when it is within the
+roundings of the game's. Each cell is bent by the earth's curve at its
 middle, so two cells put a corner they share a fraction of a pixel apart:
 the port gives the fork its own place for each vertex instead
 (`PsyX_GTE_SetPreciseVertex`), each bent by the curve at its own place.

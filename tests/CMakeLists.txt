@@ -180,6 +180,36 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The recordings played back, drawn between their frames as the flight
+    # is (tests/hfr_replays.py): the replay after mission 1, won five seconds
+    # in, which loops every seven seconds through the replay's views; and the
+    # title's demo, which plays some 100 seconds after the start. Four frames
+    # drawn for each of the game's, and the game, the replay's state with it,
+    # the same as with one.
+    set(_replay "--mission;1;--fly;--finish;won:5;--quit;40;--log")
+    add_test(NAME hfr-replay COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hfr-replay
+        "-DARGS=${_replay};state,camera,drawn;--draws;4"
+        "-DBASELINE=${_replay};state,camera"
+        "-DEXPECT=mission 1 replays"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hfr_replays.py;replay"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME hfr-demo COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hfr-demo
+        "-DARGS=--quit;115;--log;state,camera,drawn;--draws;4"
+        "-DBASELINE=--quit;115;--log;state,camera"
+        "-DEXPECT=the demo plays"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hfr_replays.py;demo"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The replay's motion: in its third loop, where its camera circles the
+    # aircraft close by, the ground, the sky and the aircraft move evenly
+    # between the console's pixels (tests/motion.py).
+    add_test(NAME motion-replay COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion-replay
+        "-DARGS=--mission;1;--fly;--finish;won:5;--quit;40;--draws;4;--trace-motion;${_work}/motion-replay/motion.txt:3990:600"
+        "-DEXPECT=mission 1 replays, frame drawn 2232"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py;ground,sky,objects"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Down toward the ground and low over it, four frames drawn for each of
     # the game's: the ground's textures move evenly on the screen, and jump
     # no more than today where the game cuts its cells finer

@@ -116,6 +116,16 @@ void alphaville_develop_flies(int n)
     printf("alphaville: develop: %.1f s: mission %d flies\n", develop_ms() / 1000.0, n);
 }
 
+void alphaville_develop_replays(int n, unsigned int frame)
+{
+    if (n)
+        printf("alphaville: develop: %.1f s: mission %d replays, frame drawn %u\n",
+               develop_ms() / 1000.0, n, frame);
+    else
+        printf("alphaville: develop: %.1f s: the demo plays, frame drawn %u\n", develop_ms() / 1000.0,
+               frame);
+}
+
 static int map_box_columns, map_box_rows;
 
 void alphaville_develop_map_box(int columns, int rows)
@@ -150,14 +160,18 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
 
 void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
                               const int forward[3], const int player[3], const int box[3],
-                              const int angles[3], int turned)
+                              const int angles[3], int turned, int actor, const int at[3])
 {
+    static const int none[3];
+
+    if (!at)
+        at = none;
     printf("alphaville: drawn: frame %d: %s share %d camera %d %d %d forward %d %d %d "
-           "player %d %d %d box %d %d %d hud %d %d %d turned %d\n",
+           "player %d %d %d box %d %d %d hud %d %d %d turned %d actor %d %d %d %d\n",
            frame, between ? "between" : "update", share, camera[0], camera[1], camera[2],
            forward[0], forward[1], forward[2], player[0], player[1], player[2], box[0],
            box[0] < 0 ? 0 : box[1], box[0] < 0 ? 0 : box[2], angles[0], angles[1], angles[2],
-           turned);
+           turned, actor, at[0], at[1], at[2]);
 }
 
 void alphaville_develop_speed(int frame, int speed, int throttle)
@@ -266,6 +280,7 @@ int alphaville_develop_draws;
 extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[16];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
+extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
 static int motion_on, motion_from, motion_count = 1 << 30; /* --trace-motion's frames */
@@ -371,8 +386,10 @@ void alphaville_develop_vsync(void)
             if (alphaville_flight_spread[i])
                 printf(" %u in %d", alphaville_flight_spread[i], i + 1);
         printf("\n");
-        printf("alphaville: develop: %u things placed between, %u drawn where they are\n",
-               alphaville_things_between, alphaville_things_newest);
+        printf("alphaville: develop: %u things placed between, %u drawn where they are; "
+               "in recordings %u and %u\n",
+               alphaville_things_between, alphaville_things_newest, alphaville_replayed_between,
+               alphaville_replayed_newest);
         if (alphaville_develop_mesh)
         {
             unsigned int meshes, polygons, dropped;

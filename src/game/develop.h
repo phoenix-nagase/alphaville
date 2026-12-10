@@ -33,6 +33,11 @@ void alphaville_develop_started(int n, const char *name);
    as --mission numbers it), once a flight (develop/dat00/flt_main.c). */
 void alphaville_develop_flies(int n);
 
+/* Says that the replay after mission n's flight starts (the phase 0x40),
+   or for n 0 the title's demo, with the count of the flight's frames
+   drawn so far (--trace-motion counts them). */
+void alphaville_develop_replays(int n, unsigned int frame);
+
 /* The box of the ground the map is drawn from, in cells, columns and rows
    (map_find_rows): the largest is said at quit, against the game's grid of
    32 columns and 23 rows. */
@@ -107,11 +112,15 @@ void alphaville_develop_draw_begin(void);
    one before to the last; the camera's place and the direction it looks
    (its matrix's third column), and the player's place; the HUD's first
    target box (its target, -1 for none, and its corner) and the heading,
-   pitch and roll its ladder and tapes show; and whether the aircraft
-   behind the camera was drawn in the look's turned view. */
+   pitch and roll its ladder and tapes show; whether the aircraft
+   behind the camera was drawn in the look's turned view; and the first
+   other actor drawn that moved in the last update (its slot of obj_table,
+   0 for none) and its place. In
+   the replay after a mission and the title's demo too. */
 void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
                               const int forward[3], const int player[3], const int box[3],
-                              const int angles[3], int turned);
+                              const int angles[3], int turned, int actor,
+                              const int at[3]);
 /* --draws N: N frames drawn for each of the game's in the flight, by count
    rather than by the clock (src/game/replace/dat00/flt_main.c); 0 when not
    given. The frames between are traced alone by --trace-draw then. */
