@@ -13,7 +13,8 @@
 # the list of alphaville.cfg's lines ("widescreen=off") the game starts
 # with (docs/settings.md). BASELINE, if given, is the arguments of a
 # second run, for the check to compare with: its settings in a folder of
-# their own, its output in WORK/baseline.txt. Any crash or report from
+# their own (the defaults), its output in WORK/baseline.txt, and
+# WORK/baseline-shots for its frames, if it takes any. Any crash or report from
 # AddressSanitizer or UndefinedBehaviorSanitizer fails.
 
 if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUAL "")
@@ -22,7 +23,7 @@ if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUA
 endif()
 
 file(REMOVE_RECURSE ${WORK})
-file(MAKE_DIRECTORY ${WORK} ${WORK}/shots)
+file(MAKE_DIRECTORY ${WORK} ${WORK}/shots ${WORK}/baseline-shots)
 set(ENV{ALPHAVILLE_PREFS} ${WORK}/prefs)
 if(DEFINED SETTINGS)
     file(MAKE_DIRECTORY ${WORK}/prefs)
