@@ -395,6 +395,134 @@ void obj_draw_all(void)
     PsyX_Trace_Object(ALPHAVILLE_TRACE_HUD, TRACE_NONE);
 }
 
+/* --- The missiles and the other aircraft between the console's pixels
+
+   obj_draw_all places each missile and actor it draws as a model from its
+   place less the camera's, each coordinate shifted down by 12 (4096 of the
+   world's; a near model's vertices at four times that scale), bent by the
+   earth's curve for some (flag 0x1000000), turned by the view and rounded
+   again (rtv0, its shift by 12). The model's every vertex moves by those
+   roundings, up to half a pixel near the camera, a different fraction
+   each frame, as the ground's cells did (map_draw, below): the aircraft a
+   replay's camera circles close by shook. The models it draws are listed
+   beforehand, in its order and by its rules (models_list), and each is
+   given its translation without the roundings for PsyCross's projections
+   to the sub-pixel (model_precise); the GTE's own, and the whole pixels
+   the game reads, are the game's. */
+
+#include <math.h>
+
+void PsyX_GTE_SetPreciseTranslation(double x, double y, double z); /* PsyCross */
+
+typedef struct
+{
+    const VECTOR *pos;
+    int near, curve;
+} ModelPlaced;
+
+#define MODELS_MAX (0x10 + 0x40) /* the missiles and the actors */
+static ModelPlaced models[MODELS_MAX];
+static int models_count, models_listed;
+
+/* x * x + y * y + z * z as the game's int works it out (wrapping). */
+static int dist_of(int x, int y, int z)
+{
+    return (int)((unsigned int)x * (unsigned int)x + (unsigned int)y * (unsigned int)y +
+                 (unsigned int)z * (unsigned int)z);
+}
+
+static int diff_of(int a, int b)
+{
+    return (int)((unsigned int)a - (unsigned int)b);
+}
+
+static void models_list(void)
+{
+    const int *cam = &cam_obj.m.pos.vx;
+    int i, x, y, z, d;
+
+    models_count = 0;
+    for (i = 0; i < 0x10; i++)
+    {
+        const Missile *b = &wpn_missiles[i];
+
+        if (!(b->flags & 0x100))
+            continue;
+        x = diff_of(b->pos.vx, cam[0]) >> 12;
+        y = diff_of(b->pos.vy, cam[1]) >> 12;
+        z = diff_of(b->pos.vz, cam[2]) >> 12;
+        if (abs(x) + abs(y) + abs(z) > 0xAFFF || (d = dist_of(x, y, z)) > 0x120F7800)
+            continue;
+        models[models_count].pos = &b->pos;
+        models[models_count].near = d <= 0xF423F;
+        models[models_count].curve = 0;
+        models_count++;
+    }
+    for (i = cam_mode == 1 || (cam_mode == 2 && cam_target == 0) ? 1 : 0; i < 0x40; i++)
+    {
+        const Actor *o = obj_table[i];
+
+        if ((o->flags & 0x500) != 0x500)
+            continue;
+        x = diff_of(o->m.pos.vx, cam[0]) >> 12;
+        y = diff_of(o->m.pos.vy, cam[1]) >> 12;
+        z = diff_of(o->m.pos.vz, cam[2]) >> 12;
+        if (abs(x) + abs(y) + abs(z) > 0xAFFF || (d = dist_of(x, y, z)) > 0x120F7800)
+            continue;
+        models[models_count].pos = &o->m.pos;
+        models[models_count].near = d < obj_model_lods[o->lod_slot].dist2_near;
+        models[models_count].curve = (o->flags & 0x1000000) != 0;
+        models_count++;
+    }
+}
+
+/* The game's obj_draw_all, its models listed. */
+static void objects_game(void)
+{
+    models_list();
+    models_listed = 1;
+    BELLISSIMA(obj_draw_all)();
+    models_listed = 0;
+}
+
+/* The model about to be drawn (the k-th): its translation without the
+   roundings, when it is the one listed (the game's translation, view.m's,
+   within the roundings of it). */
+static void model_precise(Scratch3F24 *w, int k)
+{
+    const ModelPlaced *e;
+    const MATRIX *v = (const MATRIX *)w->view.m;
+    const int *cam = &cam_obj.m.pos.vx;
+    double sv[3], t[3];
+    int i;
+
+    if (!models_listed || k >= models_count)
+        return;
+    e = &models[k];
+    for (i = 0; i < 3; i++)
+        sv[i] = diff_of((&e->pos->vx)[i], cam[i]) / 4096.0;
+    if (e->curve)
+    {
+        double dist = sqrt(sv[0] * sv[0] + sv[1] * sv[1] + sv[2] * sv[2]);
+
+        sv[0] -= sv[0] / 128.0;
+        sv[1] += dist / 128.0;
+        sv[2] -= sv[2] / 128.0;
+    }
+    for (i = 0; i < 3; i++)
+    {
+        if (e->near)
+            sv[i] *= 4.0;
+    }
+    for (i = 0; i < 3; i++)
+    {
+        t[i] = (v->m[i][0] * sv[0] + v->m[i][1] * sv[1] + v->m[i][2] * sv[2]) / 4096.0;
+        if (fabs(t[i] - v->t[i]) > 16)
+            return; /* not the model listed */
+    }
+    PsyX_GTE_SetPreciseTranslation(t[0], t[1], t[2]);
+}
+
 static void objects_draw(void)
 {
     int flash = 0;
@@ -404,7 +532,7 @@ static void objects_draw(void)
     whole_ready = alphaville_model_replay && cam_mode == 2 && cam_target == 0;
     if (!alphaville_cam_turned && !whole_ready)
     {
-        BELLISSIMA(obj_draw_all)();
+        objects_game();
         return;
     }
     view_ready = alphaville_cam_turned && cam_mode == 2 && cam_target == 0;
@@ -426,12 +554,12 @@ static void objects_draw(void)
     if (whole_ready)
     {
         cam_mode = 0;
-        BELLISSIMA(obj_draw_all)();
+        objects_game();
         cam_mode = 2;
         aircraft_exhaust();
     }
     else
-        BELLISSIMA(obj_draw_all)();
+        objects_game();
     alphaville_aircraft_backs = back_n3 + back_n4 + back_nf;
     plr_muzzle_flash->flags |= flash;
     view_ready = 0;
@@ -443,12 +571,14 @@ void mdl_draw_gt(unsigned char *a, Scratch3F24 *w)
 {
     if (whole_ready && a == obj_model_lods[obj_table[0]->lod_slot].lod_near)
         alphaville_aircraft_whole = 1;
+    model_precise(w, trace_models);
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, trace_models++);
     BELLISSIMA(mdl_draw_gt)(a, w);
 }
 
 void mdl_draw_ft(unsigned char *a, Scratch3F24 *w)
 {
+    model_precise(w, trace_models);
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, trace_models++);
     BELLISSIMA(mdl_draw_ft)(a, w);
 }
@@ -508,7 +638,8 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    run, which it calls itself first), places them for the drawing, and
    puts the newest back after it, so that the game goes on from exactly
    what it left. A pose is placed between only when the two are of the
-   same view: the camera's mode and its target the same, not much further
+   same view: the camera's mode and its target (and a replay's view) the
+   same, not much further
    apart than an aircraft flies in an update, and turned by less than a
    quarter turn; otherwise, as at a cut (the look back), the newest is
    drawn; a thing, when it is the same at both (things_place). With
@@ -517,7 +648,19 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    The HUD (hud_frame) works out some of the game's targeting as it draws:
    for an update's frame it runs with the newest poses
    (alphaville_poses_newest), and a frame between puts what it wrote back
-   (draw_between). */
+   (flight_between).
+
+   The replays play recorded poses: the flight's replay after a mission
+   (flt_phase 0x40) in this frame, the title's demo in its own
+   (demo_main.c, demo_frame and demo_draw), each update a frame of the
+   recording loaded (demo_replay_load_frame, demo_replay.c) and the camera
+   placed from it (demo_replay_camera). They are drawn between the same
+   way, through alphaville_frames and alphaville_poses_draw; the frames of
+   a recording one after the other are of one piece, its start, its loop
+   and the flight's switch to it a cut (poses_continue); the camera's
+   views (demo_replay_view) cut when they change; and the things, which
+   the recording puts in the slots in the order recorded, are found in the
+   frame before by where they were (things_place_replayed). */
 
 int alphaville_drawing_between;
 unsigned int alphaville_flight_updates, alphaville_flight_frames;
@@ -536,6 +679,7 @@ extern int PsyX_IsVirtualTime(void);
 /* The development build's part (src/game/develop/dat00/flt_main.c). */
 static void develop_frame_update(void);
 static void develop_frame_logged(void);
+static void develop_demo_frame(void);
 static void develop_draw_begin(void);
 static void develop_draw_end(void);
 static void develop_drawn(void);
@@ -570,7 +714,7 @@ typedef struct
 {
     int live, which;
     VECTOR pos;
-    Angles rot;
+    Angles rot;    /* a gun round's: the line's other end (tail_x, ...) */
 } Thing;
 
 #define ACTORS 0x40
@@ -584,11 +728,20 @@ typedef struct
     int turned;                /* the look's view turned from the game's camera (19078.c) */
     Thing actors[ACTORS], missiles[MISSILES], rounds[ROUNDS];
     int scroll[2];             /* map_scroll_x, map_scroll_z */
+    int replay;                /* the recorded frame the update loaded, plus 1; 0 for none */
+    int loops;                 /* demo_loops: a recording started or looped */
+    int view;                  /* demo_replay_view, the replay's camera */
 } Poses;
+
+/* The recorded frame demo_replay_load_frame loaded since the poses were
+   last kept, plus 1 (demo_replay.c). */
+extern int alphaville_replay_loaded;
 
 /* Things placed between (a development build counts them, and those drawn
    where they are). */
 unsigned int alphaville_things_between, alphaville_things_newest;
+/* Of them, those in a recording's frames (the replays, the demo). */
+unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 
 static Poses poses_last, poses_before;
 static int poses_kept;   /* the updates kept, up to 2 */
@@ -612,7 +765,8 @@ static void things_keep(Poses *p)
         t->live = o && (o->flags & 0x500) == 0x500;
         if (!t->live)
             continue;
-        t->which = (o->model << 8) ^ o->lod_slot;
+        /* a recording sets the model's entry (lod_slot) alone */
+        t->which = p->replay ? o->lod_slot : (o->model << 8) ^ o->lod_slot;
         t->pos = o->m.pos;
         t->rot = o->m.rot;
     }
@@ -636,6 +790,9 @@ static void things_keep(Poses *p)
         t->pos.vx = r->x;
         t->pos.vy = r->y;
         t->pos.vz = r->z;
+        t->rot.pitch = r->tail_x;
+        t->rot.yaw = r->tail_y;
+        t->rot.roll = r->tail_z;
     }
     p->scroll[0] = map_scroll_x;
     p->scroll[1] = map_scroll_z;
@@ -650,12 +807,16 @@ static void poses_take(Poses *p)
     p->player = *POSE_PLAYER();
     p->mode = cam_mode;
     p->target = cam_target;
+    p->loops = demo_loops;
+    p->view = demo_replay_view;
     things_keep(p);
 }
 
 static void poses_keep(void)
 {
     poses_before = poses_last;
+    poses_last.replay = alphaville_replay_loaded;
+    alphaville_replay_loaded = 0;
     poses_take(&poses_last);
     if (poses_kept < 2)
         poses_kept++;
@@ -902,6 +1063,163 @@ static void things_place(const Poses *a, const Poses *b, int share)
     map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
 }
 
+/* --- Things in a recording's frames
+
+   demo_replay_load_frame puts the things a frame recorded in the slots in
+   the order they were recorded: one gone (or out of the recording's
+   range), those after it move up a slot, and one that comes takes the
+   slot another left. It sets an actor's place, attitude and model's entry,
+   a missile's place and attitude, a gun round's place and line, and no
+   shot's age. So a thing of the frame is the one of the frame before that
+   was where it could have come from: an actor of the same model or a
+   missile, the nearest within REPLAY_NEAR and turned by less than a
+   quarter turn; a gun round, which flies straight along its line
+   (tail_x...), the nearest behind it on that line with the same line
+   (rounds fired in a stream share it; those level with it or ahead of it
+   were fired before it). */
+
+/* Some seven times what an aircraft flies in an update at its cruise */
+#define REPLAY_NEAR 0x100000
+/* A gun round's step off its line, at most (the sine of the angle) */
+#define ROUND_ACROSS 0.05
+
+static int turn_near(const Angles *a, const Angles *b)
+{
+    return abs(((b->pitch - a->pitch + 2048) & 4095) - 2048) < 1024 &&
+           abs(((b->yaw - a->yaw + 2048) & 4095) - 2048) < 1024 &&
+           abs(((b->roll - a->roll + 2048) & 4095) - 2048) < 1024;
+}
+
+/* The slot of from[] (n of them) whose thing t was in the frame before, or
+   -1. */
+static int replayed_found(const Thing *from, int n, int first, const Thing *t)
+{
+    int best = -1, j;
+    int nearest = REPLAY_NEAR;
+
+    for (j = first; j < n; j++)
+    {
+        const Thing *s = &from[j];
+        int d;
+
+        if (!s->live || s->which != t->which || !turn_near(&s->rot, &t->rot))
+            continue;
+        d = abs(t->pos.vx - s->pos.vx);
+        if (d < abs(t->pos.vy - s->pos.vy))
+            d = abs(t->pos.vy - s->pos.vy);
+        if (d < abs(t->pos.vz - s->pos.vz))
+            d = abs(t->pos.vz - s->pos.vz);
+        if (d < nearest)
+        {
+            nearest = d;
+            best = j;
+        }
+    }
+    return best;
+}
+
+static int round_found(const Thing *from, const Thing *t)
+{
+    int best = -1, j;
+    double nearest = POSE_CUT;
+
+    for (j = 0; j < ROUNDS; j++)
+    {
+        const Thing *s = &from[j];
+        double d[3], l[3], along, dd, ll, across;
+
+        if (!s->live || s->rot.pitch != t->rot.pitch || s->rot.yaw != t->rot.yaw ||
+            s->rot.roll != t->rot.roll)
+            continue;
+        d[0] = (double)t->pos.vx - s->pos.vx;
+        d[1] = (double)t->pos.vy - s->pos.vy;
+        d[2] = (double)t->pos.vz - s->pos.vz;
+        l[0] = s->rot.pitch;
+        l[1] = s->rot.yaw;
+        l[2] = s->rot.roll;
+        along = d[0] * l[0] + d[1] * l[1] + d[2] * l[2];
+        dd = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+        ll = l[0] * l[0] + l[1] * l[1] + l[2] * l[2];
+        if (along <= 0 || ll == 0)
+            continue;
+        /* the square of the sine of the angle between, from the cross
+           product: |d x l|^2 = |d|^2 |l|^2 - (d.l)^2 */
+        across = (dd * ll - along * along) / (dd * ll);
+        if (across > ROUND_ACROSS * ROUND_ACROSS || sqrt(dd) >= nearest)
+            continue;
+        nearest = sqrt(dd);
+        best = j;
+    }
+    return best;
+}
+
+static void things_place_replayed(const Poses *a, const Poses *b, int share)
+{
+    int i, j;
+
+    for (i = 1; i < ACTORS; i++)
+    {
+        if (!b->actors[i].live)
+            continue;
+        j = replayed_found(a->actors, ACTORS, 1, &b->actors[i]);
+        if (j >= 0)
+        {
+            place_between(&a->actors[j], &b->actors[i], share, &obj_table[i]->m.pos,
+                          &obj_table[i]->m.rot);
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    for (i = 0; i < MISSILES; i++)
+    {
+        if (!b->missiles[i].live)
+            continue;
+        j = replayed_found(a->missiles, MISSILES, 0, &b->missiles[i]);
+        if (j >= 0)
+        {
+            place_between(&a->missiles[j], &b->missiles[i], share, &wpn_missiles[i].pos,
+                          &wpn_missiles[i].rot);
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    for (i = 0; i < ROUNDS; i++)
+    {
+        Bullet *r = &((Bullet *)wpn_bullets)[i];
+        VECTOR pos;
+
+        if (!b->rounds[i].live)
+            continue;
+        j = round_found(a->rounds, &b->rounds[i]);
+        if (j >= 0)
+        {
+            place_between(&a->rounds[j], &b->rounds[i], share, &pos, NULL);
+            r->x = pos.vx;
+            r->y = pos.vy;
+            r->z = pos.vz;
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
+    map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
+}
+
+/* Whether two updates are of one piece: both the flight's, or both of a
+   recording and its frames one after the other (after the last, the
+   first: the recording is a ring). A recording's start and its loop
+   (demo_replay_clear, which counts demo_loops), and the flight's switch to
+   it or from it, are cuts: the newest are drawn. */
+static int poses_continue(const Poses *a, const Poses *b)
+{
+    if (a->loops != b->loops || !a->replay != !b->replay)
+        return 0;
+    return !b->replay || b->replay == a->replay + 1 || b->replay == 1;
+}
+
 static void things_restore(const Poses *b)
 {
     int i;
@@ -953,9 +1271,10 @@ static int poses_place(int share)
     const Poses *a = &poses_before, *b = &poses_last;
 
     cam_pitch_part = cam_yaw_part = cam_roll_part = 0;
-    if (share >= 4096 || poses_kept < 2)
+    if (share >= 4096 || poses_kept < 2 || !poses_continue(a, b))
         return 0;
-    if (a->mode == b->mode && a->target == b->target && pose_near(&a->camera, &b->camera))
+    if (a->mode == b->mode && a->target == b->target && a->view == b->view &&
+        pose_near(&a->camera, &b->camera))
     {
         pose_between(&a->camera, &b->camera, share, &cam_obj);
         cam_pitch_part = angle_part(a->camera.m.rot.pitch, b->camera.m.rot.pitch, share, cam_obj.m.rot.pitch);
@@ -969,7 +1288,16 @@ static int poses_place(int share)
     }
     if (pose_near(&a->player, &b->player))
         pose_between(&a->player, &b->player, share, POSE_PLAYER());
-    things_place(a, b, share);
+    if (b->replay)
+    {
+        unsigned int between = alphaville_things_between, newest = alphaville_things_newest;
+
+        things_place_replayed(a, b, share);
+        alphaville_replayed_between += alphaville_things_between - between;
+        alphaville_replayed_newest += alphaville_things_newest - newest;
+    }
+    else
+        things_place(a, b, share);
     return 1;
 }
 
@@ -1054,10 +1382,11 @@ static void poses_restore(void)
     }
 }
 
-/* The flight's drawing: the camera moved by the game (cam_follow, which
-   flt_draw calls first) for its updates' frames, the poses kept, then
-   placed for this frame. */
-void flt_draw(int a)
+/* A frame's drawing, the flight's (flt_draw) or the demo's (demo_draw,
+   with flight 0): for an update's frame the camera moved by the game
+   (cam_follow, which flt_draw calls first) and the poses kept; then placed
+   for this frame, drawn, and the newest put back. */
+static void poses_draw(void (*draw)(void), int flight)
 {
     int placed;
 
@@ -1066,7 +1395,7 @@ void flt_draw(int a)
 #endif
     if (!alphaville_drawing_between)
     {
-        if (cam_mode)
+        if (flight && cam_mode)
             cam_follow();
         poses_keep();
     }
@@ -1083,7 +1412,7 @@ void flt_draw(int a)
     alphaville_camera_held = 1;
     poses_placed = placed;
     alphaville_trace_scene((int)alphaville_flight_frames, alphaville_drawing_between, share_next);
-    BELLISSIMA(flt_draw)(a);
+    draw();
     PsyX_Trace_Object(0, 0);
     poses_placed = 0;
     alphaville_camera_held = 0;
@@ -1097,6 +1426,24 @@ void flt_draw(int a)
 #endif
 }
 
+static int flight_draw_arg;
+
+static void flight_draw(void)
+{
+    BELLISSIMA(flt_draw)(flight_draw_arg);
+}
+
+void flt_draw(int a)
+{
+    flight_draw_arg = a;
+    poses_draw(flight_draw, 1);
+}
+
+void alphaville_poses_draw(void (*draw)(void))
+{
+    poses_draw(draw, 0);
+}
+
 /* --- Frames */
 
 /* What the HUD works out as it draws, which the game reads (paused too):
@@ -1107,7 +1454,7 @@ void flt_draw(int a)
 #define TARGETS_KEPT 0x40
 static TgtRecord targets_kept[TARGETS_KEPT];
 
-static void draw_between(int share)
+static void flight_between(void)
 {
     int paused = sys_paused;
     int pressed = pad_pressed;
@@ -1125,8 +1472,6 @@ static void draw_between(int share)
     for (k = 0; k < targets; k++)
         targets_kept[k] = tgt_records[k];
 
-    alphaville_drawing_between = 1;
-    share_next = share;
     if (paused == 0)
         sys_paused = 2;
     pad_pressed = 0;
@@ -1142,17 +1487,20 @@ static void draw_between(int share)
     sky_thunder_timer = thunder;
     for (k = 0; k < targets; k++)
         tgt_records[k] = targets_kept[k];
-    alphaville_drawing_between = 0;
-    alphaville_flight_frames++;
 }
 
-void flt_frame(void)
+/* The demo's frames (demo_main.c) are logged as the flight's are. */
+static int frames_demo;
+
+/* An update's frame (frame: the game's, which updates and draws), then the
+   frames between before the next (between: the game's frame drawn as when
+   paused, with what it changes put back). */
+static void frames_run(void (*frame)(void), void (*between)(void))
 {
     int counted = 0; /* the frames for each update, by count; 0 by the clock */
     int i = 1, share;
 
 #ifdef ALPHAVILLE_DEVELOPMENT
-    develop_frame_update();
     counted = alphaville_develop_draws;
 #endif
     if (!counted && alphaville_framerate_display && PsyX_IsVirtualTime())
@@ -1161,26 +1509,54 @@ void flt_frame(void)
     /* The update's frame shows the pose before it, when frames between
        follow. */
     share_next = counted > 1 || (!counted && alphaville_framerate_display) ? 0 : 4096;
-    BELLISSIMA(flt_frame)();
+    frame();
     alphaville_flight_updates++;
     alphaville_flight_frames++;
 #ifdef ALPHAVILLE_DEVELOPMENT
     develop_frame_logged();
 #endif
+    alphaville_drawing_between = 1;
     if (counted)
     {
         alphaville_frame_unwaited(1);
         for (; i < counted; i++)
-            draw_between(i * 4096 / counted);
+        {
+            share_next = i * 4096 / counted;
+            between();
+            alphaville_flight_frames++;
+        }
         alphaville_frame_unwaited(0);
     }
     else if (alphaville_framerate_display)
     {
         for (; i <= BETWEEN_MAX && alphaville_frame_between(i == 1, &share); i++)
-            draw_between(share);
+        {
+            share_next = share;
+            between();
+            alphaville_flight_frames++;
+        }
     }
+    alphaville_drawing_between = 0;
     alphaville_flight_spread[i - 1]++;
     alphaville_frame_paced(0);
+}
+
+void flt_frame(void)
+{
+#ifdef ALPHAVILLE_DEVELOPMENT
+    develop_frame_update();
+#endif
+    frames_demo = 0;
+    frames_run(BELLISSIMA(flt_frame), flight_between);
+}
+
+void alphaville_demo_frames(void (*frame)(void), void (*between)(void))
+{
+    frames_demo = 1;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    develop_demo_frame();
+#endif
+    frames_run(frame, between);
 }
 
 /* --- The sky between the console's pixels
