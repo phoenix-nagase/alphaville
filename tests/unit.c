@@ -17,6 +17,7 @@
 
 #include "card.h"
 #include "clock.h"
+#include "timed.h"
 #include "memory.h"
 #include "prefs.h"
 
@@ -388,6 +389,117 @@ static void test_clock(void)
     alphaville_clock_reset();
 }
 
+/* What the clock runs (src/game/timed.h): a game of three counts stepped
+   by the clock in logic steps of num/den, with something done on the mode's
+   steps where (count + 3) % 7 == 0 and at the phase's step 90, by the
+   converted code when the time is open and by the game's own step
+   otherwise. The game pauses for a while at the mode's step 400 and sets
+   the phase's count to 0 at its step 250, in its step, as the flight does. */
+static int timed_done[4096], timed_at_90, timed_hook, timed_place, timed_late;
+static double timed_t, timed_dt;
+
+static void timed_hook_run(void)
+{
+    int n;
+
+    for (n = 0; n < 4096; n++)
+    {
+        if ((n + 3) % 7 == 0 && alphaville_timed_crossed(ALPHAVILLE_TIMED_MODE, n))
+        {
+            CHECK(alphaville_timed_every(ALPHAVILLE_TIMED_MODE, 7, 3));
+            timed_done[n]++;
+            timed_hook++;
+            /* in the logic step that holds the time */
+            if (n < timed_t || n >= timed_t + timed_dt)
+                timed_late++;
+        }
+    }
+    if (alphaville_timed_crossed(ALPHAVILLE_TIMED_PHASE, 90))
+        timed_at_90++;
+}
+
+static void timed_run(int num, int den)
+{
+    enum { STEPS = 3000 };
+    int counts[ALPHAVILLE_TIMED_COUNTS] = { 0, 0, 0 };
+    int paused = 0, pause_left = 9, phases = 0, n, k;
+
+    alphaville_clock_reset();
+    alphaville_timed_reset();
+    memset(timed_done, 0, sizeof timed_done);
+    timed_at_90 = timed_hook = timed_place = timed_late = 0;
+    timed_dt = (double)num / den;
+    while (counts[0] < STEPS)
+    {
+        int whole = alphaville_clock_begin(num, den);
+
+        /* the count's time: the clock goes on while the game is paused */
+        timed_t = alphaville_clock_time();
+        timed_t = counts[0] + (timed_t - floor(timed_t));
+        alphaville_timed_before(counts, whole, paused);
+        timed_hook_run();
+        for (k = 0; k < whole; k++)
+        {
+            /* the game's step */
+            paused = counts[0] == 400 && pause_left-- > 0;
+            if (!paused)
+            {
+                n = counts[0];
+                if ((n + 3) % 7 == 0 && !alphaville_timed_served(ALPHAVILLE_TIMED_MODE, n))
+                {
+                    timed_done[n]++;
+                    timed_place++;
+                }
+                if (counts[1] == 90 && !alphaville_timed_served(ALPHAVILLE_TIMED_PHASE, 90))
+                    timed_at_90++;
+                counts[0]++;
+                counts[1]++;
+                counts[2]++;
+                if (counts[1] == 250)
+                {
+                    counts[1] = 0;
+                    phases++;
+                }
+            }
+            if (k == 0)
+            {
+                alphaville_timed_after(counts);
+                timed_hook_run();
+            }
+        }
+        alphaville_timed_close();
+        CHECK(!alphaville_timed_crossed(ALPHAVILLE_TIMED_MODE, counts[0]));
+        alphaville_clock_end();
+    }
+    /* each time once, by the clock or by the game's step */
+    for (n = 0; n < STEPS; n++)
+    {
+        if (timed_done[n] != ((n + 3) % 7 == 0))
+            break;
+    }
+    CHECK(n == STEPS);
+    CHECK(timed_at_90 == phases + (counts[1] > 90));
+    CHECK(timed_late == 0 || num > den);
+    if (num == den)
+        CHECK(timed_hook == 0); /* steps of 1: all the game's own */
+    else if (num < den)
+        CHECK(timed_place == 0); /* shorter: all by the clock */
+}
+
+static void test_timed(void)
+{
+    timed_run(1, 1);
+    timed_run(1, 2);
+    timed_run(5, 24);
+    timed_run(1, 4);
+    timed_run(1, 8);
+    timed_run(3, 5);
+    timed_run(3, 2);
+    timed_run(5, 4);
+    timed_run(2, 1);
+    timed_run(5, 2);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2)
@@ -406,6 +518,7 @@ int main(int argc, char **argv)
     test_memory();
     test_controls(argv[1]);
     test_clock();
+    test_timed();
 
     if (failed)
         printf("%d check(s) failed\n", failed);

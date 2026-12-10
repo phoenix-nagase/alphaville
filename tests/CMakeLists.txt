@@ -7,7 +7,8 @@
 # clock.
 add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
     ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
-    ${PROJECT_SOURCE_DIR}/src/game/clock.c)
+    ${PROJECT_SOURCE_DIR}/src/game/clock.c
+    ${PROJECT_SOURCE_DIR}/src/game/timed.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game
     ${PROJECT_BINARY_DIR})
 if(MSVC)
