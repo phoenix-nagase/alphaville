@@ -133,6 +133,14 @@ each, listed in docs/settings.md on the project's page), controls.cfg (the
 controls), and card1, the memory card, a folder with the game's save in it
 (BASLUS-00404ACECMBT2). The game saves to it as it did on the console.
 
+The settings can be changed while playing, and are saved at once: F1 (or a
+game controller's guide button) opens a settings menu over the game, moved
+about with the arrow keys or the controller, closed with Escape or F1; the
+game is given no input while it is open, but does not pause. The number
+row changes one setting each to its next value: 1 framerate, 2 logic,
+3 vertices, 4 textures, 5 filtering, 6 far, 7 edges, 8 dither, 9 lines,
+0 widescreen, - hud, = model.
+
 Alphaville also writes a log there, Alphaville.log: its version, your
 system and graphics card, what went wrong, and where it was if it crashed.
 To report a problem, attach that file to an issue at
@@ -145,7 +153,8 @@ License
 Alphaville's own code is under the MIT License (LICENSE.txt). It covers
 none of the game: Ace Combat 2 and its code, data and assets belong to
 their owners. The libraries built into Alphaville are under their own
-licenses, in the licenses folder: PsyCross (MIT), SDL2 (zlib), libchdr
+licenses, in the licenses folder: PsyCross (MIT), SDL2 (zlib), Dear ImGui
+and its font ProggyForever (MIT), libchdr
 (BSD-3-Clause) and what it bundles (the LZMA SDK, public domain; miniz,
 MIT; zstd, BSD; dr_flac, public domain or MIT-0), and in the web build
 Emscripten's runtime and C and C++ libraries (MIT and others).

@@ -99,7 +99,20 @@ whole model instead, the one the replays use.
 
 The kill camera, the landing's camera and the replays are the game's.
 
-## controls.cfg
+## Settings during play
+
+The settings of `alphaville.cfg` can be changed while playing
+([settings](settings.md#changed-during-play)): the number row changes one
+each to its next value (1 `framerate`, 2 `logic`, 3 `vertices`, 4
+`textures`, 5 `filtering`, 6 `far`, 7 `edges`, 8 `dither`, 9 `lines`, 0
+`widescreen`, - `hud`, = `model`), with a note of the new value at the top
+of the window, and F1 opens the settings menu, as does a game
+controller's guide button (or its share or capture button). In the menu
+the arrow keys or the directional pad move, Space, Enter or the bottom
+button chooses, and Escape, the right button or the menu's key again
+closes it; while it is open the game is given nothing from the keyboard
+or the controllers. None of these keys is the game's in any preset.
+
 
 The keys and controller inputs are set in `controls.cfg`, in the same
 folder as `alphaville.cfg`. It is written the first time Alphaville runs,
@@ -122,3 +135,8 @@ have the defaults back.
   △ as the game has it.
 - `rumble = off` stops the rumble; `mode = digital` or `analog` fixes the
   kind of controller the game sees.
+- `key.SETTING`: the keys that change a setting of `alphaville.cfg` to its
+  next value (`key.vertices = 3`; `none` for none); `key.menu` and
+  `pad.menu`: the keys and controller buttons that open and close the
+  settings menu (`F1`; `guide, misc1`). Those are the port's, written
+  out commented with the others.

@@ -54,6 +54,8 @@ Settings and saves are kept in a folder of their own:
 In it, `alphaville.cfg` holds the disc image's path and the settings
 ([docs/settings.md](docs/settings.md)), `controls.cfg` the keys and
 controller inputs, and `card1` the memory card, with the game's save in it.
+The settings can be changed during play too: F1 opens a settings menu, and
+the number row changes one each ([docs/settings.md](docs/settings.md#changed-during-play)).
 
 Alphaville writes what goes wrong to `Alphaville.log` in the same folder,
 and where it was if it crashes. Attach that file to an
