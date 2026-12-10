@@ -184,8 +184,9 @@ in the place of any other: `NAME` is SDL's name of a button (`a`, `y`,
 stick's axis (`leftx`, `lefty`, `rightx`, `righty`), `VALUE` from -1 to 1,
 up and left negative; or of a trigger (`lefttrigger`, `righttrigger`),
 `VALUE` from 0, at rest, to 1, pulled all the way. It stays so until
-another line changes it, and the first read of the controls at or after
-its time sees it. What it does goes through `controls.cfg`
+another line changes it; the game sees it a game step (a 30th of a
+second) after the line's time, at its next read of the controls. What
+it does goes through `controls.cfg`
 as a player's controller would, in analog mode:
 
 ```
@@ -297,10 +298,10 @@ the first of those.
 
 With steps shorter than the game's a script's `pad` lines are applied to
 the logic step: the game's time goes on a game step at a time, and a
-line's time may lie between two, where the logic step that holds it
-takes it. `--pad-steps` applies them at the game's steps, as the
-console's logic takes them: with steps the game's divide by, the game is
-then the console's, state for state.
+line's time may lie between two; the logic step that holds the time a
+game step after it sees it. `--pad-steps` applies them at the game's steps, as the
+console's logic takes them: the game is then the console's, state for
+state, at any step length.
 
 ### The amounts per step: `--trace-fine`
 

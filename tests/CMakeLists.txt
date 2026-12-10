@@ -503,12 +503,12 @@ if(Python3_FOUND)
     # clock completes, and the clock's times are within a game step of its
     # own. With shorter steps the player's aircraft takes the controls in
     # each logic step, so the game is the console's while they do not
-    # change within a game step: all through with half steps (60 a second)
-    # over the look test's flight, its script's lines applied at the game's
-    # steps (--pad-steps), the frames drawn at the clock's fraction; with
-    # 5/24 (144 a second) over the combat's up to the first change, and
-    # within the player's bounds after it (tests/player.py); with 3/2 (20
-    # a second) all through.
+    # change within a game step: here the scripts' lines are applied at
+    # the game's steps (--pad-steps), and the game is the console's all
+    # through. Half steps (60 a second) over the look test's flight, the
+    # frames drawn at the clock's fraction; 5/24 (144 a second) and 3/2
+    # (20 a second) over the combat's. (Controls that change between the
+    # game's steps: the player tests, below.)
     set(_logic_look "--mission;1;--fly;--quit;27;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
     add_test(NAME logic-half COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-half
@@ -523,7 +523,7 @@ if(Python3_FOUND)
         list(GET parts 1 dt)
         add_test(NAME logic-${kind} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-${kind}
-            "-DARGS=${_combat};--log;state,camera,clock,player;--logic-dt;${dt}"
+            "-DARGS=${_combat};--log;state,camera,clock,player;--logic-dt;${dt};--pad-steps"
             "-DBASELINE=${_combat};--log;state,camera,clock,player"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;${dt}"
@@ -558,7 +558,7 @@ if(Python3_FOUND)
     # each of the game's steps, at the same times.
     set(_events1 "--mission;1;--fly;--quit;40;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;events")
     set(_events4 "--mission;4;--fly;--quit;90;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;events")
-    foreach(test 144:1:5/24:--logic-dt:5/24: half:4:1/2:--logic-dt:1/2:--pad-steps draws:4:1:--draws:3:)
+    foreach(test 144:1:5/24:--logic-dt:5/24:--pad-steps half:4:1/2:--logic-dt:1/2:--pad-steps draws:4:1:--draws:3:)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 kind)
         list(GET parts 1 n)
@@ -591,7 +591,7 @@ if(Python3_FOUND)
     set(_fine1 "--mission;1;--fly;--quit;50;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
     set(_fine4 "--mission;4;--fly;--quit;62;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
     set(_fineR "--mission;1;--fly;--finish;won:6;--quit;40;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
-    foreach(test half:1:1/2:--logic-dt:1/2:placed:--pad-steps 144:4:5/24:--logic-dt:5/24:clock:
+    foreach(test half:1:1/2:--logic-dt:1/2:placed:--pad-steps 144:4:5/24:--logic-dt:5/24:clock:--pad-steps
             draws:1:1:--draws:3:placed: replay:R:1/2:--logic-dt:1/2:placed:--pad-steps)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 kind)

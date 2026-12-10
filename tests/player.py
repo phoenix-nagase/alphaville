@@ -16,7 +16,8 @@ flight with the console's logic (the baseline), by --log player.
   Game steps in which the controls did not change are the game's own
   (said at the quit: most of them are).
 - The controls are read each logic step: the game sees a change of them
-  within a logic step of the script's time for it.
+  within a logic step of the time the script's line reaches it (a game
+  step after the line's own, at any step length).
 - The aircraft and the camera move every logic step, from the logic: each
   frame draws the aircraft at the time the logic has come to (not a game
   step behind), moved from the frame before by the logic step's share of
@@ -25,8 +26,8 @@ flight with the console's logic (the baseline), by --log player.
   the cockpit, is where the aircraft is; behind it and turned by the look
   it moves no further in a frame than the aircraft and the turn take it,
   but for the cuts of its view.
-- The latency is printed: from a push of the stick at rest (the script's
-  time for it) to the end of the first logic step whose frame shows the
+- The latency is printed: from a push of the stick at rest (the time the
+  script's line reaches the game) to the end of the first logic step whose frame shows the
   aircraft answer, here and with the console's logic.
 
 tests/CMakeLists.txt, the player tests.
@@ -54,8 +55,12 @@ PAD = re.compile(r"^([\d.]+)\s+pad\s+(\w+)\s+([-\d.]+)", re.M)
 
 ANGLE = 64     # angle units (4096 a turn): 5.6 degrees
 SPEED = 0.02   # of the speed
-PLACE = 6.0    # game steps of the flight
+PLACE = 12.0   # game steps of the flight
 STEP_MS = 1000 / 30
+# A script's line reaches the game a game step after its time, at any step
+# length (src/game/develop.c, alphaville_develop_pad): the time the stick
+# is pushed, for the game.
+PIPE_MS = STEP_MS
 
 
 def turn(a, b):
@@ -79,7 +84,7 @@ def pushes(script):
     at = {"leftx": 0.0, "lefty": 0.0}
     out = []
     for m in PAD.finditer(script):
-        t, name, v = float(m.group(1)) * 1000, m.group(2), float(m.group(3))
+        t, name, v = float(m.group(1)) * 1000 + PIPE_MS, m.group(2), float(m.group(3))
         if name == "leftx" and at["leftx"] == 0 and at["lefty"] == 0 and abs(v) >= 0.7:
             out.append(t)
         if name in at:
@@ -186,7 +191,7 @@ def main():
         reads = [float(m.group(2)) for m in INPUT.finditer(text)]
         # (the sticks' lines: a button's may be held back from the game, the
         # hold for the target view)
-        lines = sorted({float(m.group(1)) * 1000 for m in PAD.finditer(open(script).read())
+        lines = sorted({float(m.group(1)) * 1000 + PIPE_MS for m in PAD.finditer(open(script).read())
                         if m.group(2) in ("leftx", "lefty")})
         late = 0.0
         for t in lines:

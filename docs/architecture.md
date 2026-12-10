@@ -779,11 +779,14 @@ runs it.
   vertical.
 
 The part of a logic step past a whole time (5/24: a twenty-fourth to
-four) is stepped in the game's frame before its HUD has run, and the
-HUD works out how far the target is from the sight, which
-`plr_steer_2axis` eases the controls by; when the HUD then gives
-another, that share is stepped again with the controls it had, so every
-share of a game step has the HUD's last, as the game's step does.
+four) belongs to the game step that begins, but is stepped with what the
+logic step had: the controls read before the whole time, and, the game's
+frame's HUD not having run yet, the last game step's distance of the
+target from the sight, which `plr_steer_2axis` eases the controls by.
+When the next share finds either changed, that part is stepped again
+with what it finds: every share of a game step has controls read within
+it and the HUD's last, as the game's step has, and a change of the
+controls that falls on a game step is the same in all its shares.
 
 **What differs from the console's logic, and by how much.** The
 console's step takes the controls it reads at its end for the whole
@@ -796,17 +799,19 @@ fastest), the speed (a step's gain) and the move; a difference of
 heading then carries the places apart with the distance flown. Over the
 `player` tests' flight (17 seconds, some forty changes of the controls,
 rolls, pulls, the rudder, the throttle and the brake) the aircraft at
-every game step is within 28 angle units (2.5 degrees) of the console's
-logic's, its speed within 0.4%, its place within 3.4 game steps of its
-flight (a ninth of a second); the tests hold it to 64 units, 2% and 6
+every game step is within 30 angle units (2.6 degrees) of the console's
+logic's, its speed within 0.4%, its place within 5.1 game steps of its
+flight (a sixth of a second); the tests hold it to 64 units, 2% and 12
 steps. The rest of the game follows from the aircraft's place, as it
 does from a player's hand: the same flight's rounds leave from a place a
-little other, so the game's state is the console's up to the first such
-game step and its own after (the runs say the step at their quit). With
-steps the game's divide by (a half, a quarter) a change that falls on a
-game step is the same in every share, and the game stays the console's;
-with others (5/24) the share past a whole time is taken before the
-change, so every change makes one such step.
+little other, a target comes under the sight a few steps sooner or
+later (which eases the controls: the two flights can part by more for
+some steps, and come together again), so the game's state is the
+console's up to the first such game step and its own after (the runs say
+the step at their quit). A change of the controls that falls on a game
+step is the same in every share of it, at any step length, and the game
+stays the console's: the `logic`, `events` and `fine` tests run so
+(`--pad-steps`), state for state.
 
 **What the player's step decides stays on the game's steps**: the gun's
 rounds and their rate (the accumulator, the ammunition a step the
@@ -847,7 +852,7 @@ logic step after the push reads it and its frame shows the aircraft's
 answer, that share of the game step's turn. The `player` tests measure,
 from the script's time of a push to the end of the logic step whose
 frame shows it: 53.7 ms at 30 a second (47.7 to 59.7), 25.9 ms at 60
-and 10.1 ms at 144 (7.8 to 13.8), by the game's time; the display's own
+and 12.0 ms at 144 (10.6 to 13.8), by the game's time; the display's own
 delay comes on top of each.
 
 ## Sound

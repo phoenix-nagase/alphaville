@@ -12,7 +12,7 @@ baseline).
   logic step (docs/architecture.md, "The player on the clock"), so this
   holds while the controls do not change within a game step: all through
   a flight whose script's lines are applied at the game's steps
-  (--pad-steps, with steps the game's divide by), and otherwise up to the
+  (--pad-steps), and otherwise up to the
   first game step that was not the game's own, which the run names at its
   quit; from there the player's aircraft is held to the bounds of
   tests/player.py (--log player in both runs). The camera's lines are

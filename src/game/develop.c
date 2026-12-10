@@ -69,11 +69,11 @@ static double step_part, step_whole_ms;
 static int step_parts;
 
 /* --pad-steps: a script's "pad" lines are applied at the game's steps,
-   as the console's logic takes them: the first read after a game step
-   takes the lines up to the game's time then, as the console's logic's
-   read there does, and the reads up to the next game step have the same. */
+   as the console's logic takes them: the reads from a game step to the
+   next all see the lines the console's logic's read at that game step
+   sees, those set by its read a game step before. */
 static int pad_steps, pad_steps_due = 1;
-static double pad_steps_ms;
+static double pad_steps_ms, pad_steps_next;
 
 void alphaville_develop_step_part(int fine, double part, int ran)
 {
@@ -85,8 +85,12 @@ void alphaville_develop_step_part(int fine, double part, int ran)
         return;
     }
     /* a game step just ran, or the parts begin, or the game's time went
-       on without the clock (a pause's menu, a wait) */
-    if (ran || !step_parts || now - step_whole_ms > 2000.0 / 30 || now < step_whole_ms)
+       on without the clock (a pause's menu, a wait): the last game
+       step's time a game step on, or what the blanks say when that is
+       more than a game step from it */
+    if (ran && step_parts)
+        step_whole_ms += 1000.0 / 30;
+    if (!step_parts || fabs(now - (step_whole_ms + part * 1000.0 / 30)) > 50)
         step_whole_ms = now - part * 1000.0 / 30;
     step_parts = 1;
     step_part = part;
@@ -648,17 +652,27 @@ static SDL_Joystick *pad_joystick;
 int alphaville_develop_pad(void)
 {
 #if SDL_VERSION_ATLEAST(2, 24, 0)
-    /* to the logic step: a line's time may lie between two game steps */
-    double now = develop_step_ms();
+    /* A line is set on the controller by the first read at or after its
+       time and seen by the game from the next frame's events on: by the
+       read of the game step after. With logic steps shorter than the
+       game's the same game step later, to the logic step: a line's time
+       may lie between two game steps, and the logic step that holds the
+       time a game step after it sees it. */
+    double now = develop_ms();
     int set = 0;
 
     if (pad_steps && step_parts)
     {
         if (pad_steps_due)
-            pad_steps_ms = develop_ms();
+        {
+            pad_steps_ms = pad_steps_next;
+            pad_steps_next = develop_ms();
+        }
         pad_steps_due = 0;
         now = pad_steps_ms;
     }
+    else if (step_parts)
+        now = develop_step_ms() - 1000.0 / 30;
 
     if (!script_pad || !SDL_WasInit(SDL_INIT_GAMECONTROLLER))
         return -1;
@@ -697,9 +711,7 @@ int alphaville_develop_pad(void)
             SDL_JoystickSetVirtualButton(pad_joystick, l->pad_index, (Uint8)l->pad_value);
         set = 1;
     }
-    /* seen by the read that asks, as a controller's own state is: not
-       after the next frame's events */
-    if (set)
+    if (set && step_parts)
         SDL_JoystickUpdate();
     return (int)SDL_JoystickInstanceID(pad_joystick);
 #else

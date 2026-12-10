@@ -153,7 +153,7 @@ player's aircraft and the controls
 are read for every logic step, and each takes its share of what the
 game's own step gives with them, so the aircraft's speed, turn and place,
 and the camera that follows it, move in every frame from the logic, at
-the logic's time, not a game step behind; a push of the stick shows 10
+the logic's time, not a game step behind; a push of the stick shows 12
 ms later at 144 a second, against 54 at 30. With the same controls all
 through a game step the step is the game's own, bit for bit; a change
 within one is taken for the time it was held, and the aircraft stays

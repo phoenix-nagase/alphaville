@@ -319,38 +319,33 @@ static void player_evaluate(PS *p, int kind, PlayerState *e)
     player_put(p, &now);
 }
 
-/* The part of a logic step past a whole time is stepped in the game's
-   frame before its HUD has run, which works out how far the target is
-   from the sight (hud_target_screen_dist: plr_steer_2axis eases the
-   controls by it), for the game step that begins. When the HUD then
-   gives another, that share is stepped again, with the controls it had:
-   every share of a game step has the HUD's last, as the game's step. */
-static int player_past, player_past_dist, player_past_kind;
+/* The part of a logic step past a whole time belongs to the game step
+   that begins, but is stepped with what the logic step had: the controls
+   read before the whole time, and, the game's frame's HUD not having run
+   yet, the last game step's distance of the target from the sight
+   (hud_target_screen_dist: plr_steer_2axis eases the controls by it).
+   When the next share finds either changed, that part is stepped again
+   with what it finds: every share of a game step has controls read
+   within it and the HUD's last, as the game's step has, and a change of
+   the controls that falls on a game step is the same in all of them. */
+static int player_past, player_past_dist;
 static double player_past_length;
 static int player_past_held, player_past_mask, player_past_axes[4];
 
 static void player_past_again(PS *p)
 {
-    int held = pad_held, mask = pad_axis_mask, axes[4], k;
     PlayerState e;
+    int k, same = hud_target_screen_dist == player_past_dist && pad_held == player_past_held &&
+                  pad_axis_mask == player_past_mask;
 
     if (!player_past)
         return;
     player_past = 0;
-    if (player_shares != 1 || hud_target_screen_dist == player_past_dist || player_past_kind != PLAYER_FULL)
+    for (k = 0; k < 4; k++)
+        same = same && pad_axes[k] == player_past_axes[k];
+    if (player_shares != 1 || same || player_kind != PLAYER_FULL || player_kind_now() != PLAYER_FULL)
         return;
-    for (k = 0; k < 4; k++)
-    {
-        axes[k] = pad_axes[k];
-        pad_axes[k] = player_past_axes[k];
-    }
-    pad_held = player_past_held;
-    pad_axis_mask = player_past_mask;
     player_evaluate(p, PLAYER_FULL, &e);
-    pad_held = held;
-    pad_axis_mask = mask;
-    for (k = 0; k < 4; k++)
-        pad_axes[k] = axes[k];
     player_shares_none();
     player_share(&e, PLAYER_FULL, player_past_length);
 }
@@ -388,7 +383,6 @@ static void player_step_past(double h)
         return;
     player_past = 1;
     player_past_dist = hud_target_screen_dist;
-    player_past_kind = player_kind;
     player_past_length = h;
     player_past_held = pad_held;
     player_past_mask = pad_axis_mask;
