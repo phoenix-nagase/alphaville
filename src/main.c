@@ -77,6 +77,8 @@ static const char usage[] =
     "                 the GPU to FILE, as a GPU dump, at S seconds (0)\n"
     "  --models-polygons  (development build) with vertices=native, the\n"
     "                 models still the game's polygons, the ground meshes\n"
+    "  --effects-polygons  (development build) with vertices=native, the\n"
+    "                 effects still the game's polygons, lines and tiles\n"
     "  --fast         (development build) run as fast as the computer can,\n"
     "                 hidden and silent, on the game's own time\n"
     "  --quit S       (development build) quit once the game has run S\n"

@@ -11,7 +11,11 @@ updates, unless the view cut, each frame a third of the way, never the
 same place twice while the camera moves; the other aircraft, the
 missiles and the gun's rounds placed between, nearly all (--quit counts
 them); and the HUD's target boxes and ladder moving as evenly as the
-world. tests/CMakeLists.txt, the hfr tests.
+world; a box where it is drawn, between the console's pixels (its place
+with its part of a pixel, the log's boxat), on the line through the frames
+before and after to BOX_BEND of a pixel for nine in ten frames, where its
+whole pixel alone is half a pixel off it. tests/CMakeLists.txt, the hfr
+tests.
 
     tests/hfr.py WORK
 """
@@ -95,6 +99,35 @@ HUD = re.compile(r"drawn: frame \d+: (update|between) share \d+ .* box (-?\d+) (
                  r"hud (-?\d+) (-?\d+) (-?\d+)")
 
 
+BOX_AT = re.compile(r"drawn: frame \d+: (?:update|between) share \d+ .* box (-?\d+) (-?\d+) (-?\d+) "
+                    r".* boxat (-?[\d.]+) (-?[\d.]+)")
+BOX_BEND = 0.15  # in the console's pixels; 0.04 measured
+
+
+def boxes(text):
+    """The first target box's place as it is drawn, frame by frame while it
+    is the same target's and moves under 8 pixels in two frames: how far
+    from halfway between the frames before and after."""
+    frames = [(int(m.group(1)), int(m.group(2)), int(m.group(3)), float(m.group(4)), float(m.group(5)))
+              for m in BOX_AT.finditer(text)]
+    whole, drawn = [], []
+    for a, b, c in zip(frames, frames[1:], frames[2:]):
+        if not (a[0] == b[0] == c[0] >= 0) or max(abs(a[1] - c[1]), abs(a[2] - c[2])) > 8:
+            continue
+        whole.append(max(abs(b[1] - (a[1] + c[1]) / 2), abs(b[2] - (a[2] + c[2]) / 2)))
+        drawn.append(max(abs(b[3] - (a[3] + c[3]) / 2), abs(b[4] - (a[4] + c[4]) / 2)))
+    if len(drawn) < 300:
+        return [f"a target box followed in {len(drawn)} frames, too few to tell"]
+    whole.sort()
+    drawn.sort()
+    p90, p90_whole = drawn[len(drawn) * 9 // 10], whole[len(whole) * 9 // 10]
+    print(f"hud: a target box in {len(drawn)} frames: nine in ten bend {p90:.2f} of a pixel or less "
+          f"where they are drawn, {p90_whole:.2f} at their whole pixels")
+    if p90 > BOX_BEND:
+        return [f"the target boxes bend by up to {p90:.2f} of a pixel in nine frames of ten, more than {BOX_BEND}"]
+    return []
+
+
 def hud(text):
     """The HUD's rules: its first target box (while the same target's) and
     the heading and roll its ladder shows move a third of the way each
@@ -134,7 +167,7 @@ def hud(text):
         failures.append("the target boxes moved unevenly: " + "; ".join(uneven["box"][:3]))
     if even["heading"] + even["roll"] < 20:
         failures.append(f"the HUD's ladder turned in {even['heading'] + even['roll']} updates, too few to tell")
-    return failures
+    return failures + boxes(text)
 
 
 def main():

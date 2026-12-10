@@ -330,8 +330,8 @@ typedef struct
     char id[4][32];
 } Record;
 
-static Record *records[8];
-static int record_count[8];
+static Record *records[16];
+static int record_count[16];
 
 static int read_trace(const char *path)
 {
@@ -345,7 +345,7 @@ static int read_trace(const char *path)
     {
         if (line[0] == 'S')
         {
-            if (++scene >= 8)
+            if (++scene >= 16)
                 break;
             records[scene] = (Record *)calloc(POLYGONS + 16, sizeof(Record));
         }
@@ -443,6 +443,102 @@ static void near_quad(PsyX_MeshVertex v[4], float depth)
     }
 }
 
+/* Lines and points (PsyX_Mesh_Line, PsyX_Mesh_Point): the ends of the
+   first LINES shapes' first two corners, and their third corners as
+   points, in one mesh, in that order; where the test's own arithmetic
+   projects each, for the trace's scene to be compared with. One line more
+   crosses the near plane. */
+#define LINES 100
+static float line_at[LINES][3][2];
+
+static void flat_vertex(PsyX_MeshVertex *v, const SVECTOR *s, int n, float at[2])
+{
+    float c[3];
+
+    to_camera(s, c);
+    memset(v, 0, sizeof *v);
+    v->x = c[0];
+    v->y = c[1];
+    v->z = c[2];
+    v->r = 255;
+    v->g = (unsigned char)(n * 80);
+    v->b = 40;
+    v->n = (unsigned short)n;
+    if (at)
+    {
+        at[0] = SCREEN_W / 2 + c[0] * GEOM_H / c[2];
+        at[1] = SCREEN_H / 2 + c[1] * GEOM_H / c[2];
+    }
+}
+
+static int add_flat(u_long *ot, DR_PSYX_MESH *packet)
+{
+    PsyX_MeshVertex v[2];
+    int k, n = 0;
+
+    PsyX_Trace_Object(3, 0);
+    PsyX_Mesh_Begin(packet);
+    for (k = 0; k < LINES && k < shape_count; k++)
+    {
+        flat_vertex(&v[0], &shapes[k].v[0], 0, line_at[k][0]);
+        flat_vertex(&v[1], &shapes[k].v[1], 1, line_at[k][1]);
+        PsyX_Mesh_Line((k & 1) ? 0x50 : 0x42, v, 1.0f);
+        flat_vertex(&v[0], &shapes[k].v[2], 2, line_at[k][2]);
+        PsyX_Mesh_Point(0x60, v, 1.0f);
+        n += 2;
+    }
+    /* from 1000 ahead to 500 behind, 50 below the camera */
+    memset(v, 0, sizeof v);
+    v[0].y = v[1].y = 50;
+    v[0].z = 1000;
+    v[1].z = -500;
+    v[1].n = 1;
+    PsyX_Mesh_Line(0x40, v, 1.0f);
+    PsyX_Mesh_End();
+    PsyX_Trace_Object(0, 0);
+    addPrim(ot, packet);
+    return n + 1;
+}
+
+/* The trace's scene of add_flat's mesh. */
+static void compare_flat(int scene, int n)
+{
+    double worst = 0;
+    int k, i;
+
+    CHECK(record_count[scene] == n);
+    if (record_count[scene] != n)
+        return;
+    for (k = 0; k < (n - 1) / 2; k++)
+    {
+        const Record *l = &records[scene][k * 2], *t = &records[scene][k * 2 + 1];
+
+        CHECK(l->code == ((k & 1) ? 0x50 : 0x42) && l->corners == 2 && l->ids == 2 && l->persp == 1);
+        CHECK(t->code == 0x60 && t->corners == 1 && t->ids == 1);
+        CHECK(strcmp(l->id[0], "3:0:0") == 0 && strcmp(l->id[1], "3:0:1") == 0 && strcmp(t->id[0], "3:0:2") == 0);
+        for (i = 0; i < 3; i++)
+        {
+            const float *got = i < 2 ? l->xy[i] : t->xy[0];
+            double d = fmax(fabs(got[0] - line_at[k][i][0]), fabs(got[1] - line_at[k][i][1]));
+
+            if (d > worst)
+                worst = d;
+        }
+    }
+    printf("mesh: %d lines and %d points: their ends %.5f pixels at most from where they are projected\n",
+           (n - 1) / 2 + 1, (n - 1) / 2, worst);
+    CHECK(worst < 0.011);
+    {
+        /* the end behind the camera: where its line through the camera
+           meets the screen's plane, above the middle */
+        const Record *r = &records[scene][n - 1];
+
+        CHECK(r->code == 0x40 && r->corners == 2);
+        CHECK(fabs(r->xy[0][1] - (SCREEN_H / 2 + 50.0 * GEOM_H / 1000)) < 0.011);
+        CHECK(fabs(r->xy[1][1] - (SCREEN_H / 2 - 50.0 * GEOM_H / 500)) < 0.011);
+    }
+}
+
 static double seconds(void)
 {
     return (double)SDL_GetPerformanceCounter() / (double)SDL_GetPerformanceFrequency();
@@ -485,7 +581,7 @@ static void test_trace(const char *work)
     char path[1024];
     unsigned int meshes, polygons, dropped, dropped_before;
     PsyX_MeshVertex v[4];
-    int scenes, n, tpage = getTPage(2, 0, TEX_X, TEX_Y);
+    int scenes, n, flat, tpage = getTPage(2, 0, TEX_X, TEX_Y);
 
     snprintf(path, sizeof path, "%s/mesh-trace.txt", work);
     CHECK(PsyX_Trace_Stream(path));
@@ -533,12 +629,44 @@ static void test_trace(const char *work)
     PsyX_Mesh_Counts(&meshes, &polygons, &dropped);
     CHECK((int)polygons == 2 * n + 1 && dropped == 1);
 
+    /* scene 7: lines and points */
+    set_camera();
+    ClearOTag(arena.ot[1], OT_SLOTS);
+    flat = add_flat(arena.ot[1], &arena.mesh[1]);
+    PsyX_Trace_OTag(arena.ot[1]);
+    PsyX_Mesh_Counts(&meshes, &polygons, &dropped);
+    CHECK((int)polygons == 2 * n + 1 + flat && dropped == 1);
+
+    /* scenes 8 to 10: a packet nudged (PsyX_Nudge_Add) is drawn that part
+       of a pixel off in the scene after the one it was nudged in, and at
+       its whole pixels again in the next */
+    {
+        static TILE_1 tile;
+
+        setTile1(&tile);
+        setXY0(&tile, 10, 20);
+        ClearOTag(arena.ot[0], OT_SLOTS);
+        addPrim(arena.ot[0], &tile);
+        PsyX_Nudge_Add(&tile, 0.25f, -0.5f);
+        PsyX_Trace_OTag(arena.ot[0]);
+        PsyX_Trace_OTag(arena.ot[0]);
+        PsyX_Trace_OTag(arena.ot[0]);
+    }
+
     PsyX_Trace_Stream(NULL);
     time_parse(tpage);
     scenes = read_trace(path);
-    CHECK(scenes == 7);
-    if (scenes != 7)
+    CHECK(scenes == 11);
+    if (scenes != 11)
         return;
+    compare_flat(7, flat);
+    CHECK(record_count[8] == 1 && record_count[9] == 1 && record_count[10] == 1);
+    if (record_count[8] == 1 && record_count[9] == 1 && record_count[10] == 1)
+    {
+        CHECK(records[8][0].xy[0][0] == 10.0f && records[8][0].xy[0][1] == 20.0f);
+        CHECK(records[9][0].xy[0][0] == 10.25f && records[9][0].xy[0][1] == 19.5f);
+        CHECK(records[10][0].xy[0][0] == 10.0f && records[10][0].xy[0][1] == 20.0f);
+    }
     compare(0, 1, "the first buffer");
     compare(2, 3, "the second buffer, offset");
     CHECK(record_count[4] == 1 && record_count[6] == 0);
@@ -708,6 +836,86 @@ static int test_gpu(void)
         /* the first row the GL reads is the bottom one: covered */
         CHECK(a[0] > 200 && a[(w - 1) * 4] > 200);
         free(a);
+    }
+
+    /* Lines and points. A line across the screen's middle, 32 pixels
+       long, and a point: as many pixels as the console's LINE_F2 and
+       TILE_1 at the pixels they fall on, a pixel wide at four times the
+       console's resolution. Then a line from ahead of the camera to behind
+       it, straight down the screen from where its far end falls: drawn to
+       the screen's edge, cut at the near plane. */
+    {
+        static LINE_F2 line;
+        static TILE_1 tile;
+        MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+        long got[3] = { 0, 0, 0 }, expected;
+        int pass;
+
+        SetRotMatrix(&id);
+        SetTransMatrix(&id);
+        for (pass = 0; pass < 3; pass++)
+        {
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            memset(v, 0, sizeof v);
+            v[0].r = v[0].g = v[0].b = v[1].r = v[1].g = v[1].b = 255;
+            if (pass == 0)
+            {
+                setLineF2(&line);
+                setRGB0(&line, 255, 255, 255);
+                setXY2(&line, SCREEN_W / 2 - 16, SCREEN_H / 2, SCREEN_W / 2 + 16, SCREEN_H / 2);
+                addPrim(arena.ot[1], &line);
+                setTile1(&tile);
+                setRGB0(&tile, 255, 255, 255);
+                setXY0(&tile, SCREEN_W / 2, SCREEN_H / 2 + 40);
+                addPrim(arena.ot[1], &tile);
+            }
+            else
+            {
+                PsyX_Mesh_Begin(&arena.mesh[0]);
+                if (pass == 1)
+                {
+                    /* the ends at the middles of the pixels the console's
+                       line starts and ends on */
+                    v[0].x = -15.5f * 1000 / GEOM_H;
+                    v[1].x = 16.5f * 1000 / GEOM_H;
+                    v[0].y = v[1].y = 0.5f * 1000 / GEOM_H;
+                    v[0].z = v[1].z = 1000;
+                    PsyX_Mesh_Line(0x40, v, 1.0f);
+                    v[0].x = 0.5f * 1000 / GEOM_H;
+                    v[0].y = 40.5f * 1000 / GEOM_H;
+                    PsyX_Mesh_Point(0x60, v, 1.0f);
+                }
+                else
+                {
+                    v[0].y = v[1].y = 50;
+                    v[0].z = 1000;
+                    v[1].z = -500;
+                    PsyX_Mesh_Line(0x40, v, 1.0f);
+                }
+                PsyX_Mesh_End();
+                addPrim(arena.ot[1], &arena.mesh[0]);
+            }
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            for (i = 0; i < w * h; i++)
+                got[pass] += a[i * 4] > 200 && a[i * 4 + 1] > 200 && a[i * 4 + 2] > 200;
+            if (pass == 2)
+            {
+                /* the column of the screen's middle, lit at the bottom
+                   row (the first the GL reads) and not above the far end */
+                CHECK(a[(w / 2) * 4] > 200);
+                CHECK(a[((long)(h - 4 * (SCREEN_H / 2 + 4)) * w + w / 2) * 4] < 50);
+            }
+            free(a);
+        }
+        expected = (long)(4 * (h - 4 * (SCREEN_H / 2 + 50.0 * GEOM_H / 1000 - 0.5)));
+        printf("mesh: gpu: a line and a point cover %ld pixels as a mesh's, %ld as the console's; "
+               "a line across the near plane %ld of %ld to the screen's edge\n",
+               got[1], got[0], got[2], expected);
+        CHECK(got[0] == 33 * 16 + 16);
+        CHECK(got[1] == got[0]);
+        CHECK(labs(got[2] - expected) <= 8);
     }
 
     /* The time a frame takes, built and drawn: POLYGONS quads projected

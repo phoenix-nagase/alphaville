@@ -19,10 +19,21 @@ draws them between the console's pixels (vertices=precise):
     coprocessor's pixels saturate (as meshes, vertices=native, they have
     none to find again).
 
+  - the effects' (the gun's rounds, the smoke, the explosions, the debris:
+    the motion-effects test, flown by tests/scripts/combat.txt): as meshes
+    each line and polygon is its thing's, by its slot, and is followed
+    from frame to frame; of those that move less than SLOW pixels in two
+    frames, nine in ten bend by at most LIMIT (0.08; as the game's
+    packets, at whole units from the camera, 0.5). The others are a
+    missile's smoke and the gun's rounds beside the camera, which cross
+    the screen in a few frames, faster and faster: their bends are their
+    motion's own.
+
 tools/motion.py measures them; tests/CMakeLists.txt. KINDS, if given, is
 the kinds checked, by commas (the ground, the sky and the buildings when
 not; "objects" for the missiles and the aircraft drawn as the others are, the
-player's too: the motion-replay test, in the replay after a mission).
+player's too: the motion-replay test, in the replay after a mission;
+"effects").
 
     tests/motion.py [KINDS] WORK
 """
@@ -34,6 +45,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import motion  # noqa: E402
 
 LIMIT = 0.2  # in the console's pixels
+SLOW = 4.0   # the effects checked: those moving less than this in two frames, in pixels
 KINDS = ("ground", "sky", "buildings")
 SORTS = ("frame between share", "frame update share")
 
@@ -46,7 +58,7 @@ def main(argv):
         for sort in SORTS:
             r = out.get((kind, sort))
             where = f"{kind} at the {sort.split()[1]} frames"
-            got = sorted(b for b, _ in r["bends"]) if r else []
+            got = sorted(b for b, moved in r["bends"] if kind != "effects" or moved < SLOW) if r else []
             if len(got) < 500:
                 failures.append(f"{where}: {len(got)} polygons followed, too few")
                 continue
@@ -57,7 +69,7 @@ def main(argv):
                 failures.append(f"{where}: nine in ten bend up to {p90:.2f}, more than {LIMIT}")
             if r["borrowed"]:
                 failures.append(f"{where}: {r['borrowed']} corners drawn at another thing's vertex")
-            if kind == "objects" and r["whole"]:
+            if kind in ("objects", "effects") and r["whole"]:
                 failures.append(f"{where}: {r['whole']} corners drawn at the game's whole pixels")
             if r["flips"]:
                 failures.append(f"{where}: {r['flips']} polygons in perspective and out")

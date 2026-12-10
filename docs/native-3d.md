@@ -84,9 +84,10 @@ earth's curve at its own place, the frames between placed from the poses
    (`mdl_draw_gt`, `mdl_draw_ft`) and the aircraft behind the camera, lit
    by the sun (`mdl_draw_lit`: its colours still the coprocessor's
    lighting, its places the port's). *Done* ([below](#the-models-done)).
-6. **What is left projected**: the effects, the shadows, the target
-   boxes, each either a mesh or kept as it is, case by case
-   ([what each needs](#what-is-left-projected)).
+6. **The effects**: the gun's rounds, the smoke, the explosions, the
+   shadow, the exhausts, the rain, the stars and the debris as meshes,
+   PsyCross's meshes taking lines and points for them; the HUD's target
+   boxes placed between pixels. *Done* ([below](#the-effects-done)).
 7. **The setting**: `vertices=native` the default; `precise` keeps 0.4's
    reconstruction, `console` the console's whole pixels.
 
@@ -212,29 +213,66 @@ What it showed:
   meshes, where projecting it takes 0.035 to 0.05 (an Apple M1; the
   flights of the tests).
 
-## What is left projected
+## The effects, done
 
-Step 6. Each is still projected by the coprocessor and found again by its
-whole pixel, as with `vertices=precise`:
+With `vertices=native` nothing of the flight's scene is projected by the
+coprocessor any more: the gun's rounds, the smoke, the explosions, the
+player's shadow, the exhausts, the rain, the stars and the debris are
+meshes too; how is in the [architecture](architecture.md#resolution).
+What it showed:
 
-- **The exhausts** (`obj_draw_exhaust`): four see-through triangles about
-  a point, with a drawing mode's packet linked after them. As a mesh:
-  the five points in the camera's space and the same packet; nothing
-  missing in PsyCross.
-- **The smoke, the explosions and the shadow** (`obj_draw_sprites`): flat
-  quads sized by their depth about one projected point. As meshes: the
-  quad's four corners in the camera's space at the point's depth, placed
-  from the thing's place without its rounding, as the models are.
-- **The debris**: a triangle, drawn from both sides, and a dot at its
-  first corner. The triangle is a mesh as it is; the dot needs a point.
-- **The gun's rounds, the rain and the stars** (`obj_draw_lines`,
-  `obj_draw_all`): lines and one-pixel tiles. PsyCross's meshes are
-  polygons only: they need a line and a point given in the camera's
-  space, clipped at the near plane and drawn at the window's resolution
-  (the roadmap's lines), or thin quads in their place.
-- **The HUD's target boxes and the gun's lead point**: flat marks at a
-  projected point, drawn in front of everything; they can stay marks,
-  placed where the point falls between pixels.
+- **A sprite was a quad in 3D all along.** The smoke and the explosions
+  are not the GPU's sprites, sized by a depth: the game turns four corners
+  about the puff's place to face the screen (the camera's roll undone, so
+  a puff stays upright to the horizon) and projects them. The shadow is
+  the same quad laid flat on the world, turned with the aircraft. As
+  meshes they are those four corners, placed without the rounding.
+- **Lines and points.** The rounds and the rain are the console's lines
+  between two projected points, the stars and the debris' sparks its
+  one-pixel tiles at one. PsyCross's meshes take both now
+  (`PsyX_Mesh_Line`, `PsyX_Mesh_Point`): placed in 3D with the polygons,
+  cut at the near plane, and drawn flat, a pixel of the console's wide at
+  every depth as before, at the window's resolution.
+- **Whole units.** The game places each of these by its offset from the
+  camera in whole units (quarter units within 1000), then rounds the
+  turned offset again: half a pixel 400 units away, a different fraction
+  each frame. In a combat flight, of the rounds and the puffs that move
+  less than four pixels in two frames, nine in ten are within 0.08 of a
+  pixel of the line through the frames before and after as meshes, and
+  within 0.5 as the game's packets (the `motion-effects` test); the
+  median is 0.01 against 0.13.
+- **The pictures are the same**, to 0.1% of a frame's pixels, in the rain,
+  under the stars, with the debris of targets blown up and the exhausts
+  from behind the aircraft (the `effects-picture` tests), but for one
+  case: **smoke around the camera.** A missile's first puffs of smoke are
+  a few units from the camera. Their corners project thousands of pixels
+  off the screen, where the coprocessor's pixels end at 1023 either way:
+  the game's quad is the whole puff squeezed into those, bright across
+  the view for a few frames. The mesh is as large as the puff is, a haze
+  the view is inside of. Half a second after a launch a fifth of the
+  picture differs so.
+- **The target boxes follow their targets.** A box is a mark of the HUD at
+  the whole pixel its target lands on, and the game turns the target's
+  offset for it by a matrix made from the camera's whole angles, a step of
+  which is 0.6 of a pixel: the box stepped about an aircraft that glides.
+  Each box, with its icon, label and range, is now drawn the part of a
+  pixel further that the same projection gives with the camera's own
+  matrix and no rounding (`PsyX_Nudge_Add`); nine frames in ten it is
+  within 0.04 of a pixel of the line through the frames before and after
+  (0.07 with the view turned), where its whole pixel is half a pixel off
+  (the `hfr` tests). The game's list of boxes, and what it reads of it,
+  are as they were.
+- **Between the updates** the smoke, the explosions, the shadow and the
+  debris are now placed as the rounds are ([refresh rate](refresh-rate.md)):
+  the shadow no longer runs an update ahead of the aircraft.
+- **Less work**, here too: the rounds and the smoke of the combat flight
+  take 0.005 ms a frame to give as meshes, where projecting them takes
+  0.04 (an Apple M1).
+- **Kept as they are**: the gun's flash in the cockpit, a quad the game
+  places on the screen itself; the gun's lead point and the missile's
+  seeker, marks of the HUD at whole pixels (the seeker moves on its own).
+  The rain's streaks and the stars are given relative to the camera by the
+  game's update, 30 times a second.
 
 ## Tests
 
@@ -244,8 +282,12 @@ whole pixel, as with `vertices=precise`:
   (`ground-picture`, `models-picture`).
 - The models' meshes at the places of the game's polygons, in their order
   (`models-mesh`).
+- The effects: their motion (`motion-effects`), their pictures both ways
+  (`effects-picture-combat`, `-rain`, `-debris`, `-stars`, `-look`), and
+  PsyCross's lines and points by the trace and by the pixels (`mesh`,
+  `mesh-gpu`).
 - The `motion` test's bends, borrowed corners and flips, for meshes as for
-  polygons.
+  polygons; the target boxes' in the `hfr` tests.
 - The look, widescreen at every shape, tall windows and `hud=edges`, as
   now.
 - The game plays the same: the state logs of every mission and the

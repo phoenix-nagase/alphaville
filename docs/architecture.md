@@ -241,6 +241,8 @@ Replaced now:
 | `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit`, `mdl_draw_gt` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)); with `model=replay`, the aircraft behind it from its whole model |
 | `map_draw`, `map_draw_rows`, `map_draw_rows_high` and `map_draw_objs` in the game program's `flt_main.c` | the ground and the map's objects placed without the game's rounding of the camera's place, and given to the GPU as meshes, uncut ([Resolution](#resolution)) |
 | `mdl_draw_ft`, `mdl_draw_gt`, `mdl_draw_lit` and `obj_set_part_trans` in the game program's `flt_main.c` | the missiles, the actors and the player's aircraft seen from behind given to the GPU as meshes, placed without the game's roundings ([Resolution](#resolution)) |
+| `obj_draw_lines`, `obj_draw_sprites`, `obj_draw_exhaust` and `obj_draw_all` in the game program's `flt_main.c` | the gun's rounds, the smoke, the explosions, the shadow, the exhausts, the rain, the stars and the debris given to the GPU as meshes, placed without the game's roundings ([Resolution](#resolution)) |
+| `hud_draw_markers` in the game program's `hud_targets.c` | the target boxes drawn where their targets fall between the console's pixels ([Resolution](#resolution)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
@@ -751,6 +753,17 @@ addPrim(ot + depth, packet);     /* drawn at this place in the table */
 `PsyX_Mesh_Polygon(packet, code, tpage, clut, v)` is the three calls for a
 mesh of one polygon, for what the game sorts polygon by polygon.
 
+A mesh also takes what the console draws as a line between two projected
+points or a tile at one: `PsyX_Mesh_Line(code, v, width)` (two ends, the
+code `LINE_F2`'s or `LINE_G2`'s) and `PsyX_Mesh_Point(code, v, size)` (one
+corner, the code `TILE`'s), with the polygons and in the order added. Their
+ends are in the camera's space; a line is cut at the near plane, and both
+are projected without the rounding and drawn flat, as wide in the console's
+pixels at every depth as asked (1 for the console's line and `TILE_1`, at
+the render target's scale): a line that wide across its longer way on the
+screen and half as much past each end, the console's line's shape about
+the ends' places; a point a square about its place.
+
 - **The order is the ordering table's.** The game links the mesh's packet
   where the polygons would have gone. The packet is a tag and two words
   that only the fork reads (code `0xB3`; a GPU dump leaves it out); the
@@ -791,7 +804,8 @@ mesh of one polygon, for what the game sorts polygon by polygon.
   written where its line through the camera meets the screen's plane, with
   its depth, negative: a place on the polygon is still its corners'
   weighed by their depths, which is how the tool finds where the part
-  before the near plane is drawn.
+  before the near plane is drawn. A line and a point are written as the
+  console's, with their ends' ids and depths.
 
 Given the same vertices, a mesh and the coprocessor's polygons are drawn
 at the same places: within the hundredth of a pixel the trace is written
@@ -902,12 +916,56 @@ the trace's hundredth of a pixel, for the models placed in the world and
 for the aircraft seen from behind with the view at rest, and the pictures
 are alike (the `models-mesh` and `models-picture` tests,
 [testing](testing.md)); what the meshes no longer do is in the
-[plan](native-3d.md#the-models-done). The exhausts, the smoke, the
-explosions, the shadow, the debris, the gun's rounds, the rain and the
-stars are still projected by the coprocessor.
+[plan](native-3d.md#the-models-done).
 
 With `vertices=precise` or `console`, or `textures=console`, the game's
 own functions draw the models as before.
+
+**The effects as meshes** (`vertices=native` too;
+`src/game/replace/dat00/flt_main_effects.inc`). What else `obj_draw_all`
+projects is given to the fork in the camera's space as well, each at the
+ordering table's entry the game works out and in its order of adding:
+
+- **the gun's rounds** (the game's `obj_draw_lines`): a line each, from
+  the round's place to its tail;
+- **the smoke, the explosions and the shadow** (`obj_draw_sprites`): a
+  textured quad each, the four corners the game turns about the thing's
+  place: to face the screen, upright to the horizon (the camera's roll
+  undone), or, the shadow, flat on the world, turned with the aircraft.
+  The near shadow, which the game cuts in four, is one quad;
+- **the exhausts** of the aircraft seen from behind (`obj_draw_exhaust`):
+  four see-through triangles about a point, one mesh, with the game's
+  drawing mode's packet linked after it as before; with the view turned,
+  turned into it as the aircraft's parts are;
+- **the rain, the stars and the debris**, which `obj_draw_all` draws
+  itself: the game's function runs with their counts at zero, and the
+  port draws them after it, by its rules: the rain's lines one mesh at
+  entry 2, the stars' points one at the last entry, a debris piece's
+  triangle (seen from both sides) and the point at its first corner a
+  mesh at the piece's entry.
+
+Each thing's place less the camera's, with their fractions, is turned by
+the camera's rotation; the game takes the offset in whole units (quarter
+units within 1000 of the camera) and rounds it again once turned. What is
+drawn is by the game's tests: a thing within its distance, at the entry
+its whole depths give (a round's nearer end, a sprite's fourth corner or
+the shadow's farthest, the farthest corner of an exhaust and of a debris
+piece), none where the game draws none; colours, codes and texture words
+are those of the game's packets. The gun's flash in the cockpit, which the
+game places on the screen itself, stays its packet. In the motion trace
+the effects are a group of their own, each line and polygon its thing's
+by its slot. What the measures showed, and the one picture that differs
+(a missile's smoke around the camera), is in the
+[plan](native-3d.md#the-effects-done).
+
+**The target boxes between pixels.** The HUD's boxes are sprites at the
+whole pixel a target's place lands on. The port's `hud_draw_markers` works
+the same projection out without its roundings, with the camera's matrix as
+the scene is drawn with, and tells the fork the part of a pixel between
+the two for the box's packets (`PsyX_Nudge_Add(packet, dx, dy)`: a packet
+drawn that much off its whole pixels, for the frame being built, as a
+[moved set](#input) is): the box, its icon, its label and the range's
+digits. With `vertices=console` they stay at whole pixels.
 
 ## Widescreen
 
