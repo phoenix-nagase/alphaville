@@ -840,6 +840,8 @@ void alphaville_fine_put(int placed);
    record given the aircraft as the logic has it now, not placed between
    its last two poses; and the camera that follows it, from that
    (19078.c). */
+int alphaville_fine_actors_now(void);
+int alphaville_fine_stood(void);
 int alphaville_player_place(double *parts);
 void alphaville_player_put(int placed);
 int alphaville_player_shown(void);
@@ -847,6 +849,13 @@ int alphaville_camera_place(double step);
 extern double alphaville_look_step;
 /* The logic step under way, in game steps (logic_run). */
 static double logic_step_length = 1;
+/* The logic's steps are shorter than the game's, and the frames show the
+   time they come to (logic_run). */
+static int logic_fine;
+/* The frame being drawn shows the logic's time with the poses placed
+   ahead of the last, along the way from the one before (poses_draw):
+   while the player's aircraft is not on the clock. */
+int alphaville_poses_ahead;
 
 /* The game's camera while the look turns the view (19078.c), else the
    camera itself. */
@@ -942,8 +951,42 @@ static void poses_take(Poses *p)
 static void camera_float(Turn *out, Turn *game);
 static int camera_shift(const Turn *t, double shift[3]);
 
+/* The poses placed ahead of the last (alphaville_poses_ahead) go on along
+   the way from the one before; the game's next step need not: an
+   aircraft that stood begins to move, one that eased its turn stops it.
+   Where the camera's and the player's aircraft's places were heading at
+   the end of the last game step, less where the new one puts them, is
+   given back over the game step that begins (ahead_catch), so that the
+   picture does not jump by it. */
+static int ahead_drawn;                 /* the last frame was placed ahead */
+static int ahead_camera_on, ahead_player_on;
+static double ahead_catch[2][3];        /* the camera's, the player's */
+
+static int pose_near(const Pose *a, const Pose *b);
+
+static int camera_between(const Poses *a, const Poses *b)
+{
+    return a->mode == b->mode && a->target == b->target && a->view == b->view && pose_near(&a->camera, &b->camera);
+}
+
 static void poses_keep(void)
 {
+    const Pose *was[2] = { &poses_last.camera, &poses_last.player };
+    double heading[2][3] = { { 0 } };
+    int k, i, camera = 0, player = 0;
+
+    if (ahead_drawn && poses_kept >= 2)
+    {
+        camera = camera_between(&poses_before, &poses_last);
+        player = pose_near(&poses_before.player, &poses_last.player);
+        for (k = 0; k < 2; k++)
+        {
+            const Pose *a = k ? &poses_before.player : &poses_before.camera;
+
+            for (i = 0; i < 3; i++)
+                heading[k][i] = 2.0 * (&was[k]->m.pos.vx)[i] - (&a->m.pos.vx)[i];
+        }
+    }
     poses_before = poses_last;
     poses_last.replay = alphaville_replay_loaded;
     alphaville_replay_loaded = 0;
@@ -953,6 +996,34 @@ static void poses_keep(void)
     if (poses_kept < 2)
         poses_kept++;
     alphaville_fine_kept();
+
+    ahead_camera_on = camera && camera_between(&poses_before, &poses_last);
+    ahead_player_on = player && pose_near(&poses_before.player, &poses_last.player);
+    for (k = 0; k < 2; k++)
+    {
+        const Pose *b = k ? &poses_last.player : &poses_last.camera;
+        int on = k ? ahead_player_on : ahead_camera_on;
+
+        for (i = 0; i < 3; i++)
+        {
+            ahead_catch[k][i] = on ? heading[k][i] - (&b->m.pos.vx)[i] : 0;
+            if (fabs(ahead_catch[k][i]) >= POSE_CUT / 4)
+                on = 0;
+        }
+        if (!on)
+            ahead_catch[k][0] = ahead_catch[k][1] = ahead_catch[k][2] = 0;
+    }
+}
+
+/* The catch given back by the share of the game step past the last pose
+   (share - 4096 of 4096), on the place p. */
+static void ahead_give(int k, int share, VECTOR *p)
+{
+    double rest = 1.0 - (share - 4096) / 4096.0;
+
+    p->vx += (int)lrint(ahead_catch[k][0] * rest);
+    p->vy += (int)lrint(ahead_catch[k][1] * rest);
+    p->vz += (int)lrint(ahead_catch[k][2] * rest);
 }
 
 typedef struct
@@ -1071,6 +1142,8 @@ static int angle_between(int a, int b, int share)
     int d = b - a;
 
     d = ((d + 2048) & 4095) - 2048;
+    if (share > 4096)
+        return ((a + d * share / 4096 + 2048) & 4095) - 2048; /* ahead, as the game keeps it */
     return a + d * share / 4096;
 }
 
@@ -1184,10 +1257,13 @@ static void effects_place(const Poses *a, const Poses *b, int share)
 static void things_place(const Poses *a, const Poses *b, int share)
 {
     int i;
+    /* the other actors drawn from the logic now, with the player's
+       aircraft (plr_flight.c) */
+    int now = alphaville_fine_actors_now();
 
     for (i = 1; i < ACTORS; i++)
     {
-        if (!b->actors[i].live)
+        if (!b->actors[i].live || now)
             continue;
         if (thing_same(&a->actors[i], &b->actors[i], 0))
         {
@@ -2112,14 +2188,15 @@ static int poses_place(int share)
     camera_placed = 0;
     camera_own = 0;
     alphaville_fine_unplaced();
-    if (share >= 4096 || poses_kept < 2 || !poses_continue(a, b))
+    if (share >= (alphaville_poses_ahead ? 8192 : 4096) || poses_kept < 2 || !poses_continue(a, b))
         return 0;
     player = !b->replay && alphaville_player_place(parts);
     follows = player && cam_mode;
-    if (!follows && a->mode == b->mode && a->target == b->target && a->view == b->view &&
-        pose_near(&a->camera, &b->camera))
+    if (!follows && camera_between(a, b))
     {
         pose_between(&a->camera, &b->camera, share, &cam_obj);
+        if (alphaville_poses_ahead)
+            ahead_give(0, share, &cam_obj.m.pos);
         camera_placed = 1;
         cam_pitch_part = angle_part(a->camera.m.rot.pitch, b->camera.m.rot.pitch, share, cam_obj.m.rot.pitch);
         cam_yaw_part = angle_part(a->camera.m.rot.yaw, b->camera.m.rot.yaw, share, cam_obj.m.rot.yaw);
@@ -2127,11 +2204,17 @@ static int poses_place(int share)
         if (b->turned)
         {
             pose_between(&a->game, &b->game, share, &alphaville_cam_game);
+            if (alphaville_poses_ahead)
+                ahead_give(0, share, &alphaville_cam_game.m.pos);
             alphaville_cam_view = cam_obj;
         }
     }
     if (!player && pose_near(&a->player, &b->player))
+    {
         pose_between(&a->player, &b->player, share, POSE_PLAYER());
+        if (alphaville_poses_ahead)
+            ahead_give(1, share, &POSE_PLAYER()->m.pos);
+    }
     if (b->replay)
     {
         unsigned int between = alphaville_things_between, newest = alphaville_things_newest;
@@ -2171,6 +2254,10 @@ static void poses_put(const Poses *from)
     things_restore(from);
     alphaville_fine_put(from != &poses_last);
 }
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+static int poses_placed_for_log; /* the frame just drawn had its poses placed (--log others) */
+#endif
 
 /* Whether the poses are placed for the frame being drawn, and those placed
    while the newest are back (alphaville_poses_newest). */
@@ -2246,7 +2333,7 @@ static void poses_restore(void)
    for this frame, drawn, and the newest put back. */
 static void poses_draw(void (*draw)(void), int flight)
 {
-    int placed;
+    int placed, share;
 
 #ifdef ALPHAVILLE_DEVELOPMENT
     develop_draw_begin();
@@ -2269,8 +2356,15 @@ static void poses_draw(void (*draw)(void), int flight)
         alphaville_cam_turned = poses_last.turned;
     }
     alphaville_drawn_share = share_next;
-    placed = poses_place(share_next);
-    camera_fix_set(camera_placed, share_next);
+    /* at the logic's time: the poses a share of the way past the last
+       (with the player's aircraft on the clock, it and the camera are
+       placed from the logic, poses_place) */
+    alphaville_poses_ahead = flight && logic_fine && !alphaville_player_shown() && poses_kept >= 2 &&
+                             !poses_last.replay && !alphaville_fine_stood();
+    share = alphaville_poses_ahead ? share_next + 4096 : share_next;
+    placed = poses_place(share);
+    ahead_drawn = alphaville_poses_ahead && placed;
+    camera_fix_set(camera_placed, share);
     /* cam_follow has run: flt_draw's own call leaves the camera so. */
     alphaville_camera_held = 1;
     poses_placed = placed;
@@ -2281,6 +2375,7 @@ static void poses_draw(void (*draw)(void), int flight)
     poses_placed = 0;
     alphaville_camera_held = 0;
 #ifdef ALPHAVILLE_DEVELOPMENT
+    poses_placed_for_log = placed;
     develop_drawn();
 #endif
     if (placed)
@@ -2499,6 +2594,7 @@ static int logic_run(void (*frame)(void), void (*between)(void))
             input_between();
         whole = alphaville_clock_begin(num, den);
         logic_step_length = (double)num / den;
+        logic_fine = num < den && interpolated && !frames_demo;
         alphaville_logic_steps++;
 #ifdef ALPHAVILLE_DEVELOPMENT
         develop_logic_step();
@@ -2568,6 +2664,7 @@ static void frames_run(void (*frame)(void), void (*between)(void))
        follow. */
     share_next = counted > 1 || (!counted && alphaville_framerate_display) ? 0 : 4096;
     /* The console's logic: each of the game's steps is a logic step of 1. */
+    logic_fine = 0;
     alphaville_clock_begin(1, 1);
     alphaville_logic_steps++;
 #ifdef ALPHAVILLE_DEVELOPMENT

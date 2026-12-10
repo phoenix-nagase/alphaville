@@ -200,10 +200,48 @@ static void develop_demo_frame(void)
 
 /* Logged while the player flies, in the replay after a mission (the
    phase 0x40) and in the title's demo. */
+/* --log others: the camera, the player's aircraft and the other actors
+   drawn, as the records have them now (a game step) or as the frame
+   draws them. */
+static void others_log(const char *what, double shows, int how)
+{
+    static int actors[63 * 7];
+    int forward[3], n = 0, num, den, i, k;
+
+    for (i = 0; i < 3; i++)
+        forward[i] = cam_obj.mat.m[i][2];
+    for (i = 1; i < 64; i++)
+    {
+        const Actor *o = obj_table[i];
+
+        if (!o || (o->flags & 0x500) != 0x500)
+            continue;
+        actors[7 * n] = i;
+        for (k = 0; k < 3; k++)
+        {
+            actors[7 * n + 1 + k] = (&o->m.pos.vx)[k];
+            actors[7 * n + 4 + k] = (&o->m.rot.pitch)[k];
+        }
+        n++;
+    }
+    alphaville_clock_past(&num, &den);
+    alphaville_develop_others(what, sys_frame_count, sys_frame_count + (double)num / den, shows, flt_phase, how,
+                              &cam_obj.m.pos.vx, forward, &plr_actor->m.pos.vx, &plr_actor->m.rot.pitch, n,
+                              actors);
+}
+
 static void develop_frame_logged(void)
 {
+    static int others_frame = -1;
+
     if (alphaville_develop_log && (frames_demo || flt_phase == 1 || flt_phase == 0x40))
         flight_log();
+    if ((alphaville_develop_log & ALPHAVILLE_LOG_OTHERS) && !frames_demo && flt_phase != 0x40 &&
+        sys_frame_count != others_frame)
+    {
+        others_frame = sys_frame_count;
+        others_log("step", sys_frame_count, 0);
+    }
 }
 
 /* --log clock: the game's step counts against the logic's clock
@@ -375,6 +413,20 @@ static void develop_drawn(void)
         alphaville_develop_player_drawn(
             shown ? sys_frame_count + part : sys_frame_count - 1 + alphaville_drawn_share / 4096.0,
             sys_frame_count + (double)num / den, shown, place, turn, &cam_obj.m.pos.vx, forward);
+    }
+    if ((alphaville_develop_log & ALPHAVILLE_LOG_OTHERS) && !frames_demo && flt_phase != 0x40)
+    {
+        int num, den, now = alphaville_player_shown() || alphaville_poses_ahead;
+        int how = (poses_placed_for_log ? 1 : 0) | (camera_placed || camera_own ? 2 : 0) |
+                  (alphaville_player_shown() ? 4 : 0) | (alphaville_poses_ahead ? 8 : 0) |
+                  ((plr_actor->flags & 0x400) ? 16 : 0) | (sys_paused == 1 ? 32 : 0);
+
+        alphaville_clock_past(&num, &den);
+        others_log("frame",
+                   !poses_placed_for_log ? sys_frame_count
+                   : now                 ? sys_frame_count + (double)num / den
+                                         : sys_frame_count - 1 + alphaville_drawn_share / 4096.0,
+                   how);
     }
     if (alphaville_develop_log & ALPHAVILLE_LOG_DRAWN)
     {
