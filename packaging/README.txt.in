@@ -154,7 +154,7 @@ Alphaville's own code is under the MIT License (LICENSE.txt). It covers
 none of the game: Ace Combat 2 and its code, data and assets belong to
 their owners. The libraries built into Alphaville are under their own
 licenses, in the licenses folder: PsyCross (MIT), SDL2 (zlib), Dear ImGui
-and its font ProggyForever (MIT), libchdr
-(BSD-3-Clause) and what it bundles (the LZMA SDK, public domain; miniz,
+(MIT; a list of kanji in it, CC BY 4.0) and its font ProggyForever (MIT),
+libchdr (BSD-3-Clause) and what it bundles (the LZMA SDK, public domain; miniz,
 MIT; zstd, BSD; dr_flac, public domain or MIT-0), and in the web build
 Emscripten's runtime and C and C++ libraries (MIT and others).

@@ -65,8 +65,9 @@ install(FILES ${PROJECT_SOURCE_DIR}/LICENSE DESTINATION . RENAME LICENSE.txt)
 
 # The third-party licences: those the sources carry, from the sources;
 # packaging/licenses/ has the texts of the libraries that keep theirs inside
-# a source file (miniz, dr_flac, ImGui's font) or outside the copy libchdr
-# bundles (zstd).
+# a source file (miniz, dr_flac, ImGui's font and its list of kanji, which
+# is compiled in though unused and ImGui has no switch to leave out) or
+# outside the copy libchdr bundles (zstd).
 install(FILES ${PSYCROSS_DIR}/LICENSE DESTINATION licenses RENAME PsyCross.txt)
 install(FILES ${IMGUI_DIR}/LICENSE.txt DESTINATION licenses RENAME imgui.txt)
 install(FILES ${LIBCHDR_DIR}/LICENSE.txt DESTINATION licenses RENAME libchdr.txt)
@@ -77,6 +78,7 @@ install(FILES
     ${PROJECT_SOURCE_DIR}/packaging/licenses/zstd.txt
     ${PROJECT_SOURCE_DIR}/packaging/licenses/dr_flac.txt
     ${PROJECT_SOURCE_DIR}/packaging/licenses/proggyforever.txt
+    ${PROJECT_SOURCE_DIR}/packaging/licenses/imgui-kanji.txt
     DESTINATION licenses)
 
 # SDL2's licence, where SDL2 is in the package (Windows, and the web, where

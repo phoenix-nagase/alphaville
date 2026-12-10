@@ -206,6 +206,12 @@ int main(int argc, char **argv)
         PsyX_Initialise("Alphaville", 640, 480, 0);
     set_window_title();
     g_dbg_gameDebugKeys = keys;
+#ifndef ALPHAVILLE_DEVELOPMENT
+    /* PsyCross's own debug keys (F3 to F6, F12, Backspace) only in a
+       development build: a player's keys do nothing the port does not
+       document. */
+    g_dbg_keys = 0;
+#endif
     /* PsyCross's own crash handler, on Windows, in the log's place. */
     alphaville_log_crashes();
 

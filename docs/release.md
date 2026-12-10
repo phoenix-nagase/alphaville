@@ -16,12 +16,14 @@ with one folder:
 Beside the program in each: `LICENSE.txt` (Alphaville's), `README.txt`
 (for players: the disc image, starting it on each platform, the controls,
 where the settings and saves go; from `packaging/README.txt.in`) and
-`licenses/`, the third-party licence texts: PsyCross, Dear ImGui and its
-font (ProggyForever), libchdr and what it bundles (the LZMA SDK, miniz,
-zstd, dr_flac), SDL2 where it is in the package (Windows, the web), and on
-the web Emscripten's runtime, musl, libc++ and libc++abi. Those the sources
+`licenses/`, the third-party licence texts: PsyCross, Dear ImGui, its
+font (ProggyForever) and the list of kanji in its source (CC BY 4.0,
+`imgui-kanji.txt`: compiled in though unused, and ImGui has no switch to
+leave it out), libchdr and what it bundles (the LZMA SDK, miniz, zstd,
+dr_flac), SDL2 where it is in the package (Windows, the web), and on the
+web Emscripten's runtime, musl, libc++ and libc++abi. Those the sources
 carry come from the sources and the toolchain; `packaging/licenses/` has
-the four that live inside a source file or outside the bundled copy.
+the five that live inside a source file or outside the bundled copy.
 
 An AppImage for Linux is not made: the 32-bit program would need a 32-bit
 AppImage runtime, and the system's SDL2 and OpenGL are what a desktop has
@@ -90,6 +92,12 @@ and the development versions of game code in `src/game/develop/<program>/`,
 written as replacements ([architecture](architecture.md#replacing-game-code)),
 with the replacements of `src/game/replace/` in the same unit where both
 have one.
+
+PsyCross's own debug keys act only in a development build: F3 its
+filtering of the console's textures, F4 which controller the keyboard is,
+F5 and F6 its precision correction's flags, F12 a screenshot
+(`SCREENSHOT.BMP` in the working folder), and Backspace held the wait for
+the display off. A player's build turns them off (`g_dbg_keys`).
 
 ### Reaching a mission: `--mission N`
 

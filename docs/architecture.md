@@ -55,7 +55,7 @@ which sit beside Bellissima's and not in it.
 | [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound (its SPU in software, on SDL's audio), the movie decoder, CD, pads | MIT |
 | [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz, zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
-| [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 2 on the web); a submodule at a release (1.93.1); its scalable font, ProggyForever | MIT; MIT |
+| [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 2 on the web); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
 
 The submodule follows the `present` branch of a fork of PsyCross
