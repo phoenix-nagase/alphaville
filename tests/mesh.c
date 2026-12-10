@@ -1,0 +1,763 @@
+/* PsyCross's meshes (PsyX_Mesh_* in PsyX_public.h; docs/architecture.md,
+   "Meshes"), without the game or a disc: the same polygons drawn twice,
+   projected by the geometry coprocessor into the console's packets and
+   given as a mesh in the camera's space, must land at the same places.
+
+       alphaville_mesh WORK          the motion trace's corners, no window
+       alphaville_mesh WORK --gpu    the pixels drawn, in a hidden window,
+                                     and the time a frame of each takes
+
+   Without --gpu nothing is drawn: the ordering tables are parsed into the
+   motion trace (PsyX_Trace_OTag) and the trace's corners compared. With
+   it the frames are drawn at four times the console's resolution and read
+   back: the pictures of the two must agree, and a quad that reaches
+   behind the camera must cover the screen as far as the near plane, where
+   the coprocessor has nothing to project. Where no window can be opened
+   the test says it is skipped. */
+#define SDL_MAIN_HANDLED
+#include <SDL.h>
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <libgte.h>
+#include <libgpu.h>
+#include <libetc.h>
+
+#include "PsyX/PsyX_public.h"
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+#include "PsyX/common/glad.h"
+#endif
+
+static int failed;
+
+#define CHECK(c)                                                         \
+    do                                                                   \
+    {                                                                    \
+        if (!(c))                                                        \
+        {                                                                \
+            printf("mesh: %s:%d: failed: %s\n", __FILE__, __LINE__, #c); \
+            failed++;                                                    \
+        }                                                                \
+    } while (0)
+
+/* The packets and the tables, in one block the tags' 24 bits reach
+   (PsyX_SetPrimBase). */
+#define POLYGONS 4000
+#define OT_SLOTS 16
+static struct
+{
+    u_long ot[2][OT_SLOTS];
+    POLY_GT4 gt4[POLYGONS];
+    DR_PSYX_MESH mesh[POLYGONS];
+} arena;
+
+#define SCREEN_W 320
+#define SCREEN_H 240
+#define GEOM_H 160
+#define TEX_X 640
+#define TEX_Y 0
+
+static MATRIX camera;
+
+/* A generator of the test's own: the same polygons on every host. */
+static unsigned int seed = 0x2545F491u;
+
+static int rnd(int low, int high)
+{
+    seed ^= seed << 13;
+    seed ^= seed >> 17;
+    seed ^= seed << 5;
+    return low + (int)(seed % (unsigned int)(high - low + 1));
+}
+
+/* The vertex in the camera's space, as the coprocessor has it before it
+   drops the fractions: the translation plus the rotated vertex over 4096. */
+static void to_camera(const SVECTOR *v, float out[3])
+{
+    int i;
+
+    for (i = 0; i < 3; i++)
+        out[i] = (float)((double)camera.t[i] +
+                         ((double)camera.m[i][0] * v->vx + (double)camera.m[i][1] * v->vy +
+                          (double)camera.m[i][2] * v->vz) / 4096.0);
+}
+
+typedef struct
+{
+    SVECTOR v[4];
+    int code;
+    unsigned char rgb[4][3];
+    unsigned char uv[4][2];
+} Shape;
+
+static Shape shapes[POLYGONS];
+static int shape_count;
+
+/* Quads and triangles in front of the camera, of every polygon code, each
+   small enough for the coprocessor to project whole. */
+static void make_shapes(int count, int textured_only)
+{
+    static const int codes[] = { 0x20, 0x24, 0x28, 0x2C, 0x30, 0x34, 0x38, 0x3C, 0x2E, 0x3D, 0x22, 0x3A };
+    int k, i;
+
+    shape_count = 0;
+    while (shape_count < count)
+    {
+        Shape *s = &shapes[shape_count];
+        int cx = rnd(-2500, 2500), cy = rnd(-1500, 1500), cz = rnd(-1500, 6000);
+        float c[3];
+        int ok = 1;
+
+        s->code = textured_only ? 0x3C : codes[shape_count % (int)(sizeof codes / sizeof codes[0])];
+        for (i = 0; i < 4; i++)
+        {
+            s->v[i].vx = (short)(cx + ((i & 1) ? 300 : -300) + rnd(-80, 80));
+            s->v[i].vy = (short)(cy + rnd(-80, 80));
+            s->v[i].vz = (short)(cz + ((i & 2) ? 300 : -300) + rnd(-80, 80));
+            to_camera(&s->v[i], c);
+            /* drawable both ways: no nearer than the coprocessor projects
+               (half the screen's distance, and some), on its screen's range */
+            if (c[2] < GEOM_H || fabsf(c[0] * GEOM_H / c[2]) > 600 || fabsf(c[1] * GEOM_H / c[2]) > 600)
+                ok = 0;
+            for (k = 0; k < 3; k++)
+                s->rgb[i][k] = (unsigned char)rnd(40, 255);
+            s->uv[i][0] = (unsigned char)((i & 1) ? 63 : 0);
+            s->uv[i][1] = (unsigned char)((i & 2) ? 63 : 0);
+        }
+        if (ok)
+            shape_count++;
+    }
+}
+
+/* The shape as the console's packet, projected by the coprocessor; 0 if
+   it would not project it. */
+static int add_projected(u_long *ot, POLY_GT4 *packet, const Shape *s, int tpage)
+{
+    int sxy[4];
+    long p, flag;
+    int i, n = (s->code & 8) ? 4 : 3;
+
+    for (i = 0; i < n; i++)
+    {
+        flag = 0;
+        RotTransPers((SVECTOR *)&s->v[i], &sxy[i], &p, &flag);
+        if ((unsigned int)flag & 0x80000000u)
+            return 0;
+    }
+
+#define X(i) (short)(sxy[i] & 0xFFFF)
+#define Y(i) (short)(sxy[i] >> 16)
+    switch (s->code & 0x3C)
+    {
+    case 0x20:
+    {
+        POLY_F3 *q = (POLY_F3 *)packet;
+        setPolyF3(q);
+        setRGB0(q, s->rgb[0][0], s->rgb[0][1], s->rgb[0][2]);
+        setXY3(q, X(0), Y(0), X(1), Y(1), X(2), Y(2));
+        break;
+    }
+    case 0x24:
+    {
+        POLY_FT3 *q = (POLY_FT3 *)packet;
+        setPolyFT3(q);
+        setRGB0(q, s->rgb[0][0], s->rgb[0][1], s->rgb[0][2]);
+        setXY3(q, X(0), Y(0), X(1), Y(1), X(2), Y(2));
+        setUV3(q, s->uv[0][0], s->uv[0][1], s->uv[1][0], s->uv[1][1], s->uv[2][0], s->uv[2][1]);
+        q->tpage = (u_short)tpage;
+        q->clut = 0;
+        break;
+    }
+    case 0x28:
+    {
+        POLY_F4 *q = (POLY_F4 *)packet;
+        setPolyF4(q);
+        setRGB0(q, s->rgb[0][0], s->rgb[0][1], s->rgb[0][2]);
+        setXY4(q, X(0), Y(0), X(1), Y(1), X(2), Y(2), X(3), Y(3));
+        break;
+    }
+    case 0x2C:
+    {
+        POLY_FT4 *q = (POLY_FT4 *)packet;
+        setPolyFT4(q);
+        setRGB0(q, s->rgb[0][0], s->rgb[0][1], s->rgb[0][2]);
+        setXY4(q, X(0), Y(0), X(1), Y(1), X(2), Y(2), X(3), Y(3));
+        setUV4(q, s->uv[0][0], s->uv[0][1], s->uv[1][0], s->uv[1][1], s->uv[2][0], s->uv[2][1],
+               s->uv[3][0], s->uv[3][1]);
+        q->tpage = (u_short)tpage;
+        q->clut = 0;
+        break;
+    }
+    case 0x30:
+    {
+        POLY_G3 *q = (POLY_G3 *)packet;
+        setPolyG3(q);
+        setRGB0(q, s->rgb[0][0], s->rgb[0][1], s->rgb[0][2]);
+        setRGB1(q, s->rgb[1][0], s->rgb[1][1], s->rgb[1][2]);
+        setRGB2(q, s->rgb[2][0], s->rgb[2][1], s->rgb[2][2]);
+        setXY3(q, X(0), Y(0), X(1), Y(1), X(2), Y(2));
+        break;
+    }
+    case 0x34:
+    {
+        POLY_GT3 *q = (POLY_GT3 *)packet;
+        setPolyGT3(q);
+        setRGB0(q, s->rgb[0][0], s->rgb[0][1], s->rgb[0][2]);
+        setRGB1(q, s->rgb[1][0], s->rgb[1][1], s->rgb[1][2]);
+        setRGB2(q, s->rgb[2][0], s->rgb[2][1], s->rgb[2][2]);
+        setXY3(q, X(0), Y(0), X(1), Y(1), X(2), Y(2));
+        setUV3(q, s->uv[0][0], s->uv[0][1], s->uv[1][0], s->uv[1][1], s->uv[2][0], s->uv[2][1]);
+        q->tpage = (u_short)tpage;
+        q->clut = 0;
+        break;
+    }
+    case 0x38:
+    {
+        POLY_G4 *q = (POLY_G4 *)packet;
+        setPolyG4(q);
+        setRGB0(q, s->rgb[0][0], s->rgb[0][1], s->rgb[0][2]);
+        setRGB1(q, s->rgb[1][0], s->rgb[1][1], s->rgb[1][2]);
+        setRGB2(q, s->rgb[2][0], s->rgb[2][1], s->rgb[2][2]);
+        setRGB3(q, s->rgb[3][0], s->rgb[3][1], s->rgb[3][2]);
+        setXY4(q, X(0), Y(0), X(1), Y(1), X(2), Y(2), X(3), Y(3));
+        break;
+    }
+    default:
+    {
+        POLY_GT4 *q = packet;
+        setPolyGT4(q);
+        setRGB0(q, s->rgb[0][0], s->rgb[0][1], s->rgb[0][2]);
+        setRGB1(q, s->rgb[1][0], s->rgb[1][1], s->rgb[1][2]);
+        setRGB2(q, s->rgb[2][0], s->rgb[2][1], s->rgb[2][2]);
+        setRGB3(q, s->rgb[3][0], s->rgb[3][1], s->rgb[3][2]);
+        setXY4(q, X(0), Y(0), X(1), Y(1), X(2), Y(2), X(3), Y(3));
+        setUV4(q, s->uv[0][0], s->uv[0][1], s->uv[1][0], s->uv[1][1], s->uv[2][0], s->uv[2][1],
+               s->uv[3][0], s->uv[3][1]);
+        q->tpage = (u_short)tpage;
+        q->clut = 0;
+        break;
+    }
+    }
+#undef X
+#undef Y
+    /* the code's own bits: semi-transparent, the texture unlit */
+    ((P_TAG *)packet)->code = (u_char)s->code;
+    addPrim(ot, packet);
+    return 1;
+}
+
+/* The shape as a mesh of its own. */
+static void add_mesh(u_long *ot, DR_PSYX_MESH *packet, const Shape *s, int tpage)
+{
+    PsyX_MeshVertex v[4];
+    float c[3];
+    int i;
+
+    for (i = 0; i < 4; i++)
+    {
+        to_camera(&s->v[i], c);
+        v[i].x = c[0];
+        v[i].y = c[1];
+        v[i].z = c[2];
+        v[i].r = s->rgb[i][0];
+        v[i].g = s->rgb[i][1];
+        v[i].b = s->rgb[i][2];
+        v[i].pad = 0;
+        v[i].u = s->uv[i][0];
+        v[i].v = s->uv[i][1];
+        v[i].n = (unsigned short)i;
+    }
+    PsyX_Mesh_Polygon(packet, s->code, tpage, 0, v);
+    addPrim(ot, packet);
+}
+
+static void set_camera(void)
+{
+    SVECTOR angles = { 190, -340, 75, 0 };
+
+    RotMatrix(&angles, &camera);
+    camera.t[0] = 40;
+    camera.t[1] = -25;
+    camera.t[2] = 2600;
+    SetRotMatrix(&camera);
+    SetTransMatrix(&camera);
+    SetGeomOffset(SCREEN_W / 2, SCREEN_H / 2);
+    SetGeomScreen(GEOM_H);
+}
+
+static void set_buffer(int y)
+{
+    DISPENV disp;
+    DRAWENV draw;
+
+    SetDefDispEnv(&disp, 0, y, SCREEN_W, SCREEN_H);
+    SetDefDrawEnv(&draw, 0, y, SCREEN_W, SCREEN_H);
+    PutDispEnv(&disp);
+    PutDrawEnv(&draw);
+}
+
+/* Both tables built from the shapes: each shape an object of the trace's,
+   its vertices numbered in the order they are projected. Shapes the
+   coprocessor would not project are left out of both. */
+static int build(u_long *projected, u_long *meshes, int tpage)
+{
+    int k, n = 0;
+
+    ClearOTag(projected, OT_SLOTS);
+    ClearOTag(meshes, OT_SLOTS);
+    for (k = 0; k < shape_count; k++)
+    {
+        PsyX_Trace_Object(1, k);
+        if (!add_projected(projected + 3, &arena.gt4[k], &shapes[k], tpage))
+            continue;
+        if (meshes)
+            add_mesh(meshes + 3, &arena.mesh[k], &shapes[k], tpage);
+        n++;
+    }
+    PsyX_Trace_Object(0, 0);
+    return n;
+}
+
+/* The trace's scenes: each P record's code, texture, corners and ids. */
+typedef struct
+{
+    int code, persp, corners, ids;
+    unsigned int texture;
+    float xy[4][2];
+    char id[4][32];
+} Record;
+
+static Record *records[8];
+static int record_count[8];
+
+static int read_trace(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    char line[512];
+    int scene = -1;
+
+    if (!f)
+        return 0;
+    while (fgets(line, sizeof line, f))
+    {
+        if (line[0] == 'S')
+        {
+            if (++scene >= 8)
+                break;
+            records[scene] = (Record *)calloc(POLYGONS + 16, sizeof(Record));
+        }
+        else if (line[0] == 'P' && scene >= 0 && record_count[scene] < POLYGONS + 16)
+        {
+            Record *r = &records[scene][record_count[scene]++];
+            int list, used = 0, i;
+
+            sscanf(line, "P %d %x %x %d %d%n", &list, (unsigned int *)&r->code, &r->texture, &r->persp,
+                   &r->corners, &used);
+            for (i = 0; i < r->corners && i < 4; i++)
+            {
+                int more = 0;
+
+                sscanf(line + used, " %f %f %31s%n", &r->xy[i][0], &r->xy[i][1], r->id[i], &more);
+                used += more;
+                r->ids += r->id[i][0] != '-';
+            }
+        }
+    }
+    fclose(f);
+    return scene + 1;
+}
+
+/* Scene `projected` against scene `meshes`: the same polygons in the same
+   order, each corner at the same vertex and the same place. */
+static void compare(int projected, int meshes, const char *what)
+{
+    int n = record_count[projected], k, i;
+    int precise = 0, corners = 0, borrowed = 0;
+    double worst = 0, worst_whole = 0, sum = 0;
+
+    CHECK(n == record_count[meshes]);
+    if (n != record_count[meshes])
+        return;
+    for (k = 0; k < n; k++)
+    {
+        const Record *a = &records[projected][k], *b = &records[meshes][k];
+
+        CHECK(a->code == b->code && a->texture == b->texture && a->corners == b->corners);
+        CHECK(b->persp == 1 && b->ids == b->corners);
+        for (i = 0; i < a->corners && i < 4; i++)
+        {
+            double d = fmax(fabs(a->xy[i][0] - b->xy[i][0]), fabs(a->xy[i][1] - b->xy[i][1]));
+
+            if (a->id[i][0] != '-')
+            {
+                /* drawn where the coprocessor projected it, between pixels;
+                   or, two of the shape's vertices on one whole pixel, at
+                   the other's place, which a mesh cannot do */
+                if (strcmp(a->id[i], b->id[i]) != 0)
+                {
+                    borrowed++;
+                    continue;
+                }
+                precise++;
+                sum += d;
+                if (d > worst)
+                    worst = d;
+            }
+            else if (d > worst_whole)
+                worst_whole = d;
+        }
+        corners += a->corners;
+    }
+    printf("mesh: %s: %d polygons, %d of %d corners projected between pixels: "
+           "the meshes' %.5f pixels from them at most, %.6f on average; "
+           "%.2f at most from the %d at their whole pixels; %d drawn at another vertex's place "
+           "by the projected polygons\n",
+           what, n, precise, corners, worst, precise ? sum / precise : 0.0, worst_whole,
+           corners - precise - borrowed, borrowed);
+    CHECK(n >= 300);
+    CHECK(precise * 10 >= corners * 9);
+    CHECK(borrowed * 100 < corners);
+    /* the trace is written to a hundredth of a pixel */
+    CHECK(worst < 0.011);
+    CHECK(worst_whole < 1.5);
+}
+
+/* A quad of ground below the camera from far ahead of it to behind it:
+   corners 2 and 3 behind. */
+static void near_quad(PsyX_MeshVertex v[4], float depth)
+{
+    static const float x[4] = { -60000, 60000, -60000, 60000 };
+    int i;
+
+    memset(v, 0, 4 * sizeof v[0]);
+    for (i = 0; i < 4; i++)
+    {
+        v[i].x = x[i];
+        v[i].y = 100;
+        v[i].z = i < 2 ? depth : -500;
+        v[i].r = v[i].g = v[i].b = 255;
+        v[i].n = (unsigned short)i;
+    }
+}
+
+static double seconds(void)
+{
+    return (double)SDL_GetPerformanceCounter() / (double)SDL_GetPerformanceFrequency();
+}
+
+/* The host's work for a frame of POLYGONS quads, without the drawing:
+   each built (projected into a packet, or given as a mesh of its own) and
+   its table parsed into the stream of vertices. */
+static void time_parse(int tpage)
+{
+    double t[2] = { 0, 0 };
+    int pass, f, k, frames = 50;
+
+    make_shapes(POLYGONS, 1);
+    for (pass = 0; pass < 2; pass++)
+    {
+        for (f = -5; f < frames; f++)
+        {
+            double start = seconds();
+
+            ClearOTag(arena.ot[pass], OT_SLOTS);
+            for (k = 0; k < shape_count; k++)
+            {
+                if (pass == 0)
+                    add_projected(arena.ot[0] + 3, &arena.gt4[k], &shapes[k], tpage);
+                else
+                    add_mesh(arena.ot[1] + 3, &arena.mesh[k], &shapes[k], tpage);
+            }
+            PsyX_Trace_OTag(arena.ot[pass]);
+            if (f >= 0)
+                t[pass] += seconds() - start;
+        }
+    }
+    printf("mesh: a frame of %d quads, built and parsed, not drawn: %.3f ms projected into packets, "
+           "%.3f ms as meshes\n", POLYGONS, 1000 * t[0] / frames, 1000 * t[1] / frames);
+}
+
+static void test_trace(const char *work)
+{
+    char path[1024];
+    unsigned int meshes, polygons, dropped, dropped_before;
+    PsyX_MeshVertex v[4];
+    int scenes, n, tpage = getTPage(2, 0, TEX_X, TEX_Y);
+
+    snprintf(path, sizeof path, "%s/mesh-trace.txt", work);
+    CHECK(PsyX_Trace_Stream(path));
+
+    set_camera();
+    make_shapes(600, 0);
+
+    /* scenes 0 and 1: the first buffer */
+    set_buffer(0);
+    n = build(arena.ot[0], arena.ot[1], tpage);
+    PsyX_Trace_OTag(arena.ot[0]);
+    PsyX_Trace_OTag(arena.ot[1]);
+
+    /* scenes 2 and 3: the second buffer, below the first, and a drawing
+       offset of the game's own */
+    set_buffer(SCREEN_H);
+    {
+        DRAWENV draw;
+
+        SetDefDrawEnv(&draw, 0, SCREEN_H, SCREEN_W, SCREEN_H);
+        draw.ofs[0] = 8;
+        draw.ofs[1] = SCREEN_H + 5;
+        PutDrawEnv(&draw);
+    }
+    build(arena.ot[0], arena.ot[1], tpage);
+    PsyX_Trace_OTag(arena.ot[0]);
+    PsyX_Trace_OTag(arena.ot[1]);
+
+    /* scene 4: a quad across the near plane is a polygon still, all four
+       corners; scene 5, two scenes later, its packet draws nothing */
+    PsyX_Mesh_Counts(&meshes, &polygons, &dropped_before);
+    CHECK((int)meshes == 2 * n && (int)polygons == 2 * n && dropped_before == 0);
+    set_buffer(SCREEN_H);
+    ClearOTag(arena.ot[1], OT_SLOTS);
+    near_quad(v, 4000);
+    PsyX_Trace_Object(2, 7);
+    PsyX_Mesh_Polygon(&arena.mesh[0], 0x28, 0, 0, v);
+    PsyX_Trace_Object(0, 0);
+    addPrim(arena.ot[1], &arena.mesh[0]);
+    PsyX_Trace_OTag(arena.ot[1]);
+    PsyX_Mesh_Counts(&meshes, &polygons, &dropped);
+    CHECK((int)polygons == 2 * n + 1 && dropped == 0);
+    PsyX_Trace_OTag(arena.ot[0]);
+    PsyX_Trace_OTag(arena.ot[1]);
+    PsyX_Mesh_Counts(&meshes, &polygons, &dropped);
+    CHECK((int)polygons == 2 * n + 1 && dropped == 1);
+
+    PsyX_Trace_Stream(NULL);
+    time_parse(tpage);
+    scenes = read_trace(path);
+    CHECK(scenes == 7);
+    if (scenes != 7)
+        return;
+    compare(0, 1, "the first buffer");
+    compare(2, 3, "the second buffer, offset");
+    CHECK(record_count[4] == 1 && record_count[6] == 0);
+    if (record_count[4] == 1)
+    {
+        const Record *r = &records[4][0];
+
+        /* corners 0 and 1 on the horizon's side, where they fall; the
+           trace's order is 0 1 3 2 */
+        CHECK(r->code == 0x28 && r->corners == 4 && r->persp == 1);
+        CHECK(strcmp(r->id[0], "2:7:0") == 0 && strcmp(r->id[2], "2:7:3") == 0);
+        CHECK(fabs(r->xy[0][1] - (SCREEN_H / 2 + 100.0 * GEOM_H / 4000)) < 0.001);
+        CHECK(r->xy[2][1] > SCREEN_H);
+    }
+}
+
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+/* The picture drawn so far, read from the frame's render target: the
+   display's area of it, at the scale PsyCross draws at. */
+static unsigned char *picture(int *w, int *h)
+{
+    GLint view[4];
+    unsigned char *pixels;
+
+    DrawSync(0);
+    glGetIntegerv(GL_VIEWPORT, view);
+    *w = view[2];
+    *h = view[3];
+    pixels = (unsigned char *)malloc((size_t)view[2] * view[3] * 4);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glReadPixels(view[0], view[1], view[2], view[3], GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    return pixels;
+}
+
+static void frame(u_long *ot)
+{
+    RECT16 all = { 0, 0, SCREEN_W, SCREEN_H };
+
+    ClearImage(&all, 0, 0, 0);
+    DrawOTag(ot);
+}
+
+static int test_gpu(void)
+{
+    static u_short texture[64 * 64];
+    RECT16 rect = { TEX_X, TEX_Y, 64, 64 };
+    SDL_Window *probe;
+    unsigned char *a, *b;
+    int w, h, wb, hb, i, n, x, y, tpage = getTPage(2, 0, TEX_X, TEX_Y);
+    long covered = 0, differ = 0, far = 0;
+    PsyX_MeshVertex v[4];
+
+    /* a window and a GL context of PsyCross's kind, or the test is skipped */
+    if (SDL_Init(SDL_INIT_VIDEO) != 0)
+    {
+        printf("alphaville-test: skipped: no display (%s)\n", SDL_GetError());
+        return 0;
+    }
+    probe = SDL_CreateWindow("mesh", 0, 0, 64, 64, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
+    if (!probe)
+    {
+        printf("alphaville-test: skipped: no window (%s)\n", SDL_GetError());
+        return 0;
+    }
+    SDL_DestroyWindow(probe);
+
+    PsyX_SetVirtualTime(1); /* the window hidden, no sound */
+    PsyX_Initialise("mesh", 1280, 960, 0);
+    SetVideoMode(MODE_NTSC);
+    ResetGraph(0);
+    SetDispMask(1);
+
+    /* a texture of 16 bits, 64 texels square: a checker of 8, each square
+       its own colour */
+    for (y = 0; y < 64; y++)
+        for (x = 0; x < 64; x++)
+            texture[y * 64 + x] = (u_short)(0x8000 | (((x >> 3) * 4 + 3) << 10) | (((y >> 3) * 4 + 3) << 5) |
+                                            (((x ^ y) & 8) ? 31 : 8));
+    LoadImage(&rect, (u_long *)texture);
+
+    set_camera();
+    set_buffer(0);
+
+    /* The same textured, shaded quads, projected and as meshes: the two
+       pictures. Where a quad's corners are all projected between pixels
+       (nine in ten) the two are the same triangles; the rest are drawn at
+       whole pixels by the first, so the pictures differ along their edges. */
+    make_shapes(400, 1);
+    n = build(arena.ot[0], arena.ot[1], tpage);
+    frame(arena.ot[0]);
+    a = picture(&w, &h);
+    PsyX_EndScene();
+    build(arena.ot[0], arena.ot[1], tpage);
+    frame(arena.ot[1]);
+    b = picture(&wb, &hb);
+    PsyX_EndScene();
+    CHECK(w == wb && h == hb && w == SCREEN_W * 4 && h == SCREEN_H * 4);
+    for (i = 0; i < w * h && w == wb && h == hb; i++)
+    {
+        int d = abs(a[i * 4] - b[i * 4]) + abs(a[i * 4 + 1] - b[i * 4 + 1]) + abs(a[i * 4 + 2] - b[i * 4 + 2]);
+
+        covered += (b[i * 4] | b[i * 4 + 1] | b[i * 4 + 2]) != 0;
+        differ += d != 0;
+        far += d > 48;
+    }
+    printf("mesh: gpu: %d quads at %dx%d: %ld pixels covered, %ld differ from the projected "
+           "polygons' picture (%.3f%%), %ld by more than a shade (%.3f%%)\n",
+           n, w, h, covered, differ, 100.0 * differ / (covered ? covered : 1), far,
+           100.0 * far / (covered ? covered : 1));
+    CHECK(covered > (long)w * h / 20);
+    CHECK(far * 100 < covered);
+    free(a);
+    free(b);
+
+    /* The ground from 4000 ahead to 500 behind, 100 below the camera: the
+       screen from its far edge's row down, clipped at the near plane. The
+       coprocessor cannot project the corners behind. */
+    {
+        SVECTOR behind = { 0, 0, 0, 0 };
+        MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 100, -500 } };
+        int sxy;
+        long p, flag = 0;
+        long white = 0, expected;
+
+        SetRotMatrix(&id);
+        SetTransMatrix(&id);
+        RotTransPers(&behind, &sxy, &p, &flag);
+        CHECK((unsigned int)flag & 0x80000000u);
+
+        ClearOTag(arena.ot[1], OT_SLOTS);
+        near_quad(v, 4000);
+        PsyX_Mesh_Polygon(&arena.mesh[0], 0x28, 0, 0, v);
+        addPrim(arena.ot[1], &arena.mesh[0]);
+        frame(arena.ot[1]);
+        a = picture(&w, &h);
+        PsyX_EndScene();
+        for (i = 0; i < w * h; i++)
+            white += a[i * 4] > 200 && a[i * 4 + 1] > 200 && a[i * 4 + 2] > 200;
+        expected = (long)(w * (h - (SCREEN_H / 2 + 100.0 * GEOM_H / 4000) * 4));
+        printf("mesh: gpu: a quad across the near plane covers %ld pixels, of %ld below its far edge\n",
+               white, expected);
+        CHECK(labs(white - expected) <= w);
+        /* the first row the GL reads is the bottom one: covered */
+        CHECK(a[0] > 200 && a[(w - 1) * 4] > 200);
+        free(a);
+    }
+
+    /* The time a frame takes, built and drawn: POLYGONS quads projected
+       into packets, and as meshes of one polygon each. */
+    {
+        double t[2] = { 0, 0 };
+        int pass, frames = 40, f;
+        unsigned int dropped;
+
+        set_camera();
+        make_shapes(POLYGONS, 1);
+        for (pass = 0; pass < 2; pass++)
+        {
+            for (f = -5; f < frames; f++)
+            {
+                double start;
+                int k;
+
+                glFinish();
+                start = seconds();
+                ClearOTag(arena.ot[pass], OT_SLOTS);
+                for (k = 0; k < shape_count; k++)
+                {
+                    if (pass == 0)
+                        add_projected(arena.ot[0] + 3, &arena.gt4[k], &shapes[k], tpage);
+                    else
+                        add_mesh(arena.ot[1] + 3, &arena.mesh[k], &shapes[k], tpage);
+                }
+                frame(arena.ot[pass]);
+                DrawSync(0);
+                glFinish();
+                if (f >= 0)
+                    t[pass] += seconds() - start;
+                PsyX_EndScene();
+            }
+        }
+        PsyX_Mesh_Counts(NULL, NULL, &dropped);
+        CHECK(dropped == 0);
+        printf("mesh: gpu: a frame of %d quads, built and drawn: %.2f ms projected into packets, "
+               "%.2f ms as meshes\n", POLYGONS, 1000 * t[0] / frames, 1000 * t[1] / frames);
+    }
+    return 1;
+}
+#endif
+
+int main(int argc, char **argv)
+{
+    if (argc < 2)
+    {
+        fprintf(stderr, "usage: alphaville_mesh WORK [--gpu]\n");
+        return 2;
+    }
+    PsyX_SetPrimBase(&arena);
+
+    if (argc > 2 && strcmp(argv[2], "--gpu") == 0)
+    {
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+        if (!test_gpu())
+            return 0;
+#else
+        printf("alphaville-test: skipped: no GL to read back\n");
+        return 0;
+#endif
+    }
+    else
+        test_trace(argv[1]);
+
+    if (failed)
+        printf("mesh: %d check(s) failed\n", failed);
+    else
+        printf("mesh: all checks passed\n");
+    fflush(stdout);
+    /* PsyCross's shutdown is the process's */
+    if (argc > 2)
+        exit(failed ? 1 : 0);
+    return failed ? 1 : 0;
+}
