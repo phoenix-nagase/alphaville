@@ -1194,6 +1194,9 @@ static void things_place_replayed(const Poses *a, const Poses *b, int share)
         else
             alphaville_things_newest++;
     }
+    /* the sprites and the debris, which a recording's frame steps: from
+       their own finer state (plr_flight.c) */
+    alphaville_fine_place(share, &alphaville_things_between, &alphaville_things_newest);
     map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
     map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
 }

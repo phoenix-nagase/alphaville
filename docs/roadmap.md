@@ -134,10 +134,10 @@ in each logic step by its share of their amounts, in finer units kept
 beside the game's records, with their ages; they arrive at every game
 step exactly where the game's own step puts them, and the frames are
 drawn from that state, so the debris, the smoke and the explosions move
-with the display too (the `fine` tests). Next: the same things in the
-replays; the other aircraft and the player's own (speed, turn rates,
-place), with the periods and countdowns that steer them; then the camera,
-after which the picture need no longer be a game step behind.
+with the display too, in the replays as well (the `fine` tests). Next:
+the other aircraft and the player's own (speed, turn rates, place), with
+the periods and countdowns that steer them; then the camera, after which
+the picture need no longer be a game step behind.
 
 ## Later
 

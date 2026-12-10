@@ -56,7 +56,12 @@
    (alphaville_fine_put). A thing made in the last game step is drawn where
    it was made. With the console's logic and frames drawn between
    (framerate=display) the clock's steps are the game's, and the same
-   code places the things between their last two game steps. */
+   code places the things between their last two game steps.
+
+   The replay after a mission and the title's demo step the sprites and
+   the debris with the same functions, a recorded frame each game step
+   (alphaville_fine_replay); those two kinds are stepped and drawn there
+   the same way. */
 #include "clock.h"
 #include "fine.h"
 
@@ -85,8 +90,13 @@ double alphaville_fine_off_most[FINE_KINDS];
 static int fine_owed;      /* the game steps the logic step under way has yet to run */
 static int fine_past_num, fine_past_den; /* its part past the last of them */
 static int fine_stepped;   /* the game's step ran since the poses were last kept */
-static int fine_stood = 1; /* the last frame of the game ran no step (paused, a replay) */
+static int fine_stood = 1; /* the last frame of the game ran no step (paused) */
 static double fine_seated; /* the fine time of the last game step */
+/* The things are at a whole time whose game step has not run yet: a
+   logic step that completes none came to it all the same (the display's
+   steps are not all one length, and the clock's fraction is rounded when
+   their parts change). They wait there for the game's step. */
+static int fine_arrived;
 
 #ifdef ALPHAVILLE_DEVELOPMENT
 static const char *const fine_names[FINE_KINDS] = { "round", "missile", "debris", "sprite" };
@@ -343,8 +353,7 @@ static void sprites_seat(void)
 /* A logic step has begun (flt_main.c, after alphaville_clock_begin, which
    returned `whole`). One that completes no game step moves the things by
    its length; one that does leaves it to flt_update, around the game's
-   step. Not while the game stands (paused; a replay, which loads the
-   things from its recording). */
+   step. Not while the game stands (paused). */
 void alphaville_fine_logic(int whole)
 {
     int num, den;
@@ -352,8 +361,10 @@ void alphaville_fine_logic(int whole)
     alphaville_clock_dt(&num, &den);
     fine_owed = whole;
     alphaville_clock_past(&fine_past_num, &fine_past_den);
-    if (whole || fine_stood || sys_paused)
+    if (whole || fine_stood || sys_paused || fine_arrived)
         return;
+    if ((double)num / den > alphaville_fine_left() - 1e-9)
+        fine_arrived = 1;
     fine_move_all((double)num / den);
 #ifdef ALPHAVILLE_DEVELOPMENT
     fine_log_all();
@@ -362,16 +373,20 @@ void alphaville_fine_logic(int whole)
 
 void alphaville_fine_put(int placed);
 
-int flt_update(void)
+/* Before the game's step: the things move up to the whole time. */
+static void fine_step_before(void)
 {
     /* the game steps its own records */
     alphaville_fine_put(0);
-    fine_move_all(alphaville_fine_left());
-    BELLISSIMA(flt_update)();
-    rounds_seat();
-    missiles_seat();
-    debris_seat();
-    sprites_seat();
+    if (!fine_arrived)
+        fine_move_all(alphaville_fine_left());
+    fine_arrived = 0;
+}
+
+/* After it, the things seated: they move on by what the logic step holds
+   past the whole time. */
+static void fine_step_after(void)
+{
     fine_seated = alphaville_fine_time();
     fine_stepped = 1;
     if (fine_owed > 0)
@@ -385,7 +400,38 @@ int flt_update(void)
         fine_log_all();
 #endif
     }
+}
+
+int flt_update(void)
+{
+    fine_step_before();
+    BELLISSIMA(flt_update)();
+    rounds_seat();
+    missiles_seat();
+    debris_seat();
+    sprites_seat();
+    fine_step_after();
     return 0;
+}
+
+/* A recording's frame (demo_replay.c, demo_replay_load_frame: the replay
+   after a mission and the title's demo): the game steps the sprites and
+   the debris there as in the flight, and makes those the frame recorded;
+   the rounds and the missiles it loads from the recording, their places
+   alone (flt_main.c finds them in the frame before). */
+void alphaville_fine_replay(void (*load)(void))
+{
+    int i;
+
+    fine_step_before();
+    load();
+    for (i = 0; i < fine_slots[FINE_ROUNDS]; i++)
+        alphaville_fine_drop(&fine_things[FINE_ROUNDS][i]);
+    for (i = 0; i < fine_slots[FINE_MISSILES]; i++)
+        alphaville_fine_drop(&fine_things[FINE_MISSILES][i]);
+    debris_seat();
+    sprites_seat();
+    fine_step_after();
 }
 
 /* A frame of the game is drawn, and its poses kept (flt_main.c): whether
@@ -533,7 +579,9 @@ void alphaville_fine_unplaced(void)
    the last to the last (flt_main.c, things_place): each thing where its
    fine state was a game step before the time the logic has come to. The
    rounds and the missiles are counted, as placed (between) or drawn where
-   the game has them (newest: made in the last step). */
+   the game has them (newest: made in the last step). In a recording's
+   frames (things_place_replayed) the sprites and the debris alone are
+   here. */
 void alphaville_fine_place(int share, unsigned int *between, unsigned int *newest)
 {
     double past = alphaville_fine_time() - fine_seated;

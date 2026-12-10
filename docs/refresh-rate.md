@@ -8,7 +8,8 @@ the replays, done for 0.5 ([roadmap](roadmap.md)). Since 0.6 the flight's
 missiles and rounds, and its debris, smoke and explosions, are drawn from
 the finer state the logic's clock keeps of them
 ([architecture](architecture.md#amounts-per-step)), not placed between
-two poses; a recording's are as below. This is how the port
+two poses, and so are a recording's debris, smoke and explosions; its
+missiles and rounds are as below. This is how the port
 draws the flight at the display's rate (60, 120, 144 Hz or more) while the
 game keeps its own.
 

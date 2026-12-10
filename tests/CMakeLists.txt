@@ -493,12 +493,15 @@ if(Python3_FOUND)
     # step puts them, and are drawn from that state a game step behind
     # (--log placed). With steps of a half over the combat's flight to
     # where debris falls; of 5/24 over mission 4's, where missiles home on
-    # the player; and with the console's logic and three frames drawn for
-    # each of the game's steps, which places them the same way.
+    # the player; with the console's logic and three frames drawn for
+    # each of the game's steps, which places them the same way; and with
+    # steps of a half over a flight won six seconds in and its replay,
+    # whose frames step the sprites and the debris.
     set(_fine1 "--mission;1;--fly;--quit;50;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
     set(_fine4 "--mission;4;--fly;--quit;62;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    set(_fineR "--mission;1;--fly;--finish;won:6;--quit;40;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
     foreach(test half:1:1/2:--logic-dt:1/2:placed 144:4:5/24:--logic-dt:5/24:clock
-            draws:1:1:--draws:3:placed)
+            draws:1:1:--draws:3:placed replay:R:1/2:--logic-dt:1/2:placed)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 kind)
         list(GET parts 1 n)
@@ -510,7 +513,7 @@ if(Python3_FOUND)
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/fine-${kind}
             "-DARGS=${_fine${n}};--trace-fine;${_work}/fine-${kind}/fine.txt;--log;${logs};${option};${value}"
             "-DBASELINE=${_fine${n}};--trace-fine;${_work}/fine-${kind}/fine-baseline.txt"
-            "-DEXPECT=mission ${n} flies"
+            "-DEXPECT=mission [14] flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/fine.py;${dt}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
