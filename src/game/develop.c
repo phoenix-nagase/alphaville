@@ -58,20 +58,47 @@ static Uint32 develop_ms(void)
 }
 
 /* The part of a game step the logic's clock is past the last one run,
-   with logic steps shorter than the game's (0 otherwise): the game's time
-   (the blanks counted) goes on a game step at a time, the logic steps
-   between lie at these parts of it. */
-static double step_part;
+   with logic steps shorter than the game's: the game's time (the blanks
+   counted) goes on a game step at a time, the logic steps between lie at
+   these parts of it. The time of the last game step is kept as the blanks
+   said it when its frame ended; between two, a blank may be counted
+   early (a loop that reads the counter), which the parts do not follow. */
+static double step_part, step_whole_ms;
+static int step_parts;
 
-void alphaville_develop_step_part(double part)
+/* --pad-steps: a script's "pad" lines are applied at the game's steps,
+   as the console's logic takes them: the first read after a game step
+   takes the lines up to the game's time then, as the console's logic's
+   read there does, and the reads up to the next game step have the same. */
+static int pad_steps, pad_steps_due = 1;
+static double pad_steps_ms;
+
+void alphaville_develop_step_part(int fine, double part, int ran)
 {
+    double now = PsyX_GetVBlanks() * 1000.0 / 60;
+
+    if (!fine)
+    {
+        step_parts = 0;
+        return;
+    }
+    /* a game step just ran, or the parts begin, or the game's time went
+       on without the clock (a pause's menu, a wait) */
+    if (ran || !step_parts || now - step_whole_ms > 2000.0 / 30 || now < step_whole_ms)
+        step_whole_ms = now - part * 1000.0 / 30;
+    step_parts = 1;
     step_part = part;
+    if (ran)
+        pad_steps_due = 1;
 }
+
 
 /* The game's time to the logic step, in ms. */
 static double develop_step_ms(void)
 {
-    return PsyX_GetVBlanks() * 1000.0 / 60 + step_part * 1000.0 / 30;
+    if (!step_parts)
+        return PsyX_GetVBlanks() * 1000.0 / 60;
+    return step_whole_ms + step_part * 1000.0 / 30;
 }
 
 /* The option --name's value: from the command line, or on the web from
@@ -378,6 +405,7 @@ extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 extern unsigned int alphaville_fine_landed_count[4], alphaville_fine_off_count[4];
 extern unsigned int alphaville_player_shares, alphaville_player_placed, alphaville_player_same,
     alphaville_player_summed, alphaville_player_left;
+extern int alphaville_player_first;
 extern double alphaville_fine_off_most[4];
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
@@ -502,9 +530,9 @@ void alphaville_develop_vsync(void)
         }
         printf("alphaville: develop: the player's aircraft on the clock: %u shares of a game step, %u "
                "frames drawn from them; game steps the game's own %u, summed over a change of the "
-               "controls %u, left to the game's step %u\n",
+               "controls %u, left to the game's step %u; the first of those at step %d\n",
                alphaville_player_shares, alphaville_player_placed, alphaville_player_same,
-               alphaville_player_summed, alphaville_player_left);
+               alphaville_player_summed, alphaville_player_left, alphaville_player_first);
         {
             unsigned int meshes, polygons, dropped;
 
@@ -614,6 +642,14 @@ int alphaville_develop_pad(void)
     /* to the logic step: a line's time may lie between two game steps */
     double now = develop_step_ms();
     int set = 0;
+
+    if (pad_steps && step_parts)
+    {
+        if (pad_steps_due)
+            pad_steps_ms = develop_ms();
+        pad_steps_due = 0;
+        now = pad_steps_ms;
+    }
 
     if (!script_pad || !SDL_WasInit(SDL_INIT_GAMECONTROLLER))
         return -1;
@@ -1076,6 +1112,8 @@ int alphaville_develop_args(int argc, char **argv)
 
         for (i = 1; i < argc; i++)
         {
+            if (strcmp(argv[i], "--pad-steps") == 0)
+                pad_steps = 1;
             if (strcmp(argv[i], "--models-polygons") == 0)
                 alphaville_develop_models_polygons = 1;
             if (strcmp(argv[i], "--effects-polygons") == 0)

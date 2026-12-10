@@ -7,7 +7,11 @@ gun's rounds, the missiles, the debris and the sprites at each logic step
 
 - The game is the same: at every game step each thing's record, and the
   amounts of its next step, are those of the console's logic ("seated" and
-  "made", the same lines in both runs).
+  "made", the same lines in both runs). With steps shorter than the
+  game's the player's aircraft takes the controls in each logic step
+  (docs/architecture.md, "The player on the clock"): where a change of
+  them fell within a game step (the run says so at its quit) the game
+  goes its own way from there, and the lines are the same up to it.
 - The things move in the logic itself, by the step's share of their
   amounts: from one logic step to the next a value goes on by the step's
   length times its rate (and half the gravity times the length squared,
@@ -23,11 +27,12 @@ gun's rounds, the missiles, the debris and the sprites at each logic step
   step's flight.
 
 - The frames are drawn from that state (--log placed, when logged): each
-  thing with the values its own finer state had at the frame's time, a
-  game step behind the logic's with steps shorter than the game's (with
-  the console's logic and frames drawn between, at the frame's share of
-  the last game step); a thing not there yet at that time where it was
-  made.
+  thing with the values its own finer state had at the frame's time. With
+  steps shorter than the game's that is the logic's own time while the
+  player's aircraft is on the clock (the flight), and a game step behind
+  it otherwise (a replay), as the camera is; with the console's logic and
+  frames drawn between, the frame's share of the last game step. A thing
+  not there yet at that time is drawn where it was made.
 
 tests/CMakeLists.txt, the fine tests.
 
@@ -44,6 +49,7 @@ from collections import Counter, defaultdict
 from fractions import Fraction
 
 LINE = re.compile(r"^(at|arrived|seated|made|drawn|drawn-new) ([\d.]+) (\w+) (\d+):([-\d.e+ ]+) by([-\d.e+ ]+)$", re.M)
+OTHER = re.compile(r"left to the game's step \d+; the first of those at step (-?\d+)")
 KINDS = ("round", "missile", "debris", "sprite")
 # values kept modulo 4096 by the game (angles)
 WRAPS = {"missile": (3, 4, 5), "debris": (3, 4)}
@@ -87,7 +93,17 @@ def main():
     # The game is the same.
     game = [e for e in run if e[0] in ("seated", "made")]
     base_game = [e for e in base if e[0] in ("seated", "made")]
-    if game != base_game:
+    other = OTHER.search(open(os.path.join(work, "output.txt"), errors="replace").read())
+    follows = dt < 1 and other is not None and int(other.group(1)) >= 0
+    if game != base_game and follows:
+        k = next((i for i, (a, b) in enumerate(zip(game, base_game)) if a != b),
+                 min(len(game), len(base_game)))
+        print(f"fine: the controls changed within a game step (first at step {other.group(1)}): the "
+              f"records the console's logic's up to line {k} of {len(base_game)}")
+        if k < 1000:
+            failures.append(f"the things' records differ from the console's logic's from line {k} on, "
+                            f"too soon to tell")
+    elif game != base_game:
         k = next((i for i, (a, b) in enumerate(zip(game, base_game)) if a != b),
                  min(len(game), len(base_game)))
         failures.append(f"the things' records differ from the console's logic's, from line {k} of "
@@ -102,13 +118,18 @@ def main():
     path = {}      # (kind, slot): the times logged since it was made, and its values at each
     now = 0.0      # the logic's time
     drawn, drawn_new, misdrawn, shares = Counter(), 0, [], set()
+    at_logic = 0
     for what, t, kind, slot, v, r in run:
         key = (kind, slot)
         if what.startswith("drawn"):
             times, values = path.get(key, ((), ()))
             behind = now - t
             shares.add(round(behind * 64))
-            if dt < 1 and abs(behind - 1) > 1 / 4000:
+            # at the logic's time (the player's aircraft on the clock), or
+            # a game step behind it
+            if dt < 1 and abs(behind) < 1 / 4000:
+                at_logic += 1
+            elif dt < 1 and abs(behind - 1) > 1 / 4000:
                 misdrawn.append((what, t, kind, slot, f"{behind:.4f} of a game step behind the logic"))
             if not times:
                 misdrawn.append((what, t, kind, slot, "nothing logged of it"))
@@ -224,7 +245,7 @@ def main():
         if dt == 1 and len(shares) < 3:
             failures.append(f"the frames drew the things at {len(shares)} shares of a game step, not three")
         print(f"fine: {sum(drawn.values())} things drawn from their own state at the frame's time "
-              f"({dict(drawn)}), {drawn_new} where they were made")
+              f"({dict(drawn)}), {drawn_new} where they were made; {at_logic} at the logic's time")
     print(f"fine: {len(game)} records at the game's steps as the console's logic's; arrived "
           + ", ".join(f"{kind} {landed[kind]} (off {off[kind]})" for kind in KINDS)
           + f"; a missile off by {worst['missile']:.3f} of a step's flight at most; "

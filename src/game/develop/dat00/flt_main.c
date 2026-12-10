@@ -239,12 +239,12 @@ static void player_input_log(void)
 
 /* The logic step has ended: the script's controller follows the clock's
    part of a game step, with steps shorter than the game's. */
-static void develop_logic_ended(int fine)
+static void develop_logic_ended(int fine, int ran)
 {
     int num, den;
 
     alphaville_clock_past(&num, &den);
-    alphaville_develop_step_part(fine ? (double)num / den : 0);
+    alphaville_develop_step_part(fine, (double)num / den, ran);
 }
 
 static void develop_logic_step(void)

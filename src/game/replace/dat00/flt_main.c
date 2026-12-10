@@ -738,7 +738,7 @@ static void develop_draw_end(void);
 static void develop_drawn(void);
 static void develop_logic_step(void);
 static void develop_logic_stepped(int whole);
-static void develop_logic_ended(int fine);
+static void develop_logic_ended(int fine, int ran);
 extern int alphaville_develop_draws;
 extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
 #endif
@@ -1853,7 +1853,7 @@ static int logic_run(void (*frame)(void), void (*between)(void))
 #endif
         alphaville_clock_end();
 #ifdef ALPHAVILLE_DEVELOPMENT
-        develop_logic_ended(num < den);
+        develop_logic_ended(num < den, whole > 0);
 #endif
         steps++;
         /* by this step's length, the next completes a game step: it

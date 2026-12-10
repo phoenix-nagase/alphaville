@@ -100,11 +100,11 @@ void alphaville_develop_player_drawn(double time, double logic, int shown, const
                                      const double turn[3], const int camera[3], const int forward[3]);
 void alphaville_develop_player_input(double logic, int held, const int axes[4]);
 
-/* With logic steps shorter than the game's: the part of a game step the
-   logic's clock is past the last one run (0 with the game's own steps).
-   A script's "pad" lines are applied by it, to the logic step: the
-   game's time itself goes on a game step at a time. */
-void alphaville_develop_step_part(double part);
+/* A logic step has ended. With steps shorter than the game's (fine): the
+   part of a game step the logic's clock is past the last one run, and
+   whether this step ran one. A script's "pad" lines are applied by it, to
+   the logic step: the game's time itself goes on a game step at a time. */
+void alphaville_develop_step_part(int fine, double part, int ran);
 
 /* The player's speed as the throttle sets it (the word the game steps,
    plr_throttle), and the throttle the game reads (pad_axes[0], -4096 all

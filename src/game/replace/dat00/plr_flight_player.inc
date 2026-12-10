@@ -114,6 +114,9 @@ static int player_target[3];
    the shares' sum, and that were left to the game's step though the
    shares differed. */
 unsigned int alphaville_player_same, alphaville_player_summed, alphaville_player_left;
+/* The mode's step count at the first game step that was not the game's
+   own, in this flight; -1 for none. */
+int alphaville_player_first = -1;
 /* Shares stepped, and frames drawn from them. */
 unsigned int alphaville_player_shares, alphaville_player_placed;
 
@@ -393,6 +396,12 @@ static void player_step_past(double h)
         player_past_axes[k] = pad_axes[k];
 }
 
+static void player_other(void)
+{
+    if (alphaville_player_first < 0)
+        alphaville_player_first = sys_frame_count;
+}
+
 /* In the game's step, when its own functions have run for the player (the
    last share, in the record): the step's result. kind: what the game's
    step ran. */
@@ -423,6 +432,7 @@ static void player_whole(PS *p, int kind, const PlayerState *from)
     if (player_mixed || (player_angled && player_flipped))
     {
         alphaville_player_left++;
+        player_other();
         return;
     }
 
@@ -484,6 +494,7 @@ static void player_whole(PS *p, int kind, const PlayerState *from)
     player_target[2] = player_base.pose.m.pos.vz + player_round(player_moved[2]);
     player_summed = 1;
     alphaville_player_summed++;
+    player_other();
 }
 
 static PlayerState player_entry; /* the record as the game's step found it */
