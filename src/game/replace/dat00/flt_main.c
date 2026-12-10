@@ -802,7 +802,10 @@ extern int alphaville_replay_loaded;
 /* Things placed between (a development build counts them, and those drawn
    where they are). */
 unsigned int alphaville_things_between, alphaville_things_newest;
-/* Of them, those in a recording's frames (the replays, the demo). */
+/* The same for the smoke, the explosions, the shadow and the debris: one
+   is drawn where it is at its first update, having no place before. */
+unsigned int alphaville_effects_between, alphaville_effects_newest;
+/* Of the things, those in a recording's frames (the replays, the demo). */
 unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 
 static Poses poses_last, poses_before;
@@ -1127,10 +1130,10 @@ static void effects_place(const Poses *a, const Poses *b, int share)
             r->x = pos.vx;
             r->y = pos.vy;
             r->z = pos.vz;
-            alphaville_things_between++;
+            alphaville_effects_between++;
         }
         else
-            alphaville_things_newest++;
+            alphaville_effects_newest++;
     }
     for (i = 0; i < DEBRIS; i++)
     {
@@ -1144,10 +1147,10 @@ static void effects_place(const Poses *a, const Poses *b, int share)
             d->x = pos.vx;
             d->y = pos.vy;
             d->z = pos.vz;
-            alphaville_things_between++;
+            alphaville_effects_between++;
         }
         else
-            alphaville_things_newest++;
+            alphaville_effects_newest++;
     }
 }
 

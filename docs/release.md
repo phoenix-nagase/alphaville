@@ -290,7 +290,9 @@ under `--fast`, where there is no display to keep pace with
 (`framerate=display` alone draws two there). `--quit` then prints the
 frames drawn, the updates, and how many updates were drawn in how many
 frames; and the things placed between two updates and those drawn where
-they are, of them those in a recording's frames.
+they are, of them those in a recording's frames; and the same for the
+effects (the smoke, the explosions, the shadow, the debris), each drawn
+where it is at its first update.
 
 `--trace-draw SECONDS[:UPDATES]` compares the game's memory before and
 after the flight's drawing (`flt_draw`), from the game's time `SECONDS`

@@ -296,6 +296,7 @@ int alphaville_develop_draws;
 extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[16];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
+extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full; /* its flt_main_ground.inc */
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
 extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
@@ -411,6 +412,8 @@ void alphaville_develop_vsync(void)
                "in recordings %u and %u\n",
                alphaville_things_between, alphaville_things_newest, alphaville_replayed_between,
                alphaville_replayed_newest);
+        printf("alphaville: develop: %u effects placed between, %u drawn where they are\n",
+               alphaville_effects_between, alphaville_effects_newest);
         {
             unsigned int meshes, polygons, dropped;
 
