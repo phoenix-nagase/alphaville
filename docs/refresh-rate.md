@@ -262,7 +262,7 @@ game step behind. How a display's timing is taken
 | What the display does | The step |
 |---|---|
 | a frame on time, with vertical sync (60, 120, 144, 165 a second...) | 30 over the rate, exactly: 1/2, 1/4, 5/24, 2/11 of a game step |
-| a frame late or early by more than a tenth (a display whose rate varies, a busy host) | its time, to a 64th of the display's frame |
+| a frame late or early by more than a tenth (a display whose rate varies, a busy host) | its time, to 1/1920 of the display's frame |
 | frames dropped, two or three of the display's | their time |
 | a hitch longer than a 30th of a second, up to four | a game step: the game slows, never running steps to catch up |
 | a wait of more than four 30ths (the window moved or dragged) | one frame of the display's |
