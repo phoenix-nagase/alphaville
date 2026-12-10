@@ -513,11 +513,19 @@ fell. Near the camera the coprocessor's rounding (it drops the point's
 and the depth's fractions before it divides) can put the whole pixel more
 than one from where the vertex falls: within that bound it is still the
 same vertex, so the near ground's and buildings' polygons keep all their
-corners. Two vertices of different depths at the same whole pixel in a
-frame are both kept, and a polygon takes the one whose depth goes with
-its other corners. Polygons that share a corner find the same entry, so they still
-meet; a corner the game placed itself (the instruments, drawn flat) is
-not in the table and stays where the game put it.
+corners. Things often meet at a whole pixel (a building's base on the
+ground, the sky's edge on the horizon, four cells of the ground at a
+corner of the grid): the table keeps each one's vertex there with the
+thing it belongs to, which the port names as it draws
+(`PsyX_Trace_Object`: the sky's parts, each cell of the ground, the
+buildings, the models), and a polygon takes, at each corner, its own
+thing's vertex, else one of its own kind's, else the one whose depth goes
+with its other corners. Taking whichever was projected last put a corner,
+on some frames, at another thing's vertex: up to a pixel away, its
+texture leaning with that thing's depth. Polygons that share a corner find
+the same entry, so they still meet; a corner the game placed itself (the
+instruments, drawn flat) is not in the table and stays where the game put
+it.
 
 Some of what the game projects it rounds before the coprocessor sees it,
 and the port gives the fork what it dropped (`src/game/replace/dat00/flt_main.c`).
@@ -537,6 +545,18 @@ test, [testing](testing.md)). The table is keyed by value, not by the
 primitive's address, because the game projects into a scratch buffer and
 copies the results into its polygons. `vertices=console` in the settings
 turns it off ([settings](settings.md)).
+
+**The motion trace.** The fork can write what it draws, frame by frame:
+each polygon, line and sprite of the display's lists, its texture, whether
+it is in perspective, and its corners where they are drawn, each with the
+vertex it was drawn at (the thing's kind, the thing, and the vertex's
+number in it). The port names the kinds and the lists (`src/trace.c`) and
+notes each frame's place between the game's. `--trace-motion` writes it
+to a file as it goes ([releases](release.md)); `trace=on` keeps the last
+600 frames for F9 to write ([settings](settings.md)). `tools/motion.py`
+follows each polygon from frame to frame by its vertices, and lists the
+ones that move unevenly, take another thing's vertex, or go in and out of
+perspective; nothing in it, or in the fork's trace, is the game's own.
 
 **Textures in perspective.** The console interpolates a polygon's texture
 coordinates and colours across the screen, without depth, so a texture

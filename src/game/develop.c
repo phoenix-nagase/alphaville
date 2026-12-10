@@ -190,7 +190,7 @@ static int finish_key;          /* F7 or F8, until the flight takes it */
 static Uint32 finish_flown;     /* ms flown in this flight, pauses aside */
 static Uint32 finish_last;      /* the time of the last frame flown */
 
-static void develop_keys(int key, char down)
+void alphaville_develop_keys(int key, char down)
 {
     if (!down)
         return;
@@ -267,46 +267,14 @@ extern unsigned int alphaville_flight_spread[16];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
-const char *alphaville_develop_motion;
-static int motion_from, motion_count = 1 << 30; /* --trace-motion's frames */
+static int motion_on, motion_from, motion_count = 1 << 30; /* --trace-motion's frames */
 
-static FILE *motion_file;
-
-/* Where PsyCross draws a vertex the GTE projected to (sx, sy) this frame,
-   to the sub-pixel (gte/PsyX_GTE.cpp); 0 if it has none. */
-int Subpixel_FindBoth(short sx, short sy, float *x, float *y, float *z, float *x2, float *y2,
-                      float *z2);
-
-int alphaville_develop_motion_now(int frame)
+void alphaville_develop_motion_frame(void)
 {
-    return frame >= motion_from && frame - motion_from < motion_count;
-}
+    int frame = (int)alphaville_flight_frames;
 
-void alphaville_develop_motion_frame(int frame, int between, int share, int slot)
-{
-    if (!motion_file)
-        motion_file = fopen(alphaville_develop_motion, "w");
-    if (motion_file)
-        fprintf(motion_file, "F %d %d %d %d\n", frame, between, share, slot);
-}
-
-void alphaville_develop_motion_packet(int what, int entry, const void *at, int texture, int code, int corners,
-                                      const short *xy)
-{
-    int i;
-
-    if (!motion_file)
-        return;
-    fprintf(motion_file, "P %d %d %llx %x %x", what, entry, (unsigned long long)(size_t)at, code,
-            (unsigned)texture);
-    for (i = 0; i < corners; i++)
-    {
-        float x = xy[i * 2], y = xy[i * 2 + 1], z, x2, y2, z2;
-
-        Subpixel_FindBoth(xy[i * 2], xy[i * 2 + 1], &x, &y, &z, &x2, &y2, &z2);
-        fprintf(motion_file, " %.2f %.2f", x, y);
-    }
-    fputc('\n', motion_file);
+    if (motion_on)
+        PsyX_Trace_Pause(!(frame >= motion_from && frame - motion_from < motion_count));
 }
 static int trace_updates = 30; /* and how many of the game's frames */
 static int trace_done;
@@ -441,6 +409,7 @@ typedef struct
     int pad_value;    /* the joystick's axis, -32768 to 32767, or 0 or 1 for a button */
     int window_w;     /* "window": the window's new size, or 0 */
     int window_h;
+    int key;          /* "key": SDL's scancode of the key pressed, or 0 */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -662,6 +631,11 @@ static int develop_script_args(const char *path)
                 x != 'x' || l->window_w <= 0 || l->window_h <= 0)
                 goto bad;
         }
+        else if (strcmp(word, "key") == 0)
+        {
+            if (words != 3 || (l->key = SDL_GetScancodeFromName(list)) == SDL_SCANCODE_UNKNOWN)
+                goto bad;
+        }
         else if (strcmp(word, "every") == 0)
         {
             if (words > 3)
@@ -692,7 +666,7 @@ static int develop_script_args(const char *path)
 bad:
     alphaville_error("--script: %s, line %d: not \"SECONDS BUTTON\", "
             "\"SECONDS every BUTTON:SECONDS,...\", \"SECONDS pad NAME VALUE\" or "
-            "\"SECONDS window WxH\", in order",
+            "\"SECONDS window WxH\" or \"SECONDS key NAME\", in order",
             path, number);
     fclose(f);
     return 0;
@@ -708,7 +682,8 @@ static int shots_count;
 #endif
 
 /* A script's "window" lines: the window resized as a player resizes it,
-   the renderer told as by the window system. */
+   the renderer told as by the window system. Its "key" lines: the key
+   pressed and let go, as the window system tells it. */
 static void develop_window_lines(void)
 {
     static int next;
@@ -719,6 +694,20 @@ static void develop_window_lines(void)
         SDL_Window *window = SDL_GL_GetCurrentWindow();
         SDL_Event e;
 
+        if (script[next].key)
+        {
+            SDL_zero(e);
+            e.type = SDL_KEYDOWN;
+            e.key.state = SDL_PRESSED;
+            e.key.keysym.scancode = (SDL_Scancode)script[next].key;
+            e.key.keysym.sym = SDL_GetKeyFromScancode(e.key.keysym.scancode);
+            e.key.windowID = window ? SDL_GetWindowID(window) : 0;
+            SDL_PushEvent(&e);
+            e.type = SDL_KEYUP;
+            e.key.state = SDL_RELEASED;
+            SDL_PushEvent(&e);
+            continue;
+        }
         if (!script[next].window_w || !window)
             continue;
         SDL_SetWindowSize(window, script[next].window_w, script[next].window_h);
@@ -930,7 +919,14 @@ int alphaville_develop_args(int argc, char **argv)
                 return 0;
             }
         }
-        alphaville_develop_motion = path;
+        if (!PsyX_Trace_Stream(path))
+        {
+            alphaville_error("--trace-motion: could not write %s", path);
+            return 0;
+        }
+        /* until the flight's frames traced */
+        PsyX_Trace_Pause(1);
+        motion_on = 1;
     }
 
     value = develop_option(argc, argv, "quit");
@@ -972,8 +968,5 @@ int alphaville_develop_args(int argc, char **argv)
 
     /* A test reads the messages as they come. */
     setvbuf(stdout, NULL, _IOLBF, 0);
-
-    /* F7 and F8, in the flight. */
-    g_dbg_gameDebugKeys = develop_keys;
     return 1;
 }

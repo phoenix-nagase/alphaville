@@ -8,6 +8,7 @@
 
 #include "prefs.h"
 #include "settings.h"
+#include "trace.h"
 #include "view.h"
 
 #define SETTINGS_FILE "alphaville.cfg"
@@ -142,6 +143,7 @@ void alphaville_settings_apply(void)
     const char *textures = alphaville_setting("textures");
     const char *widescreen = alphaville_setting("widescreen");
     const char *hud = alphaville_setting("hud");
+    const char *trace = alphaville_setting("trace");
 
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
@@ -156,4 +158,6 @@ void alphaville_settings_apply(void)
                          hud && strcmp(hud, "edges") == 0);
     alphaville_model_replay = model && strcmp(model, "replay") == 0;
     alphaville_framerate_display = framerate && strcmp(framerate, "display") == 0;
+    /* trace=on: the last frames drawn kept for F9 (trace.c). */
+    alphaville_trace_apply(trace && strcmp(trace, "on") == 0);
 }

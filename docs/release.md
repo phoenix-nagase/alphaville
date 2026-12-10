@@ -195,7 +195,8 @@ as a player's controller would, in analog mode:
 ```
 
 A line `SECONDS window WxH` resizes the window, as a player dragging its
-corner does (`6 window 600x1000`).
+corner does (`6 window 600x1000`), and `SECONDS key NAME` presses a key
+and lets it go (`6 key F9`; SDL's names).
 
 ### Logs of the flight: `--log`
 
@@ -266,16 +267,31 @@ heap, and whether it is PsyCross's or the game's. What a frame between
 changes must be only what the next frame builds again (packets, ordering
 tables), never what the game reads.
 
-`--trace-motion PATH[:FROM:COUNT]` writes, for each frame drawn from the
-frame `FROM` for `COUNT` frames (all of them when not given), every
-polygon, line and sprite of the display's lists to `PATH`: what drew it
-(the sky, the ground, the other things, the aircraft behind the camera, the
-HUD, the text), its texture and its corners on the screen, in the console's
-pixels, where PsyCross draws them between pixels. `tools/motion.py PATH`
-follows each polygon from frame to frame and prints, for each kind, how far
-its corners bend from the line through the frames before and after: 0 for
-a polygon moving evenly, half a step for one that steps on one frame and
-not the next.
+`--trace-motion PATH[:FROM:COUNT]` writes PsyCross's motion trace to
+`PATH` for each frame of the flight drawn from the frame `FROM` for
+`COUNT` frames (all of them when not given); `trace=on` in the settings
+keeps it in any build, for F9 to write ([settings](settings.md)). Each
+frame is a line `S NUMBER LABEL`, Alphaville's label `frame N update` or
+`frame N between`, and `share S` (how far between the game's frames, of
+4096), then a line for every polygon, line and sprite of the display's
+lists:
+
+```
+P LIST CODE TEXTURE PERSPECTIVE CORNERS X Y GROUP:OBJECT:VERTEX ...
+```
+
+the list it was drawn from, its GPU code and texture (page and palette, in
+hex), 1 if its texture is in perspective, and for each corner where it is
+drawn, in the console's pixels to the hundredth, and the vertex it was
+drawn at, or `-` for none. Lines `N ID NAME` at the top name the groups
+(the sky, the ground, the buildings, the other things, the aircraft behind
+the camera, the HUD) and the lists. `tools/motion.py PATH` follows each
+polygon from frame to frame by its vertices and prints, for each kind, how
+far its corners bend from the line through the frames before and after (0
+for a polygon moving evenly, half a step for one that steps on one frame
+and not the next), how many go in and out of perspective, and how many
+corners were drawn at another group's vertex; `--worst N` lists the worst
+of each, with the frame.
 
 ### Pictures and crashes
 
