@@ -1552,6 +1552,10 @@ static int test_gpu(void)
                gte[0].r, gte[0].g, gte[0].b, gte[1].r, gte[1].g, gte[1].b, gte[2].r, gte[2].g, gte[2].b,
                gte[3].r, gte[3].g, gte[3].b, worst[0], worst[1], mid[0][0], mid[0][1], mid[0][2], mean[0], mean[1],
                mean[2], mid[1][0], mid[1][1], mid[1][2], middle[0], middle[1], middle[2]);
+        if (worst[0] > 3 || worst[1] > 3)
+            printf("mesh: the light: a corner %d from the coprocessor's colour with the corners' colours, %d lit "
+                   "per pixel (3 at most)\n",
+                   worst[0], worst[1]);
         CHECK(worst[0] <= 3 && worst[1] <= 3);
         for (c = 0; c < 3; c++)
         {
@@ -1623,6 +1627,10 @@ static int test_gpu(void)
                    "gives; with the fog's end at 1000 and the cut, %ld pixels drawn past row %d and %ld missing "
                    "before it\n",
                    rows, worst_fog, past, edge, before);
+            if (!(rows > 80 && worst_fog <= 2) || past != 0 || before != 0)
+                printf("mesh: the fog: %d rows looked at (more than 80 wanted), a pixel %d from its depth's "
+                       "colour at most (2), %ld drawn past the end (0), %ld missing before it (0)\n",
+                       rows, worst_fog, past, before);
             CHECK(rows > 80 && worst_fog <= 2);
             CHECK(past == 0 && before == 0);
         }
