@@ -66,7 +66,9 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   its clipping and textures in perspective, in the game's own order. No
   more textures that readjust as the ground comes closer (the game's cuts
   of near cells), no polygons lost near the camera.
-- The demo and the replays drawn between their recorded poses.
+- The demo and the replays drawn between their recorded poses, and the
+  aircraft and missiles placed without the game's rounding to pixels, so
+  the replay's close views hold them still (done: [plan](refresh-rate.md)).
 
 What else in the drawing is there for the console's sake, to be done
 natively once the meshes are (each a setting, [by kind](#enhancement-kinds)):

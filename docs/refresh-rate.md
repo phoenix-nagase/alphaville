@@ -3,10 +3,10 @@
 Released in 0.4: steps 1 to 5 below (`framerate=display` draws the frames
 between, the camera, the player, the other aircraft, the missiles, the
 gun's rounds and the map's scroll placed between their last two poses, and
-the HUD's boxes, ladder and radar drawn from them); step 6 comes in 0.5
-([roadmap](roadmap.md)). This is how the port draws the flight
-at the display's rate (60, 120, 144 Hz or more) while the game keeps its
-own.
+the HUD's boxes, ladder and radar drawn from them). Step 6, the demo and
+the replays, done for 0.5 ([roadmap](roadmap.md)). This is how the port
+draws the flight at the display's rate (60, 120, 144 Hz or more) while the
+game keeps its own.
 
 ## Where the game is
 
@@ -146,6 +146,53 @@ What the second playtest found, less often:
   look or the combat flights, and nine in ten of the buildings' corners
   bend up to 0.06 of a pixel between the game's frames.
 
+What step 6 found: the game plays a recording back a frame each update,
+in the flight's frame for the replay after a mission (its phase `0x40`,
+which loops until Start) and
+in a frame of its own for the title's demo (`demo_frame` and `demo_draw`,
+the counterparts of `flt_frame` and `flt_draw`): `demo_replay_load_frame`
+writes the recorded frame into the player, the actors, the missiles and
+the gun's rounds, and `demo_replay_camera` places the camera from the
+player by one of four views. So the frames between are drawn as the
+flight's, the demo's through the same code, and three things differ:
+
+- **Cuts.** The recording's start and its loop (`demo_replay_clear`,
+  which counts `demo_loops`), the flight's switch to the replay and back,
+  and a change of the replay's view (`demo_replay_view`: the player
+  presses L1 or R1, the demo's recording changes it) are cuts: the
+  newest is drawn. Two updates are of one piece when both are the
+  flight's, or both loaded frames of the recording one after the other.
+- **Which thing is which.** The recording puts the things of a frame in
+  the slots in the order recorded, only those near the player: one gone,
+  those after it move up a slot. And it sets no shot's age, which tells
+  a shot in the flight from the next in its slot. A thing of a recorded
+  frame is found in the frame before by where it was: an actor of the same
+  model or a missile, the nearest within some seven times what an
+  aircraft flies in an update and turned by less than a quarter turn; a
+  gun round, the nearest behind it on its own line (a round flies
+  straight, and a stream's rounds share the line). With the flight's
+  rule, the slot's, 6124 things of a 20-second replay were placed between
+  and 1128 drawn where they are (the anti-aircraft fire's rounds); with
+  these, 7180 and 72.
+- **What the demo's drawing changes.** Its frame between is the demo's
+  frame as when paused (`sys_paused`, which `demo_frame` heeds), with the
+  random numbers, the storms' timers, and the count of buttons toward the
+  flight's credits (`demo_input_seq`, which `demo_draw` steps from the
+  buttons pressed this update) put back.
+
+The replay's camera circles the player close by, which showed what the
+flight's distant aircraft hid: `obj_draw_all` places each missile and
+actor from its place less the camera's shifted down by 12 bits, turned and
+rounded again, and every vertex of the model moves by those roundings, a
+different fraction each frame: the aircraft shook by up to half a pixel,
+at the game's rate as at the display's. Each model it draws is now given
+its translation without the roundings for the sub-pixel projections, as
+the ground's cells are ([architecture](architecture.md)). In the replay's
+circling view nine in ten of the aircraft's corners bent up to 0.56 of a
+pixel; now 0.06 (0.09 at the updates' frames), the ground's 0.06 and the
+sky's 0.00; in the demo, nine in ten of the models' corners from 1.14
+between the updates to 0.12.
+
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an
    update, on the console and in the port, and sort them: what the draw
@@ -169,7 +216,7 @@ What the second playtest found, less often:
    radar's sweep) follows the poses the frame was drawn with; text, numbers
    and blinking stay on the game's frames.
 6. **The demo and replays**, which play recorded poses: placed between them
-   the same way.
+   the same way. Done (above).
 
 The menus, briefings and movies stay at the console's rate.
 
@@ -192,11 +239,16 @@ By logs and rules, as the rest ([testing](testing.md)):
   on.
 - **Frames are drawn between.** Over a flight, a count of frames drawn per
   update, and of objects placed between poses against those drawn where
-  they are (as the `subpixel` test counts its polygons).
+  they are (as the `subpixel` test counts its polygons); and over the
+  replay after a mission and the title's demo, the camera, the player and
+  another actor placed a share of the way between the recorded frames on
+  each frame between, the replay's own state unchanged (the `hfr-replay`
+  and `hfr-demo` tests).
 - **The motion is even.** A log of the camera's pose per frame drawn: while
   it turns, no frame repeats the last one's pose, and the steps between
   frames vary no more than the logic's own between updates. A trace of
   every polygon's corners on the screen: the sky's and the ground's move
-  evenly between the console's pixels (the `motion` test).
+  evenly between the console's pixels (the `motion` test), and in the
+  replay the aircraft's too (`motion-replay`).
 
 A playtest decides the rest; what it finds becomes a rule here.

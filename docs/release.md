@@ -201,13 +201,18 @@ and lets it go (`6 key F9`; SDL's names).
 ### Logs of the flight: `--log`
 
 `--log state,camera,speed,drawn` (any of them) prints a line once a frame
-of the game while the player flies, numbered by the game's frames (`drawn`
-once a frame drawn):
+of the game while the player flies, in the replay after a mission and in
+the title's demo, numbered by the game's frames (`drawn` once a frame
+drawn). A development build also says when the replay starts (`mission N
+replays`) and the demo (`the demo plays`), with the count of the frames
+drawn so far, which `--trace-motion` counts by:
 
 - `state`: a digest of the game's state, every 30 frames: each actor's
-  flags, health, place, attitude and speed, and the player's target, each
-  frame's chained to the last; the flight's phase and its time, and the
-  BIOS's random numbers' state. Two runs that play the game the same print
+  flags, health, place, attitude and speed, the missiles' and the gun's
+  rounds' places, and the player's target, each frame's chained to the
+  last; the flight's phase and its time, the BIOS's random numbers' state,
+  the map's scroll, and the replay's (its recorded frame, its view, its
+  loops) and the demo's count of buttons. Two runs that play the game the same print
   the same; a change of the view alone (a camera the port adds) leaves it
   as it was.
 - `camera`: the game's time; the camera's mode (the game's `cam_mode`:
@@ -229,7 +234,10 @@ once a frame drawn):
   between two ([plan](refresh-rate.md)): how far between the last two
   updates it was placed (of 4096), the camera's place and the way it looks,
   the player's place, the HUD's first target box (its target, -1 for none,
-  and its corner) and the heading, pitch and roll its ladder shows.
+  and its corner) and the heading, pitch and roll its ladder shows, whether
+  the aircraft behind the camera was drawn in the look's turned view, and
+  the first other actor that moved in the last update (its slot, 0 for
+  none) and its place.
 
 ### Running fast: `--fast` and `--quit`
 
@@ -249,13 +257,15 @@ settings and saves, made if it is not there, instead of the player's.
 
 ### Frames between the game's: `--draws`, `--trace-draw` and `--trace-motion`
 
-`--draws N` draws `N` frames of the flight for each of the game's updates,
+`--draws N` draws `N` frames of the flight (its replay and the title's
+demo too) for each of the game's updates,
 by count rather than by the clock, as `framerate=display` draws them
 between ([settings](settings.md), [plan](refresh-rate.md)): for a test
 under `--fast`, where there is no display to keep pace with
 (`framerate=display` alone draws two there). `--quit` then prints the
 frames drawn, the updates, and how many updates were drawn in how many
-frames.
+frames; and the things placed between two updates and those drawn where
+they are, of them those in a recording's frames.
 
 `--trace-draw SECONDS[:UPDATES]` compares the game's memory before and
 after the flight's drawing (`flt_draw`), from the game's time `SECONDS`
