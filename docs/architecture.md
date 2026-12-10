@@ -1386,6 +1386,54 @@ when the next packet that is not a mesh comes, or at the table's end.
 The port's choice of mode for each kind of thing is `ground_depth_mode`'s
 (`flt_main_ground.inc`).
 
+**Shading per pixel** (`shading=pixel`). The console shades at corners:
+the game has the coprocessor light a normal for each corner of the
+player's aircraft seen from behind (`mdl_draw_lit`: its NCT and NCS), and
+fades a far face of the ground by giving it one of 16 copies of its
+palette, each a step nearer the fog's colour. The fork works both out in
+the fragment shader, for the polygons that ask:
+
+- `PsyX_Mesh_Normals(n)` gives the polygon added next its corners'
+  normals; the fork reads the coprocessor's light as it is then (the light
+  matrix, the colour matrix, the back colour) and keeps it with the
+  polygon. The normals are interpolated across the polygon in perspective
+  and made their own length again at each pixel (the corners' lengths
+  interpolated, so a corner has its own), and the pixel's colour is NCS's
+  formula on that normal: the light matrix times it, each of the three no
+  less than 0 and no more than 0x7FFF; the back colour plus the colour
+  matrix times those, 0 to 255; without the coprocessor's cuts to 4096ths
+  and to whole colours. It takes the place of the corners' colours, which
+  the game still gives (the coprocessor's), for the motion trace and for
+  where the fork cannot shade so.
+- `PsyX_Mesh_Fog(rgb, start, end, ease, cut)` fades the polygons added
+  from then on into a colour by each pixel's depth (the reciprocal of the
+  fragment's `w`, a mesh's vertex being homogeneous): `k`, the depth's
+  part of the way from `start` to `end`, eased as `k + ease k (1 - k)`,
+  is how far the pixel's colour, its texel times its colour, is on its way
+  to the fog's; with `cut`, nothing is drawn from `end` on.
+
+A polygon's light and fog are a record of the mesh's buffer, shared by
+those that have the same; the polygons of one record are drawn in a run
+with its values as the shader's uniforms, and a vertex says whether it is
+lit and whether it is in the fog. Both need OpenGL 3 or OpenGL ES 3
+(`PsyX_Mesh_ShadingAvailable`): on OpenGL ES 2 the calls do nothing, and
+the port gives the corners' colours and the faded palettes as before.
+
+The port (`model_light` in `flt_main_models.inc`, `ground_fog` in
+`flt_main_ground.inc`) gives the lit model's normals as they are in the
+model, the game's light being in the aircraft's axes already; and the
+fog the game's palettes are faded by: from a depth of 0x7800 units (the
+order table's entry 0x780, where the game's first step is) to 0x8800 (its
+entry 0x880, from where the game draws no face), with the ease of the
+game's copies, `k (2 - k)`, toward the fog's colour as the game rounds it
+to the palettes' shades, cut at the end. A far face keeps its first
+palette and its own colour (the game gives a faded face the neutral
+colour, a jump of the whole face's shade where it begins to fade), is
+not fanned in four, and is drawn, up to the fog's end, when its farthest
+corner is past it. The setting is read for every cell and model given, so
+it can change between two frames: `alphaville_settings_apply` sets
+`alphaville_shading_pixel` and nothing else.
+
 **The target boxes between pixels.** The HUD's boxes are sprites at the
 whole pixel a target's place lands on. The port's `hud_draw_markers` works
 the same projection out without its roundings, with the camera's rotation

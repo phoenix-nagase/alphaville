@@ -346,7 +346,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/ground-picture
         "-DARGS=${_high};--quit;19;--window;1280x960;--shots;${_work}/ground-picture/shots:0.5"
         "-DBASELINE=${_high};--quit;19;--camera-game;--window;1280x960;--shots;${_work}/ground-picture/baseline-shots:0.5"
-        "-DSETTINGS=vertices=precise"
+        "-DSETTINGS=vertices=precise" "-DBASELINE_SETTINGS=shading=console"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/native_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -381,7 +381,9 @@ if(Python3_FOUND)
     # The same flight's pictures, and those of a flight's replay, whose
     # camera looks at the aircraft from close by: the models as meshes and
     # as the game's polygons (--models-polygons), over the same ground,
-    # alike (tests/models_picture.py). Both in the game's order (depth=off)
+    # alike (tests/models_picture.py). Both shaded as the console
+    # (shading=console: the game's polygons have a colour a corner and a
+    # palette a face), in the game's order (depth=off)
     # and with the nearest texel (far=console): the console's polygons have
     # no depths and their textures are not averaged, and the meshes with
     # either are another picture (picture-depth and picture-far, below).
@@ -391,7 +393,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture
         "-DARGS=${_picture_look};--models-polygons;${_pictures}/shots:0.5"
         "-DBASELINE=${_picture_look};${_pictures}/baseline-shots:0.5"
-        "-DSETTINGS=depth=off;far=console" "-DBASELINE_SETTINGS=depth=off;far=console"
+        "-DSETTINGS=depth=off;far=console;shading=console" "-DBASELINE_SETTINGS=depth=off;far=console;shading=console"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;look"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -400,7 +402,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture-replay
         "-DARGS=${_picture_replay};--models-polygons;${_pictures}-replay/shots:0.5"
         "-DBASELINE=${_picture_replay};${_pictures}-replay/baseline-shots:0.5"
-        "-DSETTINGS=depth=off;far=console" "-DBASELINE_SETTINGS=depth=off;far=console"
+        "-DSETTINGS=depth=off;far=console;shading=console" "-DBASELINE_SETTINGS=depth=off;far=console;shading=console"
         "-DEXPECT=mission 1 replays"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;replay"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -463,6 +465,20 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
+    # Shading per pixel (tests/shading.py): the look test's flight with the
+    # default and with shading=console. The lit model's corners given
+    # their normals are within a shade of the coprocessor's colours, the
+    # ground fades by the pixel, neither with shading=console; and the
+    # pictures differ in a small part of a frame.
+    add_test(NAME shading COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/shading
+        "-DARGS=${_picture_look};--window;1280x960;--shots;${_work}/shading/shots:0.5"
+        "-DBASELINE=${_picture_look};--window;1280x960;--shots;${_work}/shading/baseline-shots:0.5"
+        "-DBASELINE_SETTINGS=shading=console"
+        "-DEXPECT=shading per pixel: [1-9][0-9]* corners"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/shading.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # What a frame costs (tests/frame_time.py; tools/frametime.py times
     # every setting): the frames of the demo's city and of mission 16's
     # canyon in a 1280x960 window, with the default settings and with the
@@ -474,7 +490,7 @@ if(Python3_FOUND)
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-time-${_scene}
             "-DARGS=${_frame_${_scene}};--window;1280x960"
             "-DBASELINE=${_frame_${_scene}};--window;1280x960"
-            "-DBASELINE_SETTINGS=far=console;depth=off;edges=console;lines=console"
+            "-DBASELINE_SETTINGS=far=console;depth=off;edges=console;lines=console;shading=console"
             "-DEXPECT=frame times"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_time.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)

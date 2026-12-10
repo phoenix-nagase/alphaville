@@ -110,7 +110,7 @@ static int shading_pixel(void)
    so nothing changes where the fog begins, and the difference from the
    game's faded face is the face's shade on what is left of its texture:
    none for a neutral face, less the deeper in the fog. */
-static unsigned int ground_fogged; /* the cells and objects given so, since the start */
+unsigned int alphaville_shading_fogged; /* the cells and objects given so, since the start */
 
 static void ground_fog(int on)
 {
@@ -128,7 +128,7 @@ static void ground_fog(int on)
     for (i = 0; i < 3; i++)
         rgb[i] = (float)(((c[i] < 252 ? c[i] + 4 : c[i]) >> 3) << 3) / 255.0f;
     PsyX_Mesh_Fog(rgb, (float)0x7800, (float)0x8800, 1.0f, 1);
-    ground_fogged++;
+    alphaville_shading_fogged++;
 }
 
 /* The depth test of the meshes added from now on (PsyX_Mesh_Depth), with
@@ -549,6 +549,11 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
                    rest cut there */
                 if (!pixel)
                     continue;
+                for (k = 0; k < corners; k++)
+                    if (p[k][2] < (float)0x8800)
+                        break;
+                if (k == corners)
+                    continue; /* all of it past the end */
                 entry = 0x87F;
             }
             /* the game's far face with bit 30 of its flags has its second
