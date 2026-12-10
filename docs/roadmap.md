@@ -122,8 +122,9 @@ the clock completes one. With steps of 1 every mission's flight and the
 campaign are the console's, state for state, and with steps of a half,
 5/24 (144 a second) and 3/2 too, the clock's times within a 30th of a
 second of the console's (the `logic` tests, [testing](testing.md)). Next,
-one system at a time, in the order of Bellissima's `PERFRAME` kinds: the
-timers and the periods on the clock, then the amounts per step.
+one system at a time, moved from the game's step to the logic's: what
+reads the clocks (Bellissima's `PERFRAME` timers and periods), then the
+amounts per step.
 
 ## Later
 
