@@ -73,6 +73,8 @@ static void player_seat(void);
 static int player_shown(void);
 static void player_unplaced(void);
 static int player_fine; /* the logic's steps are shorter than the game's */
+/* The other actors' arrivals, counted apart: the place and the attitude. */
+static void actor_landed(int i, const AlphavilleFine *q, const int *values);
 
 enum
 {
@@ -80,15 +82,16 @@ enum
     FINE_MISSILES,
     FINE_DEBRIS,
     FINE_SPRITES,
+    FINE_ACTORS,
     FINE_KINDS
 };
 
 #define FINE_MOST 64
 
-static const int fine_slots[FINE_KINDS] = { 64, 16, 64, 32 };
+static const int fine_slots[FINE_KINDS] = { 64, 16, 64, 32, 64 };
 static AlphavilleFine fine_things[FINE_KINDS][FINE_MOST];
 /* What tells a thing from another in its slot: a round's and a missile's
-   age, a piece's life, a sprite's age. */
+   age, a piece's life, a sprite's age, an actor's model. */
 static int fine_key[FINE_KINDS][FINE_MOST];
 
 /* Things that arrived where the game's step put them, and that did not;
@@ -108,7 +111,7 @@ static double fine_seated; /* the fine time of the last game step */
 static int fine_arrived;
 
 #ifdef ALPHAVILLE_DEVELOPMENT
-static const char *const fine_names[FINE_KINDS] = { "round", "missile", "debris", "sprite" };
+static const char *const fine_names[FINE_KINDS] = { "round", "missile", "debris", "sprite", "actor" };
 
 static int fine_logged(void)
 {
@@ -158,7 +161,9 @@ static void fine_seat(int kind, int i, int same, int key, int n, const Alphavill
     same = same && q->live;
     for (k = 0; k < n; k++)
         values[k] = v[k].at;
-    if (same)
+    if (same && kind == FINE_ACTORS)
+        actor_landed(i, q, values);
+    else if (same)
     {
         double error;
 
@@ -357,6 +362,225 @@ static void sprites_seat(void)
     }
 }
 
+/* --- The other actors (obj_table, from 1): the other aircraft, the
+   ground's units and the ships
+
+   The game's step decides for each (ai_update, 33634.c: ai_air_update or
+   ai_surface_update, ai_air.c), on the game's steps: its state, its
+   maneuver and the turn it makes, what it fires, from the state the step
+   before left, the others' places and the BIOS's random numbers, on the
+   periods its count picks (the bearing to the player one step in 16, the
+   target looked at again every 10th or 20th). That stays the game's. What
+   it moves by is an amount per step, shared among the logic steps here:
+
+   - its place: an aircraft's step begins with the move by the velocity
+     the step before left (obj_move: PERFRAME(step)), so from a whole time
+     to the next it moves by the record's velocity, and arrives where the
+     game's step puts it; a unit on the ground or the water by its own
+     (obj_move_xz, its speed not 0), one attached to another (a ship's
+     part, parent) by that one's. An actor asleep (no AI, or too far from
+     the player: ai_update) stands;
+   - its attitude: the turn of a step is the decision of that step (the
+     rates the maneuver sets and the angles it moves), which comes only
+     with the game's step at the next whole time. It is taken to be the
+     turn of the step before, the same rates going on: an aircraft's
+     maneuver moves its rates by 2 angle units a step, mostly. At the
+     whole time the logic has the attitude a step's change of the turn
+     from the record (counted: alphaville_actor_turn_landed, _off); the
+     frames draw it from there and give the difference back over the game
+     step that begins (actor_catch), so that the picture does not jump by
+     it. A place that does not arrive (another move of the game's: a
+     respawn, a scripted placement, a unit put on the ground) is given
+     back the same way, and one off by more than ACTOR_CUT (and an
+     attitude by more than an eighth of a turn) is a cut: drawn where the
+     record is. */
+
+/* Further off than this, an actor's place at a whole time is a cut (some
+   eight steps of an aircraft's flight at its cruise). */
+#define ACTOR_CUT 0x100000
+#define ACTOR_TURN_CUT 0x200
+
+static int actor_rot[FINE_MOST][3], actor_pos[FINE_MOST][3]; /* the record's at the last seat */
+static unsigned char actor_was[FINE_MOST];
+static double actor_catch[FINE_MOST][6]; /* the logic's values at the whole time less the record's */
+/* Arrivals of the actors' places and attitudes where the game's step put
+   them, and those off (the furthest, in the game's units). */
+unsigned int alphaville_actor_place_landed, alphaville_actor_place_off;
+unsigned int alphaville_actor_turn_landed, alphaville_actor_turn_off;
+double alphaville_actor_place_most, alphaville_actor_turn_most;
+/* Frames' actors drawn from the logic, and the map's objects placed on
+   them. */
+unsigned int alphaville_actors_drawn, alphaville_mapobjs_drawn;
+
+/* (No <math.h> here: its inline functions are flt_main.c's, the game's
+   units being built with the old inline rules.) */
+static double fine_abs(double d)
+{
+    return d < 0 ? -d : d;
+}
+
+/* A difference of two values the short way round, for one kept modulo
+   wrap. */
+static double fine_short(double d, int wrap)
+{
+    while (wrap && d > wrap / 2.0)
+        d -= wrap;
+    while (wrap && d < -wrap / 2.0)
+        d += wrap;
+    return d;
+}
+
+static void actor_landed(int i, const AlphavilleFine *q, const int *values)
+{
+    double place = 0, turn = 0;
+    int k;
+
+    for (k = 0; k < 6; k++)
+    {
+        double d = fine_abs(fine_short(q->at[k] - values[k], q->wrap[k]));
+
+        if (k < 3 && d > place)
+            place = d;
+        if (k >= 3 && d > turn)
+            turn = d;
+    }
+    if (place < 0.5)
+        alphaville_actor_place_landed++;
+    else
+    {
+        alphaville_actor_place_off++;
+        if (place > alphaville_actor_place_most)
+            alphaville_actor_place_most = place;
+    }
+    if (turn < 0.5)
+        alphaville_actor_turn_landed++;
+    else
+    {
+        alphaville_actor_turn_off++;
+        if (turn > alphaville_actor_turn_most)
+            alphaville_actor_turn_most = turn;
+    }
+    if (place < 0.5 && turn < 0.5)
+        alphaville_fine_landed_count[FINE_ACTORS]++;
+    else
+    {
+        alphaville_fine_off_count[FINE_ACTORS]++;
+        if (place > alphaville_fine_off_most[FINE_ACTORS])
+            alphaville_fine_off_most[FINE_ACTORS] = place;
+    }
+    (void)i;
+}
+
+/* Whether the game's next step runs the actor's own (ai_update): it is
+   awake, with an AI that does not put it to sleep for its distance. */
+static int actor_moves(const Actor *o)
+{
+    if (flt_phase == 0x40 || (o->flags & 0x300) != 0x300 || o->c88 == 0)
+        return 0;
+    if ((o->c88 == 1 && o->plr_dist > 0xFFFF) || (o->c88 == 3 && o->plr_dist > 0x88B8))
+        return 0;
+    return 1;
+}
+
+/* Its place's move in the game step that begins. */
+static void actor_move(int i, int depth, int out[3])
+{
+    const Actor *o = obj_table[i];
+    int k;
+
+    out[0] = out[1] = out[2] = 0;
+    if (!actor_moves(o))
+        return;
+    if (o->flags & 1)
+    {
+        /* obj_move, first in ai_air_update */
+        out[0] = o->m.vel.vx;
+        out[1] = o->m.vel.vy;
+        out[2] = o->m.vel.vz;
+        return;
+    }
+    if (o->parent != 0)
+    {
+        /* placed from the one it is attached to (its velocity is the
+           offset from it) */
+        if (depth < 4 && o->parent > 0 && o->parent < 0x40 && obj_table[o->parent])
+            actor_move(o->parent, depth + 1, out);
+        return;
+    }
+    /* what the step before moved it by goes on (its script's moves, a
+       height put on the ground), but for obj_move_xz's, by its velocity */
+    if (actor_was[i])
+    {
+        for (k = 0; k < 3; k++)
+            out[k] = (&o->m.pos.vx)[k] - actor_pos[i][k];
+        if (abs(out[0]) > ACTOR_CUT || abs(out[1]) > ACTOR_CUT || abs(out[2]) > ACTOR_CUT)
+            out[0] = out[1] = out[2] = 0;
+    }
+    if (o->m.speed != 0)
+    {
+        out[0] = o->m.vel.vx;
+        out[2] = o->m.vel.vz;
+    }
+}
+
+static void actors_seat(void)
+{
+    static int moved[FINE_MOST][3];
+    int i, k;
+
+    /* the moves first: an attached one's from its parent's last place */
+    for (i = 1; i < fine_slots[FINE_ACTORS]; i++)
+    {
+        if (obj_table[i] && (obj_table[i]->flags & 0x500) == 0x500)
+            actor_move(i, 0, moved[i]);
+    }
+    for (i = 1; i < fine_slots[FINE_ACTORS]; i++)
+    {
+        const Actor *o = obj_table[i];
+        AlphavilleFine *q = &fine_things[FINE_ACTORS][i];
+        AlphavilleFineSeat v[6];
+        int rot[3], *move = moved[i], same, moves;
+
+        if (!o || (o->flags & 0x500) != 0x500)
+        {
+            alphaville_fine_drop(q);
+            actor_was[i] = 0;
+            continue;
+        }
+        rot[0] = o->m.rot.pitch;
+        rot[1] = o->m.rot.yaw;
+        rot[2] = o->m.rot.roll;
+        moves = actor_moves(o);
+        same = actor_was[i] && q->live && fine_key[FINE_ACTORS][i] == o->model;
+        for (k = 0; k < 6 && same; k++)
+        {
+            double d = fine_short(q->at[k] - (k < 3 ? (&o->m.pos.vx)[k] : rot[k - 3]), k < 3 ? 0 : 0x1000);
+
+            if (fine_abs(d) > (k < 3 ? ACTOR_CUT : ACTOR_TURN_CUT))
+                same = 0;
+            actor_catch[i][k] = d;
+        }
+        if (!same)
+        {
+            for (k = 0; k < 6; k++)
+                actor_catch[i][k] = 0;
+        }
+        for (k = 0; k < 3; k++)
+        {
+            v[k] = fine_value((&o->m.pos.vx)[k], move[k]);
+            /* the turn of the step before goes on */
+            v[3 + k] = fine_angle(rot[k], moves && same ? fine_turn(actor_rot[i][k], rot[k]) : 0);
+        }
+        for (k = 0; k < 3; k++)
+        {
+            actor_rot[i][k] = rot[k];
+            actor_pos[i][k] = (&o->m.pos.vx)[k];
+        }
+        fine_seat(FINE_ACTORS, i, same, o->model, 6, v);
+        actor_was[i] = 1;
+    }
+}
+
 /* --- The logic's steps */
 
 /* A logic step has begun (flt_main.c, after alphaville_clock_begin, which
@@ -429,6 +653,7 @@ int flt_update(void)
     missiles_seat();
     debris_seat();
     sprites_seat();
+    actors_seat();
     player_seat();
     fine_step_after();
     return 0;
@@ -449,6 +674,11 @@ void alphaville_fine_replay(void (*load)(void))
         alphaville_fine_drop(&fine_things[FINE_ROUNDS][i]);
     for (i = 0; i < fine_slots[FINE_MISSILES]; i++)
         alphaville_fine_drop(&fine_things[FINE_MISSILES][i]);
+    for (i = 0; i < fine_slots[FINE_ACTORS]; i++)
+    {
+        alphaville_fine_drop(&fine_things[FINE_ACTORS][i]);
+        actor_was[i] = 0;
+    }
     debris_seat();
     sprites_seat();
     fine_step_after();
@@ -523,6 +753,18 @@ static void fine_record(int kind, int i, FinePlace *p, SVECTOR *corners, int put
         VALUE(d->angle2, p->more[1]);
         break;
     }
+    case FINE_ACTORS:
+    {
+        Actor *o = obj_table[i];
+
+        VALUE(o->m.pos.vx, p->pos[0]);
+        VALUE(o->m.pos.vy, p->pos[1]);
+        VALUE(o->m.pos.vz, p->pos[2]);
+        VALUE(o->m.rot.pitch, p->more[0]);
+        VALUE(o->m.rot.yaw, p->more[1]);
+        VALUE(o->m.rot.roll, p->more[2]);
+        break;
+    }
     default:
     {
         FxSprite *s = &((FxSprite *)fx_sprites)[i];
@@ -588,17 +830,73 @@ static int fine_angle_of(double a)
     return ((v + 0x800) & 0xFFF) - 0x800;
 }
 
+/* The map's objects placed on the actors for the frame (mapobjs_place):
+   which, and their values, the game's and the frame's. */
+#define MAPOBJS_MOST 128
+static int mapobjs_which[MAPOBJS_MOST], mapobjs_kept[2][MAPOBJS_MOST][6];
+static int mapobjs_placed;
+
 /* A new frame is drawn: nothing is placed for it yet. */
 static void fine_unplaced(void)
 {
     alphaville_fine_put(0);
     fine_placed_any = 0;
+    mapobjs_placed = 0;
 }
 
 void alphaville_fine_unplaced(void)
 {
     fine_unplaced();
     player_unplaced();
+}
+
+/* The map's objects placed on an actor (a ship's superstructure: their
+   flags' low byte its slot), which flt_update puts where the actor is
+   after the game's step: for a frame, where the actor is drawn, and the
+   game's back after (alphaville_fine_put). */
+
+static void mapobjs_place(void)
+{
+    int i, n = 0;
+
+    mapobjs_placed = 0;
+    for (i = 0; map_objs && i < map_obj_count && n < MAPOBJS_MOST; i++)
+    {
+        MapObj *t = &map_objs[i];
+        int k = t->flags & 0x3F, d[3], j;
+        const FinePlace *a, *b;
+
+        if (!(t->flags & 0x100) || !(t->flags & 0xFF) || !fine_placed[FINE_ACTORS][k])
+            continue;
+        a = &fine_game[FINE_ACTORS][k];
+        b = &fine_drawn[FINE_ACTORS][k];
+        for (j = 0; j < 3; j++)
+            d[j] = b->pos[j] - a->pos[j];
+        mapobjs_which[n] = i;
+        mapobjs_kept[0][n][0] = t->x;
+        mapobjs_kept[0][n][1] = t->y;
+        mapobjs_kept[0][n][2] = t->z;
+        mapobjs_kept[0][n][3] = t->y_max;
+        mapobjs_kept[0][n][4] = t->y_min;
+        mapobjs_kept[0][n][5] = t->rot_y;
+        mapobjs_kept[1][n][0] = t->x + d[0];
+        mapobjs_kept[1][n][1] = t->y + d[1];
+        mapobjs_kept[1][n][2] = t->z + d[2];
+        mapobjs_kept[1][n][3] = t->y_max + d[1];
+        mapobjs_kept[1][n][4] = t->y_min + d[1];
+        mapobjs_kept[1][n][5] = t->rot_y + fine_turn(a->more[1], b->more[1]);
+        n++;
+    }
+    mapobjs_placed = n;
+    alphaville_mapobjs_drawn += n;
+}
+
+/* Whether the frame is drawn at the time the logic has come to: the
+   things stepped here, and the other actors, drawn from their state now
+   (else a game step behind, as the camera placed between two poses). */
+int alphaville_fine_actors_now(void)
+{
+    return player_shown();
 }
 
 /* For a frame drawn share (of 4096) of the way from the game step before
@@ -614,11 +912,13 @@ void alphaville_fine_place(int share, unsigned int *between, unsigned int *newes
 {
     double past = alphaville_fine_time() - fine_seated;
     double time = fine_seated - 1.0 + (past > share / 4096.0 ? past : share / 4096.0);
+    int actors_now = alphaville_fine_actors_now();
     int kind, i;
 
     /* with the player's aircraft, and the camera that follows it, drawn as
-       the logic has them now: these too */
-    if (player_shown())
+       the logic has them now: these too, and the other actors (else
+       placed between their last two poses, flt_main.c) */
+    if (actors_now)
         time = alphaville_fine_time();
     fine_unplaced();
     if (fine_stood || !wpn_bullets || !wpn_missiles || !fx_debris || !fx_sprites)
@@ -633,10 +933,21 @@ void alphaville_fine_place(int share, unsigned int *between, unsigned int *newes
             int k, kept;
 
             fine_placed[kind][i] = 0;
-            if (!q->live)
+            if (!q->live || (kind == FINE_ACTORS && !actors_now))
                 continue;
             kept = alphaville_fine_at(q, time, v);
-            if (kind <= FINE_MISSILES)
+            if (kind == FINE_ACTORS)
+            {
+                /* what the logic had at the whole time, less the record,
+                   given back over the game step */
+                double since = time - fine_seated;
+                double rest = since < 0 ? 1 : since > 1 ? 0 : 1 - since;
+
+                for (k = 0; k < 6; k++)
+                    v[k] += actor_catch[i][k] * rest;
+                alphaville_actors_drawn++;
+            }
+            else if (kind <= FINE_MISSILES)
                 ++*(kept ? between : newest);
             else
                 ++*(kept ? effects_between : effects_newest);
@@ -651,6 +962,7 @@ void alphaville_fine_place(int share, unsigned int *between, unsigned int *newes
             switch (kind)
             {
             case FINE_MISSILES:
+            case FINE_ACTORS:
                 for (k = 0; k < 3; k++)
                     p->more[k] = fine_angle_of(v[3 + k]);
                 break;
@@ -683,6 +995,8 @@ void alphaville_fine_place(int share, unsigned int *between, unsigned int *newes
             fine_placed_any = 1;
         }
     }
+    if (actors_now)
+        mapobjs_place();
     alphaville_fine_put(1);
 }
 
@@ -695,6 +1009,18 @@ void alphaville_fine_put(int placed)
 
     if (!fine_placed_any || placed == fine_in_records)
         return;
+    for (i = 0; i < mapobjs_placed; i++)
+    {
+        MapObj *t = &map_objs[mapobjs_which[i]];
+        const int *v = mapobjs_kept[placed][i];
+
+        t->x = v[0];
+        t->y = v[1];
+        t->z = v[2];
+        t->y_max = v[3];
+        t->y_min = v[4];
+        t->rot_y = (short)v[5];
+    }
     for (kind = 0; kind < FINE_KINDS; kind++)
     {
         for (i = 0; i < fine_slots[kind]; i++)

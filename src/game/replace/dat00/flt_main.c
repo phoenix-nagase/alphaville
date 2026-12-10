@@ -840,6 +840,7 @@ void alphaville_fine_put(int placed);
    record given the aircraft as the logic has it now, not placed between
    its last two poses; and the camera that follows it, from that
    (19078.c). */
+int alphaville_fine_actors_now(void);
 int alphaville_player_place(double *parts);
 void alphaville_player_put(int placed);
 int alphaville_player_shown(void);
@@ -1184,10 +1185,13 @@ static void effects_place(const Poses *a, const Poses *b, int share)
 static void things_place(const Poses *a, const Poses *b, int share)
 {
     int i;
+    /* the other actors drawn from the logic now, with the player's
+       aircraft (plr_flight.c) */
+    int now = alphaville_fine_actors_now();
 
     for (i = 1; i < ACTORS; i++)
     {
-        if (!b->actors[i].live)
+        if (!b->actors[i].live || now)
             continue;
         if (thing_same(&a->actors[i], &b->actors[i], 0))
         {

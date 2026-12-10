@@ -24,7 +24,10 @@ gun's rounds, the missiles, the debris and the sprites at each logic step
   all through a step; a missile but for those the game's step turned
   otherwise than was worked out ahead (its target shot down in that very
   step), at most MISSILES_OFF of them, and those within MISSILE_FAR of a
-  step's flight.
+  step's flight; the other actors' places but for ACTORS_OFF of them (a
+  move of the game's other than by the velocity), and their attitudes,
+  turned by the turn of the step before, within ACTOR_TURN of the
+  game's (the step's own turn is its decision at the next whole time).
 
 - The frames are drawn from that state (--log placed, when logged): each
   thing with the values its own finer state had at the frame's time. With
@@ -32,7 +35,10 @@ gun's rounds, the missiles, the debris and the sprites at each logic step
   player's aircraft is on the clock (the flight), and a game step behind
   it otherwise (a replay), as the camera is; with the console's logic and
   frames drawn between, the frame's share of the last game step. A thing
-  not there yet at that time is drawn where it was made.
+  not there yet at that time is drawn where it was made. An actor is
+  drawn only at the logic's time (else placed between its poses), and
+  with what its values were off the record at the last whole time given
+  back over the game step that follows ("arrived" less "seated").
 
 tests/CMakeLists.txt, the fine tests.
 
@@ -50,17 +56,26 @@ from fractions import Fraction
 
 LINE = re.compile(r"^(at|arrived|seated|made|drawn|drawn-new) ([\d.]+) (\w+) (\d+):([-\d.e+ ]+) by([-\d.e+ ]+)$", re.M)
 OTHER = re.compile(r"left to the game's step \d+; the first of those at step (-?\d+)")
-KINDS = ("round", "missile", "debris", "sprite")
+KINDS = ("round", "missile", "debris", "sprite", "actor")
 # values kept modulo 4096 by the game (angles)
-WRAPS = {"missile": (3, 4, 5), "debris": (3, 4)}
+WRAPS = {"missile": (3, 4, 5), "debris": (3, 4), "actor": (3, 4, 5)}
 # an amount the game adds to each step (gravity on a piece's fall)
 GAINS = {("debris", 1): 0x744}
 # held at 0 once there (a sprite's fade)
 LIMITED = {("sprite", 4)}
 # at least so many arrivals of each in the run, for the test to tell
-WANT = {"round": 300, "missile": 100, "sprite": 300}
+WANT = {"round": 300, "missile": 100, "sprite": 300, "actor": 300}
 MISSILES_OFF = 0.02  # the share of a missile's steps the game may turn otherwise
 MISSILE_FAR = 0.25   # and how far it then is, of the step's flight
+# An actor's place arrives where the game's step puts it but for another
+# move of the game's (a respawn, a unit put on the ground): at most this
+# share of its arrivals. Its attitude turns by the turn of the step before,
+# the step's own being its decision at the next whole time: it arrives off
+# by the change of a step's turn, at most ACTOR_TURN angle units (an
+# aircraft's maneuver moves its rates 2 units a step an axis; some set its
+# angles toward a goal by up to 0x21 a step).
+ACTORS_OFF = 0.02
+ACTOR_TURN = 40
 NEAR = 0.002         # in the game's units, 4096 of them a unit of the world
 
 
@@ -119,6 +134,10 @@ def main():
     now = 0.0      # the logic's time
     drawn, drawn_new, misdrawn, shares = Counter(), 0, [], set()
     at_logic = 0
+    # an actor's: the time of its last seat, and the logic's values less the
+    # record's there, which the frames give back over the game step
+    catch = {}
+    turned_off, turn_most = 0, 0.0
     for what, t, kind, slot, v, r in run:
         key = (kind, slot)
         if what.startswith("drawn"):
@@ -150,6 +169,10 @@ def main():
                     share = (t - times[i]) / span
                     want = tuple(a + short(kind, k, b - a) * share
                                  for k, (a, b) in enumerate(zip(values[i], values[i + 1])))
+                if key in catch:
+                    seat, back = catch[key]
+                    rest = min(1.0, max(0.0, 1 - (t - seat)))
+                    want = tuple(w + c * rest for w, c in zip(want, back))
                 for k in range(len(v)):
                     slack = NEAR + GAINS.get((kind, k), 0) * span * span / 8 + 1e-6
                     if apart(kind, k, v[k], want[k]) > slack:
@@ -160,6 +183,7 @@ def main():
             continue
         now = max(now, t)
         if what == "made":
+            catch.pop(key, None)
             last[key] = (t, v, None, True)
             arrived.pop(key, None)
             path[key] = ([t], [v])
@@ -186,6 +210,13 @@ def main():
                 failures.append(f"{kind} {slot} seated at {t} without having arrived")
                 continue
             d = max(apart(kind, k, came[k], v[k]) for k in range(len(v)))
+            if kind == "actor":
+                # the place apart from the attitude
+                turn = max(apart(kind, k, came[k], v[k]) for k in range(3, 6))
+                d = max(apart(kind, k, came[k], v[k]) for k in range(3))
+                turned_off += turn >= NEAR
+                turn_most = max(turn_most, turn)
+                catch[key] = (t, tuple(short(kind, k, came[k] - v[k]) for k in range(len(v))))
             if d < NEAR:
                 landed[kind] += 1
             else:
@@ -218,12 +249,18 @@ def main():
     for kind in KINDS:
         if landed[kind] + off[kind] < WANT.get(kind, 0):
             failures.append(f"{landed[kind] + off[kind]} arrivals of a {kind}, too few to tell (--trace-fine)")
-        if kind != "missile" and off[kind]:
+        if kind not in ("missile", "actor") and off[kind]:
             failures.append(f"{off[kind]} of {landed[kind] + off[kind]} arrivals of a {kind} not where the "
                             f"game's step put it")
     if off["missile"] > MISSILES_OFF * (landed["missile"] + off["missile"]):
         failures.append(f"{off['missile']} of {landed['missile'] + off['missile']} arrivals of a missile "
                         f"not where the game's step put it, more than {MISSILES_OFF:.0%}")
+    if off["actor"] > ACTORS_OFF * (landed["actor"] + off["actor"]):
+        failures.append(f"{off['actor']} of {landed['actor'] + off['actor']} arrivals of an actor's place "
+                        f"not where the game's step put it, more than {ACTORS_OFF:.0%}")
+    if turn_most > ACTOR_TURN:
+        failures.append(f"an actor's attitude arrived {turn_most:.0f} angle units from the game's, more than "
+                        f"{ACTOR_TURN}")
     if far["missile"]:
         failures.append(f"{far['missile']} missiles more than {MISSILE_FAR} of a step's flight from where "
                         f"the game's step put them ({worst['missile']:.3f} at most)")
@@ -248,7 +285,8 @@ def main():
               f"({dict(drawn)}), {drawn_new} where they were made; {at_logic} at the logic's time")
     print(f"fine: {len(game)} records at the game's steps as the console's logic's; arrived "
           + ", ".join(f"{kind} {landed[kind]} (off {off[kind]})" for kind in KINDS)
-          + f"; a missile off by {worst['missile']:.3f} of a step's flight at most; "
+          + f"; a missile off by {worst['missile']:.3f} of a step's flight at most; an actor's attitude "
+          f"{turned_off} times off, by {turn_most:.0f} angle units at most; "
           f"{sum(moved.values())} moves by the logic step's share, {float(longest):.3f} of a game step at most")
     for f in failures:
         print("fine: " + f)
