@@ -159,6 +159,9 @@ void PsyX_Mesh_Add(int code, int tpage, int clut, const PsyX_MeshVertex *v);
 void PsyX_Mesh_End(void);
 void PsyX_Mesh_Polygon(void *packet, int code, int tpage, int clut, const PsyX_MeshVertex *v);
 void PsyX_Mesh_Depth(int mode, float nearer);
+int PsyX_Mesh_ShadingAvailable(void);
+void PsyX_Mesh_Normals(const short *n);
+void PsyX_Mesh_Fog(const float *rgb, float start, float end, float ease, int cut);
 
 /* The normals nv names (four bytes, a byte each), turned round. */
 static void back_normals(const unsigned char *u, u32 nv, SVECTOR v[4])

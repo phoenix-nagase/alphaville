@@ -154,6 +154,7 @@ static InputHotkey input_hotkeys[] = {
     { "hud", "-" },
     { "model", "=" },
     { "depth", "" },
+    { "shading", "" },
     { "trace", "" },
 };
 

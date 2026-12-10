@@ -425,6 +425,9 @@ extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
+extern unsigned int alphaville_shading_lit;                         /* the lit model lit per pixel */
+extern unsigned int alphaville_shading_fogged;                      /* cells and map objects faded per pixel */
+extern double alphaville_shading_off;
 extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 extern int alphaville_aircraft_whole; /* its flight's player drawn from the whole model */
@@ -593,6 +596,9 @@ void alphaville_develop_vsync(void)
                    alphaville_ground_whole);
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
+            printf("alphaville: develop: shading per pixel: %u corners of the lit model, a corner's colour "
+                   "%.2f at most from the coprocessor's; %u cells and map objects in the fog by the pixel\n",
+                   alphaville_shading_lit, alphaville_shading_off, alphaville_shading_fogged);
             printf("alphaville: develop: effects given as meshes: %u rounds, %u sprites, %u exhausts' triangles, "
                    "%u debris, %u of the rain, %u stars; %u without a packet\n",
                    alphaville_effect_shapes[0], alphaville_effect_shapes[1], alphaville_effect_shapes[2],
@@ -1089,12 +1095,13 @@ static void develop_window_lines(void)
    meshes drawn, the polygons' vertices placed between the console's pixels
    and the polygons in perspective (of all), the samples of a pixel of the
    screen's render target, the ground's far faces with their whole picture,
+   the cells and map objects given to fade by the pixel,
    the view's size, the HUD's corners at the window's and its lines' width,
    the player's aircraft from its whole model; and the flight's frames, its
    updates and its logic steps so far. */
 static void develop_settings_frame(void)
 {
-    static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0;
+    static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0;
     unsigned int meshes, polygons, dropped, exact, total, persp, ptotal;
     int width, height, anchored, i;
     float line;
@@ -1112,10 +1119,11 @@ static void develop_settings_frame(void)
 
         printf(" %s=%s", info->key, alphaville_setting_applied(info));
     }
-    printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u view %dx%d "
+    printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u fogged %u view %dx%d "
            "anchored %d line %.2f aircraft whole %d trace %d; frames %u updates %u logic %u\n",
            meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
-           PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, width, height, anchored, line,
+           PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, alphaville_shading_fogged - fogged0,
+           width, height, anchored, line,
            alphaville_aircraft_whole, alphaville_trace_kept(), alphaville_flight_frames,
            alphaville_flight_updates, alphaville_logic_steps);
     meshes0 = meshes;
@@ -1124,6 +1132,7 @@ static void develop_settings_frame(void)
     persp0 = persp;
     ptotal0 = ptotal;
     whole0 = alphaville_ground_whole;
+    fogged0 = alphaville_shading_fogged;
 }
 
 void alphaville_develop_frame(void)

@@ -94,10 +94,9 @@ earth's curve at its own place, the frames between placed from the poses
    game makes its camera of, not of the game's matrix. *Done*
    ([below](#the-camera-done)).
 
-Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d)):
-shading per pixel (the cuts made the game's per-vertex shading finer;
-uncut, it would be coarser), still to come; and, done as
-[settings](settings.md), far textures averaged (`far=smooth`) and the
+Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d)),
+done as [settings](settings.md): shading per pixel (`shading=pixel`, the
+default, [below](#shading-per-pixel-done)), far textures averaged (`far=smooth`) and the
 meshes drawn by their depths (`depth=on`), both the default
 ([below](#far-textures-and-depths-done)), texture filtering
 (`filtering=smooth`), smooth edges (`edges=smooth`, the default since the
@@ -157,10 +156,11 @@ is in the [architecture](architecture.md#resolution). What it showed:
   city, where it took 2.2; PsyCross parses the frame's tables in under
   half the time, with no vertices to find again
   ([architecture](architecture.md#resolution)).
-- **Not done with it**: the per-vertex shading that the cuts made finer
-  is the fog's alone on the ground, a palette a face, as before. (The
-  camera's rotation, the game's in 4096ths then, is [in floating
-  point](#the-camera-done) since.)
+- **Not done with it** then: the shading that the cuts made finer is the
+  fog's alone on the ground, a palette a face; it is [per
+  pixel](#shading-per-pixel-done) since. (The camera's rotation, the
+  game's in 4096ths then, is [in floating point](#the-camera-done)
+  since.)
 
 ## The models, done
 
@@ -396,6 +396,17 @@ all of VRAM at a whole scale; after: the window's size. Both builds had
 | canyon | 2560x1920 | `far=console` | | | | 9.04 | 3.41 | 7.67 |
 | canyon | 2560x1920 | `depth=off` | | | | 10.48 | 3.09 | 9.23 |
 
+Shading per pixel, measured later with the defaults of then (smooth edges
+on, so these are not the table's "default" rows), two or three runs of
+each, the medians' range:
+
+| scene | window | `shading=pixel` (the default): frame | gpu | `shading=console`: frame | gpu |
+|---|---|---|---|---|---|
+| city | 1280x960 | 4.71 to 4.82 | 3.84 to 3.94 | 4.73 to 4.95 | 3.85 to 4.03 |
+| city | 2560x1920 | 13.09 to 13.22 | 11.61 to 11.73 | 13.13 to 13.26 | 11.67 to 11.70 |
+| canyon | 1280x960 | 10.47 to 10.68 | 8.98 to 9.16 | 10.28 to 10.49 | 8.88 to 9.00 |
+| canyon | 2560x1920 | 16.20 to 17.24 | 15.54 to 15.60 | 16.13 to 16.70 | 15.41 to 15.46 |
+
 Other work ran on the computer at the same time, so a time is good to a
 few tenths of a millisecond, and a row within that of the default's
 (filtering, depths) costs nothing to speak of. What it shows:
@@ -467,6 +478,75 @@ they are is the game's; the `radar` and `hud` tests check the frame
 against the square at every window size. The menus' lines stay the
 console's.
 
+## Shading per pixel, done
+
+With `shading=pixel`, the default ([settings](settings.md)), what the
+game shades at a polygon's corners or by the face is worked out at each
+pixel; how is in the [architecture](architecture.md#resolution). What the
+game shades, and what it showed:
+
+- **Two things are shaded as the game runs; the rest is baked.** Every
+  face of the ground, the buildings and the other aircraft carries a
+  colour of its own in the data, a shade its texture is multiplied by, and
+  nothing works it out. The game's light is on one thing, the player's
+  aircraft seen from behind, and its fog on the ground and the map's
+  objects alone: the other aircraft and the missiles have neither.
+- **The light.** For each corner of a face of that model the coprocessor
+  lights a normal of the model's: three lights (the sun, from over one
+  shoulder; one straight down and one straight up, which only one mission
+  gives a colour) through a colour matrix onto a back colour, and the
+  console runs the three or four colours evenly across the face. Per pixel
+  the normal itself runs across the face, is made a normal's length again,
+  and is lit by the same matrices with the same limits. At a corner that
+  is the game's colour: over the test's flight, at each of 212 thousand
+  corners the formula in floating point is within 0.99 of 255 of the
+  coprocessor's colour, which cuts its fractions off. Between corners it
+  is what the light makes of the surface there: half-way between two
+  normals a right angle apart, the corners' colours give their mean,
+  where the light on the normal between is a quarter brighter (152 and
+  190 of 255 in the `mesh-gpu` test).
+- **The fog is by the face, in 16 steps.** A far face of the ground has
+  one of 16 copies of its palette, each a step nearer the fog's colour,
+  chosen by the depth of its farthest corner, a step every 256 units from
+  30,720; from 34,816 it is not drawn. The steps follow the faces, so the
+  haze at the horizon is a zigzag of whole faces, each all of one step,
+  and the ground ends in the outline of the last faces. The game fans some
+  far quads in four to make the steps finer. Per pixel the fade
+  is the same curve, `k (2 - k)` of the way to the fog's colour, of each
+  pixel's own depth, from the first palette: one smooth band across the
+  ground, ending in a line at the fog's end. At the depths of the game's
+  steps a texel is the game's copy's colour to within one of the
+  palettes' 32 shades (a third of one on average, the copies being worked
+  out in whole shades).
+- **A faded face loses its own colour in the game.** From its first step
+  a face has the neutral colour for its own: the whole face turns
+  brighter or darker where its farthest corner passes the fog's start, by
+  a sixteenth for mission 1's sea (its faces' shade is 0x88 of the
+  neutral 0x80) and by up to four tenths in mission 16's canyon, whose
+  faces are shaded 0x5A to 0x7B. Per pixel the face keeps its colour and
+  what fades is its texel times that colour, so nothing changes where the
+  fog begins; the difference from the game's faded face is the face's own
+  shade on what is left of its texture, none for a neutral face and less
+  the deeper in the fog.
+- **Why it is the default.** At the corners and at the game's steps it
+  is the game's shading, and it only fills in between. The game's own
+  drawing was finer than its faces: it cut a near face in four, again and
+  again, and fanned the far ones, and the meshes are drawn uncut, so the
+  shading by the face is coarser here than it was on the console; per
+  pixel is the nearer of the two to what the console showed, and it is
+  what the fog was made to look like. `shading=console` keeps the
+  corners' colours and the palettes' steps.
+- **Older graphics drivers.** The fragment shader needs nothing the
+  depths do not; on OpenGL ES 2 (the web) the fork says it cannot, and the
+  port gives the corners' colours and the faded palettes: the console's
+  shading, as with `shading=console`.
+- **It costs nothing to measure** ([below](#frame-cost)): a frame of
+  the city or the canyon takes the same time with it and without, to
+  within the tenth or two of a millisecond that two runs of one setting
+  differ by. The light is a few multiplications on one small model, the
+  fog a few on the far ground's pixels, and a pixel past the fog's end is
+  dropped before its texture is looked up.
+
 ## Far textures and depths, done
 
 Three things seen in play, with the ground, the models and the effects
@@ -529,6 +609,11 @@ drawn in the wrong order (a nozzle over the wing). What they were:
 
 ## Tests
 
+- Shading per pixel: the lit model's corners within a shade of the
+  coprocessor's colours and the ground's cells given to fade by the
+  pixel, neither with `shading=console`, and the two pictures (`shading`);
+  PsyCross's light and fog by the pixels, a corner's colour and the
+  middle's, and a floor's fade row by row and its cut (`mesh-gpu`).
 - The picture finished: what a frame costs (`frame-time-city`,
   `frame-time-canyon`, printed; the full table by `tools/frametime.py`),
   the far ground filtered and averaged moving smoothly and the thin lines
