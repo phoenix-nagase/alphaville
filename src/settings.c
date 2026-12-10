@@ -134,10 +134,16 @@ int alphaville_model_replay;
    for each of the game's, 30 a second, as on the console. */
 int alphaville_framerate_display;
 
+/* logic=display: the flight's logic stepped once a frame the display shows,
+   by the clock (src/game/clock.h, src/game/replace/dat00/flt_main.c);
+   anything else, the game's 30 steps a second. */
+int alphaville_logic_display;
+
 void alphaville_settings_apply(void)
 {
     const char *model = alphaville_setting("model");
     const char *framerate = alphaville_setting("framerate");
+    const char *logic = alphaville_setting("logic");
 
     const char *vertices = alphaville_setting("vertices");
     const char *textures = alphaville_setting("textures");
@@ -158,6 +164,7 @@ void alphaville_settings_apply(void)
                          hud && strcmp(hud, "edges") == 0);
     alphaville_model_replay = model && strcmp(model, "replay") == 0;
     alphaville_framerate_display = framerate && strcmp(framerate, "display") == 0;
+    alphaville_logic_display = logic && strcmp(logic, "display") == 0;
     /* trace=on: the last frames drawn kept for F9 (trace.c). */
     alphaville_trace_apply(trace && strcmp(trace, "on") == 0);
 }

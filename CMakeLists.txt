@@ -142,7 +142,7 @@ endif()
 # does once a frame, view.c the flight's wide view, assets.c what the game's
 # C takes from the disc.
 target_sources(alphaville PRIVATE
-    src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c
+    src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c
     src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c)
 target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
 # develop.c reads a development build's options, which the port's
