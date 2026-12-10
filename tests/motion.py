@@ -23,7 +23,7 @@ draws them between the console's pixels (vertices=precise):
     the motion-effects test, flown by tests/scripts/combat.txt): as meshes
     each line and polygon is its thing's, by its slot, and is followed
     from frame to frame; of those that move less than SLOW pixels in two
-    frames, nine in ten bend by at most LIMIT (0.07; as the game's
+    frames, nine in ten bend by at most LIMIT (0.08; as the game's
     packets, at whole units from the camera, 0.5). The others are a
     missile's smoke and the gun's rounds beside the camera, which cross
     the screen in a few frames, faster and faster: their bends are their

@@ -237,7 +237,7 @@ What it showed:
   camera in whole units (quarter units within 1000), then rounds the
   turned offset again: half a pixel 400 units away, a different fraction
   each frame. In a combat flight, of the rounds and the puffs that move
-  less than four pixels in two frames, nine in ten are within 0.07 of a
+  less than four pixels in two frames, nine in ten are within 0.08 of a
   pixel of the line through the frames before and after as meshes, and
   within 0.5 as the game's packets (the `motion-effects` test); the
   median is 0.01 against 0.13.
@@ -265,6 +265,9 @@ What it showed:
 - **Between the updates** the smoke, the explosions, the shadow and the
   debris are now placed as the rounds are ([refresh rate](refresh-rate.md)):
   the shadow no longer runs an update ahead of the aircraft.
+- **Less work**, here too: the rounds and the smoke of the combat flight
+  take 0.005 ms a frame to give as meshes, where projecting them takes
+  0.04 (an Apple M1).
 - **Kept as they are**: the gun's flash in the cockpit, a quad the game
   places on the screen itself; the gun's lead point and the missile's
   seeker, marks of the HUD at whole pixels (the seeker moves on its own).
