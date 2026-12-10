@@ -121,6 +121,14 @@ What the first playtest at 120 Hz found:
   The storms' flash and thunder timers (`sky_flash_timer`,
   `sky_thunder_timer`) count frames drawn, so the frames between put them
   back.
+- **The radio hurried and the tones repeated.** `hud_phase_events` counts
+  the holds of a message's and an alarm's priority and the wait for an
+  alarm's second sound once a frame drawn, paused or not, and does what
+  is at a step of the phase again on each frame the count stands; the HUD
+  starts its seeker's and warning tones when a timer that stands in a
+  frame between is at a count. A frame between now shows the first counts
+  nothing is at and holds that do not run, and starts no sound
+  ([architecture](architecture.md#what-the-clock-runs)).
 - **The ground jiggled.** `map_draw` places the cells from the camera's
   place rounded to their units, a step of up to a pixel, and bends each by
   the earth's curve at its middle, so two cells place a corner they share a

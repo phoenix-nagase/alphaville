@@ -235,6 +235,7 @@ Replaced now:
 | `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller, and △ held for the target view ([Input](#input)) |
 | `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)) |
 | `plr_throttle` in the game program's `plr_flight.c` | the analog throttle's rate follows the pull ([Input](#input)) |
+| `tgt_frame` in the game program's `441E4.c`, `hud_phase_events` in its `hud_msg.c` and `snd_play` in its `497F0.c` | what the logic's clock runs, and the HUD's times and tones in the frames between ([What the clock runs](#what-the-clock-runs)) |
 | `hud_msg_draw_box`, `hud_banner_draw` in the game program's `hud_msg.c` | the radio's messages and the banners stay on the screen while the view is turned ([Input](#input)) |
 | `hud_draw_gauges` in the game program's `2CF84.c` | behind the aircraft, the speed and the altitude stay on the screen while the view is turned ([Input](#input)) |
 | `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit`, `mdl_draw_gt` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)); with `model=replay`, the aircraft behind it from its whole model |
@@ -533,6 +534,66 @@ and whatever a development build's `--logic-dt` says
 ([releases](release.md)). With `logic=console`, the default, each of the
 game's frames is a logic step of 1 on the same clock, so converted code
 asks it the same way.
+
+### What the clock runs
+
+A system is moved from the game's step to the logic's by a replacement of
+its function ([Replacing game code](#replacing-game-code)) in two parts:
+the port's code that does, at a time, what the game's test of a count led
+to, and a wrapper that keeps the game's step from doing it again.
+
+`src/game/timed.c` tells the first part when. The game's step reads a
+count `c` and does what belongs to the time `c`; it runs in the last of
+the logic steps that cover `c` to `c + 1`, and the time `c` lies in the
+first, the one `alphaville_clock_crossed` is true in. Around each logic
+step's frame (`timed_before`, `timed_after` in the port's `flt_main.c`) it
+opens the whole time each of the three counts is at in the step:
+
+- in a logic step that completes no game step, before its frame is drawn;
+- in one that completes a game step and holds the next whole time too
+  (steps that do not divide the game's: 5/24), after the game's step;
+- with steps of 1, never: the time lies in the logic step that runs the
+  game's step, which does it in its own place and order, as on the
+  console. That is why a conversion leaves the 30 a second game as it
+  was, state for state.
+
+The converted code asks `alphaville_timed_crossed(count, n)` and
+`alphaville_timed_every(count, period, offset)`, the game's `count == n`
+and `(count + offset) % period == 0` for the time open. A time opened is
+marked served; the wrapper asks `alphaville_timed_served` when the game's
+step reads that count and shows the game something that makes its own
+test lead nowhere. A time not opened (the game was paused, or set the
+count in its step, which leaves the clock a fraction past it) is left to
+the game's step, so everything is done once.
+
+The game's HUD is not part of its step: it runs as each frame is drawn
+(`hud_frame`), reads the counts the step has just come to, and counts its
+own timers a frame at a time, testing `sys_paused` for most. Its times are
+therefore already in the logic step that completes them, and what needs
+care is the frames between, drawn as when paused: there a count stands,
+so what is at a count would be done on each, and a timer that does not
+heed the pause runs once a frame drawn.
+
+| System | Bellissima's tag | Was | Now |
+|---|---|---|---|
+| The player's track for the debriefing (`tgt_frame`, `441E4.c`) | `PERFRAME(every)`: every 120 steps of the mode's count | logged in the game's step that reads the count, up to a game step after its time | logged in the logic step that holds the time (`alphaville_track_timed`); the game's `tgt_frame` is shown a log with no room when its step reads a count served |
+| The radio's times (`hud_phase_events`, `hud_msg.c`) | `PERFRAME(timer)`: the banners, calls and queued messages at a step of the phase's or the stage's count; the holds of a message's and an alarm's priority and the wait for an alarm's second sound, a frame at a time | in each frame between, what is at a count done again, and the holds counted down: at 144 a second a message's hold of 30 steps over after 6, an alarm's second sound after 4 steps, not 18 | a frame between is shown counts nothing is at and holds that do not run; the frame of the logic step that completes the game step does it once |
+| The HUD's tones (`snd_play`, `497F0.c`) | `PERFRAME(timer)`: the seeker's and the warning's tones, started when a timer of the HUD's is at a count | started again by each frame between, the timer standing as when paused, each time on a voice picked anew | a frame between starts no sound |
+
+The last two hold for `framerate=display` with the console's logic too,
+whose frames between are the same.
+
+Not converted, and why: the countdowns the game's step sets and steps
+itself (an actor's state, a maneuver's hold, the gun's cycle, a message's
+time on the screen) begin and end on the game's steps until what sets
+them is converted, and with the amounts per step they belong to; the
+periods by which each actor aims or looks again (`count + its number`)
+feed its steering, an amount per step; the smoke and explosions made
+every so many steps draw their places from the BIOS's random numbers,
+which the whole step shares, so the order of the draws is the game's
+state; what is at step 0 of a count belongs with what sets it; and a
+blink (`count & 8`) or a limit (`count < 0x3C`) reads the whole part of
+the count's time, which is the count.
 
 ## Sound
 

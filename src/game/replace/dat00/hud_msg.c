@@ -6,6 +6,11 @@
 REPLACES(hud_msg_draw_box)
 REPLACES(hud_banner_draw)
 REPLACES(hud_update_readouts)
+REPLACES(hud_phase_events)
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
 
 extern int alphaville_cam_turned;
 void alphaville_hud_keep(const void *packet); /* 1CEC8.c */
@@ -109,4 +114,70 @@ void alphaville_hud_readouts_back(void)
     hud_data->f20 = readouts[2];
     hud_data->alt_readout = readouts[3];
     hud_map_angle = readouts[4];
+}
+
+/* --- The radio's times (docs/architecture.md, "What the clock runs") ----
+
+   hud_phase_events runs as the HUD is drawn, for every frame, paused or
+   not. It does what belongs to a step of the phase's or the stage's count
+   (a banner on step 0x14 of the take-off, the calls of a landing, the
+   message a message queued for a later step), reading the counts the
+   game's step has just come to, and counts down, a frame at a time, the
+   hold of a message's priority (30), of an alarm's (30) and the wait for
+   an alarm's second sound (18). On the console a frame is a step. With
+   frames drawn between the game's steps, what is at a count was done again
+   on each frame until the count moved, and the holds ran out as many times
+   sooner as frames were drawn: at 144 a second a message could be
+   replaced by one of its own priority after a fifth of a second, not one.
+
+   The times are the game's steps', so in a frame between the function is
+   shown counts no time is at (-1: nothing is at it, nothing is past it)
+   and holds that are not running, and draws the message and the banner as
+   they stand; the frame of the logic step that completes a game step, which
+   holds the time the counts have come to, does the rest once. */
+extern int alphaville_drawing_between; /* flt_main.c */
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* The holds run out: said for --log events. */
+static void radio_events(int msg_hold, int alarm_delay, int alarm_hold)
+{
+    const char *how = alphaville_drawing_between ? "between" : "frame";
+
+    if (alarm_delay && !hud_alarm_delay)
+        alphaville_develop_event("alarm-second", hud_alarm_snd2, how);
+    if (msg_hold && !hud_msg_hold)
+        alphaville_develop_event("message-hold", 0, how);
+    if (alarm_hold && !hud_alarm_hold)
+        alphaville_develop_event("alarm-hold", 0, how);
+}
+#endif
+
+void hud_phase_events(void)
+{
+    int msg_hold = hud_msg_hold, alarm_delay = hud_alarm_delay, alarm_hold = hud_alarm_hold;
+    int phase_time = flt_phase_time, stage_time = plr_stage_time;
+
+    if (!alphaville_drawing_between)
+    {
+        BELLISSIMA(hud_phase_events)();
+#ifdef ALPHAVILLE_DEVELOPMENT
+        radio_events(msg_hold, alarm_delay, alarm_hold);
+#endif
+        return;
+    }
+    flt_phase_time = -1;
+    plr_stage_time = -1;
+    hud_msg_hold = hud_alarm_delay = hud_alarm_hold = 0;
+    BELLISSIMA(hud_phase_events)();
+    if (flt_phase_time == -1)
+        flt_phase_time = phase_time;
+    if (plr_stage_time == -1)
+        plr_stage_time = stage_time;
+    /* an alarm or a message started meanwhile keeps its own */
+    if (!hud_msg_hold)
+        hud_msg_hold = msg_hold;
+    if (!hud_alarm_delay)
+        hud_alarm_delay = alarm_delay;
+    if (!hud_alarm_hold)
+        hud_alarm_hold = alarm_hold;
 }

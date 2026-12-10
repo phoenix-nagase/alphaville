@@ -200,7 +200,7 @@ and lets it go (`6 key F9`; SDL's names).
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -249,6 +249,18 @@ drawn so far, which `--trace-motion` counts by:
   the step's length; `NAME set N` when the game set the count (a phase or a
   stage begun), with the time at the end of the step that did. Not while
   paused.
+- `events`: what the game does at a time
+  ([architecture](architecture.md#what-the-clock-runs)), one line each,
+  `NAME N: HOW time T dt N/D`: the player's track logged (`track`, with
+  the mode's count), a radio message or a banner taken (`message`,
+  `banner`, with its number), the hold of a message's or an alarm's
+  priority run out (`message-hold`, `alarm-hold`), an alarm's second sound
+  (`alarm-second`), and a sound a frame between was kept from starting
+  again (`sound-again`). `HOW` says what did it: `step`, the game's own
+  step; `clock`, the port's code at a time the clock opened; `frame`, the
+  game's HUD as a step's frame was drawn; `between`, its HUD in a frame
+  between. The time is the clock's at the logic step's start, or at its
+  end for the HUD's, which reads the counts the step has come to.
 
 ### The logic's steps: `--logic-dt`
 

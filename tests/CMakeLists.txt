@@ -4,10 +4,11 @@
 
 # The port's own code, without the game or a disc: the player's folder, the
 # memory card's files, the console's addresses, controls.cfg, the logic's
-# clock.
+# clock and the times it opens.
 add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
     ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
-    ${PROJECT_SOURCE_DIR}/src/game/clock.c)
+    ${PROJECT_SOURCE_DIR}/src/game/clock.c
+    ${PROJECT_SOURCE_DIR}/src/game/timed.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game
     ${PROJECT_BINARY_DIR})
 if(MSVC)
@@ -492,6 +493,29 @@ if(Python3_FOUND)
         "-DEXPECT=the demo plays"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # What the clock runs (docs/architecture.md, "What the clock runs";
+    # tests/events.py): the things done at a time (--log events) are the
+    # console's logic's, each within a logic step of its time there, with
+    # steps of 5/24 over the combat's flight and of a half over mission
+    # 4's, where the warning tone sounds; and with three frames drawn for
+    # each of the game's steps, at the same times.
+    set(_events1 "--mission;1;--fly;--quit;40;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;events")
+    set(_events4 "--mission;4;--fly;--quit;90;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;events")
+    foreach(test 144:1:5/24:--logic-dt:5/24 half:4:1/2:--logic-dt:1/2 draws:4:1:--draws:3)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 kind)
+        list(GET parts 1 n)
+        list(GET parts 2 dt)
+        list(GET parts 3 option)
+        list(GET parts 4 value)
+        add_test(NAME events-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/events-${kind}
+            "-DARGS=${_events${n}};${option};${value}"
+            "-DBASELINE=${_events${n}}"
+            "-DEXPECT=mission ${n} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/events.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

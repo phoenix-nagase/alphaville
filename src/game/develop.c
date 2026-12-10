@@ -154,6 +154,18 @@ void alphaville_develop_clock(const char *name, int set, int value, double time)
            den);
 }
 
+void alphaville_develop_event(const char *name, int value, const char *how)
+{
+    int num, den;
+    int end = strcmp(how, "frame") == 0 || strcmp(how, "between") == 0;
+
+    if (!(alphaville_develop_log & ALPHAVILLE_LOG_EVENTS))
+        return;
+    alphaville_clock_dt(&num, &den);
+    printf("alphaville: event: %s %d: %s time %.4f dt %d/%d\n", name, value, how,
+           end ? alphaville_clock_time_end() : alphaville_clock_time(), num, den);
+}
+
 void alphaville_develop_state(int frame, unsigned int digest)
 {
     printf("alphaville: state: frame %d: %08x\n", frame, digest);
@@ -921,9 +933,11 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_SPEED;
             else if (strcmp(name, "clock") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_CLOCK;
+            else if (strcmp(name, "events") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_EVENTS;
             else
             {
-                alphaville_error("--log takes state, camera, speed, drawn and clock, comma-separated");
+                alphaville_error("--log takes state, camera, speed, drawn, clock and events, comma-separated");
                 return 0;
             }
         }

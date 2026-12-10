@@ -70,7 +70,8 @@ enum
     ALPHAVILLE_LOG_CAMERA = 2, /* where the camera looks */
     ALPHAVILLE_LOG_SPEED = 4,  /* the player's speed */
     ALPHAVILLE_LOG_DRAWN = 8,  /* the camera each frame is drawn from */
-    ALPHAVILLE_LOG_CLOCK = 16  /* the step counts against the logic's clock */
+    ALPHAVILLE_LOG_CLOCK = 16, /* the step counts against the logic's clock */
+    ALPHAVILLE_LOG_EVENTS = 32 /* what the game does at a time, and when */
 };
 extern int alphaville_develop_log;
 
@@ -137,6 +138,14 @@ extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
    logic's clock; or the game set it to `value` (set 1: it counts from
    there) in the step that ends at `time`. */
 void alphaville_develop_clock(const char *name, int set, int value, double time);
+/* --log events: the game did, or the clock had done, what `name` says
+   (with a number of its own: a message's, a time) in the logic step under
+   way. how: "step", by the game's own step; "clock", by the port's code at
+   a time the clock opened (src/game/timed.h); "frame", by the game's HUD
+   as the step's frame is drawn; "between", by the HUD in a frame between.
+   The time is the logic step's start, or its end for the HUD's, which
+   reads the counts the step has come to. */
+void alphaville_develop_event(const char *name, int value, const char *how);
 /* With --trace-draw, a block the game took from its heap: where, how long,
    and the return address of its caller less sys_heap_alloc's address. */
 void alphaville_develop_heap(const void *block, int size, long caller);
