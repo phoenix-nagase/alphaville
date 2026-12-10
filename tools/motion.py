@@ -3,6 +3,7 @@
 motion trace (PsyX_Trace_* in PsyX_public.h; docs/refresh-rate.md).
 
     tools/motion.py TRACE [--worst N] [--kind KIND] [--from S] [--to S]
+                          [--texels [STEP]]
 
 TRACE is the trace's text: Alphaville writes it with --trace-motion in a
 development build, and with trace=on and F9 in any (docs/settings.md).
@@ -37,8 +38,34 @@ with the scene, the polygon's kind, object and texture, and its corner's
 places in the three frames. --kind keeps one kind; --from and --to the
 scenes from S to before S.
 
-As a module: bends(path) gives {(kind, sort): [(bend, motion), ...]}, and
-analyse(path) all of it.
+--texels follows the textures rather than the polygons, from the places
+in the texture (u, v) and depths the trace gives a textured polygon's
+corners (traces without them have none to follow). A place in a texture,
+the middle of a texel every STEP (16) each way, is drawn where the polygon
+whose texture holds it puts it: by the triangles the GPU draws, its corners
+weighed in perspective by their depths when it has them. It is known by
+its kind, object, texture page, palette and place in the texture, and
+followed to the nearest such place in the frames before and after (within
+64 pixels, and only where it is the nearest to that one too: two polygons
+with the same texture are not taken for one moved), whatever polygons draw
+it, so it moves evenly however the polygons are cut. Printed for each kind
+and sort of scene:
+
+  - bend: as above, for the places drawn by the same polygon (by its
+    places in the texture) in the three frames;
+  - jumps: the places whose polygon is not the same in the three frames
+    (a game cutting a polygon finer as it comes closer, or a level of
+    detail changing), their bends, and the largest; 0 where the texture
+    stays put on the surface as the polygons change.
+
+--worst N then lists the N largest jumps and bends, with the scene, the
+kind, object, texture, the place in it and its depth, its places in the
+three frames, and for a jump the polygons that drew it (their places in
+the texture).
+
+As a module: bends(path) gives {(kind, sort): [(bend, motion), ...]},
+analyse(path) all of it, and analyse_texels(path) the same for the
+textures: {(kind, sort): {"bends": [(bend, motion)], "jumps": [...]}}.
 """
 
 import argparse
@@ -51,7 +78,8 @@ NUMBER = re.compile(r"-?\d+")
 
 
 class Prim:
-    __slots__ = ("list", "code", "texture", "persp", "xy", "ids", "kind", "object", "borrowed")
+    __slots__ = ("list", "code", "texture", "persp", "xy", "ids", "kind", "object", "borrowed",
+                 "page", "clut", "uv", "depth")
 
 
 class Scene:
@@ -107,10 +135,20 @@ def prim(t, names):
     p = Prim()
     p.list, p.code, p.texture, p.persp = int(t[1]), t[2], t[3], t[4] == "1"
     p.xy, p.ids = [], []
-    for i in range(int(t[5])):
+    corners = int(t[5])
+    for i in range(corners):
         x, y, ident = t[6 + i * 3: 9 + i * 3]
         p.xy.append((float(x), float(y)))
         p.ids.append(parse_id(ident))
+    # a textured one's page, palette, and each corner's place in the texture
+    # and depth (none in a trace written before they were added)
+    rest = t[6 + corners * 3:]
+    if len(rest) == 2 + corners * 3:
+        p.page, p.clut = int(rest[0], 16), int(rest[1], 16)
+        p.uv = [(int(rest[2 + i * 3]), int(rest[3 + i * 3])) for i in range(corners)]
+        p.depth = [float(rest[4 + i * 3]) for i in range(corners)]
+    else:
+        p.page = p.clut = p.uv = p.depth = None
     groups = collections.Counter(i[0] for i in p.ids if i)
     if groups:
         group = groups.most_common(1)[0][0]
@@ -215,6 +253,124 @@ def analyse(path, first=None, last=None, kind=None):
     return out, cases
 
 
+STEP = 16  # the places in a texture followed: every STEP texels each way, at their middles
+NEAR_TEXEL = 64.0  # the farthest a place in a texture is followed from one frame to the next, in pixels
+
+
+def triangles(p):
+    """The triangles a polygon is drawn as, by its corners: a quad cut on its
+    second and fourth corners' diagonal (PsyCross's TriangulateQuad)."""
+    return ((0, 1, 2),) if len(p.xy) == 3 else ((0, 1, 3), (1, 3, 2))
+
+
+def texels_of(scene, step, kind=None):
+    """{(kind, object, page, palette, u, v): [(x, y, depth, cover), ...]}:
+    where the scene's textured polygons drew each place in their textures
+    every step texels (the middles of texels u, v with u and v multiples of
+    step), found in the polygon whose texture holds it and placed as the
+    GPU interpolates (in perspective by its corners' depths, when it has
+    them), with its depth there (0 for none) and the polygon's places in the
+    texture (its cover, which tells the polygons drawing the same texture
+    apart)."""
+    out = collections.defaultdict(list)
+    for p in scene.prims:
+        if p.uv is None or len(p.xy) < 3 or (kind and p.kind != kind):
+            continue
+        persp = p.persp and min(p.depth) > 0.0
+        cover = tuple(p.uv)
+        seen = set()
+        for tri in triangles(p):
+            (u0, v0), (u1, v1), (u2, v2) = (p.uv[i] for i in tri)
+            det = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0)
+            if det == 0:
+                continue
+            # texel k * step's middle lies between u0 and u1 for k from
+            # ceil((u0 - 0.5) / step), that is -(-u0 // step), to (u1 - 1) // step
+            us = [k * step + 0.5 for k in range(-(-min(u0, u1, u2) // step), (max(u0, u1, u2) - 1) // step + 1)]
+            vs = [k * step + 0.5 for k in range(-(-min(v0, v1, v2) // step), (max(v0, v1, v2) - 1) // step + 1)]
+            for u in us:
+                for v in vs:
+                    if (u, v) in seen:
+                        continue
+                    m1 = ((u - u0) * (v2 - v0) - (u2 - u0) * (v - v0)) / det
+                    m2 = ((u1 - u0) * (v - v0) - (u - u0) * (v1 - v0)) / det
+                    m0 = 1.0 - m1 - m2
+                    if m0 < 0.0 or m1 < 0.0 or m2 < 0.0:
+                        continue
+                    seen.add((u, v))
+                    m = (m0, m1, m2)
+                    if persp:
+                        depth = sum(m[j] * p.depth[i] for j, i in enumerate(tri))
+                        weight = [m[j] * p.depth[i] / depth for j, i in enumerate(tri)]
+                    else:
+                        depth, weight = 0.0, m
+                    x = sum(weight[j] * p.xy[i][0] for j, i in enumerate(tri))
+                    y = sum(weight[j] * p.xy[i][1] for j, i in enumerate(tri))
+                    out[(p.kind, p.object, p.page, p.clut, u, v)].append((x, y, depth, cover))
+    return out
+
+
+def nearest(places, x, y):
+    best, far = None, NEAR_TEXEL
+    for q in places:
+        d = max(abs(q[0] - x), abs(q[1] - y))
+        if d < far:
+            best, far = q, d
+    return best
+
+
+def fmt_cover(cover):
+    return "[" + " ".join(f"{u},{v}" for u, v in cover) + "]"
+
+
+def analyse_texels(path, first=None, last=None, kind=None, step=STEP):
+    """{(kind, sort): {"bends": [(bend, motion)], "jumps": [(bend,
+    motion)]}}, and the cases: [(size, what, text)]. Each place in a
+    texture (texels_of) is followed to the frames before and after, to the
+    nearest place of the same texture, place in it and object; its bend is
+    how far it is from halfway between them. A jump is one whose polygon
+    (its cover) is not the same in the three frames: the polygons drawing it
+    changed, as when a game cuts a polygon finer as it comes closer."""
+    names, scenes = read(path, first, last)
+    out = collections.defaultdict(lambda: {"bends": [], "jumps": []})
+    cases = []
+    maps = [texels_of(s, step, kind) for s in scenes[:2]]
+    for n in range(1, len(scenes) - 1):
+        maps.append(texels_of(scenes[n + 1], step, kind))
+        before, here, after = maps[-3:]
+        scene = scenes[n]
+        for key, places in here.items():
+            a_all, c_all = before.get(key), after.get(key)
+            if not a_all or not c_all:
+                continue
+            r = out[(key[0], scene.sort)]
+            for place in places:
+                x, y, depth, cover = place
+                # the nearest each way, and only if this is the nearest to it
+                # there: of two polygons with the same texture, one not drawn
+                # in the frame before or after is not the other one moved
+                a, c = nearest(a_all, x, y), nearest(c_all, x, y)
+                if a is None or c is None or nearest(places, a[0], a[1]) is not place \
+                        or nearest(places, c[0], c[1]) is not place:
+                    continue
+                bend = max(abs(x - (a[0] + c[0]) / 2), abs(y - (a[1] + c[1]) / 2))
+                moved = max(abs(a[0] - c[0]), abs(a[1] - c[1]))
+                jump = not (a[3] == cover == c[3])
+                r["jumps" if jump else "bends"].append((bend, moved))
+                what = "" if key[1] is None else f" object {key[1]:x}"
+                text = (f"scene {scene.number} ({scene.label}): {key[0]}{what} page {key[2]:04x} "
+                        f"palette {key[3]:04x} texel {int(key[4])},{int(key[5])} depth {depth:.0f} "
+                        f"bends {bend:.2f}: {fmt((a[0], a[1]))} -> {fmt((x, y))} -> {fmt((c[0], c[1]))}")
+                if jump:
+                    text += f", drawn by {fmt_cover(a[3])} {fmt_cover(cover)} {fmt_cover(c[3])}"
+                cases.append((bend, "texel jump" if jump else "texel bend", text))
+        maps.pop(0)
+        # only the worst are listed
+        if len(cases) > 20000:
+            cases = sorted(cases, key=lambda c: -c[0])[:10000]
+    return out, cases
+
+
 def bends(path):
     """{(kind, sort): [(bend, motion), ...]} for the trace at path."""
     out, _ = analyse(path)
@@ -232,7 +388,10 @@ def main(argv):
     parser.add_argument("--kind")
     parser.add_argument("--from", dest="first", type=int, metavar="S")
     parser.add_argument("--to", dest="last", type=int, metavar="S")
+    parser.add_argument("--texels", type=int, nargs="?", const=STEP, metavar="STEP")
     args = parser.parse_args(argv[1:])
+    if args.texels:
+        return main_texels(args)
     out, cases = analyse(args.trace, args.first, args.last, args.kind)
     for (kind, sort), r in sorted(out.items()):
         b = sorted(x for x, _ in r["bends"])
@@ -242,6 +401,26 @@ def main(argv):
               f"flips {r['flips']}  borrowed {r['borrowed']} of {r['corners']}")
     if args.worst:
         for what, title in (("bend", "bends"), ("flip", "flips"), ("borrowed", "borrowed corners")):
+            worst = sorted((c for c in cases if c[1] == what), key=lambda c: -c[0])[:args.worst]
+            if worst:
+                print(f"\nworst {title}:")
+                for _, _, text in worst:
+                    print("  " + text)
+    return 0
+
+
+def main_texels(args):
+    out, cases = analyse_texels(args.trace, args.first, args.last, args.kind, args.texels)
+    for (kind, sort), r in sorted(out.items()):
+        b = sorted(x for x, _ in r["bends"])
+        j = sorted(x for x, _ in r["jumps"])
+        m = sorted(y for _, y in r["bends"] + r["jumps"])
+        print(f"{kind:12s} {sort:20s} {len(b) + len(j):7d} texels  bend {percentile(b, .5):5.2f} "
+              f"{percentile(b, .9):5.2f} {percentile(b, .99):6.2f}  motion {percentile(m, .5):5.2f}  "
+              f"jumps {len(j)}: {percentile(j, .5):5.2f} {percentile(j, .9):5.2f} {percentile(j, .99):6.2f} "
+              f"max {j[-1] if j else 0.0:.2f}")
+    if args.worst:
+        for what, title in (("texel jump", "texel jumps"), ("texel bend", "texel bends")):
             worst = sorted((c for c in cases if c[1] == what), key=lambda c: -c[0])[:args.worst]
             if worst:
                 print(f"\nworst {title}:")
