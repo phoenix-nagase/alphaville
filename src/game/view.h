@@ -45,6 +45,11 @@ int alphaville_sky_fog_depth(int depth);
    HUD in the middle, as on the console. */
 void alphaville_view_init(int wide, int hud_edges);
 
+/* lines=thin (the default): in the flight and the demo the HUD's lines are
+   drawn thin, at the window's resolution, rather than a console's pixel
+   wide (PsyX_SetLineWidth); 0 for the console's. */
+void alphaville_view_lines(int thin);
+
 /* A range of the HUD's packets kept to the edges of the wide view its side
    names (Bellissima's HUD_ANCHOR, which the prelude maps here). */
 void alphaville_hud_anchor(int slot, const void *start, const void *end, int side);

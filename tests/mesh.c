@@ -1227,6 +1227,102 @@ static int test_gpu(void)
                "%.2f ms as meshes\n", POLYGONS, 1000 * t[0] / frames, 1000 * t[1] / frames);
     }
 
+    /* Thin lines (PsyX_SetLineWidth): a line across, and a box of two
+       LINE_F3 corners about a red tile that fills it, as the radar's frame
+       and square are. A console's pixel wide the line is four of the
+       target's rows; half of one, two, in the middle of the four. The box's
+       sides keep against the inside: the tile still touches them, with no
+       pixel of what is behind between, and its corners meet. */
+    {
+        static LINE_F2 across;
+        static LINE_F3 corner[2];
+        static TILE fill;
+        int rows[2], gap[2], outside[2], width[2], pass;
+
+        for (pass = 0; pass < 2; pass++)
+        {
+            int top = -1, row;
+
+            PsyX_SetLineWidth(pass ? 0.5f : 1.0f);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            setLineF2(&across);
+            setRGB0(&across, 255, 255, 255);
+            setXY2(&across, 40, 100, 100, 100);
+            addPrim(arena.ot[1], &across);
+            setLineF3(&corner[0]);
+            setRGB0(&corner[0], 255, 255, 255);
+            setXY3(&corner[0], 150, 50, 210, 50, 210, 110);
+            addPrim(arena.ot[1], &corner[0]);
+            setLineF3(&corner[1]);
+            setRGB0(&corner[1], 255, 255, 255);
+            setXY3(&corner[1], 210, 110, 150, 110, 150, 50);
+            addPrim(arena.ot[1], &corner[1]);
+            setTile(&fill);
+            setRGB0(&fill, 200, 0, 0);
+            setXY0(&fill, 151, 51);
+            setWH(&fill, 59, 59);
+            addPrim(arena.ot[1], &fill);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            /* the line's column at x 70 (the first row the GL reads is the bottom one) */
+            rows[pass] = 0;
+            for (row = 0; row < h; row++)
+            {
+                const unsigned char *px = a + ((long)(h - 1 - row) * w + 70 * 4) * 4;
+
+                if (px[0] > 200 && px[1] > 200)
+                {
+                    rows[pass]++;
+                    if (top < 0)
+                        top = row;
+                }
+            }
+            CHECK(top == 400 + (pass ? 1 : 0));
+            /* across the box's middle row, from left of it to right: white,
+               red, white with nothing between; and outside the box's corner
+               cell, nothing */
+            gap[pass] = 0;
+            {
+                int first = -1, last = -1;
+
+                for (x = 140 * 4; x < 220 * 4; x++)
+                {
+                    const unsigned char *px = a + ((long)(h - 1 - 80 * 4) * w + x) * 4;
+
+                    if (px[0] > 150)
+                    {
+                        if (first < 0)
+                            first = x;
+                        last = x;
+                    }
+                }
+                for (x = first; x <= last && first >= 0; x++)
+                    gap[pass] += a[((long)(h - 1 - 80 * 4) * w + x) * 4] <= 150;
+                width[pass] = last - first + 1;
+            }
+            outside[pass] = 0;
+            for (y = 50 * 4; y < 51 * 4; y++)
+                for (x = 150 * 4; x < 151 * 4; x++)
+                {
+                    const unsigned char *px = a + ((long)(h - 1 - y) * w + x) * 4;
+
+                    outside[pass] += px[0] < 50;
+                }
+            free(a);
+        }
+        PsyX_SetLineWidth(1.0f);
+        printf("mesh: gpu: a line a console's pixel wide %d rows of the target, half of one %d; "
+               "a thin box about a tile: %d pixels between them across, %d of its corner's cell left out of 16\n",
+               rows[0], rows[1], gap[1], outside[1]);
+        CHECK(rows[0] == 4 && rows[1] == 2);
+        CHECK(gap[0] == 0 && gap[1] == 0);
+        CHECK(width[0] == 61 * 4 && width[1] == 60 * 4); /* the frame half a pixel in at each side */
+        CHECK(outside[0] == 0);
+        /* the corner cell: its inner two by two drawn, the rest not */
+        CHECK(outside[1] == 12);
+    }
+
     /* Dithering (PsyX_SetDither): a shaded polygon of one colour is drawn
        with the console's pattern by default, plain without. */
     {

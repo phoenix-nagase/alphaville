@@ -173,6 +173,7 @@ void alphaville_settings_apply(void)
     const char *filtering = alphaville_setting("filtering");
     const char *edges = alphaville_setting("edges");
     const char *dither = alphaville_setting("dither");
+    const char *lines = alphaville_setting("lines");
 
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
@@ -191,6 +192,9 @@ void alphaville_settings_apply(void)
        in the middle, as on the console. */
     alphaville_view_init(!(widescreen && strcmp(widescreen, "off") == 0),
                          hud && strcmp(hud, "edges") == 0);
+    /* lines=console: the HUD's lines a console's pixel wide; anything
+       else, thin. */
+    alphaville_view_lines(!(lines && strcmp(lines, "console") == 0));
     alphaville_model_replay = model && strcmp(model, "replay") == 0;
     alphaville_framerate_display = framerate && strcmp(framerate, "display") == 0;
     alphaville_logic_display = logic && strcmp(logic, "display") == 0;

@@ -433,12 +433,16 @@ if(Python3_FOUND)
     set(_options "--mission;1;--fly;--quit;8.5;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--window;1280x960;--shots")
     # far=console and depth=off, the game's far textures and its order
     # alone, are each another picture than the default, by a little.
-    foreach(_kind default filtering edges dither far depth)
+    # lines=console, the HUD's lines a console's pixel wide, another by
+    # the HUD's lines.
+    foreach(_kind default filtering edges dither far depth lines)
         set(_lines "filtering=console;edges=console;dither=console")
         if(_kind STREQUAL "far")
             set(_lines "far=console")
         elseif(_kind STREQUAL "depth")
             set(_lines "depth=off")
+        elseif(_kind STREQUAL "lines")
+            set(_lines "lines=console")
         endif()
         if(_kind STREQUAL "filtering")
             set(_lines "filtering=smooth")

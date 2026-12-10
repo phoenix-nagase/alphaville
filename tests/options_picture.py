@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the picture's settings of 0.5 (docs/settings.md): the
-picture-default, picture-filtering, picture-edges and picture-dither
-tests, tests/CMakeLists.txt. Mission 1's flight flown by
+picture-default, picture-filtering, picture-edges, picture-dither,
+picture-far, picture-depth and picture-lines tests, tests/CMakeLists.txt. Mission 1's flight flown by
 tests/scripts/turn.txt in a 1280x960 window, a frame every half second,
 twice: with the settings' lines given (WORK/shots) and with none
 (WORK/baseline-shots):
@@ -15,6 +15,9 @@ twice: with the settings' lines given (WORK/shots) and with none
     share of the pixels;
   dither: dither=off: they differ wherever a polygon is shaded, each
     pixel by no more than a few layers of the pattern (4 of 255 a colour each).
+  lines: lines=console, the HUD's lines a console's pixel wide where the
+    default draws them thin: they differ along the HUD's lines, in a small
+    share of the pixels.
 
 That the filter takes no texel from outside a polygon's own part of the
 texture and leaves every other polygon alone, and what the samples and the
@@ -22,7 +25,7 @@ pattern do to one polygon, are checked on PsyCross's own drawing
 (tests/mesh.c, the mesh-gpu test); here, that the game runs with each and
 its picture changes as much as it should.
 
-    tests/options_picture.py default|filtering|edges|dither WORK
+    tests/options_picture.py default|filtering|edges|dither|far|depth|lines WORK
 """
 
 import glob
@@ -43,6 +46,7 @@ RULES = {
     "dither": (0.05, 1.0, 40),
     "far": (0.02, 0.5, None),
     "depth": (0.00001, 0.01, None),
+    "lines": (0.0005, 0.05, None),
 }
 
 
