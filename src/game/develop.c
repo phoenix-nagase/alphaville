@@ -291,15 +291,15 @@ void alphaville_develop_player_drawn(double time, double logic, int shown, const
            camera[0], camera[1], camera[2], forward[0], forward[1], forward[2], develop_step_ms());
 }
 
-void alphaville_develop_others(const char *what, int frame, double logic, double shows, int phase, int how,
+void alphaville_develop_others(const char *kind, const char *what, int frame, double logic, double shows, int phase, int how,
                                const int camera[3], const int forward[3], const int player[3],
                                const int player_rot[3], int n, const int *actors)
 {
     int i;
 
-    printf("alphaville: others: %s %d logic %.4f shows %.4f phase %x how %d camera %d %d %d forward %d %d %d "
+    printf("alphaville: %s: %s %d logic %.4f shows %.4f phase %x how %d camera %d %d %d forward %d %d %d "
            "player %d %d %d %d %d %d actors",
-           what, frame, logic, shows, phase, how, camera[0], camera[1], camera[2], forward[0], forward[1],
+           kind, what, frame, logic, shows, phase, how, camera[0], camera[1], camera[2], forward[0], forward[1],
            forward[2], player[0], player[1], player[2], player_rot[0], player_rot[1], player_rot[2]);
     for (i = 0; i < n; i++)
     {
@@ -428,6 +428,9 @@ extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_
 extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 extern int alphaville_aircraft_whole; /* its flight's player drawn from the whole model */
+/* A recording's frames drawn toward its next frame, read ahead; the next
+   frames read that the game's step then loaded, and those it did not. */
+extern unsigned int alphaville_recorded_frames, alphaville_recorded_arrived, alphaville_recorded_off;
 extern unsigned int alphaville_camera_made[5], alphaville_camera_far, alphaville_camera_shifted; /* its camera in floating point */
 /* The things stepped by the clock that arrived where the game's step put
    them, and that did not: the rounds, the missiles, the debris, the
@@ -556,6 +559,9 @@ void alphaville_develop_vsync(void)
                alphaville_replayed_newest);
         printf("alphaville: develop: %u effects placed between, %u drawn where they are\n",
                alphaville_effects_between, alphaville_effects_newest);
+        printf("alphaville: develop: recordings at the logic's time: %u frames drawn toward the next frame "
+               "read ahead; %u next frames loaded as read, %u not (cuts)\n",
+               alphaville_recorded_frames, alphaville_recorded_arrived, alphaville_recorded_off);
         printf("alphaville: develop: stepped by the clock, arrived where the game's step put them:");
         for (int i = 0; i < 5; i++)
         {
@@ -1272,12 +1278,16 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_PLACED;
             else if (strcmp(name, "others") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_OTHERS;
+            else if (strcmp(name, "replay") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_REPLAY;
+            else if (strcmp(name, "aim") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_AIM;
             else if (strcmp(name, "settings") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_SETTINGS;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others and settings, comma-separated");
+                                 "others, replay, aim and settings, comma-separated");
                 return 0;
             }
         }

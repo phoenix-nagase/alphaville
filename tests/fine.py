@@ -32,8 +32,9 @@ gun's rounds, the missiles, the debris and the sprites at each logic step
 - The frames are drawn from that state (--log placed, when logged): each
   thing with the values its own finer state had at the frame's time. With
   steps shorter than the game's that is the logic's own time while the
-  player's aircraft is on the clock (the flight), and a game step behind
-  it otherwise (a replay), as the camera is; with the console's logic and
+  player's aircraft is on the clock (the flight) or a recording is placed
+  toward its next frame, read ahead (a replay), and a game step behind it
+  otherwise, as the camera is; with the console's logic and
   frames drawn between, the frame's share of the last game step. A thing
   not there yet at that time is drawn where it was made. An actor is
   drawn only at the logic's time (else placed between its poses), and
@@ -99,22 +100,25 @@ def apart(kind, k, a, b):
     return abs(short(kind, k, a - b))
 
 
-def main():
-    dt, work = Fraction(sys.argv[1]), sys.argv[2]
-    run = lines(open(os.path.join(work, "fine.txt"), errors="replace").read())
-    base = lines(open(os.path.join(work, "fine-baseline.txt"), errors="replace").read())
+def check(dt, fine, fine_base, output, fewest=WANT, say=print):
+    """The checks of a run's finer state (fine, its --trace-fine) against
+    the baseline's (fine_base), output being the run's own: the failures,
+    and what was measured (for tools/rates.py). fewest: the fewest of each
+    kind to tell by (none for a survey of flights where little happens)."""
+    run = lines(fine)
+    base = lines(fine_base)
     failures = []
 
     # The game is the same.
     game = [e for e in run if e[0] in ("seated", "made")]
     base_game = [e for e in base if e[0] in ("seated", "made")]
-    other = OTHER.search(open(os.path.join(work, "output.txt"), errors="replace").read())
+    other = OTHER.search(output)
     follows = dt < 1 and other is not None and int(other.group(1)) >= 0
     if game != base_game and follows:
         k = next((i for i, (a, b) in enumerate(zip(game, base_game)) if a != b),
                  min(len(game), len(base_game)))
-        print(f"fine: the controls changed within a game step (first at step {other.group(1)}): the "
-              f"records the console's logic's up to line {k} of {len(base_game)}")
+        say(f"fine: the controls changed within a game step (first at step {other.group(1)}): the "
+            f"records the console's logic's up to line {k} of {len(base_game)}")
         if k < 1000:
             failures.append(f"the things' records differ from the console's logic's from line {k} on, "
                             f"too soon to tell")
@@ -247,7 +251,7 @@ def main():
         last[key] = (t, v, r, False)
 
     for kind in KINDS:
-        if landed[kind] + off[kind] < WANT.get(kind, 0):
+        if landed[kind] + off[kind] < fewest.get(kind, 0):
             failures.append(f"{landed[kind] + off[kind]} arrivals of a {kind}, too few to tell (--trace-fine)")
         if kind not in ("missile", "actor") and off[kind]:
             failures.append(f"{off[kind]} of {landed[kind] + off[kind]} arrivals of a {kind} not where the "
@@ -270,24 +274,37 @@ def main():
     if longest > float(dt) + 1e-6 and dt < 1:
         failures.append(f"a thing went {longest:.3f} of a game step between two lines, more than a logic "
                         f"step ({float(dt):.3f})")
-    if dt < 1 and min(moved["round"], moved["missile"]) < WANT["missile"] / float(dt):
+    if dt < 1 and min(moved["round"], moved["missile"]) < fewest.get("missile", 0) / float(dt):
         failures.append(f"{dict(moved)} moves within a game step, too few to tell")
 
     if drawn or drawn_new or misdrawn:
         if misdrawn:
             failures.append(f"{len(misdrawn)} things drawn otherwise than from their finer state, the first "
                             f"{misdrawn[0]}")
-        if min(drawn["round"], drawn["missile"], drawn["sprite"]) < WANT["missile"]:
+        if min(drawn["round"], drawn["missile"], drawn["sprite"]) < fewest.get("missile", 0):
             failures.append(f"{dict(drawn)} things drawn from their finer state, too few to tell (--log placed)")
         if dt == 1 and len(shares) < 3:
             failures.append(f"the frames drew the things at {len(shares)} shares of a game step, not three")
-        print(f"fine: {sum(drawn.values())} things drawn from their own state at the frame's time "
-              f"({dict(drawn)}), {drawn_new} where they were made; {at_logic} at the logic's time")
-    print(f"fine: {len(game)} records at the game's steps as the console's logic's; arrived "
-          + ", ".join(f"{kind} {landed[kind]} (off {off[kind]})" for kind in KINDS)
-          + f"; a missile off by {worst['missile']:.3f} of a step's flight at most; an actor's attitude "
-          f"{turned_off} times off, by {turn_most:.0f} angle units at most; "
-          f"{sum(moved.values())} moves by the logic step's share, {float(longest):.3f} of a game step at most")
+        say(f"fine: {sum(drawn.values())} things drawn from their own state at the frame's time "
+            f"({dict(drawn)}), {drawn_new} where they were made; {at_logic} at the logic's time")
+    say(f"fine: {len(game)} records at the game's steps as the console's logic's; arrived "
+        + ", ".join(f"{kind} {landed[kind]} (off {off[kind]})" for kind in KINDS)
+        + f"; a missile off by {worst['missile']:.3f} of a step's flight at most; an actor's attitude "
+        f"{turned_off} times off, by {turn_most:.0f} angle units at most; "
+        f"{sum(moved.values())} moves by the logic step's share, {float(longest):.3f} of a game step at most")
+    measured = dict(records=len(game), landed=dict(landed), off=dict(off), missile_off=worst["missile"],
+                    turn_most=turn_most, moved=sum(moved.values()), longest=float(longest),
+                    drawn=sum(drawn.values()), at_logic=at_logic)
+    return failures, measured
+
+
+def main():
+    dt, work = Fraction(sys.argv[1]), sys.argv[2]
+
+    def read(name):
+        return open(os.path.join(work, name), errors="replace").read()
+
+    failures, _ = check(dt, read("fine.txt"), read("fine-baseline.txt"), read("output.txt"))
     for f in failures:
         print("fine: " + f)
     return 1 if failures else 0

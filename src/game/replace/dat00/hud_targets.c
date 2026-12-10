@@ -320,3 +320,50 @@ void hud_draw_markers(HudMarker *r, int count)
     if (moved)
         markers_project(alphaville_cam_turned ? &alphaville_cam_game : &cam_obj);
 }
+
+/* --- The lock in the frames between (flt_main.c, flight_between)
+
+   The seeker (hud_draw_seeker) moves toward the target by its weapon's
+   amount in each frame drawn while not paused, sys_paused != 1, and locks
+   when it arrives: the time a lock takes is counted in frames drawn. A
+   frame between, drawn as paused with sys_paused 2, moved it too, so that
+   with frames drawn between (framerate=display, the logic at the
+   display's rate) the lock came sooner, at 144 a second in a fifth of the
+   time; and the lock is the player's target (plr_actor->target), which
+   the other aircraft read in the game's step: the game went otherwise
+   than the console's. A frame between puts the lock's state back, so the
+   lock is taken in the game steps' frames, as on the console. */
+static struct
+{
+    short seeker[2];
+    int lost, target, lock, lock_timer, tone, tone_prev, tone_timer, player_target;
+} lock_kept;
+
+void alphaville_hud_lock_keep(int put)
+{
+    if (!put)
+    {
+        lock_kept.seeker[0] = hud_seeker.x;
+        lock_kept.seeker[1] = hud_seeker.y;
+        lock_kept.lost = hud_target_lost_timer;
+        lock_kept.target = hud_target;
+        lock_kept.lock = hud_lock_target;
+        lock_kept.lock_timer = hud_lock_timer;
+        lock_kept.tone = hud_seek_tone;
+        lock_kept.tone_prev = hud_seek_tone_prev;
+        lock_kept.tone_timer = hud_seek_tone_timer;
+        lock_kept.player_target = plr_actor ? plr_actor->target : -1;
+        return;
+    }
+    hud_seeker.x = lock_kept.seeker[0];
+    hud_seeker.y = lock_kept.seeker[1];
+    hud_target_lost_timer = lock_kept.lost;
+    hud_target = lock_kept.target;
+    hud_lock_target = lock_kept.lock;
+    hud_lock_timer = lock_kept.lock_timer;
+    hud_seek_tone = lock_kept.tone;
+    hud_seek_tone_prev = lock_kept.tone_prev;
+    hud_seek_tone_timer = lock_kept.tone_timer;
+    if (plr_actor)
+        plr_actor->target = lock_kept.player_target;
+}
