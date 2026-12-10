@@ -457,6 +457,25 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
+    # What a frame costs (tests/frame_time.py; tools/frametime.py times
+    # every setting): the frames of the demo's city and of mission 16's
+    # canyon in a 1280x960 window, with the default settings and with the
+    # picture's extras off, their wall, CPU and GPU times printed.
+    set(_frame_city "--quit;111;--frame-times;103:7")
+    set(_frame_canyon "--mission;16;--fly;--quit;9;--frame-times;3:5")
+    foreach(_scene city canyon)
+        add_test(NAME frame-time-${_scene} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-time-${_scene}
+            "-DARGS=${_frame_${_scene}};--window;1280x960"
+            "-DBASELINE=${_frame_${_scene}};--window;1280x960"
+            "-DBASELINE_SETTINGS=far=console;depth=off"
+            "-DEXPECT=frame times"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_time.py"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        # alone: the times are the GPU's, which other tests share
+        set_tests_properties(frame-time-${_scene} PROPERTIES RUN_SERIAL TRUE)
+    endforeach()
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).
