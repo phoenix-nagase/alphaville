@@ -29,6 +29,7 @@ void alphaville_trace_apply(int on)
         PsyX_Trace_Name(ALPHAVILLE_TRACE_OBJECTS, "objects");
         PsyX_Trace_Name(ALPHAVILLE_TRACE_PLAYER, "player");
         PsyX_Trace_Name(ALPHAVILLE_TRACE_HUD, "hud");
+        PsyX_Trace_Name(ALPHAVILLE_TRACE_EFFECTS, "effects");
         PsyX_Trace_Name(ALPHAVILLE_TRACE_LIST + 1, "sky");
         PsyX_Trace_Name(ALPHAVILLE_TRACE_LIST + 2, "text");
         PsyX_Trace_Name(ALPHAVILLE_TRACE_LIST + 3, "world");

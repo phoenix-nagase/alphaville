@@ -35,7 +35,10 @@
    With vertices=native (docs/settings.md) the ground and the models are
    not projected by the GTE at all: they are given to PsyCross as meshes
    (flt_main_ground.inc, flt_main_models.inc), the aircraft behind it
-   turned into the look's view in floating point, its backs meshes too. */
+   turned into the look's view in floating point, its backs meshes too;
+   and so are the effects: the gun's rounds, the smoke, the explosions,
+   the shadow, the exhausts, the rain, the stars and the debris
+   (flt_main_effects.inc). */
 REPLACES(flt_frame)
 REPLACES(flt_draw)
 REPLACES(obj_draw_all)
@@ -44,6 +47,8 @@ REPLACES(mdl_draw_gt)
 REPLACES(mdl_draw_ft)
 REPLACES(obj_set_part_trans)
 REPLACES(obj_draw_exhaust)
+REPLACES(obj_draw_lines)
+REPLACES(obj_draw_sprites)
 REPLACES(sky_draw)
 REPLACES(map_draw)
 REPLACES(map_draw_rows)
@@ -320,11 +325,20 @@ static int part_placed, model_backs;
    aircraft), and the player's aircraft's parts. */
 static int trace_models, trace_parts;
 
+/* The effects as meshes (flt_main_effects.inc). */
+static int effects_native(void);
+static void effects_begin(void);
+static void effects_game(void (*game)(void));
+static void effects_rounds(Scratch3F24 *w);
+static void effects_sprites(FxSprite *a0, const MATRIX *roll, Scratch3F24 *w);
+static void effects_exhaust(PS *o, int k, Scratch3F24 *w, int turned);
+
 void obj_draw_all(void)
 {
     trace_models = trace_parts = 0;
     part_placed = 0;
     models_begin();
+    effects_begin();
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
     objects_draw();
     PsyX_Trace_Object(ALPHAVILLE_TRACE_HUD, TRACE_NONE);
@@ -411,12 +425,17 @@ static void models_list(void)
     }
 }
 
+static void objects_all(void)
+{
+    BELLISSIMA(obj_draw_all)();
+}
+
 /* The game's obj_draw_all, its models listed. */
 static void objects_game(void)
 {
     models_list();
     models_listed = 1;
-    BELLISSIMA(obj_draw_all)();
+    effects_game(objects_all);
     models_listed = 0;
 }
 
@@ -586,10 +605,39 @@ void mdl_draw_lit(unsigned char *a, Scratch3F24 *w)
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
 }
 
+int obj_draw_lines(Scratch3F24 *w)
+{
+    /* the game's are the trace's effects too, with no object of their own */
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_EFFECTS, TRACE_NONE);
+    if (!effects_native())
+        BELLISSIMA(obj_draw_lines)(w);
+    else
+        effects_rounds(w);
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
+    return 0;
+}
+
+void obj_draw_sprites(FxSprite *a0, void *a1, Scratch3F24 *w)
+{
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_EFFECTS, TRACE_NONE);
+    if (!effects_native())
+        BELLISSIMA(obj_draw_sprites)(a0, a1, w);
+    else
+        effects_sprites(a0, (const MATRIX *)a1, w);
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
+}
+
 void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
 {
     MATRIX saved;
-    int turned = view_apply(&saved);
+    int turned;
+
+    if (effects_native())
+    {
+        effects_exhaust(o, k, w, view_ready);
+        return;
+    }
+    turned = view_apply(&saved);
 
     if (turned)
     {
@@ -2314,3 +2362,4 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
 
 #include "flt_main_ground.inc"
 #include "flt_main_models.inc"
+#include "flt_main_effects.inc"
