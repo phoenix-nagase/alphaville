@@ -46,16 +46,39 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   the game's state and the camera: the `look` test checks that the game
   plays the same with the look as without ([testing](testing.md)).
 
+## 0.4: high refresh rate (released 2026-12-10)
+
+- **`framerate=display`**: the flight drawn at the display's rate (60, 120,
+  144 a second or more) between the game's frames, its logic at its own 30
+  ([plan](refresh-rate.md)). The camera, the aircraft, the missiles, the
+  gun's rounds, the ground's scroll, the sky and the HUD's target boxes,
+  pitch ladder, tapes and radar move between them.
+- The ground, the buildings and the sky placed without the game's rounding
+  to pixels, so they hold still at any rate.
+- A motion trace of what is drawn, frame by frame (`trace=on` and F9, or
+  `--trace-motion`), and `tools/motion.py`, which finds what moves
+  unevenly ([settings](settings.md)).
+
+## 0.5: native 3D
+
+- **The world's meshes drawn as a modern game draws them** ([plan](native-3d.md)):
+  the ground, the buildings and the models handed to the GPU in 3D, with
+  its clipping and textures in perspective, in the game's own order. No
+  more textures that readjust as the ground comes closer (the game's cuts
+  of near cells), no polygons lost near the camera.
+- The demo and the replays drawn between their recorded poses.
+
+## 0.6: delta time
+
+- **Logic at the display's rate**: the flight's per-frame quantities
+  (speeds, timers, smoothing, chances per frame) named in Bellissima and
+  made functions of the time step, one system at a time behind a setting.
+  Kept exact at 30 Hz (the same state digests as the console's logic over
+  every mission) and checked against the 30 Hz game at other rates. The
+  tools and lessons go to Stagecoach for other ports.
+
 ## Later
 
-- **High refresh rate:** drawing between the game's frames, its logic at its
-  own rate ([plan](refresh-rate.md)). A release of its own (0.4).
-- **Logic at the display's rate** (delta time), after 0.4: the flight's
-  per-frame quantities (speeds, timers, smoothing, chances per frame) named
-  in Bellissima and made functions of the time step, one system at a time
-  behind a setting. Kept exact at 30 Hz (the same state digests as the
-  console's logic over every mission) and checked against the 30 Hz game at
-  other rates. The tools and lessons go to Stagecoach for other ports.
 - **Remastered aircraft models** (Graphics; a stretch goal): the player's
   aircraft complete from every side, with the moving controls and the
   sun's light of the game's model behind it, as `model=remastered`.

@@ -1,9 +1,10 @@
 # High refresh rate: the plan
 
-Being built for 0.4: steps 1 to 5 below are in (`framerate=display`
-draws the frames between, the camera, the player, the other aircraft, the
-missiles, the gun's rounds and the map's scroll placed between their last
-two poses, and the HUD's boxes, ladder and radar drawn from them). This is how the port draws the flight
+Released in 0.4: steps 1 to 5 below (`framerate=display` draws the frames
+between, the camera, the player, the other aircraft, the missiles, the
+gun's rounds and the map's scroll placed between their last two poses, and
+the HUD's boxes, ladder and radar drawn from them); step 6 comes in 0.5
+([roadmap](roadmap.md)). This is how the port draws the flight
 at the display's rate (60, 120, 144 Hz or more) while the game keeps its
 own.
 
