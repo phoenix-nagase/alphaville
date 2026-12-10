@@ -85,17 +85,28 @@ natively once the meshes are (each a setting, [by kind](#enhancement-kinds)):
   light on the models, the fog toward the horizon), the same formulas
   worked out per pixel. Needed as much as wanted: the game's cuts of near
   polygons also made its shading finer, and the meshes are drawn uncut.
-- **Smooth edges** (Graphics, on): the meshes' edges anti-aliased
-  (multisampling), which the console could not do.
+- **Smooth edges** (Graphics): the polygons' edges anti-aliased
+  (multisampling), which the console could not do. Done as a setting,
+  `edges=smooth`, four samples a pixel; off by default while the render
+  target is the size of all of VRAM, of which it takes four times the
+  memory (to be on once the target is the display's, [later](#later)).
 - **Texture filtering** (Graphics, off: it changes the look): textures
-  filtered after their palettes are looked up, with smaller copies for the
-  far ground so it does not shimmer, as the console's textures, read
-  texel by texel, do at a distance.
+  filtered after their palettes are looked up. Done as a setting,
+  `filtering=smooth`, for the meshes, each polygon within its own part of
+  the texture. Still to come: smaller copies for the far ground so it
+  does not shimmer, as the console's textures, read texel by texel, do at
+  a distance.
 - **The HUD's lines at the window's resolution**: the pitch ladder, the
   boxes and the radar drawn as thin lines, not as the console's pixels
   scaled up.
 - **Dithering** (Graphics): the console's pattern on shaded polygons, made
-  to hide its 15-bit colours, a setting, off at high resolutions.
+  to hide its 15-bit colours. Done as a setting: `dither=off` draws them
+  plain; the pattern stays the default, as every release has drawn it.
+
+Also done for the meshes: **the camera in floating point**, its rotation
+made of what the game makes its camera of and not of the game's matrix in
+4096ths, so that the scene moves evenly between the game's frames
+([plan](native-3d.md#the-camera-done)).
 
 Each comes with its measure in the trace or the state logs, and the tests
 and tools (`tools/motion.py`, the trace's records) follow the meshes.

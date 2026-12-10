@@ -987,6 +987,25 @@ the target boxes (below) are placed by the same fix. A development build's
 `--camera-game` draws with the game's camera, for the tests to compare.
 What it showed is in the [plan](native-3d.md#the-camera-done).
 
+**Filtering, smooth edges and dithering** are the fork's, each a call the
+settings make (`src/settings.c`). `PsyX_Mesh_SetFilter(1)`
+(`filtering=smooth`) filters the meshes' textures in the fragment shader:
+the four texels about a pixel, each fetched from VRAM and looked up in its
+palette, then weighed by nearness (bilinear); a texel the console does not
+draw (all zero) has no weight, and whether the pixel is see-through is the
+nearest texel's. Each vertex carries its polygon's rectangle of the
+texture (the corners' own, less the last column and row, which the console
+draws only at the very edge; `PsyX_Mesh_Rect` gives another) and no texel
+is taken from outside it: textures lie side by side in VRAM, and a
+neighbour's would otherwise show along the edges. Polygons that are not
+meshes (the HUD, the text, the menus) are drawn as before.
+`PsyX_SetScreenSamples(4)` (`edges=smooth`) makes the screen's render
+target of multisampled renderbuffers; the texture the window is shown
+from, and that the game's reads of its frame buffer come from, is their
+resolved copy, brought up to date for the rectangle read. `PsyX_SetDither(0)`
+(`dither=off`) leaves out the pattern the shader adds to the polygons the
+console dithers.
+
 **The target boxes between pixels.** The HUD's boxes are sprites at the
 whole pixel a target's place lands on. The port's `hud_draw_markers` works
 the same projection out without its roundings, with the camera's rotation

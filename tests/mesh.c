@@ -703,6 +703,43 @@ static unsigned char *picture(int *w, int *h)
     return pixels;
 }
 
+/* The picture shown: the window's buffer the scene was drawn in, read after
+   the scene's end (what a multisampled target, which cannot be read, is
+   resolved for). */
+static unsigned char *shown(int *w, int *h)
+{
+    unsigned char *pixels;
+
+    SDL_GL_GetDrawableSize(SDL_GL_GetCurrentWindow(), w, h);
+    pixels = (unsigned char *)malloc((size_t)*w * *h * 4);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    glReadPixels(0, 0, *w, *h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+    return pixels;
+}
+
+/* A quad facing the camera at depth 1000 (the camera's matrix the
+   identity), its corners at (x0, y0) and (x1, y1) of the screen, its
+   texture from (u0, v0) to (u1, v1). */
+static void facing_quad(PsyX_MeshVertex v[4], int x0, int y0, int x1, int y1, int u0, int v0, int u1, int v1)
+{
+    int i;
+
+    memset(v, 0, sizeof(PsyX_MeshVertex) * 4);
+    for (i = 0; i < 4; i++)
+    {
+        const int right = i & 1, low = i >> 1;
+
+        v[i].x = ((right ? x1 : x0) - SCREEN_W / 2) * 1000.0f / GEOM_H;
+        v[i].y = ((low ? y1 : y0) - SCREEN_H / 2) * 1000.0f / GEOM_H;
+        v[i].z = 1000.0f;
+        v[i].r = v[i].g = v[i].b = 128;
+        v[i].u = (unsigned char)(right ? u1 : u0);
+        v[i].v = (unsigned char)(low ? v1 : v0);
+        v[i].n = (unsigned short)i;
+    }
+}
+
 static void frame(u_long *ot)
 {
     RECT16 all = { 0, 0, SCREEN_W, SCREEN_H };
@@ -956,6 +993,200 @@ static int test_gpu(void)
         CHECK(dropped == 0);
         printf("mesh: gpu: a frame of %d quads, built and drawn: %.2f ms projected into packets, "
                "%.2f ms as meshes\n", POLYGONS, 1000 * t[0] / frames, 1000 * t[1] / frames);
+    }
+
+    /* Dithering (PsyX_SetDither): a shaded polygon of one colour is drawn
+       with the console's pattern by default, plain without. */
+    {
+        long shades[2] = { 0, 0 };
+        int pass;
+
+        for (pass = 0; pass < 2; pass++)
+        {
+            unsigned char first[3];
+
+            PsyX_SetDither(!pass);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            facing_quad(v, 40, 40, 280, 200, 0, 0, 0, 0);
+            for (i = 0; i < 4; i++)
+            {
+                v[i].r = 100;
+                v[i].g = 60;
+                v[i].b = 30;
+            }
+            PsyX_Mesh_Polygon(&arena.mesh[0], 0x38, 0, 0, v);
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            /* the pixels well inside the quad that are not its first's colour */
+            memcpy(first, a + ((size_t)(h / 2) * w + w / 2) * 4, 3);
+            for (y = h / 4; y < h * 3 / 4; y++)
+                for (x = w / 4; x < w * 3 / 4; x++)
+                    shades[pass] += memcmp(a + ((size_t)y * w + x) * 4, first, 3) != 0;
+            free(a);
+        }
+        printf("mesh: gpu: a shaded quad of one colour: %ld of its pixels another shade dithered, %ld plain\n",
+               shades[0], shades[1]);
+        CHECK(shades[0] > (long)w * h / 16);
+        CHECK(shades[1] == 0);
+    }
+
+    /* Filtering (PsyX_Mesh_SetFilter), the dither still off. The texture's
+       top left quarter is a checker of red and blue, four texels a square;
+       the rest of it, what lies beside that quarter in VRAM, is green. A
+       mesh's quad shows the quarter, its corners at 0 and 32. Not
+       filtered, every pixel is red or blue. Filtered, there are shades
+       between, and no green: no texel is taken from outside the quad's own
+       rectangle (with the whole texture given as its rectangle, there is).
+       A console's textured polygon and a mesh's untextured one beside it
+       are the same pixels filtered or not. */
+    {
+        static POLY_FT4 console;
+        long mixed[3] = { 0, 0, 0 }, green[3] = { 0, 0, 0 }, others = 0;
+        unsigned char *plain = NULL;
+        const unsigned char whole[4] = { 0, 0, 63, 63 };
+        int pass;
+
+        for (y = 0; y < 64; y++)
+            for (x = 0; x < 64; x++)
+                texture[y * 64 + x] = (u_short)(0x8000 | (x >= 32 || y >= 32 ? 31 << 5 : ((x ^ y) & 4) ? 31 : 31 << 10));
+        LoadImage(&rect, (u_long *)texture);
+        DrawSync(0);
+
+        for (pass = 0; pass < 3; pass++)
+        {
+            PsyX_Mesh_SetFilter(pass > 0);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            /* the mesh's textured quad, raw, on the left: 3.4 pixels of the
+               console's a texel, 13.6 of the target's */
+            facing_quad(v, 20, 60, 129, 169, 0, 0, 32, 32);
+            PsyX_Mesh_Begin(&arena.mesh[0]);
+            if (pass == 2)
+                PsyX_Mesh_Rect(whole);
+            PsyX_Mesh_Add(0x2D, tpage, 0, v);
+            PsyX_Mesh_End();
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            /* on the right, a mesh's untextured quad over a console's
+               textured one */
+            facing_quad(v, 180, 130, 300, 200, 0, 0, 0, 0);
+            v[0].r = 200;
+            PsyX_Mesh_Polygon(&arena.mesh[1], 0x28, 0, 0, v);
+            addPrim(arena.ot[1], &arena.mesh[1]);
+            setPolyFT4(&console);
+            setShadeTex(&console, 1);
+            setXYWH(&console, 180, 20, 109, 109);
+            setUVWH(&console, 0, 0, 32, 32);
+            console.tpage = (u_short)tpage;
+            console.clut = 0;
+            addPrim(arena.ot[1], &console);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            for (y = 0; y < h; y++)
+            {
+                for (x = 0; x < w; x++)
+                {
+                    const unsigned char *q = a + ((size_t)y * w + x) * 4;
+
+                    if (x >= w / 2)
+                    {
+                        if (pass == 1)
+                            others += memcmp(q, plain + ((size_t)y * w + x) * 4, 3) != 0;
+                        continue;
+                    }
+                    green[pass] += q[1] > 8;
+                    mixed[pass] += q[0] > 8 && q[2] > 8;
+                }
+            }
+            if (pass == 0)
+                plain = a;
+            else
+                free(a);
+        }
+        free(plain);
+        PsyX_Mesh_SetFilter(0);
+        printf("mesh: gpu: a mesh's texture of red and blue with green beside it: not filtered %ld pixels "
+               "between red and blue, %ld with green; filtered %ld and %ld; filtered within the whole texture "
+               "%ld with green; %ld pixels of the polygons beside it differ\n",
+               mixed[0], green[0], mixed[1], green[1], green[2], others);
+        CHECK(mixed[0] == 0 && green[0] == 0);
+        CHECK(mixed[1] > (long)w * h / 100);
+        CHECK(green[1] == 0);
+        CHECK(green[2] > 100);
+        CHECK(others == 0);
+    }
+
+    /* Smooth edges (PsyX_SetScreenSamples): a white triangle on black, as
+       the window shows it. With a sample a pixel every pixel is white or
+       black; with four, the pixels along its edges are between, the rest
+       the same; with one again, the first picture. */
+    {
+        unsigned char *shot[3];
+        long white[3], grey[3], differ01 = 0, differ02 = 0;
+        int pass, got[3], top = 255;
+
+        for (pass = 0; pass < 3; pass++)
+        {
+            got[pass] = PsyX_SetScreenSamples(pass == 1 ? 4 : 1);
+            /* twice: the window shows the second scene drawn since the
+               target was made */
+            for (i = 0; i < 2; i++)
+            {
+                ClearOTag(arena.ot[1], OT_SLOTS);
+                memset(v, 0, sizeof v);
+                v[0].x = -400.0f;
+                v[0].y = -310.0f;
+                v[1].x = 520.0f;
+                v[1].y = -90.0f;
+                v[2].x = -130.0f;
+                v[2].y = 420.0f;
+                v[0].z = v[1].z = v[2].z = 1000.0f;
+                v[0].r = v[0].g = v[0].b = 255;
+                PsyX_Mesh_Polygon(&arena.mesh[0], 0x20, 0, 0, v);
+                addPrim(arena.ot[1], &arena.mesh[0]);
+                frame(arena.ot[1]);
+                DrawSync(0);
+                PsyX_EndScene();
+            }
+            shot[pass] = shown(&w, &h);
+            white[pass] = grey[pass] = 0;
+            /* the triangle's own shade: the picture's middle is inside it */
+            top = shot[pass][((size_t)(h / 2) * w + w / 2) * 4];
+            for (i = 0; i < w * h; i++)
+            {
+                const unsigned char *q = shot[pass] + (size_t)i * 4;
+
+                white[pass] += q[0] == top;
+                grey[pass] += q[0] > 0 && q[0] < top;
+            }
+        }
+        for (i = 0; i < w * h; i++)
+        {
+            differ01 += memcmp(shot[0] + (size_t)i * 4, shot[1] + (size_t)i * 4, 3) != 0;
+            differ02 += memcmp(shot[0] + (size_t)i * 4, shot[2] + (size_t)i * 4, 3) != 0;
+        }
+        printf("mesh: gpu: a white triangle in a window of %dx%d: %ld white pixels and %ld between with a "
+               "sample a pixel; %ld and %ld with %d; %ld and %ld with one again, %ld pixels not the first's\n",
+               w, h, white[0], grey[0], white[1], grey[1], got[1], white[2], grey[2], differ02);
+        CHECK(got[0] == 1 && got[2] == 1);
+        /* (a window of other than the target's pixels is scaled smoothly,
+           and has pixels between on its own: none at four times the
+           console's, the target's scale) */
+        CHECK(white[0] > (long)w * h / 20 && (grey[0] == 0 || w != SCREEN_W * 4));
+        CHECK(differ02 == 0);
+        if (got[1] > 1)
+        {
+            /* the edges' pixels alone: some, and fewer than four for each
+               pixel of the picture's width and height */
+            CHECK(grey[1] > grey[0] + (w + h) / 4 && grey[1] < grey[0] + 4L * (w + h));
+            CHECK(differ01 >= grey[1] - grey[0] && differ01 < 4L * (w + h));
+            CHECK(labs(white[1] - white[0]) < 4L * (w + h));
+        }
+        else
+            printf("mesh: gpu: no multisampled target here\n");
+        for (pass = 0; pass < 3; pass++)
+            free(shot[pass]);
     }
     return 1;
 }

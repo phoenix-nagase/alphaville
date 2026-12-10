@@ -388,6 +388,30 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
+    # The picture's settings (tests/options_picture.py): the turning flight's
+    # pictures with each and with none. The console's values written out
+    # are the default's pixels; filtering=smooth, edges=smooth and
+    # dither=off each run and change the picture as far as they should.
+    set(_options "--mission;1;--fly;--quit;8.5;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--window;1280x960;--shots")
+    foreach(_kind default filtering edges dither)
+        set(_lines "filtering=console;edges=console;dither=console")
+        if(_kind STREQUAL "filtering")
+            set(_lines "filtering=smooth")
+        elseif(_kind STREQUAL "edges")
+            set(_lines "edges=smooth")
+        elseif(_kind STREQUAL "dither")
+            set(_lines "dither=off")
+        endif()
+        add_test(NAME picture-${_kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/picture-${_kind}
+            "-DARGS=${_options};${_work}/picture-${_kind}/shots:0.5"
+            "-DBASELINE=${_options};${_work}/picture-${_kind}/baseline-shots:0.5"
+            "-DSETTINGS=${_lines}"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/options_picture.py;${_kind}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).
