@@ -297,7 +297,11 @@ drawn at, or `-` for none; then, for a textured one, its texture page and
 palette as the GPU has them (in hex), and for each corner its place in the
 texture, `U` and `V` (0 to 255), and its depth for the texture's
 perspective (0 for none); a sprite's one corner is its top left. Traces
-written before 0.5 end at the corners. Lines `N ID NAME` at the top name
+written before 0.5 end at the corners. A polygon of a mesh (the ground with
+`vertices=native`) that reaches behind the camera has its corners there
+written where their lines through the camera meet the screen's plane, with
+their depths, negative behind it: the polygon is drawn as far as the
+depth 1. Lines `N ID NAME` at the top name
 the groups (the sky, the ground, the buildings, the other things, the
 aircraft behind the camera, the HUD) and the lists. `tools/motion.py PATH`
 follows each polygon from frame to frame by its vertices and prints, for
@@ -320,9 +324,11 @@ and the polygons that drew it.
 `--mesh-demo` gives PsyCross the aircraft's faces the port draws from the
 back (behind the aircraft, the view turned) as meshes, each face's corners
 in the camera's space, in place of the polygons the geometry coprocessor
-projects ([architecture](architecture.md#resolution)); `--quit` then
-prints how many meshes were drawn and how many left out. Nothing else of
-the game is drawn so yet.
+projects ([architecture](architecture.md#resolution)), as the ground and
+the buildings are with `vertices=native`. `--quit` prints how many meshes
+were drawn, their polygons and how many were left out, and how many faces
+of the ground and the buildings were given as meshes and how many found no
+packet left for the frame.
 
 ### Pictures and crashes
 

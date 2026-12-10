@@ -75,8 +75,11 @@ earth's curve at its own place, the frames between placed from the poses
    for them, and a test of its own (a mesh drawn the same as the same
    polygons projected, where both can be drawn).
 3. **The ground**: the cells (`map_draw_rows`, `map_draw_tris` and the
-   high map's) as meshes, uncut. The measure above at zero.
-4. **The buildings** and the map's other objects.
+   high map's) as meshes, uncut. The measure above at zero. *Done*
+   ([below](#the-ground-done)).
+4. **The buildings** and the map's other objects. *Drawn as meshes with
+   the ground*, their models being of the cells' kind; their measure (the
+   textures' moves on them, near a city) is still to be made.
 5. **The models**: the aircraft, the missiles, the ground targets
    (`mdl_draw_gt`, `mdl_draw_ft`) and the aircraft behind the camera, lit
    by the sun (`mdl_draw_lit`: its colours still the coprocessor's
@@ -95,10 +98,65 @@ at the window's resolution, and dithering as a setting.
 Also in 0.5, from the [refresh rate](refresh-rate.md)'s plan: the demo and
 the replays drawn between their recorded poses.
 
+## The ground, done
+
+`vertices=native`, the default ([settings](settings.md)); how it is drawn
+is in the [architecture](architecture.md#resolution). What it showed:
+
+- **The measure is at zero.** In the test's low flight over mission 1's
+  sea, 858 of the 580 thousand places followed in the ground's textures
+  jumped with the game's polygons, by up to 2.36 pixels; as meshes none of
+  a million does. In mission 12's hills, flown the same way, the game's
+  polygons jump by up to 11.5 pixels; as meshes, none. Over the high
+  ground's pattern, which 0.4 did not place between pixels at all, by up
+  to 18 before; none now.
+- **The cuts did more than cut.** The game's cut of a quad puts its
+  middle half-way between corners 0 and 3, so a quad cut again and again
+  is the triangles 0 1 3 and 0 3 2, the other diagonal than the GPU's. A
+  quad that is not flat, or whose texture does not lie evenly, is so
+  another shape, with another lie of its texture, near than far, and the
+  game's ground changes where the cuts begin: that, more than the
+  rounding of the texture places, is the largest of the jumps. Uncut, a
+  quad has to be one or the other at every distance; it is the near one,
+  which is what a player sees large, for the quads the game cuts, and the
+  GPU's for those it never does. Far, such a quad therefore differs from
+  the console's by its fold, less than a pixel for nearly all.
+- **A depth buffer was already there.** PsyCross's render target has one,
+  and its GL tested it; the console's polygons all have one depth, so it
+  never showed until meshes, which have their own, failed it wherever a
+  polygon had been drawn (the far ground over the sky's haze was missing).
+  Meshes are now drawn in the table's order alone, like everything else;
+  a depth buffer for them is still the setting to try afterwards. It was
+  found by looking at a picture: the traces had every polygon in its
+  place. The `ground-picture` test now compares the pictures drawn both
+  ways, and `mesh-gpu` draws a mesh over a polygon.
+- **The view's edges.** The game leaves out a cell or a face whose
+  vertices all land past one edge of the screen; for vertices behind the
+  camera, which the coprocessor cannot project, that test is wrong either
+  way, and low over the ground the cell under the aircraft could go. The
+  meshes are tested against the view's planes in 3D and clipped by the
+  GPU. The same goes for the facing test: by the face's plane and the
+  camera's place, it holds for a face that reaches behind the camera,
+  which the game kept, cut and tested piece by piece.
+- **The motion trace** needed a polygon's corners behind the camera: they
+  are written with their depths, negative, and `tools/motion.py` places a
+  texture's texels on such a polygon from them.
+- **Less work.** Giving the ground and the buildings as meshes takes a
+  twentieth of a millisecond a frame in the test's low flight, where
+  projecting and cutting them took 0.7 ms, and 0.1 ms over the demo's
+  city, where it took 2.2; PsyCross parses the frame's tables in under
+  half the time, with no vertices to find again
+  ([architecture](architecture.md#resolution)).
+- **Not done with it**: the camera's rotation is still the game's, in
+  4096ths (the frames between round the turned matrix to it too); the
+  per-vertex shading that the cuts made finer is the fog's alone on the
+  ground, a palette a face, as before.
+
 ## Tests
 
-- The textures' moves (above) at zero for the ground, the buildings and
-  the models, in the flights the tests fly.
+- The textures' moves (above) at zero for the ground (`texels`,
+  `texels-high`), then the buildings and the models, in the flights the
+  tests fly; and the pictures drawn both ways alike (`ground-picture`).
 - The `motion` test's bends, borrowed corners and flips, for meshes as for
   polygons.
 - The look, widescreen at every shape, tall windows and `hud=edges`, as

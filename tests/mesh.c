@@ -547,11 +547,13 @@ static void test_trace(const char *work)
         const Record *r = &records[4][0];
 
         /* corners 0 and 1 on the horizon's side, where they fall; the
-           trace's order is 0 1 3 2 */
+           trace's order is 0 1 3 2. The two behind the camera, 500 behind
+           and 100 below it, are written where their lines through the
+           camera meet the screen's plane: above the horizon */
         CHECK(r->code == 0x28 && r->corners == 4 && r->persp == 1);
         CHECK(strcmp(r->id[0], "2:7:0") == 0 && strcmp(r->id[2], "2:7:3") == 0);
         CHECK(fabs(r->xy[0][1] - (SCREEN_H / 2 + 100.0 * GEOM_H / 4000)) < 0.001);
-        CHECK(r->xy[2][1] > SCREEN_H);
+        CHECK(fabs(r->xy[2][1] - (SCREEN_H / 2 - 100.0 * GEOM_H / 500)) < 0.001);
     }
 }
 
@@ -661,26 +663,48 @@ static int test_gpu(void)
         MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 100, -500 } };
         int sxy;
         long p, flag = 0;
-        long white = 0, expected;
+        long white = 0, red = 0, expected;
+        static POLY_F4 backdrop, glass;
 
         SetRotMatrix(&id);
         SetTransMatrix(&id);
         RotTransPers(&behind, &sxy, &p, &flag);
         CHECK((unsigned int)flag & 0x80000000u);
 
+        /* drawn after a console's polygon over the whole screen, red and
+           opaque, in the same entry (the last linked is drawn first): the
+           mesh covers it, as a polygon drawn later does, whatever their
+           depths. A see-through polygon first, a pixel in the corner, as
+           a game's frame has some: after one, PsyCross set the GL's depth
+           test for the opaque ones, which a mesh, alone to have a depth,
+           then failed wherever a polygon had been drawn */
         ClearOTag(arena.ot[1], OT_SLOTS);
         near_quad(v, 4000);
         PsyX_Mesh_Polygon(&arena.mesh[0], 0x28, 0, 0, v);
         addPrim(arena.ot[1], &arena.mesh[0]);
+        setPolyF4(&backdrop);
+        setRGB0(&backdrop, 200, 0, 0);
+        setXYWH(&backdrop, 0, 0, SCREEN_W, SCREEN_H);
+        addPrim(arena.ot[1], &backdrop);
+        setPolyF4(&glass);
+        setSemiTrans(&glass, 1);
+        setRGB0(&glass, 0, 0, 0);
+        setXYWH(&glass, 0, 0, 1, 1);
+        addPrim(arena.ot[1], &glass);
         frame(arena.ot[1]);
         a = picture(&w, &h);
         PsyX_EndScene();
         for (i = 0; i < w * h; i++)
+        {
             white += a[i * 4] > 200 && a[i * 4 + 1] > 200 && a[i * 4 + 2] > 200;
+            red += a[i * 4] > 150 && a[i * 4 + 1] < 50 && a[i * 4 + 2] < 50;
+        }
         expected = (long)(w * (h - (SCREEN_H / 2 + 100.0 * GEOM_H / 4000) * 4));
-        printf("mesh: gpu: a quad across the near plane covers %ld pixels, of %ld below its far edge\n",
-               white, expected);
+        printf("mesh: gpu: a quad across the near plane covers %ld pixels, of %ld below its far edge, "
+               "over a polygon drawn before it, which keeps %ld above\n",
+               white, expected, red);
         CHECK(labs(white - expected) <= w);
+        CHECK(labs(red - ((long)w * h - expected)) <= w);
         /* the first row the GL reads is the bottom one: covered */
         CHECK(a[0] > 200 && a[(w - 1) * 4] > 200);
         free(a);

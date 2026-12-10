@@ -27,7 +27,9 @@ each kind, at the scenes of each sort (their notes without the numbers:
     and after (0 for a polygon moving evenly, half a step for one that
     steps on one frame and not the next, the whole jump for one drawn
     elsewhere for a frame); the median, 90th and 99th percentile, and the
-    motion over the two frames;
+    motion over the two frames. A corner of a mesh's polygon that is
+    behind the camera or nearer than its near plane (by its depth in the
+    trace) is not drawn, the polygon being cut there, and is left out;
   - flips: polygons whose texture is in perspective in one of the three
     frames and not in another (its texture jumps);
   - borrowed: corners drawn at a vertex of another group (another thing's
@@ -48,8 +50,9 @@ its kind, object, texture page, palette and place in the texture, and
 followed to the nearest such place in the frames before and after (within
 64 pixels, and only where it is the nearest to that one too: two polygons
 with the same texture are not taken for one moved), whatever polygons draw
-it, so it moves evenly however the polygons are cut. Printed for each kind
-and sort of scene:
+it, so it moves evenly however the polygons are cut. On a mesh's polygon
+that reaches behind the camera, the places before its near plane (depth 1)
+are followed. Printed for each kind and sort of scene:
 
   - bend: as above, for the places drawn by the same polygon (by its
     places in the texture) in the three frames;
@@ -167,6 +170,13 @@ def prim(t, names):
     return p
 
 
+def behind(p, k):
+    """Whether a polygon's corner k is behind the camera or nearer than the
+    near plane (a mesh's, by its depth): it is not drawn there, the polygon
+    being cut at the plane, and its place is not followed."""
+    return p.depth is not None and p.depth[k] != 0.0 and p.depth[k] < NEAR_DEPTH
+
+
 def distance(p, q):
     return max(max(abs(a[0] - b[0]), abs(a[1] - b[1])) for a, b in zip(p.xy, q.xy))
 
@@ -239,10 +249,14 @@ def analyse(path, first=None, last=None, kind=None):
             r["followed"] += 1
             bend, corner = 0.0, 0
             for k, (here, x, y) in enumerate(zip(p.xy, a.xy, c.xy)):
+                if behind(p, k) or behind(a, k) or behind(c, k):
+                    continue
                 b = max(abs(here[0] - (x[0] + y[0]) / 2), abs(here[1] - (x[1] + y[1]) / 2))
                 if b > bend:
                     bend, corner = b, k
-            moved = max(max(abs(x[0] - y[0]), abs(x[1] - y[1])) for x, y in zip(a.xy, c.xy))
+            moved = max((max(abs(x[0] - y[0]), abs(x[1] - y[1]))
+                         for k, (x, y) in enumerate(zip(a.xy, c.xy)) if not (behind(a, k) or behind(c, k))),
+                        default=0.0)
             r["bends"].append((bend, moved))
             cases.append((bend, "bend", f"{where} corner {corner} bends {bend:.2f}: {fmt(a.xy[corner])} -> "
                           f"{fmt(p.xy[corner])} -> {fmt(c.xy[corner])}"))
@@ -253,6 +267,7 @@ def analyse(path, first=None, last=None, kind=None):
     return out, cases
 
 
+NEAR_DEPTH = 1.0  # a place nearer than this is not drawn: PsyCross's near plane for meshes
 STEP = 16  # the places in a texture followed: every STEP texels each way, at their middles
 NEAR_TEXEL = 64.0  # the farthest a place in a texture is followed from one frame to the next, in pixels
 
@@ -276,7 +291,12 @@ def texels_of(scene, step, kind=None):
     for p in scene.prims:
         if p.uv is None or len(p.xy) < 3 or (kind and p.kind != kind):
             continue
-        persp = p.persp and min(p.depth) > 0.0
+        # in perspective with every corner's depth; a mesh's corner behind
+        # the camera has a negative one (PsyCross writes it where its line
+        # through the camera meets the screen's plane), and the place is
+        # still the corners' weighed by their depths, where its own is
+        # before the camera
+        persp = p.persp and all(d != 0.0 for d in p.depth)
         cover = tuple(p.uv)
         seen = set()
         for tri in triangles(p):
@@ -301,6 +321,8 @@ def texels_of(scene, step, kind=None):
                     m = (m0, m1, m2)
                     if persp:
                         depth = sum(m[j] * p.depth[i] for j, i in enumerate(tri))
+                        if depth < NEAR_DEPTH:
+                            continue
                         weight = [m[j] * p.depth[i] / depth for j, i in enumerate(tri)]
                     else:
                         depth, weight = 0.0, m
