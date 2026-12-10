@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the aim at the logic's time (docs/refresh-rate.md, "The aim"):
+"""Checks the aim at the logic's time (docs/architecture.md, "The aim"):
 the gun's lead mark, the first target box and the missiles' targets
 (--log aim) of a flight with logic steps of N/D, the scripts' lines at the
 game's steps (--pad-steps), against the same flight with the console's

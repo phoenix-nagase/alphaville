@@ -5,15 +5,14 @@ rate"): flies the first seconds of each mission's flight, shooting
 of 1, a half, 5/24 and a quarter, the scripts' lines at the game's steps
 (--pad-steps), checks each against the console's logic by tests/rates.py
 (the gate, the frames at the logic's time, the smoothness and the bounds),
-and prints the table docs/testing.md keeps.
+and prints a line for each flight (docs/testing.md keeps their summary).
 
     tools/rates.py ALPHAVILLE DISC [--missions 1,2,...] [--rates 1,1/2,5/24,1/4]
                    [--seconds 16] [--jobs 6] [--work DIR]
 
 ALPHAVILLE is a development build's executable. Each run's files stay in
 WORK (rates-work in the current folder by default). The tests' rates-N run
-one rate for each mission (tests/CMakeLists.txt); this runs them all,
-some four minutes on an Apple M1 with six jobs.
+one rate for each mission (tests/CMakeLists.txt); this runs them all.
 """
 
 import argparse

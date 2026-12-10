@@ -713,7 +713,13 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    and the flight's switch to it a cut (poses_continue); the camera's
    views (demo_replay_view) cut when they change; and the things, which
    the recording puts in the slots in the order recorded, are found in the
-   frame before by where they were (things_place_replayed). */
+   frame before by where they were (things_place_replayed). With logic
+   steps shorter than the game's (logic_recorded) the next recorded frame
+   is read ahead on a copy of what loading it changes (recorded_next), and
+   each frame between placed toward it by the logic's part of the game
+   step (place_a, place_b; things_place_recorded), so a recording too
+   shows the logic's time; the game's step then loads it, checked against
+   what was read (recorded_arrived). */
 
 int alphaville_drawing_between;
 unsigned int alphaville_flight_updates, alphaville_flight_frames;

@@ -708,15 +708,17 @@ does with the state the last step left:
 - An aircraft (`ai_air_update`, `ai_air.c`) moves first (`obj_move`: its
   place by the velocity of the step before) and decides after. Its place
   at the next whole time is its record's and that velocity: exact, as a
-  missile's.
+  missile's. One a script moves besides (mission 27's that rise with no
+  velocity) goes on by what the step before moved it past its velocity
+  too.
 - A ground unit or a ship (`ai_surface_update`) decides first and then
   moves along its heading by its speed, or is placed by its parent (a
   turret on its hull); a script moves some by other amounts (the
-  mission 11 units that rise, the mission 27 ones that speed up). Its
-  step is taken as the one before's: its velocity's x and z while it
-  has a speed, else how its place changed in the last step (none past
-  0x100000, a cut: a unit put somewhere else), and a part's as its
-  parent's.
+  mission 11 units that rise). Its step is taken as the one before's:
+  its velocity's x and z while it has a speed, else how its place
+  changed in the last step (none past 0x100000, a cut: a unit put
+  somewhere else), and a part's as its parent's and its own move from
+  the parent in the step before.
 - The attitude goes on by the turn of the step before (the angles' change
   the short way). The step's own turn is the decision of the game's step
   at the whole time, so the attitude arrives off by how much the turn
@@ -744,6 +746,23 @@ the attitudes off by 2 to 8 units in most, 22 at most. The `fine` and
 `others` tests hold the places to 2% off and the attitudes to 40 units.
 The game's own step, run on the records, is the console's, so the
 game's state stays the console's at every game step.
+
+Their periods and countdowns stay on the game's steps: the period by
+which an aircraft works out its bearing to the player again
+(`ai_air.c`, `33634.c`), a maneuver's hold of its bank and its legs
+(`hold_count`, `step_timer`, `mnv_steps.c`, `38640.c`), a falling
+aircraft's smoke, fire and blasts every so many steps of its count and
+the fall's length (`38640.c`), all tagged `PERFRAME(every)` or
+`PERFRAME(timer)` in Bellissima. Each decides, on the step that reads
+it, what the actor does next, and what it decides is drawn at the
+logic's time by the actor's move shared among the logic steps, or as a
+sprite made then and stepped in finer units; so where a period ends
+shows within the game step its time lies in, as the console shows it,
+and what follows it moves with the display. On the clock they would
+decide at the logic step that holds the time, the actor's state at the
+game step then no longer the console's (the decisions draw the BIOS's
+random numbers, which the whole step shares, and write the target
+records), and nothing drawn would move otherwise.
 
 ### The player on the clock
 ### The player on the clock
@@ -903,9 +922,8 @@ by the change of their move in a step; that is given back over the game
 step that follows, as the actors' turns are. A cut of the view (the
 camera's mode, its target or its place changed by a cut's length) is
 not placed ahead, and its frame shows the newest poses. The replay
-after a mission and the title's demo are recordings, their frames a
-game step each, and stay placed between their last two poses, a game
-step behind; their start is a cut. With the console's logic or logic
+after a mission and the title's demo are drawn at the logic's time too
+([below](#the-replays-and-the-demo)). With the console's logic or logic
 steps of 1 or longer the frames place the aircraft and the camera
 between their poses as before.
 
@@ -918,6 +936,61 @@ from the script's time of a push to the end of the logic step whose
 frame shows it: 53.7 ms at 30 a second (47.7 to 59.7), 25.9 ms at 60
 and 12.0 ms at 144 (10.6 to 13.8), by the game's time; the display's own
 delay comes on top of each.
+
+### The replays and the demo
+
+The replay after a mission and the title's demo are recordings: each
+game step loads a recorded frame (`demo_replay_load_frame`: the
+player's aircraft, the other actors, the missiles, the rounds, the
+smoke, the explosions and the debris) and places the camera by the
+replay's view (`demo_replay_camera`: circling the aircraft, fixed, or
+by its attitude). With logic steps shorter than the game's the port
+reads the next recorded frame ahead (`recorded_next`, the port's
+`flt_main.c`): it parses its records as the loader does, places the
+player's aircraft and runs the replay's camera on a copy of what they
+change (the player's record, the camera, the view, the circling view's
+angle, the scratchpad and the coprocessor's matrices), then puts
+everything back. Each frame between is placed toward that next frame by
+the part of the game step the logic has come to, so the replay shows
+the logic's time, not a game step behind; the smoke, the explosions and
+the debris are stepped in finer units as in the flight. When the game's
+step loads the frame, it is checked against what was read ahead (the
+player, the camera, the replay's frame and the scroll): with half steps
+in mission 1's replay all 625 frames loaded were as read. Where the
+recording loops or the view cuts, no next frame is read and the frame
+shows the newest, as at the start. The game's state is the console's
+at every game step: nothing read ahead is kept.
+
+### The aim
+
+The HUD's lock and the gun's lead mark count frames drawn, not game
+steps. `hud_draw_seeker` moves the seeker toward the target and counts
+the lock's and the tone's timers on every frame drawn while not paused,
+the frames between, drawn with `sys_paused` 2, included: at 144 a
+second the lock came five times as fast, and the player's target the
+game reads with it was no longer the console's (missions 5, 13, 25, 26
+and 28 to 31 left the console's state). Each frame between now puts the
+seeker, the lock, its timers, the tone and the player's target back
+after it is drawn (`alphaville_hud_lock_keep`, the port's
+`hud_targets.c`).
+
+`hud_gun_lead` keeps the point ahead of the player's aircraft in a ring
+of 24, one each frame drawn while not paused, and shows the entry as old
+as a round's flight to the target. With frames between the ring ran
+faster than the game's steps and the mark showed an entry too young: at
+a whole time up to 345 pixels from the console's mark with half steps,
+1251 with 5/24. The port's `hud_gun_lead` (`hud_draw.c`) lets a frame
+between keep no entry, so the ring is the game steps', and with the
+player's aircraft on the clock shows the entry placed toward the next
+by the frame's part of the game step, projected from the aircraft as the
+frame draws it; a game step's frame drawn past its whole time (steps
+that do not divide the game's) does the same. The `aim` tests hold the
+mark at every whole time to the console's, to the pixel, and between to
+within 2 pixels and 0.12 of its move in the step (it is within the 2);
+the first target box to the console's within 0.05 of a pixel at the
+whole times and within 2 pixels between; and each missile, as the frames
+draw it and its target, no further from the target than at the game's
+steps around ([testing](testing.md)).
 
 ## Sound
 

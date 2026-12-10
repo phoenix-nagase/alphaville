@@ -32,8 +32,9 @@ gun's rounds, the missiles, the debris and the sprites at each logic step
 - The frames are drawn from that state (--log placed, when logged): each
   thing with the values its own finer state had at the frame's time. With
   steps shorter than the game's that is the logic's own time while the
-  player's aircraft is on the clock (the flight), and a game step behind
-  it otherwise (a replay), as the camera is; with the console's logic and
+  player's aircraft is on the clock (the flight) or a recording is placed
+  toward its next frame, read ahead (a replay), and a game step behind it
+  otherwise, as the camera is; with the console's logic and
   frames drawn between, the frame's share of the last game step. A thing
   not there yet at that time is drawn where it was made. An actor is
   drawn only at the logic's time (else placed between its poses), and
