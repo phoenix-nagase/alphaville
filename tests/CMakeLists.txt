@@ -9,7 +9,8 @@ add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
     ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
     ${PROJECT_SOURCE_DIR}/src/game/clock.c
     ${PROJECT_SOURCE_DIR}/src/game/timed.c
-    ${PROJECT_SOURCE_DIR}/src/game/fine.c)
+    ${PROJECT_SOURCE_DIR}/src/game/fine.c
+    ${PROJECT_SOURCE_DIR}/src/game/turn.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game
     ${PROJECT_BINARY_DIR})
 if(MSVC)
@@ -565,16 +566,20 @@ if(Python3_FOUND)
         "-DEXPECT=s: quit"
         "-DSEQUENCE=1;2;3;4;6;7;9;10;12;13;15;15L;16;17;19;22;25;28;30;30L;31;1"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # Other steps, which for now move only the clock: the game's own step
-    # runs once for each game step the clock completes, so the game is
-    # still the console's, and the clock's times within a game step of its
-    # own. Half steps (60 a second) over the look test's flight, the frames
-    # between drawn at the clock's fraction; 5/24 (144 a second) and 3/2
-    # (20 a second) over the combat's.
+    # Other steps: the game's own step runs once for each game step the
+    # clock completes, and the clock's times are within a game step of its
+    # own. With shorter steps the player's aircraft takes the controls in
+    # each logic step, so the game is the console's while they do not
+    # change within a game step: here the scripts' lines are applied at
+    # the game's steps (--pad-steps), and the game is the console's all
+    # through. Half steps (60 a second) over the look test's flight, the
+    # frames drawn at the clock's fraction; 5/24 (144 a second) and 3/2
+    # (20 a second) over the combat's. (Controls that change between the
+    # game's steps: the player tests, below.)
     set(_logic_look "--mission;1;--fly;--quit;27;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
     add_test(NAME logic-half COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-half
-        "-DARGS=${_logic_look};--log;state,camera,drawn,clock;--logic-dt;1/2"
+        "-DARGS=${_logic_look};--log;state,camera,drawn,clock;--logic-dt;1/2;--pad-steps"
         "-DBASELINE=${_logic_look};--log;state,camera,clock"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;1/2"
@@ -585,8 +590,8 @@ if(Python3_FOUND)
         list(GET parts 1 dt)
         add_test(NAME logic-${kind} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-${kind}
-            "-DARGS=${_combat};--log;state,camera,clock;--logic-dt;${dt}"
-            "-DBASELINE=${_combat};--log;state,camera,clock"
+            "-DARGS=${_combat};--log;state,camera,clock,player;--logic-dt;${dt};--pad-steps"
+            "-DBASELINE=${_combat};--log;state,camera,clock,player"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;${dt}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -620,13 +625,17 @@ if(Python3_FOUND)
     # each of the game's steps, at the same times.
     set(_events1 "--mission;1;--fly;--quit;40;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;events")
     set(_events4 "--mission;4;--fly;--quit;90;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;events")
-    foreach(test 144:1:5/24:--logic-dt:5/24 half:4:1/2:--logic-dt:1/2 draws:4:1:--draws:3)
+    foreach(test 144:1:5/24:--logic-dt:5/24:--pad-steps half:4:1/2:--logic-dt:1/2:--pad-steps draws:4:1:--draws:3:)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 kind)
         list(GET parts 1 n)
         list(GET parts 2 dt)
         list(GET parts 3 option)
         list(GET parts 4 value)
+        list(GET parts 5 more)
+        if(more)
+            list(APPEND value ${more})
+        endif()
         add_test(NAME events-${kind} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/events-${kind}
             "-DARGS=${_events${n}};${option};${value}"
@@ -649,8 +658,8 @@ if(Python3_FOUND)
     set(_fine1 "--mission;1;--fly;--quit;50;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
     set(_fine4 "--mission;4;--fly;--quit;62;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
     set(_fineR "--mission;1;--fly;--finish;won:6;--quit;40;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
-    foreach(test half:1:1/2:--logic-dt:1/2:placed 144:4:5/24:--logic-dt:5/24:clock
-            draws:1:1:--draws:3:placed replay:R:1/2:--logic-dt:1/2:placed)
+    foreach(test half:1:1/2:--logic-dt:1/2:placed:--pad-steps 144:4:5/24:--logic-dt:5/24:clock:--pad-steps
+            draws:1:1:--draws:3:placed: replay:R:1/2:--logic-dt:1/2:placed:--pad-steps)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 kind)
         list(GET parts 1 n)
@@ -658,12 +667,37 @@ if(Python3_FOUND)
         list(GET parts 3 option)
         list(GET parts 4 value)
         list(GET parts 5 logs)
+        list(GET parts 6 more)
+        if(more)
+            list(APPEND value ${more})
+        endif()
         add_test(NAME fine-${kind} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/fine-${kind}
             "-DARGS=${_fine${n}};--trace-fine;${_work}/fine-${kind}/fine.txt;--log;${logs};${option};${value}"
             "-DBASELINE=${_fine${n}};--trace-fine;${_work}/fine-${kind}/fine-baseline.txt"
             "-DEXPECT=mission [14] flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/fine.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # The player's aircraft on the clock (docs/architecture.md, "The player
+    # on the clock"; tests/player.py): a flight whose script changes the
+    # controls between the game's steps (tests/scripts/player.txt), against
+    # the same flight with the console's logic. With steps of 1 the same
+    # game; with steps of a half and of 5/24 the aircraft within bounds of
+    # the console's at every game step, the controls read each logic step,
+    # the aircraft and the camera moved every logic step from the logic,
+    # and the latency printed.
+    set(_player "--mission;1;--fly;--quit;24;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt;--log;state,player")
+    foreach(test one:1 half:1/2 144:5/24)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 kind)
+        list(GET parts 1 dt)
+        add_test(NAME player-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/player-${kind}
+            "-DARGS=${_player};--logic-dt;${dt}"
+            "-DBASELINE=${_player}"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;${dt};${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 endif()

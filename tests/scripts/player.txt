@@ -1,0 +1,50 @@
+# The player's aircraft on the clock (the player tests, tests/player.py):
+# mission 1's flight, which starts at about 3.5 seconds. Rolls, pulls, the
+# rudder, the throttle, the gun and missiles, the look, each begun and let
+# go at a time between two of the game's steps (a 30th of a second: 33.3
+# ms), so that logic steps shorter than the game's take them where the
+# game's own step cannot.
+4.013 pad leftx 1          # roll right
+4.471 pad leftx 0
+4.522 pad lefty 1          # pull
+5.489 pad lefty 0
+5.607 pad leftx -1         # roll left, past level
+6.318 pad leftx 0
+6.411 pad a 1              # the gun, held
+6.755 pad lefty 0.6        # a gentler pull
+7.943 pad lefty 0
+8.027 pad b 1              # a missile
+8.094 pad b 0
+8.211 pad righttrigger 1   # full throttle
+9.777 pad leftx 0.45       # a slow roll right
+10.409 pad leftx 0
+10.613 pad rightshoulder 1 # the rudder
+11.289 pad rightshoulder 0
+11.407 pad righttrigger 0
+11.523 pad lefttrigger 0.7 # the brake, part way
+12.611 pad lefttrigger 0
+12.719 pad rightx 0.75     # the look, right
+13.457 pad rightx 0
+13.593 pad leftx -0.8      # roll left and pull together
+13.681 pad lefty 0.9
+14.829 pad leftx 0
+15.211 pad lefty 0
+15.343 pad a 0
+15.409 pad b 1
+15.451 pad b 0             # a press shorter than two game steps
+15.613 pad lefty -1        # push
+16.127 pad lefty 0
+16.293 pad leftx 1         # short taps of the stick
+16.341 pad leftx 0
+16.523 pad leftx -1
+16.557 pad leftx 0
+16.811 pad leftstick 1     # L3: the view from behind
+16.877 pad leftstick 0
+17.019 pad leftx 0.7
+17.853 pad leftx 0
+18.107 pad lefty 0.8
+19.213 pad lefty 0
+19.409 pad y 1             # the target view, from behind
+20.611 pad y 0
+20.777 pad leftx -1
+21.489 pad leftx 0

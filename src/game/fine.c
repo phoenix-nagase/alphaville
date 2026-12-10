@@ -153,6 +153,11 @@ int alphaville_fine_at(const AlphavilleFine *q, double time, double *out)
     return 1;
 }
 
+double alphaville_fine_eased(double keep, double part)
+{
+    return pow(keep, part);
+}
+
 void alphaville_fine_reset(void)
 {
     now = last = 0;

@@ -20,6 +20,7 @@
 REPLACES(cam_follow)
 
 #include "dat00/tgt.h"
+#include "fine.h"
 #include "../../../input.h"
 
 extern int alphaville_target_view; /* 47220.c */
@@ -306,26 +307,109 @@ static int look_ease(int now, int goal)
     return step ? now + step : goal;
 }
 
-void cam_follow(void)
+/* The same over `step` of a frame (a logic step shorter than the game's):
+   what is left of the way to the goal falls to two thirds in a frame, and
+   it is there when nearer than the whole units' ease stops at. */
+static double look_ease_part(double now, int goal, double keep)
+{
+    double left = (now - goal) * keep;
+
+    return left > -1.5 && left < 1.5 ? goal : goal + left;
+}
+
+/* To the nearest whole unit. */
+static int look_whole(double x)
+{
+    return (int)(x < 0 ? x - 0.5 : x + 0.5);
+}
+
+/* The look's turn with its fraction, while the logic's steps are shorter
+   than the game's; the whole units above are these rounded. */
+static double look_pitch_at, look_yaw_at, look_target_at;
+
+/* flt_main.c: how much of a game step the look's turn goes on by in the
+   next cam_follow: 1, the game's frame; less when the camera is moved for
+   every logic step (the player's aircraft on the clock,
+   plr_flight_player.inc). */
+double alphaville_look_step = 1;
+/* The camera follows the player's aircraft as placed for the frame
+   (alphaville_camera_place): its matrices are the aircraft's, which hold a
+   finer turn than the angles the game builds the camera's from. */
+static int look_placed;
+
+/* The look goes on by `step` of a game step (0: stays), toward the
+   stick's; and the target view's share. */
+static void look_advance(double step, int goal_pitch, int goal_yaw, int target_wanted)
+{
+    if (step <= 0)
+        return;
+    if (step >= 1)
+    {
+        look_yaw = look_ease(look_yaw, goal_yaw);
+        look_pitch = look_ease(look_pitch, goal_pitch);
+        look_yaw_at = look_yaw;
+        look_pitch_at = look_pitch;
+        if (target_wanted)
+        {
+            look_target_share += 4096 / LOOK_BLEND;
+            if (look_target_share > 4096)
+                look_target_share = 4096;
+        }
+        else if (look_target_share > 0)
+        {
+            look_target_share -= 4096 / LOOK_BLEND;
+            if (look_target_share < 0)
+                look_target_share = 0;
+        }
+        look_target_at = look_target_share;
+    }
+    else
+    {
+        double keep = alphaville_fine_eased(2.0 / 3.0, step);
+
+        look_yaw_at = look_ease_part(look_yaw_at, goal_yaw, keep);
+        look_pitch_at = look_ease_part(look_pitch_at, goal_pitch, keep);
+        look_yaw = look_whole(look_yaw_at);
+        look_pitch = look_whole(look_pitch_at);
+        look_target_at += (target_wanted ? 1 : -1) * (4096 / LOOK_BLEND) * step;
+        if (look_target_at > 4096)
+            look_target_at = 4096;
+        if (look_target_at < 0)
+            look_target_at = 0;
+        look_target_share = look_whole(look_target_at);
+    }
+}
+
+/* The camera where it follows the aircraft, then the look's turn; the
+   look goes on by `step` of a game step first. */
+static void look_follow(double step)
 {
     int x, y, back;
     int side, updown;
     int goal_pitch, goal_yaw;
     int target = tgt_records ? tgt_records[0].target : -1;
+    int target_wanted;
     int turned = 0;
 
-    /* The camera moves with the game's frames, before each is drawn
-       (src/game/replace/dat00/flt_main.c, flt_draw), and stays so for the
-       game's own call as it draws and for the frames drawn between. */
-    if (alphaville_camera_held)
-        return;
     BELLISSIMA(cam_follow)();
     alphaville_cam_turned = 0;
     alphaville_look_free = 0;
+    if (look_placed && cam_target == 0 && (cam_mode == 1 || cam_mode == 2))
+    {
+        /* the aircraft's own matrices, turned by less than an angle unit a
+           logic step, and the place behind it from them */
+        cam_obj.imat = plr_actor->imat;
+        cam_obj.mat = plr_actor->mat;
+        cam_obj.path_imat = cam_obj.imat;
+        cam_obj.path_mat = cam_obj.mat;
+        if (cam_mode == 2)
+            look_place_behind();
+    }
     if ((cam_mode != 1 && cam_mode != 2) || (flt_phase != 1 && flt_phase != 0x100))
     {
         look_pitch = look_yaw = 0;
         look_target_share = 0;
+        look_pitch_at = look_yaw_at = look_target_at = 0;
         return;
     }
     alphaville_cam_game = cam_obj;
@@ -334,8 +418,8 @@ void cam_follow(void)
     alphaville_input_look_range(&side, &updown);
     goal_yaw = x * side / 4096;
     goal_pitch = -y * updown / 4096; /* the nose up is negative */
-    look_yaw = look_ease(look_yaw, goal_yaw);
-    look_pitch = look_ease(look_pitch, goal_pitch);
+    target_wanted = alphaville_target_view && target > 0 && target < 64 && obj_table[target];
+    look_advance(step, goal_pitch, goal_yaw, target_wanted);
     if (back)
         goal_yaw = 0x800 + look_yaw;
     else
@@ -358,7 +442,7 @@ void cam_follow(void)
         alphaville_look_turn[1] = goal_yaw;
     }
 
-    if (alphaville_target_view && target > 0 && target < 64 && obj_table[target])
+    if (target_wanted)
     {
         CamObj view = cam_obj;
 
@@ -368,15 +452,6 @@ void cam_follow(void)
         look_target_ofs[1] = cam_obj.m.pos.vy - plr_actor->m.pos.vy;
         look_target_ofs[2] = cam_obj.m.pos.vz - plr_actor->m.pos.vz;
         cam_obj = view;
-        look_target_share += 4096 / LOOK_BLEND;
-        if (look_target_share > 4096)
-            look_target_share = 4096;
-    }
-    else if (look_target_share > 0)
-    {
-        look_target_share -= 4096 / LOOK_BLEND;
-        if (look_target_share < 0)
-            look_target_share = 0;
     }
     if (look_target_share > 0)
     {
@@ -390,4 +465,28 @@ void cam_follow(void)
     }
     if (turned)
         look_turned();
+}
+
+void cam_follow(void)
+{
+    /* The camera moves with the game's frames, before each is drawn
+       (src/game/replace/dat00/flt_main.c, flt_draw), and stays so for the
+       game's own call as it draws and for the frames drawn between. */
+    if (alphaville_camera_held)
+        return;
+    look_follow(alphaville_look_step);
+}
+
+/* For a frame drawn with the player's aircraft as the logic has it now
+   (flt_main.c, poses_place; plr_flight_player.inc): the camera placed
+   from the records as they are placed for the frame, the look gone on by
+   `step` of a game step (0 for the frame of a logic step whose cam_follow
+   moved it already). Returns whether the camera has the aircraft's own
+   attitude, unturned: its angles then drop what the aircraft's do. */
+int alphaville_camera_place(double step)
+{
+    look_placed = 1;
+    look_follow(step);
+    look_placed = 0;
+    return !alphaville_cam_turned && cam_target == 0 && (cam_mode == 1 || cam_mode == 2);
 }

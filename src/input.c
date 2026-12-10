@@ -785,8 +785,15 @@ void alphaville_input_rumble(int on)
     input_motor = on != 0;
 }
 
-/* Once a frame: the motor's last eight frames as a strength, sent when it
-   changes and again before the last one sent runs out. */
+static int input_between; /* a read between two of the game's frames */
+
+void alphaville_input_between(int on)
+{
+    input_between = on;
+}
+
+/* Once a frame of the game's: the motor's last eight frames as a strength,
+   sent when it changes and again before the last one sent runs out. */
 static void input_rumble_update(SDL_GameController *pad)
 {
     int frames = 0;
@@ -794,7 +801,8 @@ static void input_rumble_update(SDL_GameController *pad)
     int i;
     Uint32 now = SDL_GetTicks();
 
-    input_motor_frames = (unsigned char)(input_motor_frames << 1 | input_motor);
+    if (!input_between)
+        input_motor_frames = (unsigned char)(input_motor_frames << 1 | input_motor);
     for (i = 0; i < 8; i++)
         frames += input_motor_frames >> i & 1;
     strength = input_rumble_on ? frames * 0xFFFF / 8 : 0;

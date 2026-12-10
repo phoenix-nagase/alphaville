@@ -1,7 +1,8 @@
 /* The port's own code, without the game or a disc (tests/CMakeLists.txt):
    the player's folder, the memory card's files, the console's addresses,
-   controls.cfg, the logic's clock, the times it opens (timed) and the
-   finer state of what it steps (fine).
+   controls.cfg, the logic's clock, the times it opens (timed), the finer
+   state of what it steps (fine) and the turns it shares among its steps
+   (turn).
 
        alphaville_unit WORK
 
@@ -20,6 +21,7 @@
 #include "clock.h"
 #include "fine.h"
 #include "timed.h"
+#include "turn.h"
 #include "memory.h"
 #include "prefs.h"
 
@@ -666,6 +668,84 @@ static void test_fine(void)
     alphaville_fine_reset();
 }
 
+/* Turns in finer state (src/game/turn.h): a game step's turn, as the game
+   makes it from three whole angles (yaw * pitch * roll, in the aircraft's
+   own axes), shared among logic steps: the shares one after the other are
+   the turn, each the same axis and its share of the angle; the game's
+   matrices and angles come back from the quaternion to their rounding. */
+static double turn_apart(AlphavilleTurn a, AlphavilleTurn b)
+{
+    return alphaville_turn_angle(alphaville_turn_step(a, b));
+}
+
+static void turn_run(int num, int den)
+{
+    /* an attitude, and a step's turn of 7, -3 and 31 angle units */
+    AlphavilleTurn at = alphaville_turn_of_angles(-300, 1700, 950);
+    AlphavilleTurn step = alphaville_turn_of_angles(7, -3, 31);
+    AlphavilleTurn whole = alphaville_turn_then(at, step), q = at, sum = alphaville_turn_none();
+    double angle = alphaville_turn_angle(step), had = 0;
+    int k, steps = (den + num - 1) / num;
+
+    for (k = 0; k < steps; k++)
+    {
+        double part = k + 1 < steps ? (double)num / den : 1 - had;
+        AlphavilleTurn before = q;
+
+        sum = alphaville_turn_then(sum, alphaville_turn_part(step, part));
+        q = alphaville_turn_then(at, sum);
+        had += part;
+        /* each share its part of the angle, never the whole turn at once */
+        CHECK(fabs(turn_apart(before, q) - part * angle) < 1e-6);
+    }
+    CHECK(turn_apart(q, whole) < 1e-6);
+}
+
+static void test_turn(void)
+{
+    AlphavilleTurn q = alphaville_turn_of_angles(-300, 1700, 950), r;
+    double pitch, yaw, roll, m[3][3];
+    int wide[9], back[9], k;
+
+    turn_run(1, 1);
+    turn_run(1, 2);
+    turn_run(5, 24);
+    turn_run(1, 16);
+    turn_run(3, 5);
+
+    /* the angles come back, and the matrix is the game's: yaw about y,
+       then pitch about x, then roll about z (mat_from_angles) */
+    alphaville_turn_angles(q, &pitch, &yaw, &roll);
+    CHECK(fabs(pitch + 300) < 1e-6 && fabs(yaw - 1700) < 1e-6 && fabs(roll - 950) < 1e-6);
+    alphaville_turn_to(alphaville_turn_of_angles(0, 1024, 0), m);
+    CHECK(fabs(m[0][2] - 1) < 1e-9 && fabs(m[2][0] + 1) < 1e-9 && fabs(m[1][1] - 1) < 1e-9);
+    alphaville_turn_to(alphaville_turn_of_angles(1024, 0, 0), m);
+    CHECK(fabs(m[1][2] + 1) < 1e-9 && fabs(m[2][1] - 1) < 1e-9);
+    alphaville_turn_to(alphaville_turn_of_angles(0, 0, 1024), m);
+    CHECK(fabs(m[0][1] + 1) < 1e-9 && fabs(m[1][0] - 1) < 1e-9);
+
+    /* through the game's whole units and back: within their rounding */
+    alphaville_turn_to_ints(q, wide, 0x4000);
+    r = alphaville_turn_from_ints(wide, 0x4000);
+    CHECK(turn_apart(q, r) < 0.1);
+    alphaville_turn_to_ints(r, back, 0x4000);
+    for (k = 0; k < 9; k++)
+        CHECK(abs(back[k] - wide[k]) <= 1);
+
+    /* the short way: a turn of nearly a whole turn is the small one back */
+    CHECK(fabs(alphaville_turn_angle(alphaville_turn_of_angles(0, 4000, 0)) - 96) < 1e-6);
+    alphaville_turn_angles(alphaville_turn_part(alphaville_turn_of_angles(0, 4000, 0), 0.5), &pitch, &yaw, &roll);
+    CHECK(fabs(yaw + 48) < 1e-6);
+    /* no turn has no axis: its parts are none */
+    CHECK(alphaville_turn_angle(alphaville_turn_part(alphaville_turn_none(), 0.3)) == 0);
+    /* straight up: the yaw holds the turn about the vertical */
+    alphaville_turn_angles(alphaville_turn_of_angles(-1024, 500, 0), &pitch, &yaw, &roll);
+    CHECK(fabs(pitch + 1024) < 1e-3 && fabs(yaw - 500) < 1e-3 && roll == 0);
+
+    /* an ease's parts keep what the whole step keeps */
+    CHECK(fabs(alphaville_fine_eased(2.0 / 3, 0.5) * alphaville_fine_eased(2.0 / 3, 0.5) - 2.0 / 3) < 1e-12);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2)
@@ -686,6 +766,7 @@ int main(int argc, char **argv)
     test_clock();
     test_timed();
     test_fine();
+    test_turn();
 
     if (failed)
         printf("%d check(s) failed\n", failed);

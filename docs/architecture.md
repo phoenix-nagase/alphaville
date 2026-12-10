@@ -232,9 +232,10 @@ Replaced now:
 | `cdq_update` in each program's `cd_queue.c` | files are read from the image at once, not through the drive ([The disc](#the-disc)) |
 | `pad_decode_all` in the game program's `46CA4.c` and the movie player's `pad.c` | the keyboard and game controllers, not the pad driver's buffers ([Input](#input)) |
 | `pad_set_act` in the game program's `46CA4.c` | the vibration rumbles the game controller ([Input](#input)) |
-| `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller, and △ held for the target view ([Input](#input)) |
-| `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)) |
+| `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller, and △ held for the target view ([Input](#input)); the reads between two game steps ([The player on the clock](#the-player-on-the-clock)) |
+| `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)); the camera placed for each frame from the player's aircraft on the clock |
 | `plr_throttle` in the game program's `plr_flight.c` | the analog throttle's rate follows the pull ([Input](#input)) |
+| `plr_update_attitude`, `plr_update_matrices` and `plr_update_ground` in the game program's `plr_flight.c` | the player's step shared among the logic steps of a game step, each with the controls read then ([The player on the clock](#the-player-on-the-clock)) |
 | `tgt_frame` in the game program's `441E4.c`, `hud_phase_events` in its `hud_msg.c` and `snd_play` in its `497F0.c` | what the logic's clock runs, and the HUD's times and tones in the frames between ([What the clock runs](#what-the-clock-runs)) |
 | `flt_update` in the game program's `plr_flight.c`, and `demo_replay_load_frame` in its `demo_replay.c` | the gun's rounds, the missiles, the debris, the smoke and the explosions move by the logic step's share of their amounts, around the game's step ([Amounts per step](#amounts-per-step)) |
 | `hud_msg_draw_box`, `hud_banner_draw` in the game program's `hud_msg.c` | the radio's messages and the banners stay on the screen while the view is turned ([Input](#input)) |
@@ -512,10 +513,13 @@ game's step for each, one after the other. The game reads the controls
 before each call of `flt_frame`, for its step, so a call starts with the
 logic step that runs the game's and goes on through those that do not
 (told ahead by the step's length), and the game's step has the controls as
-fresh as the console's. So at any step length the game
-is still the console's, state for state, and a system can move from the
-game's step to the logic's steps one at a time, each checked against the
-30 a second game. Three things follow for what is converted later:
+fresh as the console's; with steps shorter than the game's each logic
+step after the call's first reads them again for itself
+([The player on the clock](#the-player-on-the-clock)). So at any step
+length what is not converted is still the console's, state for state, and
+a system can move from the game's step to the logic's steps one at a
+time, each checked against the 30 a second game. Three things follow for
+what is converted:
 
 - a count the game sets (a phase or a stage begun: `flt_phase_time = 0`)
   is set in the game's step, which ends the clock's fraction past a whole
@@ -654,10 +658,15 @@ brought back, in the same step): it is then seated where the game put
 it, off by less than a step's turn. None was in the tests' flights.
 
 **Drawn from the fine state.** The values of the last game step and more
-are kept by time. While the camera and the aircraft are placed between
-their last two poses the picture is a game step behind the logic, so a
-frame draws each of these things where its own fine state was a game
-step before the fine time: its record is given those values for the
+are kept by time. While the player's aircraft is on the clock (the
+flight, with logic steps shorter than the game's: [below](#the-player-on-the-clock))
+the camera is where the logic has it, and a frame draws each of these
+things where its fine state is now. While the camera and the aircraft
+are placed between their last two poses (a replay, the phases the player
+does not fly in, the console's logic with frames drawn between) the
+picture is a game step behind the logic, and a frame draws each of them
+where its own fine state was a game step before the fine time. Either
+way its record is given those values for the
 drawing (a smoke sprite's corners too, from its age and its radius as
 the game works them out) and the game's are put back after, as the poses
 are. A thing made in the last game step is drawn where it was made. So
@@ -680,9 +689,20 @@ flight. The puff of smoke a missile leaves each game step
 (`PERFRAME(emit)`) and the rounds the gun makes by its accumulator are
 still made in the game's step.
 
-**The player's aircraft, planned.** It is the largest piece, and the first
-whose step cannot be worked out ahead: it reads the controls. Its step, in
-`flt_update` while the player flies, in this order:
+**The other aircraft, planned.** Their steps (`ai_air.c`, the maneuvers)
+decide from the state the last game step left and from the BIOS's random
+numbers, and move by the velocity they then set: they can be split as the
+missile's is, the decision at the whole time and the move over the logic
+steps that follow, once their functions are replaced so; the periods by
+which they aim and look (`PERFRAME(every)`) go with that. Until then they
+are placed between their last two poses, a game step behind the player's
+aircraft and the camera.
+
+### The player on the clock
+
+The player's step is the one the game cannot work out ahead: it reads the
+controls. In `flt_update`, while the player flies (the flight's phase 1),
+in this order:
 
 1. `plr_update_attitude`: the controls move the three control rates
    (`ctl_pitch`, `ctl_roll`, `ctl_yaw`: `plr_steer_2axis` or `_3axis`,
@@ -690,67 +710,150 @@ whose step cannot be worked out ahead: it reads the controls. Its step, in
    missile's hit kicks them once); the path's turn of the step is the
    rates `>> 8`, in whole angle units, plus what the roll adds from two
    tables; `plr_throttle` moves the speed word by the aircraft's gain,
-   loss or drift, the pitch adds its own (`lim << 5`), and the speed is
-   the word `>> 9`; under the height's least speed the aircraft stalls
-   (a flag, which changes the next step's branch).
+   loss or drift, the pitch adds its own, and the speed is the word
+   `>> 9`; under the height's least speed the aircraft stalls (a flag,
+   which changes the next step's branch).
 2. `plr_update_matrices`: `mat_rotate_local` turns the path's matrix by
    the step's turn and makes it orthonormal again, the angles are read
-   back from it, and the velocity is the speed `>> 5` along its nose,
-   `<< 6`.
+   back from it, and the velocity is the speed along its nose. Stalled,
+   and with the simple controls, the attitude is three angles instead,
+   stepped as angles, and the matrices are made from them.
 3. The gun and the missiles leave from the place the step began at, by
    the matrices just made.
 4. `plr_update_ground`: the place moves by the velocity (`obj_move`),
    then the ground's height, the ceiling and the crash are tested there.
 
-It reads the pad (`pad_held`, `pad_axes`), the HUD's distance from the
-sight to the target (`hud_target_screen_dist`, an aim assist), the
-flight's phase, and its own record; it writes the record's control
-rates, deflections, turn, angles and matrices, speed word and speed,
-velocity and place, the stall flag and the nozzles' levels. The camera
-(`cam_follow`) then places itself from the record each time it is drawn.
+Before the player flies (the phase 2, the mission's first seconds) the
+step is the move alone.
 
-What a step of `dt` needs:
+**The controls each logic step.** With logic steps shorter than the
+game's, `logic_run` reads the controls (`pad_read`) before every logic
+step of the flight, not only before the one that runs the game's step:
+the analog axes and the buttons held are those of that logic step. What
+the game counts by its reads stands in the reads between (the
+vibration's pattern, the buttons' auto-repeat, the hold for the target
+view, the rumble's frames: counts of game steps), and a button newly
+pressed in a logic step that runs no game step (`pad_pressed`: a missile
+fired, a target picked, the pause) is kept for the game's next step, so
+a press shorter than a game step is not lost.
 
-- the same order, each amount times `dt`: the control rates' approach,
-  the speed word's gain (an acceleration: its part in the place is times
-  `dt` squared, as the debris's gravity), the turn, the move;
-- finer state for what the game rounds each step: the turn (`>> 8` of a
-  control rate drops up to a whole angle unit a step, and at 144 a second
-  a turn of 3 units a step is 0.6 a logic step) and the velocity (the
-  speed's low 5 bits). The control rates and the speed word already
-  carry fractions. The matrix needs it most: turned by fractions of an
-  angle unit 144 times a second, the game's 14-bit matrix and its
-  orthonormalising would drift, so the attitude is kept as a rotation in
-  floats beside the record and the record's matrices and angles are made
-  from it;
-- the controls read for each logic step ([roadmap](roadmap.md), "Input
-  each frame drawn"), which is the point of it; and the step's branches
-  (stalled or not, which way a control rate goes, the expert's controls)
-  taken in each logic step.
+**The game's step, shared among the logic steps**
+(`src/game/replace/dat00/plr_flight_player.inc`). The port does not
+write the flight model again. For each logic step it runs the game's own
+`plr_update_attitude` and `plr_update_matrices` on the player's record
+as the last game step left it, with the controls as read then: what they
+leave is what the game would do in a whole game step with those
+controls. The logic step takes its share, its length in game steps: that
+share of the change of each amount (the control rates, the speed word,
+the nozzles' levels), of the turn (the same axis and that share of the
+angle: `src/game/turn.c` keeps a rotation as a quaternion in doubles,
+which neither drifts nor rounds a share of an angle unit away) and of
+the move (that share of the velocity). The record is put back, so
+between two game steps it holds what the last one left, as the records
+of everything else do, and the game's step, the missiles that home on
+the player and the other aircraft read the whole steps' places as on the
+console.
 
-With steps of 1 every amount is the game's own and the state is the
-console's, as for everything converted. With shorter steps it cannot be
-the console's at the whole steps: the turn of a game step is no longer
-one rotation by the rates the step began with but several by rates that
-move meanwhile, so the flight differs from the 30 a second game's from
-the first turn, by about half a step's change of a rate each step, and
-the difference adds up along the path. The digests (`logic-half`,
-`logic-144`) then hold only up to the first control input, and the test
-becomes a tolerance: the same recorded controls, the place and attitude
-after some seconds within a stated distance and angle of the console
-logic's, and the game's decisions (kills, the mission's end) the same.
-That is the rule it is to be tested by: with steps of 1 the same digests,
-the gate as before; with others the state at the whole game steps within
-stated bounds of the console logic's. It is not done yet; nor is a
-halfway version that keeps the digests, because the aircraft's place
-within a game step is not known until the step that reads its controls
-has run, which is what placing it between two poses already draws. The
-other aircraft's steps (`ai_air.c`, the maneuvers) decide from the state
-the last game step left and from the BIOS's random numbers, and move by
-the velocity they then set: they can be split as the missile's is, the
-decision at the whole time and the move over the logic steps that
-follow, once their functions are replaced so; the periods by which they
-aim and look (`PERFRAME(every)`) go with that.
+The game's step is the last share of each game step: its functions run in
+their place in `flt_update`, with the controls of the logic step that
+runs it.
+
+- If every share of the game step was the same, what the game's
+  functions leave is the step's result, bit for bit the console's. That
+  is so whenever the controls did not change within the game step, and
+  always with steps of 1, where the game's step is the only share: the
+  gate holds as before (`logic-N`, `campaign-logic`).
+- Otherwise the record is given the shares' sum: each amount and the
+  attitude each share's part of the way, the place moved by each share's
+  velocity for its time. What is not an amount comes from the last
+  share, the newest controls: the stall, the count of steps the rudder
+  is held at its limit, the turn the record keeps of the step. The gun
+  and the missiles still leave from the place the step began at, and
+  `plr_update_ground` moves the record to where the shares' moves come
+  to and tests the ground there.
+- What cannot be shared is left to the game's step whole, as on the
+  console: a missile's hit, whose kick of the control rates is given
+  once (`PERFRAME(pulse)`); a game step whose shares were of two kinds
+  (the stall begun or ended by a change of the controls, the phase
+  changed); one in which an attitude kept as angles flipped over the
+  vertical.
+
+The part of a logic step past a whole time (5/24: a twenty-fourth to
+four) belongs to the game step that begins, but is stepped with what the
+logic step had: the controls read before the whole time, and, the game's
+frame's HUD not having run yet, the last game step's distance of the
+target from the sight, which `plr_steer_2axis` eases the controls by.
+When the next share finds either changed, that part is stepped again
+with what it finds: every share of a game step has controls read within
+it and the HUD's last, as the game's step has, and a change of the
+controls that falls on a game step is the same in all its shares.
+
+**What differs from the console's logic, and by how much.** The
+console's step takes the controls it reads at its end for the whole
+step; the logic steps take them each for its own time. A change of the
+controls within a game step therefore gives that step part of what each
+of the two controls would: the two games differ, from that step on, by
+at most what one game step of the controls makes, for each change, of
+the turn (the aircraft's turn a step, some 30 angle units at the roll's
+fastest), the speed (a step's gain) and the move; a difference of
+heading then carries the places apart with the distance flown. Over the
+`player` tests' flight (17 seconds, some forty changes of the controls,
+rolls, pulls, the rudder, the throttle and the brake) the aircraft at
+every game step is within 30 angle units (2.6 degrees) of the console's
+logic's, its speed within 0.4%, its place within 5.1 game steps of its
+flight (a sixth of a second); the tests hold it to 64 units, 2% and 12
+steps. The rest of the game follows from the aircraft's place, as it
+does from a player's hand: the same flight's rounds leave from a place a
+little other, a target comes under the sight a few steps sooner or
+later (which eases the controls: the two flights can part by more for
+some steps, and come together again), so the game's state is the
+console's up to the first such game step and its own after (the runs say
+the step at their quit). A change of the controls that falls on a game
+step is the same in every share of it, at any step length, and the game
+stays the console's: the `logic`, `events` and `fine` tests run so
+(`--pad-steps`), state for state.
+
+**What the player's step decides stays on the game's steps**: the gun's
+rounds and their rate (the accumulator, the ammunition a step the
+trigger is held), the missiles fired (a press kept for the game's step),
+the view's buttons, the lock and the target picked (the HUD, as the game
+step's frame is drawn), the ground, the ceiling and the crash tested
+where the game step's move ends, damage and the hit's kick, the stall
+(the last share's), the engine's note (set by each share).
+
+**Drawn from the logic.** While the shares are stepped, a frame gives
+the player's record the aircraft as the logic has it now
+(`alphaville_player_place`: the amounts, the place and the attitude from
+the shares so far, the matrices from the quaternion, the angles with
+what their whole units drop for the sky), and the game's own are put
+back after, as the poses are. The camera follows it: `cam_follow`'s part
+of placing the camera runs again from the records as placed for the
+frame (`alphaville_camera_place`, `19078.c`), with the aircraft's own
+matrices in the cockpit and behind it, which hold a finer turn than the
+angles the game builds the camera's from; the look's turn and the target
+view's share go on by the logic step (a third of the way a game step is
+two thirds kept to the step's power). So the aircraft and the camera
+move in every frame from the logic, at the time the logic has come to,
+not a game step behind between two poses, and the things stepped in
+finer units are drawn at that time too. The update's HUD still runs with
+the game step's own records. The other aircraft are placed between
+their last two poses, a game step behind, until they are on the clock.
+Where the player's step is not shared (the landing, the views after a
+mission ends, a crash, a replay; the console's logic; logic steps of 1
+or longer) the frames place the aircraft and the camera between their
+poses as before; going from one to the other, at the end of a flight,
+the picture steps a game step back, at a cut of the view but for a
+crash.
+
+**Latency.** With the console's logic a push of the stick shows in the
+frame of the game step that reads it: 33 ms after the read, and the
+read up to 33 ms after the push. With logic steps of 5/24 the first
+logic step after the push reads it and its frame shows the aircraft's
+answer, that share of the game step's turn. The `player` tests measure,
+from the script's time of a push to the end of the logic step whose
+frame shows it: 53.7 ms at 30 a second (47.7 to 59.7), 25.9 ms at 60
+and 12.0 ms at 144 (10.6 to 13.8), by the game's time; the display's own
+delay comes on top of each.
 
 ## Sound
 
