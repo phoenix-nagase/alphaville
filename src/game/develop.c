@@ -288,6 +288,25 @@ void alphaville_develop_player_drawn(double time, double logic, int shown, const
            camera[0], camera[1], camera[2], forward[0], forward[1], forward[2], develop_step_ms());
 }
 
+void alphaville_develop_others(const char *what, int frame, double logic, double shows, int phase, int how,
+                               const int camera[3], const int forward[3], const int player[3],
+                               const int player_rot[3], int n, const int *actors)
+{
+    int i;
+
+    printf("alphaville: others: %s %d logic %.4f shows %.4f phase %x how %d camera %d %d %d forward %d %d %d "
+           "player %d %d %d %d %d %d actors",
+           what, frame, logic, shows, phase, how, camera[0], camera[1], camera[2], forward[0], forward[1],
+           forward[2], player[0], player[1], player[2], player_rot[0], player_rot[1], player_rot[2]);
+    for (i = 0; i < n; i++)
+    {
+        const int *a = actors + 7 * i;
+
+        printf(" %d:%d,%d,%d,%d,%d,%d", a[0], a[1], a[2], a[3], a[4], a[5], a[6]);
+    }
+    printf("\n");
+}
+
 void alphaville_develop_player_input(double logic, int held, const int axes[4])
 {
     printf("alphaville: player: input logic %.4f ms %.2f: held %x axes %d %d %d %d\n", logic,
@@ -408,12 +427,18 @@ extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 extern unsigned int alphaville_camera_made[5], alphaville_camera_far, alphaville_camera_shifted; /* its camera in floating point */
 /* The things stepped by the clock that arrived where the game's step put
    them, and that did not: the rounds, the missiles, the debris, the
-   sprites (src/game/replace/dat00/plr_flight_fine.inc). */
-extern unsigned int alphaville_fine_landed_count[4], alphaville_fine_off_count[4];
+   sprites, the other actors (src/game/replace/dat00/plr_flight_fine.inc);
+   the actors' places and attitudes apart, and the frames' actors drawn
+   from the logic. */
+extern unsigned int alphaville_fine_landed_count[5], alphaville_fine_off_count[5];
+extern unsigned int alphaville_actor_place_landed, alphaville_actor_place_off;
+extern unsigned int alphaville_actor_turn_landed, alphaville_actor_turn_off;
+extern double alphaville_actor_place_most, alphaville_actor_turn_most;
+extern unsigned int alphaville_actors_drawn, alphaville_mapobjs_drawn;
 extern unsigned int alphaville_player_shares, alphaville_player_placed, alphaville_player_same,
     alphaville_player_summed, alphaville_player_left;
 extern int alphaville_player_first;
-extern double alphaville_fine_off_most[4];
+extern double alphaville_fine_off_most[5];
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
 static int motion_on, motion_from, motion_count = 1 << 30; /* --trace-motion's frames */
@@ -528,13 +553,19 @@ void alphaville_develop_vsync(void)
         printf("alphaville: develop: %u effects placed between, %u drawn where they are\n",
                alphaville_effects_between, alphaville_effects_newest);
         printf("alphaville: develop: stepped by the clock, arrived where the game's step put them:");
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
         {
-            static const char *const kinds[] = { "rounds", "missiles", "debris", "sprites" };
+            static const char *const kinds[] = { "rounds", "missiles", "debris", "sprites", "actors" };
 
             printf(" %s %u, off %u (%.1f at most)%s", kinds[i], alphaville_fine_landed_count[i],
-                   alphaville_fine_off_count[i], alphaville_fine_off_most[i], i < 3 ? ";" : "\n");
+                   alphaville_fine_off_count[i], alphaville_fine_off_most[i], i < 4 ? ";" : "\n");
         }
+        printf("alphaville: develop: the other actors on the clock: places arrived %u, off %u (%.1f at "
+               "most); attitudes arrived %u, off %u (%.1f angle units at most); %u drawn from the logic, %u of "
+               "the map's objects placed on them\n",
+               alphaville_actor_place_landed, alphaville_actor_place_off, alphaville_actor_place_most,
+               alphaville_actor_turn_landed, alphaville_actor_turn_off, alphaville_actor_turn_most,
+               alphaville_actors_drawn, alphaville_mapobjs_drawn);
         printf("alphaville: develop: the player's aircraft on the clock: %u shares of a game step, %u "
                "frames drawn from them; game steps the game's own %u, summed over a change of the "
                "controls %u, left to the game's step %u; the first of those at step %d\n",
@@ -1167,10 +1198,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_PLAYER;
             else if (strcmp(name, "placed") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_PLACED;
+            else if (strcmp(name, "others") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_OTHERS;
             else
             {
-                alphaville_error("--log takes state, camera, speed, drawn, clock, events and placed, "
-                                 "comma-separated");
+                alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed "
+                                 "and others, comma-separated");
                 return 0;
             }
         }

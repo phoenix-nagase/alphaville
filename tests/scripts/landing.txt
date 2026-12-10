@@ -1,0 +1,26 @@
+# The flight won and its landing (the others tests, tests/others.py):
+# mission 15's flight, which starts at about 3.5 seconds, shooting as
+# tests/scripts/combat.txt does; --finish won:10 wins it ten seconds in,
+# the view circles the aircraft, the replay starts, and START, pressed in
+# it, begins the landing.
+4 pad a 1
+4.5 pad b 1
+4.7 pad b 0
+6.0 pad b 1
+6.2 pad b 0
+7.5 pad b 1
+7.7 pad b 0
+9.0 pad b 1
+9.2 pad b 0
+10.0 pad leftx 0.5
+10.5 pad b 1
+10.7 pad b 0
+12.0 pad b 1
+12.0 pad leftx 0
+12.2 pad b 0
+13.5 pad b 1
+13.7 pad b 0
+15.0 pad b 1
+15.2 pad b 0
+16.5 pad start 1
+16.7 pad start 0

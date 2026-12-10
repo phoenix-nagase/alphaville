@@ -165,9 +165,19 @@ ms later at 144 a second, against 54 at 30. With the same controls all
 through a game step the step is the game's own, bit for bit; a change
 within one is taken for the time it was held, and the aircraft stays
 within stated bounds of the console's logic's (the `player` tests).
-Next: the other aircraft, with the periods and countdowns that steer
-them, which are still drawn a game step behind; the landing and the
-views after a flight; then the tests at every rate.
+The other aircraft, the ground units and the ships
+([architecture](architecture.md#the-other-actors-on-the-clock)): they
+decide on the game's steps and move in each logic step by its share,
+arriving where the game's step puts them (an aircraft's place exactly,
+the attitude within a few angle units, given back over the next step),
+so a missile reaching its target and the gun's lead line up in every
+frame. The views after a flight, a crash and the landing are drawn at
+the logic's time, the camera and the aircraft placed ahead of their last
+pose, with no step back from the flight to them (the `others` tests, at
+steps of 1, a half, 5/24 and a quarter). Next: the periods and
+countdowns that steer the other aircraft (`PERFRAME(every)`), still on
+the game's steps; the replay at the display's rate; the tests at every
+rate over the campaign.
 
 ## Later
 

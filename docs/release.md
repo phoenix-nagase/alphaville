@@ -202,7 +202,7 @@ and lets it go (`6 key F9`; SDL's names).
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -276,6 +276,17 @@ drawn so far, which `--trace-motion` counts by:
   their fractions, the camera's place and direction, and the game's time
   to the logic step. `player: input logic L ms M: held H axes ...`: the
   controls the game reads changed, in the logic step that starts at `L`.
+- `others`: the other actors and the views after the flight on the clock
+  ([architecture](architecture.md#the-other-actors-on-the-clock)), in
+  every phase of the flight but the replay, not in the demo. `others:
+  step N logic L shows L phase P how 0 camera X Y Z forward X Y Z player
+  X Y Z P Y R actors SLOT:X,Y,Z,P,Y,R ...`: as each game step leaves them
+  (each actor alive and drawn); `others: frame ...`, the same as each
+  frame draws them: the time the logic has come to and the time the
+  frame shows, both in game steps, and `how`, the sum of 1 (the poses
+  placed), 2 (the camera placed), 4 (the player's aircraft from the
+  logic), 8 (placed ahead of the last poses, at the logic's time), 16
+  (the player's aircraft drawn) and 32 (paused).
 
 ### The logic's steps: `--logic-dt`
 
