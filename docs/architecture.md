@@ -243,6 +243,8 @@ Replaced now:
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
 | `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `menu_link_parts` (`65F84.c`), `flt_link_mission` (`2CF84.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
 | `menu_print_typed` in the game program's `menu_widgets.c` | it writes into the game's string constants, which a native host keeps read-only ([64-bit hosts](#64-bit-hosts)) |
+| `col_find_obj` in the game program's `flt_main.c` | the missile's side, which the game reads at the console's offset ([64-bit hosts](#64-bit-hosts)) |
+| `hud_phase_events` in the game program's `hud_msg.c`, `snd_play` in `497F0.c` | in a frame drawn between the game's steps, the radio's holds do not run and no tone starts again ([The frame](#the-frame)) |
 
 A development build (`-DALPHAVILLE_DEVELOPMENT=ON`) also takes the files of
 `src/game/develop/`, written the same way, for what only those who test the
@@ -351,6 +353,12 @@ differs is handled where it lives:
   (`HUD_SECTION`): forms that keep the console's bytes, so they live there
   ([its docs/port.md](https://github.com/phoenix-nagase/bellissima/blob/main/docs/port.md)),
   not in the port.
+  One was found after 0.4.0: `col_find_obj`, which finds what a missile
+  hits, read the missile's side from the word at the console's offset,
+  where a 64-bit host has half of the owner's pointer, so a missile hit its
+  own side or flew through an enemy's by chance, differently from run to
+  run. 0.4.1 hands the game's function the words where it reads them;
+  Bellissima reads the missile by its fields since bellissima#85.
 
 ## The frame
 
