@@ -433,6 +433,37 @@ static void develop_drawn(void)
                                          : sys_frame_count - 1 + alphaville_drawn_share / 4096.0,
                    how);
     }
+    if ((alphaville_develop_log & ALPHAVILLE_LOG_AIM) && !frames_demo && flt_phase == 1)
+    {
+        /* --log aim: the gun's lead mark (hud_draw.c) and the first target
+           box (hud_targets.c) as the frame drew them, and the time it shows */
+        extern int alphaville_lead_mark[3];
+        extern unsigned int alphaville_lead_count;
+        static unsigned int lead_seen;
+        int num, den, now = alphaville_player_shown() || alphaville_poses_ahead;
+
+        alphaville_clock_past(&num, &den);
+        printf("alphaville: aim: frame %d logic %.4f shows %.4f lead %d %d %d steps %d box %d %.3f %.3f\n",
+               sys_frame_count, sys_frame_count + (double)num / den,
+               !poses_placed_for_log ? sys_frame_count
+               : now                 ? sys_frame_count + (double)num / den
+                                     : sys_frame_count - 1 + alphaville_drawn_share / 4096.0,
+               alphaville_lead_count != lead_seen, alphaville_lead_mark[0], alphaville_lead_mark[1],
+               alphaville_lead_mark[2], alphaville_box_first[0], alphaville_box_first_at[0] / 256.0,
+               alphaville_box_first_at[1] / 256.0);
+        lead_seen = alphaville_lead_count;
+        /* and each missile's target, for --trace-fine's places */
+        if (wpn_missiles)
+        {
+            int i;
+
+            printf("alphaville: aim: frame %d missiles", sys_frame_count);
+            for (i = 0; i < 16; i++)
+                if ((wpn_missiles[i].flags & 0x100) && wpn_missiles[i].target > 0)
+                    printf(" %d:%d", i, wpn_missiles[i].target);
+            printf("\n");
+        }
+    }
     if (alphaville_develop_log & ALPHAVILLE_LOG_DRAWN)
     {
         int forward[3], i;

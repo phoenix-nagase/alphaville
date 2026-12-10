@@ -1208,10 +1208,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_OTHERS;
             else if (strcmp(name, "replay") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_REPLAY;
+            else if (strcmp(name, "aim") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_AIM;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others and replay, comma-separated");
+                                 "others, replay and aim, comma-separated");
                 return 0;
             }
         }

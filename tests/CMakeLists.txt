@@ -775,6 +775,24 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/rates.py;${dt}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # The aim at the logic's time (docs/refresh-rate.md, "The aim";
+    # tests/aim.py): mission 9's first 41 seconds, shooting, with logic
+    # steps of a half and 5/24: the gun's lead mark and the first target
+    # box where the console's frames place them, and a missile closing in
+    # on its target as the game's steps do.
+    set(_aim "--mission;9;--fly;--quit;41;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    foreach(test half:1/2 144:5/24)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 kind)
+        list(GET parts 1 dt)
+        add_test(NAME aim-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/aim-${kind}
+            "-DARGS=${_aim};--log;aim,placed,state;--trace-fine;${_work}/aim-${kind}/fine.txt;--logic-dt;${dt};--pad-steps"
+            "-DBASELINE=${_aim};--log;aim,state"
+            "-DEXPECT=mission 9 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

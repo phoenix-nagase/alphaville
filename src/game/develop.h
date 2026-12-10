@@ -76,7 +76,8 @@ enum
     ALPHAVILLE_LOG_PLACED = 64, /* with --trace-fine: where each frame draws the things */
     ALPHAVILLE_LOG_PLAYER = 128, /* the player's aircraft at each game step, in each frame, and the controls */
     ALPHAVILLE_LOG_OTHERS = 256, /* the camera, the player and the other actors at each game step and in each frame */
-    ALPHAVILLE_LOG_REPLAY = 512  /* the same in the replay after a mission and in the title's demo */
+    ALPHAVILLE_LOG_REPLAY = 512, /* the same in the replay after a mission and in the title's demo */
+    ALPHAVILLE_LOG_AIM = 1024    /* the gun's lead mark and the first target box in each frame */
 };
 extern int alphaville_develop_log;
 
