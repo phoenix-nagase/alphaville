@@ -77,10 +77,11 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
 What else in the drawing is there for the console's sake, to be done
 natively once the meshes are (each a setting, [by kind](#enhancement-kinds)):
 
-- **A depth buffer** for the meshes (Graphics, to try): what the game's
+- **A depth buffer** for the meshes (Graphics): what the game's
   ordering tables sort wrongly, where two things overlap, drawn by depth;
   the game's order kept for what lies flat on something else (markings on
-  the ground).
+  the ground). Done, on by default: `depth=on`
+  ([native 3D](native-3d.md#far-textures-and-depths-done)).
 - **Shading per pixel**: where the game shades per vertex (the sun's
   light on the models, the fog toward the horizon), the same formulas
   worked out per pixel. Needed as much as wanted: the game's cuts of near
@@ -93,9 +94,9 @@ natively once the meshes are (each a setting, [by kind](#enhancement-kinds)):
 - **Texture filtering** (Graphics, off: it changes the look): textures
   filtered after their palettes are looked up. Done as a setting,
   `filtering=smooth`, for the meshes, each polygon within its own part of
-  the texture. Still to come: smaller copies for the far ground so it
-  does not shimmer, as the console's textures, read texel by texel, do at
-  a distance.
+  the texture. The far ground does not shimmer either: `far=smooth`, on
+  by default, averages a texture where it is drawn smaller than it is
+  ([native 3D](native-3d.md#far-textures-and-depths-done)).
 - **The HUD's lines at the window's resolution**: the pitch ladder, the
   boxes and the radar drawn as thin lines, not as the console's pixels
   scaled up.

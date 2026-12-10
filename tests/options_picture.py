@@ -41,6 +41,8 @@ RULES = {
     "filtering": (0.02, 0.9, None),
     "edges": (0.0005, 0.15, None),
     "dither": (0.05, 1.0, 40),
+    "far": (0.02, 0.5, None),
+    "depth": (0.00001, 0.01, None),
 }
 
 

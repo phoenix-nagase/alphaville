@@ -955,6 +955,168 @@ static int test_gpu(void)
         CHECK(labs(got[2] - expected) <= 8);
     }
 
+    /* A texture drawn smaller than it is (PsyX_Mesh_SetAverage): the
+       ground from 4000 ahead to behind the camera with a checker of single
+       texels, white and not drawn, 64 square. The nearest texel is white
+       or nothing at every pixel; averaged, the far ground, where a pixel
+       covers many texels, is an even half of white over the black behind
+       it, and near the camera, where a texel covers many pixels, it is the
+       texels still. */
+    {
+        static u_short checker[64 * 64];
+        RECT16 at = { TEX_X + 64, TEX_Y, 64, 64 };
+        long white[2], grey[2], far_grey = 0, far_all = 0;
+        int pass, row;
+
+        for (y = 0; y < 64; y++)
+            for (x = 0; x < 64; x++)
+                checker[y * 64 + x] = ((x ^ y) & 1) ? 0xFFFF : 0;
+        LoadImage(&at, (u_long *)checker);
+        for (pass = 0; pass < 2; pass++)
+        {
+            MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+            SetRotMatrix(&id);
+            SetTransMatrix(&id);
+            PsyX_Mesh_SetAverage(pass);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            near_quad(v, 4000);
+            for (i = 0; i < 4; i++)
+            {
+                v[i].x = (i & 1) ? 400 : -400;
+                v[i].u = (unsigned char)((i & 1) ? 127 : 64);
+                v[i].v = (unsigned char)(i < 2 ? 0 : 63);
+            }
+            PsyX_Mesh_Polygon(&arena.mesh[0], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            white[pass] = grey[pass] = 0;
+            for (i = 0; i < w * h; i++)
+            {
+                white[pass] += a[i * 4] > 215;
+                grey[pass] += a[i * 4] > 40 && a[i * 4] <= 215;
+            }
+            /* the far ground: ten rows below its far edge's (the first
+               row the GL reads is the bottom one), across its middle,
+               where a pixel covers two to three texels */
+            if (pass == 1)
+                for (row = 2; row < 12; row++)
+                    for (x = w / 2 - 40; x < w / 2 + 40; x++)
+                    {
+                        const unsigned char *px = a + ((long)(h - (SCREEN_H / 2 + 4) * 4 - row) * w + x) * 4;
+
+                        far_all++;
+                        far_grey += px[0] > 64 && px[0] < 192;
+                    }
+            free(a);
+        }
+        PsyX_Mesh_SetAverage(0);
+        printf("mesh: gpu: a checker of texels on the ground: %ld pixels white and %ld between as the nearest "
+               "texel; averaged %ld and %ld, %ld of %ld of the far ground an even half\n",
+               white[0], grey[0], white[1], grey[1], far_grey, far_all);
+        CHECK(white[0] > 1000 && grey[0] == 0);
+        CHECK(grey[1] > 2000);
+        CHECK(white[1] > 1000); /* near the camera: the texels still */
+        CHECK(far_grey * 10 >= far_all * 8);
+    }
+
+    /* Depths (PsyX_Mesh_Depth). A table drawn in the wrong order: a green
+       wall 1000 ahead first, then a red one 2000 ahead behind it and
+       larger. In the table's order alone the red covers the green; by
+       their depths the green stays. Then, by their depths: a white patch
+       in the green wall's plane, with other corners, a few millionths
+       nearer, drawn after it, is whole (the table's order decides in one
+       plane); a see-through blue quad 500 ahead, first in the table, is
+       drawn after the walls and over them; another 3000 ahead, last in the
+       table, is behind and not drawn; and a polygon of the console's,
+       after the meshes, covers them. */
+    {
+        static const struct { float x0, y0, x1, y1, z; unsigned char r, g, b; int code, mode; float nearer; } q[] = {
+            { -100, -80, 100, 80, 2000, 255, 0, 0, 0x28, PSYX_MESH_DEPTH_WRITTEN, 0 },     /* red, far */
+            { -60, -50, 60, 50, 1000, 0, 255, 0, 0x28, PSYX_MESH_DEPTH_WRITTEN, 0 },       /* green, near */
+            { -20, -40, 30, -10, 1000, 255, 255, 255, 0x28, PSYX_MESH_DEPTH_WRITTEN, 8e-6f }, /* white, on it */
+            { -50, 10, -10, 40, 500, 0, 0, 255, 0x2A, PSYX_MESH_DEPTH_TESTED, 0 },         /* blue glass, nearest */
+            { 10, 10, 50, 40, 3000, 0, 0, 255, 0x2A, PSYX_MESH_DEPTH_TESTED, 0 },          /* blue glass, behind */
+        };
+        /* the order drawn: the last linked first */
+        static const int order[] = { 3, 1, 2, 0, 4 };
+        static POLY_F4 hud;
+        static DR_TPAGE blend;
+        MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+        long green[2], red[2], white = 0, glass = 0, behind = 0, yellow = 0;
+        int pass, k;
+
+        SetRotMatrix(&id);
+        SetTransMatrix(&id);
+        for (pass = 0; pass < 2; pass++)
+        {
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            setPolyF4(&hud);
+            setRGB0(&hud, 255, 255, 0);
+            setXYWH(&hud, SCREEN_W / 2 + 40, SCREEN_H / 2 - 45, 15, 10);
+            addPrim(arena.ot[1], &hud);
+            for (k = 4; k >= 0; k--)
+            {
+                const int j = order[k];
+
+                for (i = 0; i < 4; i++)
+                {
+                    const float px = (i & 1) ? q[j].x1 : q[j].x0, py = i < 2 ? q[j].y0 : q[j].y1;
+
+                    memset(&v[i], 0, sizeof v[i]);
+                    /* a wall leaning back to the right, so that depths
+                       differ from pixel to pixel: a plane, whose depth's
+                       reciprocal runs evenly across the screen */
+                    v[i].z = q[j].z / (1 - px / 400);
+                    v[i].x = px * v[i].z / GEOM_H;
+                    v[i].y = py * v[i].z / GEOM_H;
+                    v[i].r = q[j].r;
+                    v[i].g = q[j].g;
+                    v[i].b = q[j].b;
+                }
+                PsyX_Mesh_Depth(pass ? q[j].mode : PSYX_MESH_DEPTH_NONE, q[j].nearer);
+                PsyX_Mesh_Polygon(&arena.mesh[j], q[j].code, 0, 0, v);
+                addPrim(arena.ot[1], &arena.mesh[j]);
+            }
+            /* the see-through ones: half of each (the first drawn) */
+            setDrawTPage(&blend, 1, 0, getTPage(0, 0, 0, 0));
+            addPrim(arena.ot[1], &blend);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            green[pass] = red[pass] = 0;
+            for (i = 0; i < w * h; i++)
+            {
+                const unsigned char *px = a + i * 4;
+
+                green[pass] += px[0] < 30 && px[1] > 220 && px[2] < 30;
+                red[pass] += px[0] > 220 && px[1] < 30 && px[2] < 30;
+                if (pass)
+                {
+                    white += px[0] > 220 && px[1] > 220 && px[2] > 220;
+                    glass += px[0] < 30 && px[1] > 100 && px[1] < 150 && px[2] > 100 && px[2] < 150;
+                    behind += px[0] > 100 && px[0] < 150 && px[2] > 100 && px[2] < 150;
+                    yellow += px[0] > 220 && px[1] > 220 && px[2] < 30;
+                }
+            }
+            free(a);
+        }
+        PsyX_Mesh_Depth(PSYX_MESH_DEPTH_NONE, 0);
+        printf("mesh: gpu: a wall drawn before the one behind it: %ld of its pixels left in the table's order, "
+               "%ld by the depths; a patch in its plane %ld of %d, see-through glass before it %ld of %d and "
+               "behind it %ld, a polygon of the console's over them %ld of %d\n",
+               green[0], green[1], white, 50 * 30 * 16, glass, 40 * 30 * 16, behind, yellow, 15 * 10 * 16);
+        CHECK(green[0] == 0 && red[0] > 200L * 160 * 16 * 9 / 10);
+        /* the green wall less the patch, the glass and the console's polygon on it */
+        CHECK(labs(green[1] - (120L * 100 - 50 * 30 - 40 * 30 - 15 * 10) * 16) <= 2000);
+        CHECK(labs(white - 50L * 30 * 16) <= 400);
+        CHECK(labs(glass - 40L * 30 * 16) <= 400);
+        CHECK(behind == 0);
+        CHECK(labs(yellow - 15L * 10 * 16) <= 200);
+    }
+
     /* The time a frame takes, built and drawn: POLYGONS quads projected
        into packets, and as meshes of one polygon each. */
     {

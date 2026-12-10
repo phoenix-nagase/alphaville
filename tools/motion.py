@@ -365,9 +365,39 @@ def fmt_cover(cover):
     return "[" + " ".join(f"{u},{v}" for u, v in cover) + "]"
 
 
-def analyse_texels(path, first=None, last=None, kind=None, step=STEP):
+def texture_changes(scenes, kind=None):
+    """The polygons whose places in the texture are not what they were in
+    the scene before: [text], and how many were found in both scenes. A
+    polygon is known by its kind, object, texture page and its corners'
+    vertices (a mesh's face, or a polygon of the game's with all its
+    corners found): a face a game draws with another part of its texture
+    far than near (a smaller copy of the picture) changes where it comes
+    closer."""
+    changed, followed = [], 0
+    before = {}
+    for s in scenes:
+        here = {}
+        for p in s.prims:
+            if p.uv is None or p.object is None or not all(p.ids) or (kind and p.kind != kind):
+                continue
+            here[(p.kind, p.object, p.page, tuple(i[2] for i in p.ids))] = p.uv
+        for key, uv in here.items():
+            was = before.get(key)
+            if was is None:
+                continue
+            followed += 1
+            if was != uv:
+                changed.append(f"scene {s.number} ({s.label}): {key[0]} object {key[1]:x} page {key[2]:04x} "
+                               f"vertices {' '.join(str(n) for n in key[3])}: texture "
+                               f"{' '.join(f'{u},{v}' for u, v in was)} -> {' '.join(f'{u},{v}' for u, v in uv)}")
+        before = here
+    return changed, followed
+
+
+def analyse_texels(path, first=None, last=None, kind=None, step=STEP, changes=None):
     """{(kind, sort): {"bends": [(bend, motion)], "jumps": [(bend,
-    motion)]}}, and the cases: [(size, what, text)]. Each place in a
+    motion)]}}, and the cases: [(size, what, text)]. changes, a list, is
+    given texture_changes' two results for the same scenes. Each place in a
     texture (texels_of) is followed to the frames before and after, to the
     nearest place of the same texture, place in it and object; its bend is
     how far it is from halfway between them. A jump is one whose polygon
@@ -376,6 +406,8 @@ def analyse_texels(path, first=None, last=None, kind=None, step=STEP):
     names, scenes = read(path, first, last)
     out = collections.defaultdict(lambda: {"bends": [], "jumps": []})
     cases = []
+    if changes is not None:
+        changes.extend(texture_changes(scenes, kind))
     maps = [texels_of(s, step, kind) for s in scenes[:2]]
     for n in range(1, len(scenes) - 1):
         maps.append(texels_of(scenes[n + 1], step, kind))
