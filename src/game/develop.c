@@ -179,6 +179,25 @@ void alphaville_develop_results(const int values[6], const unsigned int digests[
            digests[1], digests[2]);
 }
 
+void alphaville_develop_results_slot(int money, int points, int play_time, unsigned int kills,
+                                     unsigned int times, unsigned int rest, int shared_play,
+                                     unsigned int best)
+{
+    printf("alphaville: develop: %.1f s: results: slot money %d points %d play %d kills %08x times %08x "
+           "rest %08x; shared play %d best %08x\n", develop_ms() / 1000.0, money, points, play_time, kills,
+           times, rest, shared_play, best);
+}
+
+void alphaville_develop_results_track(const int xz[], int n)
+{
+    int i;
+
+    printf("alphaville: develop: %.1f s: results: track", develop_ms() / 1000.0);
+    for (i = 0; i < n; i++)
+        printf(" %d,%d", xz[i] & 0xFF, xz[i] >> 8);
+    printf("\n");
+}
+
 void alphaville_develop_replays(int n, unsigned int frame)
 {
     if (n)
@@ -487,8 +506,10 @@ void alphaville_develop_boxes(int frame, int listed, int shown, int added)
 static int finish_how;          /* --finish: won or lost, or 0 */
 static double finish_after = 5; /* its seconds */
 static int finish_key;          /* F7 or F8, until the flight takes it */
-static Uint32 finish_flown;     /* ms flown in this flight, pauses aside */
-static Uint32 finish_last;      /* the time of the last frame flown */
+/* The game's steps flown in this flight, pauses aside: one a call of the
+   flight's frame (flt_frame holds one game step at every logic rate), so
+   that a flight ends at the same game step whatever the rate. */
+static unsigned int finish_flown;
 
 void alphaville_develop_keys(int key, char down)
 {
@@ -502,7 +523,6 @@ void alphaville_develop_keys(int key, char down)
 
 int alphaville_develop_finish(int flying)
 {
-    Uint32 now = develop_ms();
     int how = 0;
 
     if (flying <= 0)
@@ -510,18 +530,13 @@ int alphaville_develop_finish(int flying)
         /* A key pressed before the player flies, in a pause or after, is
            dropped; the time flown starts again outside the flight. */
         finish_key = 0;
-        finish_last = 0;
         if (flying < 0)
             finish_flown = 0;
         return 0;
     }
-    if (finish_last)
-        finish_flown += now - finish_last;
-    finish_last = now;
-
     if (finish_key)
         how = finish_key;
-    else if (finish_how && finish_flown >= finish_after * 1000)
+    else if (finish_how && ++finish_flown > finish_after * 30)
         how = finish_how;
     finish_key = 0;
     if (how)

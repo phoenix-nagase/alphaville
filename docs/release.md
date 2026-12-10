@@ -157,7 +157,8 @@ alphaville --finish won:5
 ```
 
 does the same to every flight, and to every landing, once the player has
-flown it so many seconds, pauses aside (5 when not given; `?finish=won:5`
+flown it so many seconds of the game's time (30 steps a second, so the
+same game step at every logic rate), pauses aside (5 when not given; `?finish=won:5`
 on the web). Each end is printed with the mission's number, as `--mission`
 numbers it, and the seconds since the start.
 

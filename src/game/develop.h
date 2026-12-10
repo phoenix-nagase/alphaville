@@ -33,15 +33,27 @@ void alphaville_develop_started(int n, const char *name);
 /* Says that the player starts flying mission n (the flight's own number,
    as --mission numbers it), once a flight (develop/dat00/flt_main.c). */
 void alphaville_develop_flies(int n);
-/* With it, and as the replay after a mission starts, the game's results
+/* With it, and as the flight's end has set them, the game's results
    (game_state): the stage, the mission's time, the player's hit points at
-   its end (-1 lost), the events, whether it went well, the rank, and
-   digests of the debriefing's log, of the campaign's slot (kills and
-   times by stage) and of the shared record: at the replay, the flight's
-   (the flight's start clears the first four and the log); as a flight
-   starts, what the last one's debriefing made of the records. The
-   campaign's tests compare them across logic rates (tests/campaign.py). */
+   its end, the events, whether it went well, the rank, and digests of the
+   debriefing's log (its track's places aside: below), of the campaign's
+   slot and of the shared record: at
+   the end, the flight's (its start clears the time, the hit points, the
+   events and the log); as a flight starts, what the last one's
+   debriefing made of the records. The campaign's tests compare them
+   across logic rates (tests/campaign.py). */
 void alphaville_develop_results(const int values[6], const unsigned int digests[3]);
+/* And the campaign's slot in parts: its money, points and play time, and
+   digests of the kills and the times by stage and of the rest before
+   them (the aircraft, the stages played); and the shared record's play
+   time and a digest of its best times. */
+void alphaville_develop_results_slot(int money, int points, int play_time, unsigned int kills,
+                                     unsigned int times, unsigned int rest, int shared_play,
+                                     unsigned int best);
+/* And the places of the player's track in the debriefing's log, each its
+   cell east and north (the log's digest above leaves them out). */
+enum { ALPHAVILLE_RESULTS_TRACK = 64 };
+void alphaville_develop_results_track(const int xz[], int n);
 
 /* Says that the replay after mission n's flight starts (the phase 0x40),
    or for n 0 the title's demo, with the count of the flight's frames
