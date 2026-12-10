@@ -65,6 +65,15 @@
 #include "clock.h"
 #include "fine.h"
 
+/* The player's aircraft, stepped by the clock beside these
+   (plr_flight_player.inc). */
+static void player_step(double h);
+static void player_step_past(double h);
+static void player_seat(void);
+static int player_shown(void);
+static void player_unplaced(void);
+static int player_fine; /* the logic's steps are shorter than the game's */
+
 enum
 {
     FINE_ROUNDS,
@@ -359,13 +368,22 @@ void alphaville_fine_logic(int whole)
     int num, den;
 
     alphaville_clock_dt(&num, &den);
+    player_fine = num < den;
     fine_owed = whole;
     alphaville_clock_past(&fine_past_num, &fine_past_den);
     if (whole || fine_stood || sys_paused || fine_arrived)
         return;
-    if ((double)num / den > alphaville_fine_left() - 1e-9)
-        fine_arrived = 1;
-    fine_move_all((double)num / den);
+    {
+        double part = (double)num / den, left = alphaville_fine_left();
+
+        if (part > left - 1e-9)
+        {
+            fine_arrived = 1;
+            part = left;
+        }
+        fine_move_all(part);
+        player_step(part);
+    }
 #ifdef ALPHAVILLE_DEVELOPMENT
     fine_log_all();
 #endif
@@ -395,6 +413,7 @@ static void fine_step_after(void)
     {
         /* the logic step goes on past the whole time */
         fine_move_all((double)fine_past_num / fine_past_den);
+        player_step_past((double)fine_past_num / fine_past_den);
         fine_past_num = 0;
 #ifdef ALPHAVILLE_DEVELOPMENT
         fine_log_all();
@@ -410,6 +429,7 @@ int flt_update(void)
     missiles_seat();
     debris_seat();
     sprites_seat();
+    player_seat();
     fine_step_after();
     return 0;
 }
@@ -569,10 +589,16 @@ static int fine_angle_of(double a)
 }
 
 /* A new frame is drawn: nothing is placed for it yet. */
-void alphaville_fine_unplaced(void)
+static void fine_unplaced(void)
 {
     alphaville_fine_put(0);
     fine_placed_any = 0;
+}
+
+void alphaville_fine_unplaced(void)
+{
+    fine_unplaced();
+    player_unplaced();
 }
 
 /* For a frame drawn share (of 4096) of the way from the game step before
@@ -590,7 +616,11 @@ void alphaville_fine_place(int share, unsigned int *between, unsigned int *newes
     double time = fine_seated - 1.0 + (past > share / 4096.0 ? past : share / 4096.0);
     int kind, i;
 
-    alphaville_fine_unplaced();
+    /* with the player's aircraft, and the camera that follows it, drawn as
+       the logic has them now: these too */
+    if (player_shown())
+        time = alphaville_fine_time();
+    fine_unplaced();
     if (fine_stood || !wpn_bullets || !wpn_missiles || !fx_debris || !fx_sprites)
         return;
     for (kind = 0; kind < FINE_KINDS; kind++)

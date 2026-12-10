@@ -57,6 +57,23 @@ static Uint32 develop_ms(void)
     return (Uint32)((Uint64)PsyX_GetVBlanks() * 1000 / 60);
 }
 
+/* The part of a game step the logic's clock is past the last one run,
+   with logic steps shorter than the game's (0 otherwise): the game's time
+   (the blanks counted) goes on a game step at a time, the logic steps
+   between lie at these parts of it. */
+static double step_part;
+
+void alphaville_develop_step_part(double part)
+{
+    step_part = part;
+}
+
+/* The game's time to the logic step, in ms. */
+static double develop_step_ms(void)
+{
+    return PsyX_GetVBlanks() * 1000.0 / 60 + step_part * 1000.0 / 30;
+}
+
 /* The option --name's value: from the command line, or on the web from
    the page's address; NULL when it is not given. */
 static const char *develop_option(int argc, char **argv, const char *name)
@@ -221,6 +238,29 @@ void alphaville_develop_drawn(int frame, int between, int share, const int camer
            box[0] < 0 ? 0.0 : box_at[1] / 256.0);
 }
 
+void alphaville_develop_player_step(int frame, const int place[3], const int angles[3], int speed,
+                                   const int rates[3])
+{
+    printf("alphaville: player: frame %d: place %d %d %d angles %d %d %d speed %d rates %d %d %d\n", frame,
+           place[0], place[1], place[2], angles[0], angles[1], angles[2], speed, rates[0], rates[1],
+           rates[2]);
+}
+
+void alphaville_develop_player_drawn(double time, double logic, int shown, const double place[3],
+                                     const double turn[3], const int camera[3], const int forward[3])
+{
+    printf("alphaville: player: drawn %.4f logic %.4f %s: place %.2f %.2f %.2f turn %.3f %.3f %.3f "
+           "camera %d %d %d forward %d %d %d ms %.2f\n",
+           time, logic, shown ? "clock" : "poses", place[0], place[1], place[2], turn[0], turn[1], turn[2],
+           camera[0], camera[1], camera[2], forward[0], forward[1], forward[2], develop_step_ms());
+}
+
+void alphaville_develop_player_input(double logic, int held, const int axes[4])
+{
+    printf("alphaville: player: input logic %.4f ms %.2f: held %x axes %d %d %d %d\n", logic,
+           develop_step_ms(), held, axes[0], axes[1], axes[2], axes[3]);
+}
+
 void alphaville_develop_speed(int frame, int speed, int throttle)
 {
     printf("alphaville: speed: %.2f s: frame %d: speed %d throttle %d\n", develop_ms() / 1000.0,
@@ -336,6 +376,8 @@ extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
    them, and that did not: the rounds, the missiles, the debris, the
    sprites (src/game/replace/dat00/plr_flight_fine.inc). */
 extern unsigned int alphaville_fine_landed_count[4], alphaville_fine_off_count[4];
+extern unsigned int alphaville_player_shares, alphaville_player_placed, alphaville_player_same,
+    alphaville_player_summed, alphaville_player_left;
 extern double alphaville_fine_off_most[4];
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
@@ -458,6 +500,11 @@ void alphaville_develop_vsync(void)
             printf(" %s %u, off %u (%.1f at most)%s", kinds[i], alphaville_fine_landed_count[i],
                    alphaville_fine_off_count[i], alphaville_fine_off_most[i], i < 3 ? ";" : "\n");
         }
+        printf("alphaville: develop: the player's aircraft on the clock: %u shares of a game step, %u "
+               "frames drawn from them; game steps the game's own %u, summed over a change of the "
+               "controls %u, left to the game's step %u\n",
+               alphaville_player_shares, alphaville_player_placed, alphaville_player_same,
+               alphaville_player_summed, alphaville_player_left);
         {
             unsigned int meshes, polygons, dropped;
 
@@ -564,7 +611,9 @@ static SDL_Joystick *pad_joystick;
 int alphaville_develop_pad(void)
 {
 #if SDL_VERSION_ATLEAST(2, 24, 0)
-    Uint32 now = develop_ms();
+    /* to the logic step: a line's time may lie between two game steps */
+    double now = develop_step_ms();
+    int set = 0;
 
     if (!script_pad || !SDL_WasInit(SDL_INIT_GAMECONTROLLER))
         return -1;
@@ -601,7 +650,12 @@ int alphaville_develop_pad(void)
             SDL_JoystickSetVirtualAxis(pad_joystick, l->pad_index, (Sint16)l->pad_value);
         else
             SDL_JoystickSetVirtualButton(pad_joystick, l->pad_index, (Uint8)l->pad_value);
+        set = 1;
     }
+    /* seen by the read that asks, as a controller's own state is: not
+       after the next frame's events */
+    if (set)
+        SDL_JoystickUpdate();
     return (int)SDL_JoystickInstanceID(pad_joystick);
 #else
     return -1;
@@ -967,6 +1021,8 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_CLOCK;
             else if (strcmp(name, "events") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_EVENTS;
+            else if (strcmp(name, "player") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_PLAYER;
             else if (strcmp(name, "placed") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_PLACED;
             else

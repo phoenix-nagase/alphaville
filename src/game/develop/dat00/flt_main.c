@@ -107,6 +107,13 @@ static void flight_log(void)
         if (frame % 30 == 0)
             alphaville_develop_state(frame, digest);
     }
+    if ((alphaville_develop_log & ALPHAVILLE_LOG_PLAYER) && !frames_demo && flt_phase == 1)
+    {
+        const PS *p = plr_actor;
+        const int rates[3] = { p->ctl_roll, p->ctl_pitch, p->ctl_yaw };
+
+        alphaville_develop_player_step(frame, &p->m.pos.vx, &p->m.rot.pitch, p->m.speed, rates);
+    }
     if (alphaville_develop_log & ALPHAVILLE_LOG_SPEED)
         alphaville_develop_speed(frame, plr_actor->throttle >> 12,
                                  (pad_axis_mask & 1) ? pad_axes[0] : 0);
@@ -209,10 +216,42 @@ static const char *const clock_names[] = { "sys_frame_count", "flt_phase_time", 
 static int clock_before[3], clock_said[3] = { -1, -1, -1 };
 static int clock_paused;
 
+/* --log player: the controls as the logic step under way has them, when
+   they changed. */
+static void player_input_log(void)
+{
+    static int held, axes[4], said;
+    double time = alphaville_clock_time();
+
+    if (!(alphaville_develop_log & ALPHAVILLE_LOG_PLAYER) || frames_demo || flt_phase != 1)
+        return;
+    if (said && held == pad_held && axes[0] == pad_axes[0] && axes[1] == pad_axes[1] &&
+        axes[2] == pad_axes[2] && axes[3] == pad_axes[3])
+        return;
+    said = 1;
+    held = pad_held;
+    axes[0] = pad_axes[0];
+    axes[1] = pad_axes[1];
+    axes[2] = pad_axes[2];
+    axes[3] = pad_axes[3];
+    alphaville_develop_player_input(sys_frame_count + time - floor(time), held, axes);
+}
+
+/* The logic step has ended: the script's controller follows the clock's
+   part of a game step, with steps shorter than the game's. */
+static void develop_logic_ended(int fine)
+{
+    int num, den;
+
+    alphaville_clock_past(&num, &den);
+    alphaville_develop_step_part(fine ? (double)num / den : 0);
+}
+
 static void develop_logic_step(void)
 {
     int i;
 
+    player_input_log();
     clock_paused = sys_paused;
     for (i = 0; i < 3; i++)
     {
@@ -318,8 +357,25 @@ static void develop_draw_end(void)
         alphaville_develop_draw_end(&sys_frame_count);
 }
 
+double alphaville_player_time(double place[3], double turn[3]); /* plr_flight.c */
+
 static void develop_drawn(void)
 {
+    if ((alphaville_develop_log & ALPHAVILLE_LOG_PLAYER) && !frames_demo && flt_phase == 1)
+    {
+        double place[3], turn[3], part = alphaville_player_time(place, turn);
+        int shown = alphaville_player_shown();
+        int forward[3], num, den, i;
+
+        for (i = 0; i < 3; i++)
+            forward[i] = cam_obj.mat.m[i][2];
+        alphaville_clock_past(&num, &den);
+        /* placed between its poses, it is the game step before the last's
+           and the frame's share of the way on */
+        alphaville_develop_player_drawn(
+            shown ? sys_frame_count + part : sys_frame_count - 1 + alphaville_drawn_share / 4096.0,
+            sys_frame_count + (double)num / den, shown, place, turn, &cam_obj.m.pos.vx, forward);
+    }
     if (alphaville_develop_log & ALPHAVILLE_LOG_DRAWN)
     {
         int forward[3], i;
