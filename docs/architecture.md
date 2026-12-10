@@ -240,6 +240,7 @@ Replaced now:
 | `hud_draw_gauges` in the game program's `2CF84.c` | behind the aircraft, the speed and the altitude stay on the screen while the view is turned ([Input](#input)) |
 | `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit`, `mdl_draw_gt` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)); with `model=replay`, the aircraft behind it from its whole model |
 | `map_draw`, `map_draw_rows`, `map_draw_rows_high` and `map_draw_objs` in the game program's `flt_main.c` | the ground and the map's objects placed without the game's rounding of the camera's place, and given to the GPU as meshes, uncut ([Resolution](#resolution)) |
+| `mdl_draw_ft`, `mdl_draw_gt`, `mdl_draw_lit` and `obj_set_part_trans` in the game program's `flt_main.c` | the missiles, the actors and the player's aircraft seen from behind given to the GPU as meshes, placed without the game's roundings ([Resolution](#resolution)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
@@ -682,7 +683,9 @@ The ground's cells, the buildings, and the missiles and actors drawn as
 models are placed from the camera's place rounded to their units: the port
 works the translation out again and gives it
 (`PsyX_GTE_SetPreciseTranslation`) for the projections that follow, until
-the game sets another. For the models it lists, before the game's
+the game sets another (with `vertices=native` the ground, the buildings
+and the models are not projected at all: [meshes](#resolution), below).
+For the models it lists, before the game's
 `obj_draw_all`, those it will draw and in what order, by the game's own
 tests, and gives each its translation only when it is within the
 roundings of the game's. Each cell is bent by the earth's curve at its
@@ -858,8 +861,53 @@ vertices again takes it 0.17; over the demo's city, 0.1 ms a frame for 2.2.
 (The whole frame, with the game's update and the GPU's drawing, takes 5 to
 7 ms there either way.)
 
-In a development build `--mesh-demo` also draws the aircraft's faces the
-port draws from the back as meshes ([releases](release.md)).
+**The models as meshes** (`vertices=native` too). The port's
+`mdl_draw_ft`, `mdl_draw_gt` and `mdl_draw_lit` give the faces of every
+model `obj_draw_all` draws to the fork the same way: the missiles and the
+actors, far (a colour a face) and near (a colour a corner), and the parts
+of the player's aircraft seen from behind, lit
+(`src/game/replace/dat00/flt_main_models.inc`). `obj_draw_all` itself is
+the game's: it finds what to draw, chooses each thing's model by its
+distance and sets the coprocessor's rotation and translation for it.
+
+- **The places.** A model's vertices are turned by the coprocessor's
+  rotation as the game has set it (the camera's times the model's own)
+  and moved by a translation worked out again without the game's
+  roundings: for a missile or an actor its place less the camera's, with
+  their fractions, bent by the earth's curve as the game bends it and
+  turned by the camera, as the sub-pixel table is given it; for a part of
+  the aircraft behind the camera, the body's place less the part's offset
+  turned by the controls' deflection, which the game's
+  `obj_set_part_trans` rounds to a quarter unit. With the view turned by
+  the look ([Input](#input)), rotation and translation are turned into
+  the view's in floating point; the game's polygons take that turn
+  through the coprocessor's matrices, rounded. A near model's vertices
+  are in quarter units; the mesh's are in units.
+- **The faces are the game's**: one drawn when the camera is on the side
+  of its plane its first three corners run clockwise from, tested in 3D
+  (the game's test of the corners' whole pixels also drops a face whose
+  three pixels fall in a line, most faces of a far model); its entry in
+  the ordering table its farthest corner's whole depth over 16 units,
+  none at entry 0 or from 0x880, in the order the game adds its polygons;
+  nothing tested against the screen's edges, as in the game. With the
+  view turned, the lit model's faces that face away are drawn from the
+  back after its fronts, as before.
+- **The colours are the game's**: a face's, a corner's, or for the lit
+  model what the coprocessor's light makes of each corner's normal, still
+  worked out by the coprocessor (its light matrix as `obj_draw_all` has
+  set it, the normals turned round for a face's back).
+
+A mesh's corner is where the coprocessor projected the same vertex, within
+the trace's hundredth of a pixel, for the models placed in the world and
+for the aircraft seen from behind with the view at rest, and the pictures
+are alike (the `models-mesh` and `models-picture` tests,
+[testing](testing.md)); what the meshes no longer do is in the
+[plan](native-3d.md#the-models-done). The exhausts, the smoke, the
+explosions, the shadow, the debris, the gun's rounds, the rain and the
+stars are still projected by the coprocessor.
+
+With `vertices=precise` or `console`, or `textures=console`, the game's
+own functions draw the models as before.
 
 ## Widescreen
 

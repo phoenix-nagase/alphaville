@@ -29,11 +29,15 @@ each kind, at the scenes of each sort (their notes without the numbers:
     elsewhere for a frame); the median, 90th and 99th percentile, and the
     motion over the two frames. A corner of a mesh's polygon that is
     behind the camera or nearer than its near plane (by its depth in the
-    trace) is not drawn, the polygon being cut there, and is left out;
+    trace) is not drawn, the polygon being cut there, and is left out; so
+    is one more than 4096 pixels from the screen, where a polygon passing
+    beside the camera has a corner, moving by screens a frame;
   - flips: polygons whose texture is in perspective in one of the three
     frames and not in another (its texture jumps);
   - borrowed: corners drawn at a vertex of another group (another thing's
-    vertex at the same whole pixel took its place).
+    vertex at the same whole pixel took its place);
+  - whole: corners drawn at no vertex, at the whole pixel the game gave,
+    in a polygon whose other corners have theirs (none in a mesh).
 
 --worst N lists the N largest bends, and N flips and borrowed corners,
 with the scene, the polygon's kind, object and texture, and its corner's
@@ -49,8 +53,10 @@ weighed in perspective by their depths when it has them. It is known by
 its kind, object, texture page, palette and place in the texture, and
 followed to the nearest such place in the frames before and after (within
 64 pixels, and only where it is the nearest to that one too: two polygons
-with the same texture are not taken for one moved), whatever polygons draw
-it, so it moves evenly however the polygons are cut. On a mesh's polygon
+with the same texture are not taken for one moved; and to the place a
+polygon with the same places in the texture draws, when there is one: a
+building's sides have the same texture, each its own polygon), whatever
+polygons draw it, so it moves evenly however the polygons are cut. On a mesh's polygon
 that reaches behind the camera, the places before its near plane (depth 1)
 are followed. Printed for each kind and sort of scene:
 
@@ -173,7 +179,11 @@ def prim(t, names):
 def behind(p, k):
     """Whether a polygon's corner k is behind the camera or nearer than the
     near plane (a mesh's, by its depth): it is not drawn there, the polygon
-    being cut at the plane, and its place is not followed."""
+    being cut at the plane, and its place is not followed. Nor is one far
+    off the screen (a mesh's polygon passing beside the camera: the GPU
+    cuts it at the screen's edge)."""
+    if abs(p.xy[k][0]) > FAR_OFF or abs(p.xy[k][1]) > FAR_OFF:
+        return True
     return p.depth is not None and p.depth[k] != 0.0 and p.depth[k] < NEAR_DEPTH
 
 
@@ -226,9 +236,11 @@ def fmt_id(ident, names):
 
 def analyse(path, first=None, last=None, kind=None):
     """{(kind, sort): {"bends": [(bend, motion)], "flips": n, "followed": n,
-    "borrowed": n, "corners": n}}, and the cases: [(size, what, text)]."""
+    "borrowed": n, "whole": n, "corners": n}}, and the cases: [(size, what,
+    text)]."""
     names, scenes = read(path, first, last)
-    out = collections.defaultdict(lambda: {"bends": [], "flips": 0, "followed": 0, "borrowed": 0, "corners": 0})
+    out = collections.defaultdict(lambda: {"bends": [], "flips": 0, "followed": 0, "borrowed": 0, "whole": 0,
+                                           "corners": 0})
     cases = []
     for n in range(1, len(scenes) - 1):
         before, scene, after = scenes[n - 1], scenes[n], scenes[n + 1]
@@ -237,6 +249,8 @@ def analyse(path, first=None, last=None, kind=None):
                 continue
             r = out[(p.kind, scene.sort)]
             r["corners"] += len(p.xy)
+            if any(p.ids):
+                r["whole"] += sum(1 for i in p.ids if not i)
             what = "" if p.object is None else f" object {p.object:x}"
             where = f"scene {scene.number} ({scene.label}): {p.kind}{what} texture {p.texture}"
             for c in p.borrowed:
@@ -268,6 +282,7 @@ def analyse(path, first=None, last=None, kind=None):
 
 
 NEAR_DEPTH = 1.0  # a place nearer than this is not drawn: PsyCross's near plane for meshes
+FAR_OFF = 4096.0  # a corner farther than this from the screen's origin is not followed, in pixels
 STEP = 16  # the places in a texture followed: every STEP texels each way, at their middles
 NEAR_TEXEL = 64.0  # the farthest a place in a texture is followed from one frame to the next, in pixels
 
@@ -332,13 +347,18 @@ def texels_of(scene, step, kind=None):
     return out
 
 
-def nearest(places, x, y):
+def nearest(places, x, y, cover=None):
+    """The nearest of places to (x, y), within NEAR_TEXEL; with cover, the
+    nearest drawn by a polygon of that cover, if any is."""
     best, far = None, NEAR_TEXEL
+    same, same_far = None, NEAR_TEXEL
     for q in places:
         d = max(abs(q[0] - x), abs(q[1] - y))
         if d < far:
             best, far = q, d
-    return best
+        if q[3] == cover and d < same_far:
+            same, same_far = q, d
+    return same or best
 
 
 def fmt_cover(cover):
@@ -371,9 +391,12 @@ def analyse_texels(path, first=None, last=None, kind=None, step=STEP):
                 # the nearest each way, and only if this is the nearest to it
                 # there: of two polygons with the same texture, one not drawn
                 # in the frame before or after is not the other one moved
-                a, c = nearest(a_all, x, y), nearest(c_all, x, y)
-                if a is None or c is None or nearest(places, a[0], a[1]) is not place \
-                        or nearest(places, c[0], c[1]) is not place:
+                # (a face of several with the same texture, as a building's
+                # sides have, is followed while it is drawn: to the place
+                # its own polygon draws, when one with its cover does)
+                a, c = nearest(a_all, x, y, cover), nearest(c_all, x, y, cover)
+                if a is None or c is None or nearest(places, a[0], a[1], a[3]) is not place \
+                        or nearest(places, c[0], c[1], c[3]) is not place:
                     continue
                 bend = max(abs(x - (a[0] + c[0]) / 2), abs(y - (a[1] + c[1]) / 2))
                 moved = max(abs(a[0] - c[0]), abs(a[1] - c[1]))
@@ -420,7 +443,7 @@ def main(argv):
         m = sorted(y for _, y in r["bends"])
         print(f"{kind:12s} {sort:20s} {r['followed']:7d} followed  bend {percentile(b, .5):5.2f} "
               f"{percentile(b, .9):5.2f} {percentile(b, .99):6.2f}  motion {percentile(m, .5):5.2f}  "
-              f"flips {r['flips']}  borrowed {r['borrowed']} of {r['corners']}")
+              f"flips {r['flips']}  borrowed {r['borrowed']}  whole {r['whole']} of {r['corners']}")
     if args.worst:
         for what, title in (("bend", "bends"), ("flip", "flips"), ("borrowed", "borrowed corners")):
             worst = sorted((c for c in cases if c[1] == what), key=lambda c: -c[0])[:args.worst]
