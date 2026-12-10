@@ -328,6 +328,7 @@ drawn so far, which `--trace-motion` counts by:
   target (`edges`), the ground's far faces given their whole picture
   (`far`), the view's size in the console's pixels (`widescreen`), the
   HUD's corners at the window's (`hud`) and its lines' width (`lines`),
+  the 2D primitives whose textures were drawn sharp (`sprites`),
   the player's aircraft from its whole model (`model`), the frames the
   trace keeps (`trace`); and the flight's frames, updates and logic steps
   so far (`framerate`, `logic`). A change during play prints

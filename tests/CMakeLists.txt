@@ -486,6 +486,26 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
+    # sprites=console, the 2D's textures the nearest texel: at 1280x960, four
+    # times the console's, every frame the same pixels as the default's
+    # (sharp); at 1440x1080, four and a half times, another picture by the
+    # pixels between the HUD's texels.
+    foreach(_kind sprites sprites-between)
+        set(_window "1280x960")
+        if(_kind STREQUAL "sprites-between")
+            set(_window "1440x1080")
+        endif()
+        string(REPLACE "1280x960" "${_window}" _sprites "${_options}")
+        add_test(NAME picture-${_kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/picture-${_kind}
+            "-DARGS=${_sprites};${_work}/picture-${_kind}/shots:0.5"
+            "-DBASELINE=${_sprites};${_work}/picture-${_kind}/baseline-shots:0.5"
+            "-DSETTINGS=sprites=console"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/options_picture.py;${_kind}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
     # Shading per pixel (tests/shading.py): the look test's flight with the
     # default and with shading=console. The lit model's corners given
     # their normals are within a shade of the coprocessor's colours, the

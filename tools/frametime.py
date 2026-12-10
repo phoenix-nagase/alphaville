@@ -31,7 +31,7 @@ SCENES = {
     "canyon": ["--mission", "16", "--fly", "--quit", "9", "--frame-times", "3:5"],
 }
 DEFAULT_SETTINGS = ["default", "vertices=precise", "filtering=smooth", "edges=console", "far=console",
-                    "depth=off", "lines=console", "shading=console"]
+                    "depth=off", "lines=console", "sprites=console", "shading=console"]
 LINE = re.compile(r"frame times at (\d+)x(\d+), (\d+) frames: (.*)")
 PART = re.compile(r"(frame|cpu|gpu) median ([\d.]+) 90% ([\d.]+) mean ([\d.]+)")
 

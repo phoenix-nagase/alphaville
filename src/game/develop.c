@@ -1265,12 +1265,13 @@ static void develop_window_lines(void)
    screen's render target, the ground's far faces with their whole picture,
    the cells and map objects given to fade by the pixel,
    the view's size, the HUD's corners at the window's and its lines' width,
+   the 2D primitives whose textures were drawn sharp (PsyX_Sharp2DCount),
    the player's aircraft from its whole model; and the flight's frames, its
    updates and its logic steps so far. */
 static void develop_settings_frame(void)
 {
-    static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0;
-    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal;
+    static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0, sharp0;
+    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp;
     int width, height, anchored, i;
     float line;
 
@@ -1279,6 +1280,7 @@ static void develop_settings_frame(void)
     PsyX_Mesh_Counts(&meshes, &polygons, &dropped);
     PsyX_Subpixel_Counts(&exact, &total);
     PsyX_Subpixel_PerspectiveCounts(&persp, &ptotal);
+    sharp = PsyX_Sharp2DCount();
     alphaville_view_drawn(&width, &height, &anchored, &line);
     printf("alphaville: settings: frame %u at %.3f s:", frame++, develop_ms() / 1000.0);
     for (i = 0; i < alphaville_settings_count(); i++)
@@ -1288,10 +1290,10 @@ static void develop_settings_frame(void)
         printf(" %s=%s", info->key, alphaville_setting_applied(info));
     }
     printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u fogged %u view %dx%d "
-           "anchored %d line %.2f aircraft whole %d trace %d; frames %u updates %u logic %u\n",
+           "anchored %d line %.2f sharp %u aircraft whole %d trace %d; frames %u updates %u logic %u\n",
            meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
            PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, alphaville_shading_fogged - fogged0,
-           width, height, anchored, line,
+           width, height, anchored, line, sharp - sharp0,
            alphaville_aircraft_whole, alphaville_trace_kept(), alphaville_flight_frames,
            alphaville_flight_updates, alphaville_logic_steps);
     meshes0 = meshes;
@@ -1301,6 +1303,7 @@ static void develop_settings_frame(void)
     ptotal0 = ptotal;
     whole0 = alphaville_ground_whole;
     fogged0 = alphaville_shading_fogged;
+    sharp0 = sharp;
 }
 
 void alphaville_develop_frame(void)
