@@ -1,0 +1,272 @@
+/* --- The models as meshes (docs/native-3d.md; a part of flt_main.c)
+
+   With vertices=native (docs/settings.md) the models obj_draw_all draws
+   are not projected by the GTE into the console's flat polygons either:
+   the missiles and the actors (mdl_draw_ft, the middle and far models and
+   the far missile, a colour a face; mdl_draw_gt, the near ones, a colour a
+   corner) and the parts of the player's aircraft seen from behind
+   (mdl_draw_lit, lit by the GTE). Each face is given to PsyCross as a mesh
+   of its own (PsyX_Mesh_*, docs/architecture.md), its corners in the
+   camera's space in floating point, linked into the order table where the
+   game's polygon would have gone, as the ground's are
+   (flt_main_ground.inc).
+
+   The places. A model's vertices are turned by the GTE's rotation as
+   obj_draw_all has set it for the model (the camera's times the model's
+   own, in 4096ths) and moved by its translation without the game's
+   roundings: for a missile and an actor, its place less the camera's with
+   their fractions, bent by the earth's curve as the game bends it and
+   turned by the camera (model_precise, which lists them as the game draws
+   them); for a part of the aircraft behind it, the body's place less the
+   part's offset turned by the controls' deflection, without
+   obj_set_part_trans's rounding to a quarter unit. The view turned (the
+   look, 19078.c), rotation and translation are turned into the view's
+   here, in floating point, not in the GTE. A near model's vertices and
+   translation are in quarter units; the mesh's are in units.
+
+   What is drawn is what the game draws, face by face (mdl_draw_ft3 and the
+   like, in Bellissima):
+   - a face is drawn seen from its front: the camera on the side of the
+     face's plane from which its first three corners run clockwise, the
+     game's test of the corners on the screen, which holds for a face that
+     reaches behind the camera too. Nothing is tested against the screen's
+     edges, as in the game; PsyCross clips;
+   - the order table's entry is the farthest corner's depth, whole, as the
+     GTE has it: / 64 for the models in quarter units, halved and / 8 for
+     those in units; none at entry 0 or from 0x880;
+   - the colours are the face's: one, one a corner, or for the lit model
+     what the GTE's light makes of each corner's normal (its NCT and NCS,
+     with the light matrix obj_draw_all has set), the same values as the
+     game's packets carry;
+   - the view turned, the lit model's faces that face away are drawn from
+     their backs after its fronts, lit as the side they show (their
+     normals turned round), as back_faces draws them.
+
+   The motion trace has each face's corners as its model's vertices, by
+   their numbers in the model: the object is the model's number in the
+   frame (the objects) or the part's (the player). */
+
+/* The meshes' packets, a frame's for each display buffer. */
+#define MODEL_MAX 16384
+static DR_PSYX_MESH model_packets[2][MODEL_MAX];
+static int model_count, model_backs;
+
+/* The models' faces given as meshes since the start, and those left out
+   for want of a packet (a development build says them when it quits). */
+unsigned int alphaville_model_faces, alphaville_model_full;
+
+/* The model being drawn: its vertices in the camera's space, in units,
+   and their depths as the GTE has them, whole, in the model's own scale. */
+static float model_at[0xA0][3];
+static int model_sz[0xA0];
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* --models-polygons (docs/release.md): the models left the game's polygons
+   while the ground is meshes, for the tests that compare the two. */
+extern int alphaville_develop_models_polygons;
+#endif
+
+static int models_native(void)
+{
+#ifdef ALPHAVILLE_DEVELOPMENT
+    if (alphaville_develop_models_polygons)
+        return 0;
+#endif
+    return alphaville_vertices_native;
+}
+
+static void models_begin(void)
+{
+    model_count = 0;
+    model_backs = 0;
+}
+
+/* The vertices of the n at s (SVECTORs) into model_at and model_sz. The
+   GTE's rotation is the model's; its translation is place, when given,
+   else the GTE's; with turned, both are turned into the look's view
+   (view_turn). scale: the units of a vertex, 1 or a quarter. */
+static void model_vertices(const short *s, int n, const double *place, int turned, float scale)
+{
+    MATRIX g;
+    double r[3][3], t[3];
+    int i, j, k;
+
+    gte_ReadRotMatrix(&g);
+    for (i = 0; i < 3; i++)
+    {
+        t[i] = place ? place[i] : (double)g.t[i];
+        for (j = 0; j < 3; j++)
+            r[i][j] = g.m[i][j] / 4096.0;
+    }
+    if (turned)
+    {
+        double tr[3][3], tt[3];
+
+        for (i = 0; i < 3; i++)
+        {
+            for (j = 0; j < 3; j++)
+                tr[i][j] = (view_turn.m[i][0] * r[0][j] + view_turn.m[i][1] * r[1][j] +
+                            view_turn.m[i][2] * r[2][j]) / 4096.0;
+            tt[i] = (view_turn.m[i][0] * t[0] + view_turn.m[i][1] * t[1] + view_turn.m[i][2] * t[2]) / 4096.0 +
+                    view_turn.t[i];
+        }
+        memcpy(r, tr, sizeof r);
+        memcpy(t, tt, sizeof t);
+    }
+    for (k = 0; k < n; k++, s += 4)
+    {
+        double c[3];
+
+        for (i = 0; i < 3; i++)
+            c[i] = t[i] + r[i][0] * s[0] + r[i][1] * s[1] + r[i][2] * s[2];
+        model_at[k][0] = (float)c[0] * scale;
+        model_at[k][1] = (float)c[1] * scale;
+        model_at[k][2] = (float)c[2] * scale;
+        model_sz[k] = !(c[2] > 0) ? 0 : c[2] >= 65535.0 ? 65535 : (int)c[2];
+    }
+}
+
+/* The colours the GTE's light gives the n normals nv names (a byte each)
+   of the list u, turned round for a face's back: its NCT for the first
+   three and NCS for a fourth, as mdl_draw_lit_gt3 and mdl_draw_lit_quads. */
+static void model_light(const unsigned char *u, u32 nv, int n, int back, u32 col[4])
+{
+    SVECTOR v[4];
+    CVECTOR c[4];
+    int code = 0x34808080;
+    int k;
+
+    for (k = 0; k < 4; k++)
+    {
+        const short *s = (const short *)(u + ((nv >> (k * 8)) & 0xFF) * 8);
+
+        v[k].vx = back ? (short)-s[0] : s[0];
+        v[k].vy = back ? (short)-s[1] : s[1];
+        v[k].vz = back ? (short)-s[2] : s[2];
+        v[k].pad = 0;
+    }
+    gte_ldrgb(&code);
+    gte_ldv3(&v[0], &v[1], &v[2]);
+    gte_nct();
+    gte_strgb3(&c[0], &c[1], &c[2]);
+    if (n == 4)
+    {
+        gte_ldv0(&v[3]);
+        gte_ncs();
+        gte_strgb(&c[3]);
+    }
+    for (k = 0; k < n; k++)
+        col[k] = c[k].r | c[k].g << 8 | c[k].b << 16;
+}
+
+/* The faces of the model a of the kind, its vertices in model_at: the
+   triangles' records, then the quads', as the game adds them; back: the
+   lit model's faces that face away, from their backs. */
+static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int back)
+{
+    const MdlHead *p = (const MdlHead *)a;
+    const u32 *rec = (const u32 *)(a + (kind == MODEL_LIT ? ((const MdlHeadLit *)a)->faces : p->faces));
+    const unsigned char *normals = kind == MODEL_LIT ? a + ((const MdlHeadLit *)a)->normals : NULL;
+    int f;
+
+    for (f = 0; f < p->ntri + p->nquad; f++)
+    {
+        const int corners = f < p->ntri ? 3 : 4;
+        /* a record: the vertices, a byte each; the colour, one a corner
+           for the near model, or the lit model's normals; a texture word a
+           corner */
+        const int ncol = kind == MODEL_GT ? corners : 1;
+        const u32 *cols = rec + 1, *uv = cols + ncol;
+        const u32 idx = rec[0];
+        const float *c[4];
+        PsyX_MeshVertex v[4];
+        u32 col[4];
+        double det;
+        int n[4];
+        int k, m = 0, code, tpage, clut;
+
+        rec = uv + corners;
+        for (k = 0; k < corners; k++)
+        {
+            n[k] = (idx >> (k * 8)) & 0xFF;
+            if (n[k] >= 0xA0)
+                break;
+            c[k] = model_at[n[k]];
+            if (m < model_sz[n[k]])
+                m = model_sz[n[k]];
+        }
+        if (k < corners)
+            continue;
+        det = (double)c[0][0] * ((double)c[1][1] * c[2][2] - (double)c[1][2] * c[2][1]) -
+              (double)c[0][1] * ((double)c[1][0] * c[2][2] - (double)c[1][2] * c[2][0]) +
+              (double)c[0][2] * ((double)c[1][0] * c[2][1] - (double)c[1][1] * c[2][0]);
+        if (back ? !(det < 0) : !(det > 0))
+            continue;
+        m = kind == MODEL_FT ? (m >> 1) >> 3 : m >> 6;
+        if (m == 0 || m >= 0x880)
+            continue;
+        tpage = uv[1] >> 16;
+        clut = uv[0] >> 16;
+        if (kind == MODEL_LIT)
+        {
+            if (corners == 4 && !(uv[2] & 0x2000000))
+            {
+                /* a flat quad, its colour and code the record's */
+                code = cols[0] >> 24;
+                col[0] = col[1] = col[2] = col[3] = cols[0];
+                tpage = clut = 0;
+            }
+            else
+            {
+                code = corners == 4 ? 0x3C : 0x34;
+                model_light(normals, cols[0], corners, back, col);
+            }
+        }
+        else
+        {
+            code = cols[0] >> 24;
+            for (k = 0; k < corners; k++)
+                col[k] = cols[kind == MODEL_GT ? k : 0];
+        }
+        for (k = 0; k < corners; k++)
+            ground_corner(&v[k], c[k], uv[k], col[k], n[k]);
+        if (model_count >= MODEL_MAX)
+        {
+            alphaville_model_full++;
+            continue;
+        }
+        alphaville_model_faces++;
+        if (back)
+            model_backs++;
+        PsyX_Mesh_Polygon(&model_packets[disp_buf][model_count], code, tpage, clut, v);
+        addPrim(w->ot + m, &model_packets[disp_buf][model_count]);
+        model_count++;
+    }
+}
+
+/* The model a of the kind (the game's mdl_draw_ft, mdl_draw_gt or
+   mdl_draw_lit) as meshes: the GTE's rotation the model's, as obj_draw_all
+   has set it; place its translation without the roundings, or NULL for
+   the GTE's; turned: the lit model in the look's turned view, its backs
+   drawn too. */
+static void model_draw(const unsigned char *a, Scratch3F24 *w, int kind, const double *place, int turned)
+{
+    static const int tags[] = { 0x5920, 0x5930, 0x5940 };
+    const MdlHead *p = (const MdlHead *)a;
+
+    if (p->tag != tags[kind])
+    {
+        dbg_error++;
+        return;
+    }
+    if (p->nvert >= 0x9F)
+    {
+        dbg_error = 1;
+        return;
+    }
+    model_vertices((const short *)(a + (kind == MODEL_LIT ? sizeof(MdlHeadLit) : sizeof(MdlHead))), p->nvert, place,
+                   turned, kind == MODEL_FT ? 1.0f : 0.25f);
+    model_faces(a, w, kind, 0);
+    if (turned)
+        model_faces(a, w, kind, 1);
+}

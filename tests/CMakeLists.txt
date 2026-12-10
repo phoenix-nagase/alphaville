@@ -250,6 +250,27 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;high"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The buildings' textures, in the title's demo, whose recording flies
+    # low through a city: the frames between two cuts of its camera, four
+    # drawn for each of the game's. As meshes no place in them jumps; with
+    # vertices=precise, the game's polygons, cut as the ground's are, no
+    # more than in 0.4.
+    foreach(vertices native precise)
+        if(vertices STREQUAL native)
+            set(name texels-buildings)
+            set(mode buildings)
+        else()
+            set(name texels-buildings-precise)
+            set(mode buildings-precise)
+        endif()
+        add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
+            "-DARGS=--quit;116;--draws;4;--trace-motion;${_work}/${name}/motion.txt:1208:192"
+            "-DSETTINGS=vertices=${vertices}"
+            "-DEXPECT=the demo plays"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;${mode}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
     # The same flight's pictures, the ground as meshes and as the game's
     # polygons (vertices=precise): nearly the same while the ground is far,
     # alike over the high ground and near it (tests/native_picture.py).
@@ -272,17 +293,40 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
-    # PsyCross's meshes in the game: the aircraft's faces drawn from the
-    # back, behind it with the view turned, as meshes (--mesh-demo) and as
-    # the console's polygons, two frames drawn for each of the game's; both
-    # at the same places, in the same order (tests/mesh_demo.py).
+    # The models as meshes: the look test's flight, two frames drawn for each
+    # of the game's, with vertices=precise (the models' faces the console's
+    # polygons) and with the default (meshes); the same polygons at the same
+    # places, in the same order (tests/models_mesh.py).
     set(_mesh "--mission;1;--fly;--quit;24;--draws;2;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
-    add_test(NAME mesh-demo COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/mesh-demo
-        "-DARGS=${_mesh};--mesh-demo;--trace-motion;${_work}/mesh-demo/mesh.txt:1040:300"
-        "-DBASELINE=${_mesh};--trace-motion;${_work}/mesh-demo/baseline-mesh.txt:1040:300"
+    add_test(NAME models-mesh COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-mesh
+        "-DARGS=${_mesh};--trace-motion;${_work}/models-mesh/precise.txt:1040:300"
+        "-DBASELINE=${_mesh};--trace-motion;${_work}/models-mesh/mesh.txt:1040:300"
+        "-DSETTINGS=vertices=precise"
         "-DEXPECT=mission 1 flies"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/mesh_demo.py"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_mesh.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # The same flight's pictures, and those of a flight's replay, whose
+    # camera looks at the aircraft from close by: the models as meshes and
+    # as the game's polygons (--models-polygons), over the same ground,
+    # alike (tests/models_picture.py).
+    set(_pictures "--window;1280x960;--shots;${_work}/models-picture")
+    set(_picture_look "--mission;1;--fly;--quit;27;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
+    add_test(NAME models-picture COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture
+        "-DARGS=${_picture_look};--models-polygons;${_pictures}/shots:0.5"
+        "-DBASELINE=${_picture_look};${_pictures}/baseline-shots:0.5"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;look"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    set(_picture_replay "--mission;1;--fly;--finish;won:5;--quit;40")
+    add_test(NAME models-picture-replay COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture-replay
+        "-DARGS=${_picture_replay};--models-polygons;${_pictures}-replay/shots:0.5"
+        "-DBASELINE=${_picture_replay};${_pictures}-replay/baseline-shots:0.5"
+        "-DEXPECT=mission 1 replays"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;replay"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # The HUD's corner elements: with hud=center (the default) where the

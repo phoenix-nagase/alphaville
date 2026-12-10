@@ -321,8 +321,8 @@ drawn at, or `-` for none; then, for a textured one, its texture page and
 palette as the GPU has them (in hex), and for each corner its place in the
 texture, `U` and `V` (0 to 255), and its depth for the texture's
 perspective (0 for none); a sprite's one corner is its top left. Traces
-written before 0.5 end at the corners. A polygon of a mesh (the ground with
-`vertices=native`) that reaches behind the camera has its corners there
+written before 0.5 end at the corners. A polygon of a mesh (the ground and
+the models with `vertices=native`) that reaches behind the camera has its corners there
 written where their lines through the camera meet the screen's plane, with
 their depths, negative behind it: the polygon is drawn as far as the
 depth 1. Lines `N ID NAME` at the top name
@@ -332,8 +332,11 @@ follows each polygon from frame to frame by its vertices and prints, for
 each kind, how far its corners bend from the line through the frames
 before and after (0 for a polygon moving evenly, half a step for one that
 steps on one frame and not the next), how many go in and out of
-perspective, and how many corners were drawn at another group's vertex;
-`--worst N` lists the worst of each, with the frame.
+perspective, how many corners were drawn at another group's vertex, and
+how many at the game's whole pixel in a polygon whose other corners have
+their vertices; `--worst N` lists the worst of each, with the frame. A
+corner more than 4096 pixels off the screen, as of a mesh passing beside
+the camera, is not followed.
 
 `tools/motion.py PATH --texels` follows the textures instead of the
 polygons: places in each texture, every 16 texels (`--texels STEP`),
@@ -345,14 +348,14 @@ ground's cells finer as they come closer; `--worst N` lists the worst
 jumps and bends, with the frame, the texture, the place in it, its depth
 and the polygons that drew it.
 
-`--mesh-demo` gives PsyCross the aircraft's faces the port draws from the
-back (behind the aircraft, the view turned) as meshes, each face's corners
-in the camera's space, in place of the polygons the geometry coprocessor
-projects ([architecture](architecture.md#resolution)), as the ground and
-the buildings are with `vertices=native`. `--quit` prints how many meshes
-were drawn, their polygons and how many were left out, and how many faces
-of the ground and the buildings were given as meshes and how many found no
-packet left for the frame.
+`--quit` prints how many meshes PsyCross drew
+([architecture](architecture.md#resolution); the ground, the buildings and
+the models, with `vertices=native`), their polygons and how many were left
+out, and how many faces of the ground and the buildings, and of the
+models, were given as meshes and how many found no packet left for the
+frame. `--models-polygons` leaves the models the game's polygons, projected
+by the geometry coprocessor, while the ground stays meshes: the tests
+compare the models drawn both ways with it, over the same ground.
 
 ### Pictures and crashes
 
