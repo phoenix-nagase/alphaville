@@ -18,6 +18,7 @@
 #include "PsyX/common/glad.h"
 #endif
 
+#include "clock.h"
 #include "develop.h"
 #include "memory.h"
 #include "../input.h"
@@ -139,6 +140,18 @@ void alphaville_develop_map_box(int columns, int rows)
 /* --- Logs of the flight ------------------------------------------------ */
 
 int alphaville_develop_log;
+
+int alphaville_develop_dt_num, alphaville_develop_dt_den;
+extern unsigned int alphaville_logic_steps; /* src/game/replace/dat00/flt_main.c */
+
+void alphaville_develop_clock(const char *name, int set, int value, double time)
+{
+    int num, den;
+
+    alphaville_clock_dt(&num, &den);
+    printf("alphaville: clock: %s %s %d: time %.4f dt %d/%d\n", name, set ? "set" : "at", value, time, num,
+           den);
+}
 
 void alphaville_develop_state(int frame, unsigned int digest)
 {
@@ -388,6 +401,8 @@ void alphaville_develop_vsync(void)
             if (alphaville_flight_spread[i])
                 printf(" %u in %d", alphaville_flight_spread[i], i + 1);
         printf("\n");
+        printf("alphaville: develop: %u logic steps for %u of the flight's\n", alphaville_logic_steps,
+               alphaville_flight_updates);
         printf("alphaville: develop: %u things placed between, %u drawn where they are; "
                "in recordings %u and %u\n",
                alphaville_things_between, alphaville_things_newest, alphaville_replayed_between,
@@ -892,13 +907,38 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_DRAWN;
             else if (strcmp(name, "speed") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_SPEED;
-
+            else if (strcmp(name, "clock") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_CLOCK;
             else
             {
-                alphaville_error("--log takes state, camera, speed and drawn, comma-separated");
+                alphaville_error("--log takes state, camera, speed, drawn and clock, comma-separated");
                 return 0;
             }
         }
+    }
+
+    value = develop_option(argc, argv, "logic-dt");
+    if (value)
+    {
+        char *end;
+        long num = strtol(value, &end, 10), den = 1;
+
+        if (end != value && *end == '/')
+        {
+            const char *d = end + 1;
+
+            den = strtol(d, &end, 10);
+            if (end == d)
+                den = 0;
+        }
+        if (end == value || *end || num < 1 || den < 1 || num > 4 * den || den > 16 * num)
+        {
+            alphaville_error("--logic-dt takes the logic step's length in the game's steps, "
+                             "N or N/D, from 1/16 to 4");
+            return 0;
+        }
+        alphaville_develop_dt_num = (int)num;
+        alphaville_develop_dt_den = (int)den;
     }
 
     value = develop_option(argc, argv, "draws");
