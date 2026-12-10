@@ -35,7 +35,10 @@
    With vertices=native (docs/settings.md) the ground and the models are
    not projected by the GTE at all: they are given to PsyCross as meshes
    (flt_main_ground.inc, flt_main_models.inc), the aircraft behind it
-   turned into the look's view in floating point, its backs meshes too. */
+   turned into the look's view in floating point, its backs meshes too;
+   and so are the effects: the gun's rounds, the smoke, the explosions,
+   the shadow, the exhausts, the rain, the stars and the debris
+   (flt_main_effects.inc). */
 REPLACES(flt_frame)
 REPLACES(flt_draw)
 REPLACES(obj_draw_all)
@@ -44,6 +47,8 @@ REPLACES(mdl_draw_gt)
 REPLACES(mdl_draw_ft)
 REPLACES(obj_set_part_trans)
 REPLACES(obj_draw_exhaust)
+REPLACES(obj_draw_lines)
+REPLACES(obj_draw_sprites)
 REPLACES(sky_draw)
 REPLACES(map_draw)
 REPLACES(map_draw_rows)
@@ -320,11 +325,20 @@ static int part_placed, model_backs;
    aircraft), and the player's aircraft's parts. */
 static int trace_models, trace_parts;
 
+/* The effects as meshes (flt_main_effects.inc). */
+static int effects_native(void);
+static void effects_begin(void);
+static void effects_game(void (*game)(void));
+static void effects_rounds(Scratch3F24 *w);
+static void effects_sprites(FxSprite *a0, const MATRIX *roll, Scratch3F24 *w);
+static void effects_exhaust(PS *o, int k, Scratch3F24 *w, int turned);
+
 void obj_draw_all(void)
 {
     trace_models = trace_parts = 0;
     part_placed = 0;
     models_begin();
+    effects_begin();
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
     objects_draw();
     PsyX_Trace_Object(ALPHAVILLE_TRACE_HUD, TRACE_NONE);
@@ -411,12 +425,17 @@ static void models_list(void)
     }
 }
 
+static void objects_all(void)
+{
+    BELLISSIMA(obj_draw_all)();
+}
+
 /* The game's obj_draw_all, its models listed. */
 static void objects_game(void)
 {
     models_list();
     models_listed = 1;
-    BELLISSIMA(obj_draw_all)();
+    effects_game(objects_all);
     models_listed = 0;
 }
 
@@ -586,10 +605,39 @@ void mdl_draw_lit(unsigned char *a, Scratch3F24 *w)
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
 }
 
+int obj_draw_lines(Scratch3F24 *w)
+{
+    /* the game's are the trace's effects too, with no object of their own */
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_EFFECTS, TRACE_NONE);
+    if (!effects_native())
+        BELLISSIMA(obj_draw_lines)(w);
+    else
+        effects_rounds(w);
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
+    return 0;
+}
+
+void obj_draw_sprites(FxSprite *a0, void *a1, Scratch3F24 *w)
+{
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_EFFECTS, TRACE_NONE);
+    if (!effects_native())
+        BELLISSIMA(obj_draw_sprites)(a0, a1, w);
+    else
+        effects_sprites(a0, (const MATRIX *)a1, w);
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
+}
+
 void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
 {
     MATRIX saved;
-    int turned = view_apply(&saved);
+    int turned;
+
+    if (effects_native())
+    {
+        effects_exhaust(o, k, w, view_ready);
+        return;
+    }
+    turned = view_apply(&saved);
 
     if (turned)
     {
@@ -630,8 +678,10 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    hfr test, docs/testing.md).
 
    Each frame, the update's and those between, is drawn with the camera,
-   the player, the other actors, the missiles, the gun's rounds and the
-   map's scroll placed between their last two poses, by the time since
+   the player, the other actors, the shadow and the map's scroll placed
+   between their last two poses (the missiles, the gun's rounds, the
+   smoke, the explosions and the debris where their own finer state was
+   at that time: plr_flight.c, alphaville_fine_place), by the time since
    the update (share, of 4096): the update's own frame shows the pose
    before, the frames after it go on towards the newest, which the next
    update's frame then shows. The picture is so one update behind the
@@ -728,6 +778,8 @@ typedef struct
 #define ACTORS 0x40
 #define MISSILES 0x10
 #define ROUNDS 64
+#define SPRITES 32
+#define DEBRIS 0x40
 
 typedef struct
 {
@@ -735,6 +787,10 @@ typedef struct
     int mode, target;          /* cam_mode, cam_target */
     int turned;                /* the look's view turned from the game's camera (19078.c) */
     Thing actors[ACTORS], missiles[MISSILES], rounds[ROUNDS];
+    /* the smoke, the explosions and the shadow (which: the age; rot.pitch:
+       its step), and the debris (which: the life left; rot.pitch: its
+       step): their places */
+    Thing sprites[SPRITES], debris[DEBRIS];
     int scroll[2];             /* map_scroll_x, map_scroll_z */
     int replay;                /* the recorded frame the update loaded, plus 1; 0 for none */
     int loops;                 /* demo_loops: a recording started or looped */
@@ -748,7 +804,10 @@ extern int alphaville_replay_loaded;
 /* Things placed between (a development build counts them, and those drawn
    where they are). */
 unsigned int alphaville_things_between, alphaville_things_newest;
-/* Of them, those in a recording's frames (the replays, the demo). */
+/* The same for the smoke, the explosions, the shadow and the debris: one
+   is drawn where it is at its first update, having no place before. */
+unsigned int alphaville_effects_between, alphaville_effects_newest;
+/* Of the things, those in a recording's frames (the replays, the demo). */
 unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 
 static Poses poses_last, poses_before;
@@ -761,7 +820,8 @@ static int share_next = 4096; /* where flt_frame wants the next frame drawn */
 void alphaville_fine_logic(int whole);
 void alphaville_fine_kept(void);
 void alphaville_fine_unplaced(void);
-void alphaville_fine_place(int share, unsigned int *between, unsigned int *newest);
+void alphaville_fine_place(int share, unsigned int *between, unsigned int *newest,
+                           unsigned int *effects_between, unsigned int *effects_newest);
 void alphaville_fine_put(int placed);
 
 /* The game's camera while the look turns the view (19078.c), else the
@@ -810,6 +870,32 @@ static void things_keep(Poses *p)
         t->rot.pitch = r->tail_x;
         t->rot.yaw = r->tail_y;
         t->rot.roll = r->tail_z;
+    }
+    for (i = 0; i < SPRITES; i++)
+    {
+        const FxSprite *r = &((FxSprite *)fx_sprites)[i];
+        Thing *t = &p->sprites[i];
+
+        t->live = (r->flags & 0x500) == 0x500;
+        t->which = r->age;
+        t->rot.pitch = r->age_step;
+        t->pos.vx = r->x;
+        t->pos.vy = r->y;
+        t->pos.vz = r->z;
+    }
+    for (i = 0; i < DEBRIS; i++)
+    {
+        const FxDebris *b = &fx_debris[i];
+        Thing *t = &p->debris[i];
+
+        t->live = i < fx_debris_count && (b->flags & 0x100) != 0;
+        if (!t->live)
+            continue;
+        t->which = b->life;
+        t->rot.pitch = b->rate;
+        t->pos.vx = b->x;
+        t->pos.vy = b->y;
+        t->pos.vz = b->z;
     }
     p->scroll[0] = map_scroll_x;
     p->scroll[1] = map_scroll_z;
@@ -1029,6 +1115,43 @@ static int scroll_between(int a, int b, int share)
     return a + (int)((long long)d * share >> 12);
 }
 
+/* A sprite or a debris piece at two updates: the same one when its age
+   went on by its step (the life left, down by it) and it is not far. */
+static int effect_same(const Thing *a, const Thing *b, int sign)
+{
+    return a->live && b->live && b->which == a->which + sign * b->rot.pitch &&
+           abs(b->pos.vx - a->pos.vx) < POSE_CUT && abs(b->pos.vy - a->pos.vy) < POSE_CUT &&
+           abs(b->pos.vz - a->pos.vz) < POSE_CUT;
+}
+
+/* The player's shadow placed between (the flight's). The smoke, the
+   explosions and the debris are stepped by the logic's clock and drawn
+   from their finer state (plr_flight.c, alphaville_fine_place); the
+   shadow is a sprite the game puts under the aircraft each step. */
+static void effects_place(const Poses *a, const Poses *b, int share)
+{
+    VECTOR pos;
+    int i;
+
+    for (i = 0; i < SPRITES; i++)
+    {
+        FxSprite *r = &((FxSprite *)fx_sprites)[i];
+
+        if (!b->sprites[i].live || (r->flags & 0xF) != 3)
+            continue;
+        if (effect_same(&a->sprites[i], &b->sprites[i], 1))
+        {
+            place_between(&a->sprites[i], &b->sprites[i], share, &pos, NULL);
+            r->x = pos.vx;
+            r->y = pos.vy;
+            r->z = pos.vz;
+            alphaville_effects_between++;
+        }
+        else
+            alphaville_effects_newest++;
+    }
+}
+
 static void things_place(const Poses *a, const Poses *b, int share)
 {
     int i;
@@ -1046,9 +1169,13 @@ static void things_place(const Poses *a, const Poses *b, int share)
         else
             alphaville_things_newest++;
     }
-    /* the missiles, the rounds, the debris and the sprites: from their own
-       finer state, a game step behind the logic's (plr_flight.c) */
-    alphaville_fine_place(share, &alphaville_things_between, &alphaville_things_newest);
+    /* the missiles, the rounds, the debris, the smoke and the explosions:
+       from their own finer state, a game step behind the logic's
+       (plr_flight.c); the player's shadow, which is not stepped there,
+       between its two places */
+    alphaville_fine_place(share, &alphaville_things_between, &alphaville_things_newest,
+                          &alphaville_effects_between, &alphaville_effects_newest);
+    effects_place(a, b, share);
     map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
     map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
 }
@@ -1196,7 +1323,8 @@ static void things_place_replayed(const Poses *a, const Poses *b, int share)
     }
     /* the sprites and the debris, which a recording's frame steps: from
        their own finer state (plr_flight.c) */
-    alphaville_fine_place(share, &alphaville_things_between, &alphaville_things_newest);
+    alphaville_fine_place(share, &alphaville_things_between, &alphaville_things_newest,
+                          &alphaville_effects_between, &alphaville_effects_newest);
     map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
     map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
 }
@@ -1240,6 +1368,26 @@ static void things_restore(const Poses *b)
         r->x = b->rounds[i].pos.vx;
         r->y = b->rounds[i].pos.vy;
         r->z = b->rounds[i].pos.vz;
+    }
+    for (i = 0; i < SPRITES; i++)
+    {
+        FxSprite *r = &((FxSprite *)fx_sprites)[i];
+
+        if (!b->sprites[i].live)
+            continue;
+        r->x = b->sprites[i].pos.vx;
+        r->y = b->sprites[i].pos.vy;
+        r->z = b->sprites[i].pos.vz;
+    }
+    for (i = 0; i < DEBRIS; i++)
+    {
+        FxDebris *d = &fx_debris[i];
+
+        if (!b->debris[i].live)
+            continue;
+        d->x = b->debris[i].pos.vx;
+        d->y = b->debris[i].pos.vy;
+        d->z = b->debris[i].pos.vz;
     }
     map_scroll_x = b->scroll[0];
     map_scroll_z = b->scroll[1];
@@ -2342,3 +2490,4 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
 
 #include "flt_main_ground.inc"
 #include "flt_main_models.inc"
+#include "flt_main_effects.inc"

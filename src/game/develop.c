@@ -28,6 +28,7 @@ int alphaville_develop_mission;
 int alphaville_develop_fly;
 int alphaville_develop_window_w, alphaville_develop_window_h;
 int alphaville_develop_models_polygons;
+int alphaville_develop_effects_polygons;
 
 /* The game's missions, by their FREE MISSION number: 14, 18 and 20 are not
    missions (the list skips them; their stage is none). */
@@ -204,18 +205,20 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
 
 void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
                               const int forward[3], const int player[3], const int box[3],
-                              const int angles[3], int turned, int actor, const int at[3])
+                              const int angles[3], int turned, int actor, const int at[3],
+                              const int box_at[2])
 {
     static const int none[3];
 
     if (!at)
         at = none;
     printf("alphaville: drawn: frame %d: %s share %d camera %d %d %d forward %d %d %d "
-           "player %d %d %d box %d %d %d hud %d %d %d turned %d actor %d %d %d %d\n",
+           "player %d %d %d box %d %d %d hud %d %d %d turned %d actor %d %d %d %d boxat %.3f %.3f\n",
            frame, between ? "between" : "update", share, camera[0], camera[1], camera[2],
            forward[0], forward[1], forward[2], player[0], player[1], player[2], box[0],
            box[0] < 0 ? 0 : box[1], box[0] < 0 ? 0 : box[2], angles[0], angles[1], angles[2],
-           turned, actor, at[0], at[1], at[2]);
+           turned, actor, at[0], at[1], at[2], box[0] < 0 ? 0.0 : box_at[0] / 256.0,
+           box[0] < 0 ? 0.0 : box_at[1] / 256.0);
 }
 
 void alphaville_develop_speed(int frame, int speed, int throttle)
@@ -324,8 +327,10 @@ int alphaville_develop_draws;
 extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[16];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
+extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full; /* its flt_main_ground.inc */
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
+extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 /* The things stepped by the clock that arrived where the game's step put
    them, and that did not: the rounds, the missiles, the debris, the
@@ -443,6 +448,8 @@ void alphaville_develop_vsync(void)
                "in recordings %u and %u\n",
                alphaville_things_between, alphaville_things_newest, alphaville_replayed_between,
                alphaville_replayed_newest);
+        printf("alphaville: develop: %u effects placed between, %u drawn where they are\n",
+               alphaville_effects_between, alphaville_effects_newest);
         printf("alphaville: develop: stepped by the clock, arrived where the game's step put them:");
         for (int i = 0; i < 4; i++)
         {
@@ -461,6 +468,11 @@ void alphaville_develop_vsync(void)
                    alphaville_ground_faces, alphaville_ground_full);
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
+            printf("alphaville: develop: effects given as meshes: %u rounds, %u sprites, %u exhausts' triangles, "
+                   "%u debris, %u of the rain, %u stars; %u without a packet\n",
+                   alphaville_effect_shapes[0], alphaville_effect_shapes[1], alphaville_effect_shapes[2],
+                   alphaville_effect_shapes[3], alphaville_effect_shapes[4], alphaville_effect_shapes[5],
+                   alphaville_effect_full);
         }
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
@@ -1010,6 +1022,8 @@ int alphaville_develop_args(int argc, char **argv)
         {
             if (strcmp(argv[i], "--models-polygons") == 0)
                 alphaville_develop_models_polygons = 1;
+            if (strcmp(argv[i], "--effects-polygons") == 0)
+                alphaville_develop_effects_polygons = 1;
         }
     }
 

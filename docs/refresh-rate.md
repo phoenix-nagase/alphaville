@@ -4,9 +4,10 @@ Released in 0.4: steps 1 to 5 below (`framerate=display` draws the frames
 between, the camera, the player, the other aircraft, the missiles, the
 gun's rounds and the map's scroll placed between their last two poses, and
 the HUD's boxes, ladder and radar drawn from them). Step 6, the demo and
-the replays, done for 0.5 ([roadmap](roadmap.md)). Since 0.6 the flight's
-missiles and rounds, and its debris, smoke and explosions, are drawn from
-the finer state the logic's clock keeps of them
+the replays, done for 0.5 ([roadmap](roadmap.md)); and in the flight the
+player's shadow placed between too. Since 0.6 the flight's missiles and
+rounds, and its debris, smoke and explosions, are drawn from the finer
+state the logic's clock keeps of them
 ([architecture](architecture.md#amounts-per-step)), not placed between
 two poses, and so are a recording's debris, smoke and explosions; its
 missiles and rounds are as below. This is how the port

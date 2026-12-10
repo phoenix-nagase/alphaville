@@ -579,10 +579,12 @@ void alphaville_fine_unplaced(void)
    the last to the last (flt_main.c, things_place): each thing where its
    fine state was a game step before the time the logic has come to. The
    rounds and the missiles are counted, as placed (between) or drawn where
-   the game has them (newest: made in the last step). In a recording's
+   the game has them (newest: made in the last step), and the debris and
+   the sprites as the effects. In a recording's
    frames (things_place_replayed) the sprites and the debris alone are
    here. */
-void alphaville_fine_place(int share, unsigned int *between, unsigned int *newest)
+void alphaville_fine_place(int share, unsigned int *between, unsigned int *newest,
+                           unsigned int *effects_between, unsigned int *effects_newest)
 {
     double past = alphaville_fine_time() - fine_seated;
     double time = fine_seated - 1.0 + (past > share / 4096.0 ? past : share / 4096.0);
@@ -606,6 +608,8 @@ void alphaville_fine_place(int share, unsigned int *between, unsigned int *newes
             kept = alphaville_fine_at(q, time, v);
             if (kind <= FINE_MISSILES)
                 ++*(kept ? between : newest);
+            else
+                ++*(kept ? effects_between : effects_newest);
 #ifdef ALPHAVILLE_DEVELOPMENT
             if (fine_logged() && (alphaville_develop_log & ALPHAVILLE_LOG_PLACED))
                 alphaville_develop_fine(kept ? "drawn" : "drawn-new", time, fine_names[kind], i, q->n, v,

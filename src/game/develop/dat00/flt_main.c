@@ -48,6 +48,7 @@ extern int alphaville_msg_kept;
 extern int alphaville_gauges_kept;
 /* The first target box drawn and the HUD's angles (hud_targets.c, hud_msg.c). */
 extern int alphaville_box_first[3], alphaville_hud_angles[3];
+extern int alphaville_box_first_at[2]; /* its corner with its part of a pixel, in 256ths */
 
 /* --log: the game's state and the camera, once a frame of the flight. */
 static void flight_log(void)
@@ -340,6 +341,6 @@ static void develop_drawn(void)
                                  &cam_obj.m.pos.vx, forward, &plr_actor->m.pos.vx,
                                  alphaville_box_first, alphaville_hud_angles,
                                  alphaville_aircraft_turned, actor,
-                                 actor ? &obj_table[actor]->m.pos.vx : NULL);
+                                 actor ? &obj_table[actor]->m.pos.vx : NULL, alphaville_box_first_at);
     }
 }

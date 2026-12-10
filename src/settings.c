@@ -143,6 +143,9 @@ int alphaville_logic_display;
    the game's polygons. Meshes are drawn in perspective, so textures=console
    keeps the polygons too. */
 int alphaville_vertices_native;
+/* vertices=native or precise: what is drawn is placed between the
+   console's pixels (the HUD's target boxes with it, hud_targets.c). */
+int alphaville_vertices_between;
 
 void alphaville_settings_apply(void)
 {
@@ -159,6 +162,7 @@ void alphaville_settings_apply(void)
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
     PsyX_Subpixel_Enable(!(vertices && strcmp(vertices, "console") == 0));
+    alphaville_vertices_between = !(vertices && strcmp(vertices, "console") == 0);
     alphaville_vertices_native = !(vertices && (strcmp(vertices, "console") == 0 || strcmp(vertices, "precise") == 0)) &&
                                  !(textures && strcmp(textures, "console") == 0);
     /* textures=console: textures drawn across the screen, as the console

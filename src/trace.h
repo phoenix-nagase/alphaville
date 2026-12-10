@@ -18,6 +18,7 @@ enum
     ALPHAVILLE_TRACE_OBJECTS, /* the other aircraft, the missiles, the rounds */
     ALPHAVILLE_TRACE_PLAYER,  /* the player's aircraft behind the camera */
     ALPHAVILLE_TRACE_HUD,
+    ALPHAVILLE_TRACE_EFFECTS, /* as meshes: the rounds, the smoke, the exhausts, the rain, the stars, the debris */
     ALPHAVILLE_TRACE_LIST = 0x100 /* plus the slot */
 };
 
