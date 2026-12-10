@@ -11,8 +11,10 @@
    the camera and at the screen and lays its texture in perspective.
 
    The places are worked out from the camera's place without the game's
-   roundings (to half a unit, then to two units; the height to two units)
-   and each vertex is bent by the earth's curve at its own place, as
+   roundings (to half a unit, then to two units; the height to two units),
+   turned by the game's matrix and then into the camera's rotation in
+   floating point (camera_fix, flt_main.c), and each vertex is bent by the
+   earth's curve at its own place, as
    vertices=precise does for the GTE's table (cell_vertex), so that cells
    meet at the corners they share. The vertices are always the model's
    near list, in quarter units: the far list is the same points rounded to
@@ -170,7 +172,10 @@ static void ground_vertices(const Scratch3F24 *w, const MapModel *m, int i, int 
         else
             cell_curve(p, c);
         for (j = 0; j < 3; j++)
-            o[j] = (float)(2.0 * (r->m[j][0] * c[0] + r->m[j][1] * c[1] + r->m[j][2] * c[2]) / 4096.0);
+            p[j] = 2.0 * (r->m[j][0] * c[0] + r->m[j][1] * c[1] + r->m[j][2] * c[2]) / 4096.0;
+        camera_fix(p, 1.0);
+        for (j = 0; j < 3; j++)
+            o[j] = (float)p[j];
         ground_sides(k);
     }
 }
@@ -203,9 +208,13 @@ static void ground_object_vertices(const Scratch3F24 *w, const MapModel *m, cons
     ground_left = ground_right = ground_above = ground_below = 0;
     for (k = 0; k < m->nvert && k < 64; k++, s += 4)
     {
+        double p[3];
+
         for (j = 0; j < 3; j++)
-            ground_at[k][j] = (float)(t[j] + (turn.m[j][0] * s[0] + turn.m[j][1] * s[1] + turn.m[j][2] * s[2]) /
-                                                 (4.0 * 4096.0));
+            p[j] = t[j] + (turn.m[j][0] * s[0] + turn.m[j][1] * s[1] + turn.m[j][2] * s[2]) / (4.0 * 4096.0);
+        camera_fix(p, 1.0);
+        for (j = 0; j < 3; j++)
+            ground_at[k][j] = (float)p[j];
         ground_sides(k);
     }
 }

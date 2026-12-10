@@ -21,7 +21,9 @@
    part's offset turned by the controls' deflection, without
    obj_set_part_trans's rounding to a quarter unit. The view turned (the
    look, 19078.c), rotation and translation are turned into the view's
-   here, in floating point, not in the GTE. A near model's vertices and
+   here, in floating point, not in the GTE. Each vertex, so placed by the
+   game's matrices, is then turned into the camera's rotation in floating
+   point (camera_fix, flt_main.c). A near model's vertices and
    translation are in quarter units; the mesh's are in units.
 
    What is drawn is what the game draws, face by face (mdl_draw_ft3 and the
@@ -84,8 +86,12 @@ static void models_begin(void)
 /* The vertices of the n at s (SVECTORs) into model_at and model_sz. The
    GTE's rotation is the model's; its translation is place, when given,
    else the GTE's; with turned, both are turned into the look's view
-   (view_turn). scale: the units of a vertex, 1 or a quarter. */
-static void model_vertices(const short *s, int n, const double *place, int turned, float scale)
+   (view_turn). scale: the units of a vertex, 1 or a quarter. Each is then
+   turned into the camera's rotation in floating point (camera_fix,
+   flt_main.c); attached: the model is the player's aircraft behind the
+   camera, or its exhausts, drawn in the game's camera's space and not
+   from its place, which that camera carries with it (camera_attach). */
+static void model_vertices(const short *s, int n, const double *place, int turned, float scale, int attached)
 {
     MATRIX g;
     double r[3][3], t[3];
@@ -98,7 +104,8 @@ static void model_vertices(const short *s, int n, const double *place, int turne
         for (j = 0; j < 3; j++)
             r[i][j] = g.m[i][j] / 4096.0;
     }
-    if (turned)
+    attached = attached && camera_fixed;
+    if (turned && !attached)
     {
         double tr[3][3], tt[3];
 
@@ -119,6 +126,10 @@ static void model_vertices(const short *s, int n, const double *place, int turne
 
         for (i = 0; i < 3; i++)
             c[i] = t[i] + r[i][0] * s[0] + r[i][1] * s[1] + r[i][2] * s[2];
+        if (attached)
+            camera_attach(c);
+        else
+            camera_fix(c, 1.0 / scale);
         model_at[k][0] = (float)c[0] * scale;
         model_at[k][1] = (float)c[1] * scale;
         model_at[k][2] = (float)c[2] * scale;
@@ -265,7 +276,7 @@ static void model_draw(const unsigned char *a, Scratch3F24 *w, int kind, const d
         return;
     }
     model_vertices((const short *)(a + (kind == MODEL_LIT ? sizeof(MdlHeadLit) : sizeof(MdlHead))), p->nvert, place,
-                   turned, kind == MODEL_FT ? 1.0f : 0.25f);
+                   turned, kind == MODEL_FT ? 1.0f : 0.25f, kind == MODEL_LIT);
     model_faces(a, w, kind, 0);
     if (turned)
         model_faces(a, w, kind, 1);
