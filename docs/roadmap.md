@@ -86,6 +86,11 @@ natively once the meshes are (each a setting, [by kind](#enhancement-kinds)):
   light on the models, the fog toward the horizon), the same formulas
   worked out per pixel. Needed as much as wanted: the game's cuts of near
   polygons also made its shading finer, and the meshes are drawn uncut.
+  Done, on by default: `shading=pixel`
+  ([native 3D](native-3d.md#shading-per-pixel-done)). The game's light is
+  the sun's on the player's aircraft seen from behind, and its fog the
+  ground's and the buildings' palettes faded by the face; both are per
+  pixel now.
 - **Smooth edges** (Graphics): the polygons' edges anti-aliased
   (multisampling), which the console could not do. Done as a setting,
   `edges=smooth`, four samples a pixel, the default since the render

@@ -39,7 +39,10 @@
    - the colours are the face's: one, one a corner, or for the lit model
      what the GTE's light makes of each corner's normal (its NCT and NCS,
      with the light matrix obj_draw_all has set), the same values as the
-     game's packets carry;
+     game's packets carry. With shading=pixel (the default) the lit model
+     is lit at each pixel instead, by the same light on the normal there
+     (model_light), the corners' colours kept for the motion trace and
+     for where PsyCross cannot;
    - the view turned, the lit model's faces that face away are drawn from
      their backs after its fronts, lit as the side they show (their
      normals turned round), as back_faces draws them.
@@ -137,10 +140,53 @@ static void model_vertices(const short *s, int n, const double *place, int turne
     }
 }
 
+/* The lit model's corners lit per pixel (shading=pixel) since the start,
+   and the most a corner's colour by the light's formula in floating point
+   (what a pixel at the corner is drawn with, PsyX_Mesh_Normals) is from
+   the GTE's (a development build works it out and says both when it
+   quits). */
+unsigned int alphaville_shading_lit;
+double alphaville_shading_off;
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* The colour of the normal s by the GTE's light as it is now, as NCS works
+   it out but in floating point, against the GTE's own c. */
+static void model_light_check(const short *s, u32 c)
+{
+    MATRIX l, lc;
+    double ir[3];
+    int i;
+
+    gte_ReadLightMatrix(&l);
+    gte_ReadColorMatrix(&lc);
+    for (i = 0; i < 3; i++)
+    {
+        ir[i] = (l.m[i][0] * (double)s[0] + l.m[i][1] * (double)s[1] + l.m[i][2] * (double)s[2]) / 4096.0;
+        ir[i] = ir[i] < 0 ? 0 : ir[i] > 32767 ? 32767 : ir[i];
+    }
+    for (i = 0; i < 3; i++)
+    {
+        double x = (l.t[i] + (lc.m[i][0] * ir[0] + lc.m[i][1] * ir[1] + lc.m[i][2] * ir[2]) / 4096.0) / 16.0;
+        const double off = fabs((x < 0 ? 0 : x > 255 ? 255 : x) - (double)((c >> (i * 8)) & 0xFF));
+
+        if (alphaville_shading_off < off)
+            alphaville_shading_off = off;
+    }
+}
+#endif
+
 /* The colours the GTE's light gives the n normals nv names (a byte each)
    of the list u, turned round for a face's back: its NCT for the first
-   three and NCS for a fourth, as mdl_draw_lit_gt3 and mdl_draw_lit_quads. */
-static void model_light(const unsigned char *u, u32 nv, int n, int back, u32 col[4])
+   three and NCS for a fourth, as mdl_draw_lit_gt3 and mdl_draw_lit_quads.
+   With pixel, the normals are also given to PsyCross for the polygon
+   added next (PsyX_Mesh_Normals): it is lit by the same light at each
+   pixel, the normal there the corners' run across the face and made a
+   normal's length again, and the colours here are what a pixel at a
+   corner comes to, within the GTE's rounding. The normals are the
+   model's own, not turned: the light is in the aircraft's axes
+   (obj_draw_all turns the sun's direction into them), the same for every
+   part, whatever the controls have turned it by, as the game has it. */
+static void model_light(const unsigned char *u, u32 nv, int n, int back, u32 col[4], int pixel)
 {
     SVECTOR v[4];
     CVECTOR c[4];
@@ -168,6 +214,23 @@ static void model_light(const unsigned char *u, u32 nv, int n, int back, u32 col
     }
     for (k = 0; k < n; k++)
         col[k] = c[k].r | c[k].g << 8 | c[k].b << 16;
+    if (pixel)
+    {
+        short normal[4][3];
+
+        for (k = 0; k < 4; k++)
+        {
+            normal[k][0] = v[k].vx;
+            normal[k][1] = v[k].vy;
+            normal[k][2] = v[k].vz;
+#ifdef ALPHAVILLE_DEVELOPMENT
+            if (k < n)
+                model_light_check(normal[k], col[k]);
+#endif
+        }
+        PsyX_Mesh_Normals(&normal[0][0]);
+        alphaville_shading_lit += n;
+    }
 }
 
 /* The faces of the model a of the kind, its vertices in model_at: the
@@ -178,6 +241,7 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
     const MdlHead *p = (const MdlHead *)a;
     const u32 *rec = (const u32 *)(a + (kind == MODEL_LIT ? ((const MdlHeadLit *)a)->faces : p->faces));
     const unsigned char *normals = kind == MODEL_LIT ? a + ((const MdlHeadLit *)a)->normals : NULL;
+    const int pixel = shading_pixel();
     int f;
 
     for (f = 0; f < p->ntri + p->nquad; f++)
@@ -194,7 +258,7 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
         u32 col[4];
         double det;
         int n[4];
-        int k, m = 0, code, tpage, clut;
+        int k, m = 0, code, tpage, clut, lit = 0;
 
         rec = uv + corners;
         for (k = 0; k < corners; k++)
@@ -230,7 +294,7 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
             else
             {
                 code = corners == 4 ? 0x3C : 0x34;
-                model_light(normals, cols[0], corners, back, col);
+                lit = 1;
             }
         }
         else
@@ -239,13 +303,17 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
             for (k = 0; k < corners; k++)
                 col[k] = cols[kind == MODEL_GT ? k : 0];
         }
-        for (k = 0; k < corners; k++)
-            ground_corner(&v[k], c[k], uv[k], col[k], n[k]);
         if (model_count >= MODEL_MAX)
         {
             alphaville_model_full++;
             continue;
         }
+        /* (the normals are for the polygon added next: lit once it is sure
+           to be added) */
+        if (lit)
+            model_light(normals, cols[0], corners, back, col, pixel);
+        for (k = 0; k < corners; k++)
+            ground_corner(&v[k], c[k], uv[k], col[k], n[k]);
         alphaville_model_faces++;
         if (back)
             model_backs++;

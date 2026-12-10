@@ -39,7 +39,10 @@
    - a far face past entry 0x780 has the neutral colour and its palette's
      faded copy, a step for every 16 entries; a far quad whose flags' low
      byte is 4 is fanned in four about its middle, each piece faded by its
-     own depth (map_draw_quad_fan);
+     own depth (map_draw_quad_fan). With shading=pixel (the default) the
+     fade is each pixel's, by its own depth, from the first palette and
+     the face's own colour (ground_fog): no fan, and a face that reaches
+     past the fog's end is drawn up to it;
    - with far=smooth (the default, docs/settings.md) a face has its first
      set of places in the texture at every distance.
      The game's far face with bit 30 of its flags has the second set, a
@@ -73,6 +76,60 @@
 
 extern int alphaville_vertices_native; /* src/settings.c */
 extern int alphaville_far_smooth, alphaville_depth_on;
+extern int alphaville_shading_pixel;
+
+/* shading=pixel (docs/settings.md), where PsyCross can: the fog and the
+   light worked out at each pixel (ground_fog below; model_faces,
+   flt_main_models.inc). Asked for every cell and model, so the setting
+   may change between any two frames. */
+static int shading_pixel(void)
+{
+    return alphaville_shading_pixel && PsyX_Mesh_ShadingAvailable();
+}
+
+/* The fog, pixel by pixel (PsyX_Mesh_Fog), for the faces given while it
+   is on: the ground's and the map objects'. The game fades a far face as
+   a whole, by its farthest corner: from order-table entry 0x780 (a depth
+   of 0x7800 units) it has one of 16 copies of its palette, a copy for
+   every 16 entries (0x100 units), copy t on its way to the fog's colour
+   by k (2 - k), k = t / 16 (fog_clut_fade, in the palettes' 32 shades);
+   from entry 0x880 it is not drawn. Per pixel it is the same curve of the
+   pixel's own depth, from the first palette: none up to 0x7800 units,
+   k = (depth - 0x7800) / 0x1000 past it, and nothing drawn from 0x8800.
+   At a depth where the game's steps are (a multiple of 0x100) a texel is
+   that copy's colour, within the palettes' rounding. The fog's colour is
+   the one the copies were made toward: the game's, in the palettes'
+   shades as it rounds them.
+
+   The face's own colour stays. The game gives a faded face the neutral
+   colour for its own, a baked shade of 0x5A to 0x90 in the missions'
+   data: a face turns as much brighter or darker, whole, where its
+   farthest corner passes entry 0x780 (mission 1's sea, 0x88, darker by a
+   sixteenth; mission 16's canyon, 0x5A to 0x7B, brighter by up to four
+   tenths). Per pixel what fades is the texel times the face's own colour,
+   so nothing changes where the fog begins, and the difference from the
+   game's faded face is the face's shade on what is left of its texture:
+   none for a neutral face, less the deeper in the fog. */
+unsigned int alphaville_shading_fogged; /* the cells and objects given so, since the start */
+
+static void ground_fog(int on)
+{
+    float rgb[3];
+    int c[3], i;
+
+    if (!on)
+    {
+        PsyX_Mesh_Fog(NULL, 0, 0, 0, 0);
+        return;
+    }
+    c[0] = fog_r;
+    c[1] = fog_g;
+    c[2] = fog_b;
+    for (i = 0; i < 3; i++)
+        rgb[i] = (float)(((c[i] < 252 ? c[i] + 4 : c[i]) >> 3) << 3) / 255.0f;
+    PsyX_Mesh_Fog(rgb, (float)0x7800, (float)0x8800, 1.0f, 1);
+    alphaville_shading_fogged++;
+}
 
 /* The depth test of the meshes added from now on (PsyX_Mesh_Depth), with
    depth=on (docs/settings.md); off, none: the game's order alone.
@@ -428,8 +485,11 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
 {
     const unsigned char *a = (const unsigned char *)m + m->faces;
     const int cells = w->dist >> 10;
+    const int pixel = shading_pixel();
     int f;
 
+    if (pixel)
+        ground_fog(1);
     for (f = 0; f < m->ntri + m->nquad; f++)
     {
         const int quad = f >= m->ntri;
@@ -480,8 +540,22 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
         }
         else
         {
-            if (!front || entry >= 0x880)
+            if (!front)
                 continue;
+            if (entry >= 0x880)
+            {
+                /* past the fog's end at its farthest corner: not drawn by
+                   the game. Per pixel, its part before the end is, the
+                   rest cut there */
+                if (!pixel)
+                    continue;
+                for (k = 0; k < corners; k++)
+                    if (p[k][2] < (float)0x8800)
+                        break;
+                if (k == corners)
+                    continue; /* all of it past the end */
+                entry = 0x87F;
+            }
             /* the game's far face with bit 30 of its flags has its second
                set of places in the texture, a half-size copy of the
                picture: here it keeps the first, as near (above) */
@@ -494,13 +568,19 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
             }
             if (entry > 0x780)
             {
-                if (quad && (flags & 0xFF) == 4)
+                /* (per pixel a quad needs no fan to fade by its parts'
+                   depths: it is drawn as the two triangles the fan is cut
+                   from, below) */
+                if (!pixel && quad && (flags & 0xFF) == 4)
                 {
                     ground_fan(w, entry, q, idx, f - m->ntri);
                     continue;
                 }
-                col = 0x808080;
-                clut += ((entry - 0x780) >> 4) & 0xF;
+                if (!pixel)
+                {
+                    col = 0x808080;
+                    clut += ((entry - 0x780) >> 4) & 0xF;
+                }
             }
         }
         for (k = 0; k < corners; k++)
@@ -518,6 +598,8 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
         }
         ground_add(w, entry, quad ? 0x2C : 0x24, tpage, clut, v);
     }
+    if (pixel)
+        ground_fog(0);
 }
 
 /* The cell at column i, row y of the game's loops, its model m, as

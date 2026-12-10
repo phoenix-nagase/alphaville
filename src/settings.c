@@ -156,6 +156,14 @@ int alphaville_far_smooth;
    their depths (PsyX_Mesh_Depth; flt_main_ground.inc's ground_depth_mode);
    off: in the game's order alone. */
 int alphaville_depth_on;
+/* shading=pixel (the default): with vertices=native, what the game shades
+   at a polygon's corners is worked out at each pixel: the sun's light on
+   the player's aircraft seen from behind (flt_main_models.inc) and the
+   ground's fade into the fog (flt_main_ground.inc), where PsyCross can
+   (PsyX_Mesh_ShadingAvailable, asked when a frame is drawn); console: at
+   the corners and by the palettes, as the game's. Read anew for every
+   cell and model given, so it changes between two frames. */
+int alphaville_shading_pixel;
 
 /* --- The settings and their changes during play --------------------------
 
@@ -197,6 +205,10 @@ static const AlphavilleSettingInfo settings_table[] = {
     { "depth", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
       "With vertices=native, what is drawn in 3D is drawn by its depth: the nearer of two things "
       "shows. off: the game's order alone, as on the console." },
+    { "shading", "Graphics", { "pixel", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+      "What the game shades at a polygon's corners, with vertices=native. pixel: the sun's light "
+      "on your aircraft seen from behind and the ground's fade into the haze worked out at every "
+      "pixel. console: at the corners and a face at a time, as the console does." },
     { "edges", "Graphics", { "smooth", "console" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
       "smooth: every polygon's edges anti-aliased (four samples a pixel). console: each pixel "
       "drawn whole, which gives a slower GPU a few milliseconds a frame back." },
@@ -382,6 +394,7 @@ static void apply_geometry(void)
     alphaville_far_smooth = alphaville_vertices_native && setting_is("far", "smooth");
     PsyX_Mesh_SetAverage(alphaville_far_smooth);
     alphaville_depth_on = alphaville_vertices_native && setting_is("depth", "on");
+    alphaville_shading_pixel = alphaville_vertices_native && setting_is("shading", "pixel");
     /* textures=console: textures drawn across the screen, as the console
        draws them; anything else, in perspective (with precise vertices). */
     PsyX_Subpixel_Perspective(!setting_is("textures", "console"));
