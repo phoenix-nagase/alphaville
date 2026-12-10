@@ -3,6 +3,7 @@
 #
 #   cmake -DALPHAVILLE=... -DWORK=... -DARGS="--mission;5;..." -DEXPECT=...
 #         [-DSEQUENCE=...] [-DCHECK=...] [-DSETTINGS=...] [-DBASELINE=...]
+#         [-DBASELINE_SETTINGS=...]
 #         -P run.cmake
 #
 # The disc image is ALPHAVILLE_TEST_DISC's; without one the test is skipped.
@@ -13,7 +14,8 @@
 # the list of alphaville.cfg's lines ("widescreen=off") the game starts
 # with (docs/settings.md). BASELINE, if given, is the arguments of a
 # second run, for the check to compare with: its settings in a folder of
-# their own (the defaults), its output in WORK/baseline.txt, and
+# their own (the defaults, or BASELINE_SETTINGS' lines), its output in
+# WORK/baseline.txt, and
 # WORK/baseline-shots for its frames, if it takes any. Any crash or report from
 # AddressSanitizer or UndefinedBehaviorSanitizer fails.
 
@@ -42,6 +44,11 @@ endif()
 
 if(DEFINED BASELINE)
     set(ENV{ALPHAVILLE_PREFS} ${WORK}/baseline-prefs)
+    if(DEFINED BASELINE_SETTINGS)
+        file(MAKE_DIRECTORY ${WORK}/baseline-prefs)
+        list(JOIN BASELINE_SETTINGS "\n" lines)
+        file(WRITE ${WORK}/baseline-prefs/alphaville.cfg "${lines}\n")
+    endif()
     execute_process(
         COMMAND ${ALPHAVILLE} --fast --disc $ENV{ALPHAVILLE_TEST_DISC} ${BASELINE}
         OUTPUT_VARIABLE bout ERROR_VARIABLE berr RESULT_VARIABLE brc)

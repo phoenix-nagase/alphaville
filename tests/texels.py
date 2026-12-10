@@ -34,6 +34,17 @@ The modes, by the vertices setting the run had (docs/settings.md):
     makes (the high ground's quads in the fog are fanned in four, each
     piece with the fog of its own depth, and drawn whole nearer: their
     textures must not move where that changes).
+  far: native, in mission 2's mountains flown the same way (the
+    texels-far test). The game's far faces there have a half-size copy of
+    their texture (bit 30 of a face's flags, Bellissima's map_draw_tris):
+    two cells from the camera the ground changed from the copy to the
+    whole picture. With far=smooth, the default, a face has the whole
+    picture at every distance: no face's places in its texture change
+    from one frame to the next (tools/motion.py's texture_changes), far
+    faces were drawn with the whole picture, and no place jumps.
+  far-console: the same with far=console, the far faces with the copy as
+    the game's (the texels-far-console test): faces do change, which is
+    what the check above would see.
   buildings: native, the buildings' textures (the map's objects, drawn
     as meshes with the ground) in the title's demo, where the recording
     flies low through a city, the frames between two of its camera's cuts
@@ -43,7 +54,7 @@ The modes, by the vertices setting the run had (docs/settings.md):
     a building's faces are cut as the ground's are, and jump by up to 30
     pixels, 700 of 35 thousand places.
 
-    tests/texels.py [native|precise|high|buildings|buildings-precise] WORK
+    tests/texels.py [native|precise|far|far-console|high|buildings|buildings-precise] WORK
 """
 
 import os
@@ -54,9 +65,11 @@ import motion  # noqa: E402
 
 BEND_LIMIT = 0.15  # in the console's pixels; 0.07 to 0.12, native and precise
 # 0.00, 2.36 and 0.11; the buildings' 0.00 and 30.12
-JUMP_LIMIT = {"native": 0.05, "precise": 2.5, "high": 0.15, "buildings": 0.05, "buildings-precise": 35.0}
+JUMP_LIMIT = {"native": 0.05, "precise": 2.5, "far": 0.05, "far-console": 0.05, "high": 0.15, "buildings": 0.05,
+              "buildings-precise": 35.0}
 # at least so many followed
-PLACES = {"native": 50000, "precise": 50000, "high": 5000, "buildings": 5000, "buildings-precise": 5000}
+PLACES = {"native": 50000, "precise": 50000, "far": 50000, "far-console": 50000, "high": 5000, "buildings": 5000,
+          "buildings-precise": 5000}
 NO_BEND_LIMIT = ("high", "buildings", "buildings-precise")
 SORTS = ("frame between share", "frame update share")
 
@@ -64,8 +77,20 @@ SORTS = ("frame between share", "frame update share")
 def main(argv):
     mode = argv[1] if len(argv) > 2 else "native"
     KIND = "buildings" if mode.startswith("buildings") else "ground"
-    out, _ = motion.analyse_texels(os.path.join(argv[-1], "motion.txt"), kind=KIND)
+    changes = []
+    out, _ = motion.analyse_texels(os.path.join(argv[-1], "motion.txt"), kind=KIND, changes=changes)
     failures = []
+    changed, followed = changes
+    if not mode.endswith("precise"):
+        # a mesh's face keeps its part of the texture; with far=console the
+        # game's far faces have their half-size copies
+        print(f"texels: {mode}: {followed} faces followed from frame to frame, {len(changed)} with other places "
+              f"in their texture than the frame before")
+        if mode == "far-console":
+            if not changed:
+                failures.append("no face changed its texture: the far faces have no half-size copies here")
+        elif changed:
+            failures.append(f"{len(changed)} faces changed their places in the texture: {changed[0]}")
     for sort in SORTS:
         r = out.get((KIND, sort))
         where = f"{KIND} at the {sort.split()[1]} frames"
@@ -97,6 +122,11 @@ def main(argv):
                             f"{d.group(3)} not drawn")
         else:
             print(f"texels: {mode}: {m.group(1)} faces of the ground given as meshes, none left out")
+        w = re.search(r"(\d+) far faces of the ground with the whole picture", text)
+        if mode == "far" and (not w or int(w.group(1)) < 1000):
+            failures.append("no far faces were drawn with the whole picture in place of the game's half-size copy")
+        elif mode == "far-console" and (not w or int(w.group(1))):
+            failures.append("far faces were drawn with the whole picture with far=console")
     for f in failures:
         print("texels: " + f, file=sys.stderr)
     return 1 if failures else 0

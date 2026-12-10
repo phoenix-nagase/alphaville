@@ -275,6 +275,38 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;precise"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The same flight in mission 2's mountains, whose far faces have a
+    # half-size copy of their texture in the game: with the default
+    # (far=smooth) no face changes its texture as it comes closer, and no
+    # place jumps; with far=console the far faces have the copy, as the
+    # game's, and the check counts the faces that change (tests/texels.py).
+    set(_texels2 "--mission;2;--fly;--quit;14;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/low.txt")
+    add_test(NAME texels-far COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels-far
+        "-DARGS=${_texels2};--trace-motion;${_work}/texels-far/motion.txt:900:600"
+        "-DEXPECT=mission 2 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;far"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME texels-far-console COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels-far-console
+        "-DARGS=${_texels2};--trace-motion;${_work}/texels-far-console/motion.txt:900:600"
+        "-DSETTINGS=far=console"
+        "-DEXPECT=mission 2 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;far-console"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Mission 16's river, a texture of a few bright texels among undrawn
+    # ones, seen along its plane: with far=console (the nearest texel) the
+    # far water is bright lines a pixel high, another set each frame; with
+    # the default it is averaged (tests/far_picture.py).
+    set(_water "--mission;16;--fly;--quit;7;--window;1280x960;--shots")
+    add_test(NAME far-picture COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/far-picture
+        "-DARGS=${_water};${_work}/far-picture/shots:0.5"
+        "-DBASELINE=${_water};${_work}/far-picture/baseline-shots:0.5"
+        "-DSETTINGS=far=console"
+        "-DEXPECT=mission 16 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Up past 15000 units, where the game draws the high ground's pattern,
     # and the nose down onto it (tests/scripts/high.txt): its textures do
     # not jump either, the frames the aircraft is up there traced.
@@ -348,13 +380,17 @@ if(Python3_FOUND)
     # The same flight's pictures, and those of a flight's replay, whose
     # camera looks at the aircraft from close by: the models as meshes and
     # as the game's polygons (--models-polygons), over the same ground,
-    # alike (tests/models_picture.py).
+    # alike (tests/models_picture.py). Both in the game's order (depth=off)
+    # and with the nearest texel (far=console): the console's polygons have
+    # no depths and their textures are not averaged, and the meshes with
+    # either are another picture (picture-depth and picture-far, below).
     set(_pictures "--camera-game;--window;1280x960;--shots;${_work}/models-picture")
     set(_picture_look "--mission;1;--fly;--quit;27;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
     add_test(NAME models-picture COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture
         "-DARGS=${_picture_look};--models-polygons;${_pictures}/shots:0.5"
         "-DBASELINE=${_picture_look};${_pictures}/baseline-shots:0.5"
+        "-DSETTINGS=depth=off;far=console" "-DBASELINE_SETTINGS=depth=off;far=console"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;look"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -363,6 +399,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture-replay
         "-DARGS=${_picture_replay};--models-polygons;${_pictures}-replay/shots:0.5"
         "-DBASELINE=${_picture_replay};${_pictures}-replay/baseline-shots:0.5"
+        "-DSETTINGS=depth=off;far=console" "-DBASELINE_SETTINGS=depth=off;far=console"
         "-DEXPECT=mission 1 replays"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;replay"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -394,8 +431,15 @@ if(Python3_FOUND)
     # are the default's pixels; filtering=smooth, edges=smooth and
     # dither=off each run and change the picture as far as they should.
     set(_options "--mission;1;--fly;--quit;8.5;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--window;1280x960;--shots")
-    foreach(_kind default filtering edges dither)
+    # far=console and depth=off, the game's far textures and its order
+    # alone, are each another picture than the default, by a little.
+    foreach(_kind default filtering edges dither far depth)
         set(_lines "filtering=console;edges=console;dither=console")
+        if(_kind STREQUAL "far")
+            set(_lines "far=console")
+        elseif(_kind STREQUAL "depth")
+            set(_lines "depth=off")
+        endif()
         if(_kind STREQUAL "filtering")
             set(_lines "filtering=smooth")
         elseif(_kind STREQUAL "edges")
