@@ -8,10 +8,27 @@
    game's camera does not show, or shows past the console's sides in the
    wide view (view.h), gets a box too, drawn only: never the lock's, whose
    timer the drawing steps. The boxes keep their place when the rest of the
-   HUD moves with the aircraft's nose (1CEC8.c). */
+   HUD moves with the aircraft's nose (1CEC8.c).
+
+   A box is a mark at the whole pixel its target's place lands on, while
+   the target under it is drawn between pixels (as a mesh, or found again
+   by PsyCross): at four times the console's resolution the box stepped
+   four pixels about an aircraft that glides. With vertices=native or
+   precise each box, with its icon, its label and the range's digits, is
+   drawn the part of a pixel further that the same projection gives
+   without the rounding (PsyX_Nudge_Add): the offset with its fraction,
+   turned by the camera's matrix as the scene is (the game turns it by a
+   matrix made from the camera's whole angles, a step of which is 0.6 of a
+   pixel), the division not cut to a pixel. The game's packets and what it reads
+   of them are untouched. */
 REPLACES(hud_draw_markers)
 
 #include "../../view.h"
+
+/* (math.h's inline functions, in the game's C dialect, are defined once,
+   in flt_main.c) */
+double fabs(double);
+double floor(double);
 
 extern int alphaville_cam_turned;
 extern CamObj alphaville_cam_game, alphaville_cam_view;
@@ -25,6 +42,12 @@ int alphaville_boxes_listed, alphaville_boxes_shown, alphaville_boxes_added;
 /* The first box drawn, its target and its corner, -1 for none (a
    development build logs it each frame). */
 int alphaville_box_first[3] = { -1 };
+
+/* The first box's corner with its part of a pixel, in 256ths (the log). */
+int alphaville_box_first_at[2];
+
+extern int alphaville_vertices_between; /* src/settings.c */
+void PsyX_Nudge_Add(const void *packet, float dx, float dy);      /* PsyCross */
 
 #define MARKERS_MAX 14 /* hud_marker_prims' */
 #define MARKERS_EDGE 15 /* the console's: a box's middle this far in from the sides */
@@ -72,6 +95,42 @@ static int markers_place(const Actor *o, const CamObj *c, short *x, short *y)
         return 0;
     *x = sxy[0] - 7;
     *y = sxy[1] - 7;
+    return 1;
+}
+
+/* The part of a pixel between where camera c shows actor o, by the game's
+   projection without its roundings, and the box's corner at (x, y), which the game or
+   markers_place put at the whole pixel: 0 when the two are not the same
+   projection (more than a pixel and a half apart: the lock's box kept off
+   the screen, a box held at the screen's side). */
+static int markers_part(const Actor *o, const CamObj *c, int x, int y, float *px, float *py)
+{
+    const MATRIX *r = &c->mat;
+    double d[3], v[3], fx, fy;
+    int i;
+    int dx = (o->m.pos.vx - c->m.pos.vx) >> 11;
+    int dy = (o->m.pos.vy - c->m.pos.vy) >> 11;
+    int dz = (o->m.pos.vz - c->m.pos.vz) >> 11;
+    /* the game's units: half units, or two units for a target far off */
+    const double unit = abs(dx) > 0x7FFF || abs(dy) > 0x7FFF || abs(dz) > 0x7FFF ? 8192.0 : 2048.0;
+
+    d[0] = ((double)o->m.pos.vx - c->m.pos.vx) / unit;
+    d[1] = ((double)o->m.pos.vy - c->m.pos.vy) / unit;
+    d[2] = ((double)o->m.pos.vz - c->m.pos.vz) / unit;
+    /* the camera's matrix, as the scene is drawn with (obj_draw_all), not
+       the one the game makes here from the camera's whole angles: a step
+       of an angle is 0.6 of a pixel */
+    for (i = 0; i < 3; i++)
+        v[i] = (r->m[0][i] * d[0] + r->m[1][i] * d[1] + r->m[2][i] * d[2]) / 4096.0;
+    if (!(v[2] >= 1.0))
+        return 0;
+    /* the flight's projection (flt_init_gfx) */
+    fx = 160.0 + v[0] * 384.0 / v[2] - 7 - x;
+    fy = 120.0 + v[1] * 384.0 / v[2] - 7 - y;
+    if (fabs(fx) > 1.5 || fabs(fy) > 1.5)
+        return 0;
+    *px = (float)fx;
+    *py = (float)fy;
     return 1;
 }
 
@@ -144,6 +203,9 @@ void hud_draw_markers(HudMarker *r, int count)
     int moved = alphaville_cam_turned || placed;
     int n = 0, added_from;
     int i, k;
+    /* each box's target, for its part of a pixel */
+    const Actor *of[MARKERS_MAX];
+    const int parts = alphaville_vertices_between;
 
     if (placed)
         alphaville_poses_frame(1);
@@ -164,6 +226,7 @@ void hud_draw_markers(HudMarker *r, int count)
             list[n].x = -0x400;
             list[n].y = -0x400;
         }
+        of[n] = o;
         n++;
     }
 
@@ -179,6 +242,7 @@ void hud_draw_markers(HudMarker *r, int count)
         if (i < count || !markers_listed(k) || !markers_place(obj_table[k], c, &m->x, &m->y))
             continue;
         markers_record(k, m);
+        of[n] = obj_table[k];
         n++;
     }
 
@@ -191,6 +255,39 @@ void hud_draw_markers(HudMarker *r, int count)
             alphaville_box_first[1] = list[i].x;
             alphaville_box_first[2] = list[i].y;
             break;
+        }
+    }
+    alphaville_box_first_at[0] = alphaville_box_first[1] * 256;
+    alphaville_box_first_at[1] = alphaville_box_first[2] * 256;
+    if (parts && (hud_data->flags & 2))
+    {
+        /* the packets hud_draw_markers links for the box i (its own
+           arrays' i-th; the range's digits are the selected target's) */
+        HudMarkerPrims *base = hud_marker_prims[disp_buf];
+        int first = 1;
+
+        for (i = 0; i < n; i++)
+        {
+            float px, py;
+
+            if (list[i].x == -0x400)
+                continue;
+            if (markers_part(of[i], c, list[i].x, list[i].y, &px, &py))
+            {
+                PsyX_Nudge_Add(&base->marker[i], px, py);
+                PsyX_Nudge_Add(&base->icon[i], px, py);
+                PsyX_Nudge_Add(&base->label[i], px, py);
+                if (list[i].flags & 2)
+                    for (k = 0; k < 4; k++)
+                        PsyX_Nudge_Add(&base->range[k], px, py);
+                if (first && i < count)
+                {
+                    alphaville_box_first_at[0] += (int)floor(px * 256.0f + 0.5f);
+                    alphaville_box_first_at[1] += (int)floor(py * 256.0f + 0.5f);
+                }
+            }
+            if (i < count)
+                first = 0;
         }
     }
     alphaville_boxes_listed = count;
