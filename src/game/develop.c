@@ -166,6 +166,25 @@ void alphaville_develop_event(const char *name, int value, const char *how)
            end ? alphaville_clock_time_end() : alphaville_clock_time(), num, den);
 }
 
+int alphaville_develop_fine_traced;
+static FILE *fine_file; /* --trace-fine's */
+
+void alphaville_develop_fine(const char *what, double time, const char *kind, int slot, int n,
+                             const double *values, const double *rates)
+{
+    int i;
+
+    if (!fine_file)
+        return;
+    fprintf(fine_file, "%s %.9f %s %d:", what, time, kind, slot);
+    for (i = 0; i < n; i++)
+        fprintf(fine_file, " %.14g", values[i]);
+    fprintf(fine_file, " by");
+    for (i = 0; i < n; i++)
+        fprintf(fine_file, " %.14g", rates[i]);
+    fprintf(fine_file, "\n");
+}
+
 void alphaville_develop_state(int frame, unsigned int digest)
 {
     printf("alphaville: state: frame %d: %08x\n", frame, digest);
@@ -313,6 +332,11 @@ extern unsigned int alphaville_ground_faces, alphaville_ground_full; /* its flt_
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
 extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
+/* The things stepped by the clock that arrived where the game's step put
+   them, and that did not: the rounds, the missiles, the debris, the
+   sprites (src/game/replace/dat00/plr_flight_fine.inc). */
+extern unsigned int alphaville_fine_landed_count[4], alphaville_fine_off_count[4];
+extern double alphaville_fine_off_most[4];
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
 static int motion_on, motion_from, motion_count = 1 << 30; /* --trace-motion's frames */
@@ -426,6 +450,14 @@ void alphaville_develop_vsync(void)
                alphaville_replayed_newest);
         printf("alphaville: develop: %u effects placed between, %u drawn where they are\n",
                alphaville_effects_between, alphaville_effects_newest);
+        printf("alphaville: develop: stepped by the clock, arrived where the game's step put them:");
+        for (int i = 0; i < 4; i++)
+        {
+            static const char *const kinds[] = { "rounds", "missiles", "debris", "sprites" };
+
+            printf(" %s %u, off %u (%.1f at most)%s", kinds[i], alphaville_fine_landed_count[i],
+                   alphaville_fine_off_count[i], alphaville_fine_off_most[i], i < 3 ? ";" : "\n");
+        }
         {
             unsigned int meshes, polygons, dropped;
 
@@ -935,9 +967,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_CLOCK;
             else if (strcmp(name, "events") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_EVENTS;
+            else if (strcmp(name, "placed") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_PLACED;
             else
             {
-                alphaville_error("--log takes state, camera, speed, drawn, clock and events, comma-separated");
+                alphaville_error("--log takes state, camera, speed, drawn, clock, events and placed, "
+                                 "comma-separated");
                 return 0;
             }
         }
@@ -1005,6 +1040,18 @@ int alphaville_develop_args(int argc, char **argv)
             alphaville_error("--trace-draw takes the seconds from which to trace, and :UPDATES");
             return 0;
         }
+    }
+
+    value = develop_option(argc, argv, "trace-fine");
+    if (value)
+    {
+        fine_file = fopen(value, "w");
+        if (!fine_file)
+        {
+            alphaville_error("--trace-fine: could not write %s", value);
+            return 0;
+        }
+        alphaville_develop_fine_traced = 1;
     }
 
     value = develop_option(argc, argv, "trace-motion");

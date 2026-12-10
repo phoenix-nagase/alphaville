@@ -66,6 +66,12 @@ int alphaville_clock_share(int of)
     return (int)(end * of / dt_den);
 }
 
+void alphaville_clock_past(int *num, int *den)
+{
+    *num = (int)(stepping ? (phase + dt_num) % dt_den : phase);
+    *den = dt_den;
+}
+
 double alphaville_clock_time(void)
 {
     return (double)whole + (double)phase / dt_den;

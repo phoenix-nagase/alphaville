@@ -678,9 +678,10 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    hfr test, docs/testing.md).
 
    Each frame, the update's and those between, is drawn with the camera,
-   the player, the other actors, the missiles, the gun's rounds, the
-   smoke, the explosions, the shadow, the debris and the
-   map's scroll placed between their last two poses, by the time since
+   the player, the other actors, the shadow and the map's scroll placed
+   between their last two poses (the missiles, the gun's rounds, the
+   smoke, the explosions and the debris where their own finer state was
+   at that time: plr_flight.c, alphaville_fine_place), by the time since
    the update (share, of 4096): the update's own frame shows the pose
    before, the frames after it go on towards the newest, which the next
    update's frame then shows. The picture is so one update behind the
@@ -813,6 +814,16 @@ static Poses poses_last, poses_before;
 static int poses_kept;   /* the updates kept, up to 2 */
 static int share_next = 4096; /* where flt_frame wants the next frame drawn */
 
+/* The amounts per step the clock runs (plr_flight.c): the gun's rounds,
+   the missiles, the debris, the smoke and the explosions move by the logic
+   step's share of their amounts, and are drawn from that. */
+void alphaville_fine_logic(int whole);
+void alphaville_fine_kept(void);
+void alphaville_fine_unplaced(void);
+void alphaville_fine_place(int share, unsigned int *between, unsigned int *newest,
+                           unsigned int *effects_between, unsigned int *effects_newest);
+void alphaville_fine_put(int placed);
+
 /* The game's camera while the look turns the view (19078.c), else the
    camera itself. */
 extern int alphaville_cam_turned;
@@ -912,6 +923,7 @@ static void poses_keep(void)
     poses_take(&poses_last);
     if (poses_kept < 2)
         poses_kept++;
+    alphaville_fine_kept();
 }
 
 typedef struct
@@ -1112,8 +1124,10 @@ static int effect_same(const Thing *a, const Thing *b, int sign)
            abs(b->pos.vz - a->pos.vz) < POSE_CUT;
 }
 
-/* The smoke, the explosions, the shadow and the debris placed between
-   (the flight's; a recording's are drawn where they are). */
+/* The player's shadow placed between (the flight's). The smoke, the
+   explosions and the debris are stepped by the logic's clock and drawn
+   from their finer state (plr_flight.c, alphaville_fine_place); the
+   shadow is a sprite the game puts under the aircraft each step. */
 static void effects_place(const Poses *a, const Poses *b, int share)
 {
     VECTOR pos;
@@ -1123,7 +1137,7 @@ static void effects_place(const Poses *a, const Poses *b, int share)
     {
         FxSprite *r = &((FxSprite *)fx_sprites)[i];
 
-        if (!b->sprites[i].live)
+        if (!b->sprites[i].live || (r->flags & 0xF) != 3)
             continue;
         if (effect_same(&a->sprites[i], &b->sprites[i], 1))
         {
@@ -1131,23 +1145,6 @@ static void effects_place(const Poses *a, const Poses *b, int share)
             r->x = pos.vx;
             r->y = pos.vy;
             r->z = pos.vz;
-            alphaville_effects_between++;
-        }
-        else
-            alphaville_effects_newest++;
-    }
-    for (i = 0; i < DEBRIS; i++)
-    {
-        FxDebris *d = &fx_debris[i];
-
-        if (!b->debris[i].live)
-            continue;
-        if (effect_same(&a->debris[i], &b->debris[i], -1))
-        {
-            place_between(&a->debris[i], &b->debris[i], share, &pos, NULL);
-            d->x = pos.vx;
-            d->y = pos.vy;
-            d->z = pos.vz;
             alphaville_effects_between++;
         }
         else
@@ -1172,37 +1169,12 @@ static void things_place(const Poses *a, const Poses *b, int share)
         else
             alphaville_things_newest++;
     }
-    for (i = 0; i < MISSILES; i++)
-    {
-        if (!b->missiles[i].live)
-            continue;
-        if (thing_same(&a->missiles[i], &b->missiles[i], 1))
-        {
-            place_between(&a->missiles[i], &b->missiles[i], share, &wpn_missiles[i].pos,
-                          &wpn_missiles[i].rot);
-            alphaville_things_between++;
-        }
-        else
-            alphaville_things_newest++;
-    }
-    for (i = 0; i < ROUNDS; i++)
-    {
-        Bullet *r = &((Bullet *)wpn_bullets)[i];
-        VECTOR pos;
-
-        if (!b->rounds[i].live)
-            continue;
-        if (thing_same(&a->rounds[i], &b->rounds[i], 1))
-        {
-            place_between(&a->rounds[i], &b->rounds[i], share, &pos, NULL);
-            r->x = pos.vx;
-            r->y = pos.vy;
-            r->z = pos.vz;
-            alphaville_things_between++;
-        }
-        else
-            alphaville_things_newest++;
-    }
+    /* the missiles, the rounds, the debris, the smoke and the explosions:
+       from their own finer state, a game step behind the logic's
+       (plr_flight.c); the player's shadow, which is not stepped there,
+       between its two places */
+    alphaville_fine_place(share, &alphaville_things_between, &alphaville_things_newest,
+                          &alphaville_effects_between, &alphaville_effects_newest);
     effects_place(a, b, share);
     map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
     map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
@@ -1349,6 +1321,10 @@ static void things_place_replayed(const Poses *a, const Poses *b, int share)
         else
             alphaville_things_newest++;
     }
+    /* the sprites and the debris, which a recording's frame steps: from
+       their own finer state (plr_flight.c) */
+    alphaville_fine_place(share, &alphaville_things_between, &alphaville_things_newest,
+                          &alphaville_effects_between, &alphaville_effects_newest);
     map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
     map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
 }
@@ -1436,6 +1412,7 @@ static int poses_place(int share)
     const Poses *a = &poses_before, *b = &poses_last;
 
     cam_pitch_part = cam_yaw_part = cam_roll_part = 0;
+    alphaville_fine_unplaced();
     if (share >= 4096 || poses_kept < 2 || !poses_continue(a, b))
         return 0;
     if (a->mode == b->mode && a->target == b->target && a->view == b->view &&
@@ -1477,6 +1454,7 @@ static void poses_put(const Poses *from)
     }
     *POSE_PLAYER() = from->player;
     things_restore(from);
+    alphaville_fine_put(from != &poses_last);
 }
 
 /* Whether the poses are placed for the frame being drawn, and those placed
@@ -1731,6 +1709,7 @@ static void timed_before(int whole)
     counts[ALPHAVILLE_TIMED_STAGE] = plr_stage_time;
     alphaville_timed_before(counts, whole, sys_paused != 0);
     timed_run();
+    alphaville_fine_logic(whole);
 }
 
 static void timed_after(void)

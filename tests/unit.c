@@ -1,6 +1,7 @@
 /* The port's own code, without the game or a disc (tests/CMakeLists.txt):
    the player's folder, the memory card's files, the console's addresses,
-   controls.cfg, the logic's clock and the times it opens (timed).
+   controls.cfg, the logic's clock, the times it opens (timed) and the
+   finer state of what it steps (fine).
 
        alphaville_unit WORK
 
@@ -17,6 +18,7 @@
 
 #include "card.h"
 #include "clock.h"
+#include "fine.h"
 #include "timed.h"
 #include "memory.h"
 #include "prefs.h"
@@ -500,6 +502,170 @@ static void test_timed(void)
     timed_run(5, 2);
 }
 
+/* Finer state (src/game/fine.h): a game of one thing with a place moved by
+   a velocity that gravity adds to each step, a place moved evenly, an
+   angle kept under 4096 and a fade held at 0, stepped by the clock in
+   logic steps of num/den as the port steps the flight's (up to the whole
+   time, the game's step, seated, on past it). The game pauses for a while
+   at its step 40, and the thing is replaced by a new one at step 100. */
+static void fine_run(int num, int den)
+{
+    enum { STEPS = 300, GRAVITY = 0x744 };
+    static int places[STEPS + 2];
+    AlphavilleFine q;
+    AlphavilleFineSeat v[4];
+    int x = 1000, vx = -70000, y = 5, angle = 4000, fade = 0x8000;
+    int count = 0, pause_left = 7, stood = 0, owed, off = 0, uneven = 0, behind = 0;
+    double dt = (double)num / den, most = 0;
+
+    memset(&q, 0, sizeof q);
+    memset(v, 0, sizeof v);
+    alphaville_clock_reset();
+    alphaville_fine_reset();
+    while (count < STEPS)
+    {
+        int whole = alphaville_clock_begin(num, den);
+        int past_num, past_den, paused = 0;
+        double before[4], t = alphaville_fine_time();
+        int was = q.live;
+
+        alphaville_clock_past(&past_num, &past_den);
+        memcpy(before, q.at, sizeof before);
+        /* not while the game stands: its counts and its things wait */
+        if (!whole && q.live && !stood)
+        {
+            alphaville_fine_advance(dt);
+            alphaville_fine_move(&q);
+            /* by the step's share of the amount: the gravity's part is
+               GRAVITY dt dt / 2 */
+            if (fabs(q.at[1] - before[1] - dt * 300000) > 1e-6 ||
+                fabs(q.at[0] - before[0] - dt * (q.rate[0] - GRAVITY * dt / 2)) > 1e-6)
+                uneven++;
+        }
+        for (owed = whole; owed > 0; owed--)
+        {
+            int values[4], same = count != 100;
+
+            paused = stood = count == 40 && pause_left-- > 0;
+            if (paused)
+                break;
+            alphaville_fine_advance(alphaville_fine_left());
+            alphaville_fine_move(&q);
+            /* the game's step */
+            if (count == 100)
+            {
+                x = -5000000;
+                vx = 123456;
+            }
+            x += vx;
+            vx += GRAVITY;
+            y += 300000;
+            angle += 0x60;
+            if (angle >= 0x1000)
+                angle &= 0xFFF;
+            fade -= 0x700;
+            if (fade < 0)
+                fade = 0;
+            count++;
+            places[count] = x;
+            values[0] = x;
+            values[1] = y;
+            values[2] = angle;
+            values[3] = fade;
+            if (q.live && same)
+            {
+                double error;
+
+                if (!alphaville_fine_landed(&q, values, &error))
+                    off++;
+                if (error > most)
+                    most = error;
+            }
+            v[0].at = x;
+            v[0].step = vx;
+            v[0].gain = GRAVITY;
+            v[1].at = y;
+            v[1].step = 300000;
+            v[2].at = angle;
+            v[2].step = 0x60;
+            v[2].wrap = 0x1000;
+            v[3].at = fade;
+            v[3].step = -0x700;
+            v[3].limited = 1;
+            alphaville_fine_seat(&q, same, 4, v);
+            if (owed == 1 && past_num)
+            {
+                alphaville_fine_advance((double)past_num / past_den);
+                alphaville_fine_move(&q);
+            }
+        }
+        /* never a whole game step's amount in a shorter logic step */
+        if (num < den && was && count != 101 && !paused &&
+            fabs(q.at[1] - before[1]) > 300000 * (alphaville_fine_time() - t) + 1e-6)
+            uneven++;
+        /* a game step behind, the place is between the game's two before */
+        if (q.live && count > 2 && count != 101 && count != 102 && !stood)
+        {
+            double out[4], back = alphaville_fine_time() - 1.0, part = back - floor(back);
+            int n = (int)floor(back);
+            double lo = places[n], hi = places[n + 1];
+
+            alphaville_fine_at(&q, back, out);
+            /* (by a gravity's worth where the velocity turns round) */
+            if (out[0] < (lo < hi ? lo : hi) - GRAVITY || out[0] > (lo < hi ? hi : lo) + GRAVITY)
+                behind++;
+            if (part == 0 && out[0] != places[n])
+                behind++;
+        }
+        alphaville_clock_end();
+    }
+    CHECK(off == 0);
+    CHECK(most < 1e-3);
+    CHECK(uneven == 0);
+    CHECK(behind == 0);
+    CHECK(fade == 0 && q.at[3] == 0);
+}
+
+static void test_fine(void)
+{
+    AlphavilleFine q;
+    AlphavilleFineSeat v = { 0 };
+    double out[1];
+
+    fine_run(1, 1);
+    fine_run(1, 2);
+    fine_run(5, 24);
+    fine_run(1, 4);
+    fine_run(1, 16);
+    fine_run(3, 5);
+    fine_run(3, 2);
+    fine_run(5, 2);
+
+    /* a thing made at a whole time is there from then: before, where it
+       was made; after the last kept, where it is */
+    memset(&q, 0, sizeof q);
+    alphaville_fine_reset();
+    alphaville_fine_advance(1.0);
+    v.at = 100;
+    v.step = 40;
+    alphaville_fine_seat(&q, 0, 1, &v);
+    alphaville_fine_advance(0.25);
+    alphaville_fine_move(&q);
+    CHECK(alphaville_fine_time() == 1.25 && alphaville_fine_left() == 0.75 && q.at[0] == 110);
+    CHECK(!alphaville_fine_at(&q, 0.5, out) && out[0] == 100);
+    CHECK(alphaville_fine_at(&q, 1.125, out) && out[0] == 105);
+    CHECK(!alphaville_fine_at(&q, 2.0, out) && out[0] == 110);
+    /* a part past the whole time stops on it */
+    alphaville_fine_advance(0.9);
+    alphaville_fine_move(&q);
+    CHECK(alphaville_fine_time() == 2.0 && q.at[0] == 140 && alphaville_fine_left() == 1.0);
+    alphaville_fine_drop(&q);
+    alphaville_fine_advance(0.5);
+    alphaville_fine_move(&q);
+    CHECK(q.at[0] == 140);
+    alphaville_fine_reset();
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2)
@@ -519,6 +685,7 @@ int main(int argc, char **argv)
     test_controls(argv[1]);
     test_clock();
     test_timed();
+    test_fine();
 
     if (failed)
         printf("%d check(s) failed\n", failed);
