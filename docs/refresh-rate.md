@@ -10,7 +10,12 @@ rounds, and its debris, smoke and explosions, are drawn from the finer
 state the logic's clock keeps of them
 ([architecture](architecture.md#amounts-per-step)), not placed between
 two poses, and so are a recording's debris, smoke and explosions; its
-missiles and rounds are as below. This is how the port
+missiles and rounds are as below. With `logic=display` the player's
+aircraft and the camera that follows it are not placed between two poses
+either while the player flies: they are the logic's own of each frame
+([architecture](architecture.md#the-player-on-the-clock)), and what is
+said below of them holds for the other aircraft, the replays and the
+console's logic. This is how the port
 draws the flight at the display's rate (60, 120, 144 Hz or more) while the
 game keeps its own.
 

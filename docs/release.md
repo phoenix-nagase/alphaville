@@ -184,7 +184,8 @@ in the place of any other: `NAME` is SDL's name of a button (`a`, `y`,
 stick's axis (`leftx`, `lefty`, `rightx`, `righty`), `VALUE` from -1 to 1,
 up and left negative; or of a trigger (`lefttrigger`, `righttrigger`),
 `VALUE` from 0, at rest, to 1, pulled all the way. It stays so until
-another line changes it. What it does goes through `controls.cfg`
+another line changes it, and the first read of the controls at or after
+its time sees it. What it does goes through `controls.cfg`
 as a player's controller would, in analog mode:
 
 ```
@@ -263,6 +264,17 @@ drawn so far, which `--trace-motion` counts by:
   end for the HUD's, which reads the counts the step has come to.
 - `placed`: with `--trace-fine`, below: where each frame draws the things
   the clock steps in finer units, written to its file.
+- `player`: the player's aircraft on the clock
+  ([architecture](architecture.md#the-player-on-the-clock)), while the
+  player flies. `player: frame N: place X Y Z angles P Y R speed S rates
+  R P Y`: as each game step leaves it. `player: drawn T logic L
+  clock|poses: place ... turn ... camera ... forward ... ms M`: as each
+  frame draws it: the time its state is of, in game steps, and the time
+  the logic has come to; `clock` when it is the logic's own of the frame,
+  `poses` when placed between its last two; its place and angles with
+  their fractions, the camera's place and direction, and the game's time
+  to the logic step. `player: input logic L ms M: held H axes ...`: the
+  controls the game reads changed, in the logic step that starts at `L`.
 
 ### The logic's steps: `--logic-dt`
 
@@ -276,7 +288,19 @@ that complete no game step between the last two, as `--draws` draws them
 (which, given too, counts the frames itself and leaves the logic the
 console's). The length is fixed, not the display's: in a normal run a
 half step on a 120 Hz display plays the game twice as fast; it is for
-tests under `--fast`. `--quit` prints the logic steps and the game's.
+tests under `--fast`. `--quit` prints the logic steps and the game's,
+and of the player's step shared among them
+([architecture](architecture.md#the-player-on-the-clock)) the shares,
+the frames drawn from them, and the game steps that were the game's own,
+summed over a change of the controls, or left to the game's step, with
+the first of those.
+
+With steps shorter than the game's a script's `pad` lines are applied to
+the logic step: the game's time goes on a game step at a time, and a
+line's time may lie between two, where the logic step that holds it
+takes it. `--pad-steps` applies them at the game's steps, as the
+console's logic takes them: with steps the game's divide by, the game is
+then the console's, state for state.
 
 ### The amounts per step: `--trace-fine`
 

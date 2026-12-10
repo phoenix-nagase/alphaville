@@ -16,7 +16,7 @@
 
    And the reads between two of the game's steps (alphaville_pad_between;
    flt_main.c reads the controls for every logic step, docs/architecture.md,
-   "Input each logic step"): what the game counts a read at a time stands
+   "The player on the clock"): what the game counts a read at a time stands
    in those, the vibration's pattern, the buttons' auto-repeat and the
    hold for the target view, which are counts of game steps. */
 REPLACES(pad_read)

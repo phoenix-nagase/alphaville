@@ -1762,8 +1762,8 @@ static void timed_after(void)
     timed_run();
 }
 
-/* The controls for every logic step (docs/architecture.md, "Input each
-   logic step"). The game reads them before each call of its frame; the
+/* The controls for every logic step (docs/architecture.md, "The player
+   on the clock"). The game reads them before each call of its frame; the
    logic steps of the call after its first read them again here, each for
    itself, in the flight, with steps shorter than the game's: the player's
    aircraft takes them in that logic step (plr_flight.c). A button newly

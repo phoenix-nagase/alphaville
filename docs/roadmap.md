@@ -136,10 +136,20 @@ in each logic step by its share of their amounts, in finer units kept
 beside the game's records, with their ages; they arrive at every game
 step exactly where the game's own step puts them, and the frames are
 drawn from that state, so the debris, the smoke and the explosions move
-with the display too, in the replays as well (the `fine` tests). Next:
-the other aircraft and the player's own (speed, turn rates, place), with
-the periods and countdowns that steer them; then the camera, after which
-the picture need no longer be a game step behind.
+with the display too, in the replays as well (the `fine` tests). The
+player's aircraft and the controls
+([architecture](architecture.md#the-player-on-the-clock)): the controls
+are read for every logic step, and each takes its share of what the
+game's own step gives with them, so the aircraft's speed, turn and place,
+and the camera that follows it, move in every frame from the logic, at
+the logic's time, not a game step behind; a push of the stick shows 10
+ms later at 144 a second, against 54 at 30. With the same controls all
+through a game step the step is the game's own, bit for bit; a change
+within one is taken for the time it was held, and the aircraft stays
+within stated bounds of the console's logic's (the `player` tests).
+Next: the other aircraft, with the periods and countdowns that steer
+them, which are still drawn a game step behind; the landing and the
+views after a flight; then the tests at every rate.
 
 ## Later
 
