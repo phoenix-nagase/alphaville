@@ -270,17 +270,18 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
-    # PsyCross's meshes in the game: the aircraft's faces drawn from the
-    # back, behind it with the view turned, as meshes (--mesh-demo) and as
-    # the console's polygons, two frames drawn for each of the game's; both
-    # at the same places, in the same order (tests/mesh_demo.py).
+    # The models as meshes: the look test's flight, two frames drawn for each
+    # of the game's, with vertices=precise (the models' faces the console's
+    # polygons) and with the default (meshes); the same polygons at the same
+    # places, in the same order (tests/models_mesh.py).
     set(_mesh "--mission;1;--fly;--quit;24;--draws;2;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
-    add_test(NAME mesh-demo COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/mesh-demo
-        "-DARGS=${_mesh};--mesh-demo;--trace-motion;${_work}/mesh-demo/mesh.txt:1040:300"
-        "-DBASELINE=${_mesh};--trace-motion;${_work}/mesh-demo/baseline-mesh.txt:1040:300"
+    add_test(NAME models-mesh COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-mesh
+        "-DARGS=${_mesh};--trace-motion;${_work}/models-mesh/precise.txt:1040:300"
+        "-DBASELINE=${_mesh};--trace-motion;${_work}/models-mesh/mesh.txt:1040:300"
+        "-DSETTINGS=vertices=precise"
         "-DEXPECT=mission 1 flies"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/mesh_demo.py"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_mesh.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # The HUD's corner elements: with hud=center (the default) where the

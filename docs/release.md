@@ -321,14 +321,12 @@ ground's cells finer as they come closer; `--worst N` lists the worst
 jumps and bends, with the frame, the texture, the place in it, its depth
 and the polygons that drew it.
 
-`--mesh-demo` gives PsyCross the aircraft's faces the port draws from the
-back (behind the aircraft, the view turned) as meshes, each face's corners
-in the camera's space, in place of the polygons the geometry coprocessor
-projects ([architecture](architecture.md#resolution)), as the ground and
-the buildings are with `vertices=native`. `--quit` prints how many meshes
-were drawn, their polygons and how many were left out, and how many faces
-of the ground and the buildings were given as meshes and how many found no
-packet left for the frame.
+`--quit` prints how many meshes PsyCross drew
+([architecture](architecture.md#resolution); the ground, the buildings and
+the models, with `vertices=native`), their polygons and how many were left
+out, and how many faces of the ground and the buildings, and of the
+models, were given as meshes and how many found no packet left for the
+frame.
 
 ### Pictures and crashes
 

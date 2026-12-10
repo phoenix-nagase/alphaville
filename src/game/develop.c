@@ -26,7 +26,6 @@
 int alphaville_develop_mission;
 int alphaville_develop_fly;
 int alphaville_develop_window_w, alphaville_develop_window_h;
-int alphaville_develop_mesh;
 
 /* The game's missions, by their FREE MISSION number: 14, 18 and 20 are not
    missions (the list skips them; their stage is none). */
@@ -281,6 +280,7 @@ extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[16];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full; /* its flt_main_ground.inc */
+extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
@@ -399,6 +399,8 @@ void alphaville_develop_vsync(void)
                    dropped);
             printf("alphaville: develop: %u faces of the ground given as meshes, %u without a packet\n",
                    alphaville_ground_faces, alphaville_ground_full);
+            printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
+                   alphaville_model_faces, alphaville_model_full);
         }
         printf("alphaville: develop: %.1f s: quit\n", develop_ms() / 1000.0);
         PsyX_GPUDump_End();
@@ -908,16 +910,6 @@ int alphaville_develop_args(int argc, char **argv)
         {
             alphaville_error("--draws takes the frames drawn for each of the game's, 1 to 16");
             return 0;
-        }
-    }
-
-    {
-        int i;
-
-        for (i = 1; i < argc; i++)
-        {
-            if (strcmp(argv[i], "--mesh-demo") == 0)
-                alphaville_develop_mesh = 1;
         }
     }
 

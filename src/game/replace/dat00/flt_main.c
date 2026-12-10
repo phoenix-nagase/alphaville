@@ -37,6 +37,7 @@ REPLACES(obj_draw_all)
 REPLACES(mdl_draw_lit)
 REPLACES(mdl_draw_gt)
 REPLACES(mdl_draw_ft)
+REPLACES(obj_set_part_trans)
 REPLACES(obj_draw_exhaust)
 REPLACES(sky_draw)
 REPLACES(map_draw)
@@ -135,7 +136,7 @@ static POLY_F4 back_f4[2][BACK_MAX];
 static int back_n3, back_n4, back_nf;
 
 /* PsyCross's meshes (PsyX_public.h; docs/architecture.md): the ground's
-   (flt_main_ground.inc), and a development build's --mesh-demo. */
+   (flt_main_ground.inc) and the models' (flt_main_models.inc). */
 typedef struct
 {
     float x, y, z;
@@ -147,81 +148,6 @@ void PsyX_Mesh_Begin(void *packet);
 void PsyX_Mesh_Add(int code, int tpage, int clut, const PsyX_MeshVertex *v);
 void PsyX_Mesh_End(void);
 void PsyX_Mesh_Polygon(void *packet, int code, int tpage, int clut, const PsyX_MeshVertex *v);
-
-#ifdef ALPHAVILLE_DEVELOPMENT
-/* --mesh-demo (docs/testing.md): the backs given to PsyCross as meshes
-   (PsyX_Mesh_*, docs/architecture.md), each a mesh of its own at its
-   face's place in the order table, its corners in the camera's space:
-   the model's vertices turned and moved as the GTE is set for it, not
-   projected. What the packet would have carried goes to the mesh. */
-extern int alphaville_develop_mesh;
-static DR_PSYX_MESH back_mesh[2][3 * BACK_MAX];
-static int back_nm;
-
-/* 1 when the face's back went to the order table's entry m as a mesh:
-   prim is its packet, made and not linked, idx its vertices in the model a. */
-static int back_as_mesh(Scratch3F24 *w, int m, const void *prim, const int *idx, const unsigned char *a)
-{
-    const int code = ((const P_TAG *)prim)->code;
-    const int n = (code & 8) ? 4 : 3;
-    const unsigned char *b = (const unsigned char *)prim;
-    PsyX_MeshVertex v[4];
-    MATRIX view;
-    int tpage = 0, clut = 0, k, i;
-
-    if (!alphaville_develop_mesh || back_nm >= 3 * BACK_MAX)
-        return 0;
-    gte_ReadRotMatrix(&view);
-    for (k = 0; k < n; k++)
-    {
-        const short *s = (const short *)(a + sizeof(MdlHeadLit) + idx[k] * 8);
-        double c[3];
-
-        for (i = 0; i < 3; i++)
-            c[i] = view.t[i] + (view.m[i][0] * s[0] + view.m[i][1] * s[1] + view.m[i][2] * s[2]) / 4096.0;
-        v[k].x = (float)c[0];
-        v[k].y = (float)c[1];
-        v[k].z = (float)c[2];
-        v[k].pad = 0;
-        v[k].u = v[k].v = 0;
-        v[k].n = (unsigned short)idx[k];
-        if (code & 0x10)
-        {
-            /* a POLY_GT3 or GT4: 12 bytes a corner, its colour, place and texture */
-            const unsigned char *corner = b + 4 + k * 12;
-
-            v[k].r = corner[0];
-            v[k].g = corner[1];
-            v[k].b = corner[2];
-            v[k].u = corner[8];
-            v[k].v = corner[9];
-        }
-        else
-        {
-            v[k].r = b[4];
-            v[k].g = b[5];
-            v[k].b = b[6];
-        }
-    }
-    if (code & 0x10)
-    {
-        clut = *(const unsigned short *)(b + 14);
-        tpage = *(const unsigned short *)(b + 26);
-    }
-    PsyX_Mesh_Polygon(&back_mesh[disp_buf][back_nm], code, tpage, clut, v);
-    addPrim(w->ot + m, &back_mesh[disp_buf][back_nm]);
-    back_nm++;
-    return 1;
-}
-#define BACK_LINK(m, prim) \
-    do \
-    { \
-        if (!back_as_mesh(w, m, prim, idx, a)) \
-            addPrim(w->ot + (m), prim); \
-    } while (0)
-#else
-#define BACK_LINK(m, prim) addPrim(w->ot + (m), prim)
-#endif
 
 /* The normals nv names (four bytes, a byte each), turned round. */
 static void back_normals(const unsigned char *u, u32 nv, SVECTOR v[4])
@@ -297,7 +223,7 @@ static void back_faces(unsigned char *a, Scratch3F24 *w)
         *(int *)&prim->x0 = w->s.mdl.sxy[idx[0]];
         *(int *)&prim->x1 = w->s.mdl.sxy[idx[1]];
         *(int *)&prim->x2 = w->s.mdl.sxy[idx[2]];
-        BACK_LINK(m, prim);
+        addPrim(w->ot + m, prim);
     }
     q = (const MdlFaceLT4 *)t;
     for (i = 0; i < p->nquad; i++, q++)
@@ -332,7 +258,7 @@ static void back_faces(unsigned char *a, Scratch3F24 *w)
             *(int *)&prim->x1 = w->s.mdl.sxy[idx[1]];
             *(int *)&prim->x2 = w->s.mdl.sxy[idx[2]];
             *(int *)&prim->x3 = w->s.mdl.sxy[idx[3]];
-            BACK_LINK(m, prim);
+            addPrim(w->ot + m, prim);
         }
         else
         {
@@ -347,7 +273,7 @@ static void back_faces(unsigned char *a, Scratch3F24 *w)
             *(int *)&prim->x1 = w->s.mdl.sxy[idx[1]];
             *(int *)&prim->x2 = w->s.mdl.sxy[idx[2]];
             *(int *)&prim->x3 = w->s.mdl.sxy[idx[3]];
-            BACK_LINK(m, prim);
+            addPrim(w->ot + m, prim);
         }
     }
 }
@@ -381,6 +307,8 @@ static void aircraft_exhaust(void)
 }
 
 static void objects_draw(void);
+static void models_begin(void);
+static int part_placed, model_backs;
 
 /* For the motion trace: the models drawn this frame, each the trace's
    object by the order the game draws them in (the missiles, the other
@@ -390,6 +318,8 @@ static int trace_models, trace_parts;
 void obj_draw_all(void)
 {
     trace_models = trace_parts = 0;
+    part_placed = 0;
+    models_begin();
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
     objects_draw();
     PsyX_Trace_Object(ALPHAVILLE_TRACE_HUD, TRACE_NONE);
@@ -486,18 +416,19 @@ static void objects_game(void)
 }
 
 /* The model about to be drawn (the k-th): its translation without the
-   roundings, when it is the one listed (the game's translation, view.m's,
-   within the roundings of it). */
-static void model_precise(Scratch3F24 *w, int k)
+   roundings into t, when it is the one listed (the game's translation,
+   view.m's, within the roundings of it), and given to PsyCross for the
+   GTE's projections; 0 when it is not. */
+static int model_precise(Scratch3F24 *w, int k, double t[3])
 {
     const ModelPlaced *e;
     const MATRIX *v = (const MATRIX *)w->view.m;
     const int *cam = &cam_obj.m.pos.vx;
-    double sv[3], t[3];
+    double sv[3];
     int i;
 
     if (!models_listed || k >= models_count)
-        return;
+        return 0;
     e = &models[k];
     for (i = 0; i < 3; i++)
         sv[i] = diff_of((&e->pos->vx)[i], cam[i]) / 4096.0;
@@ -518,10 +449,17 @@ static void model_precise(Scratch3F24 *w, int k)
     {
         t[i] = (v->m[i][0] * sv[0] + v->m[i][1] * sv[1] + v->m[i][2] * sv[2]) / 4096.0;
         if (fabs(t[i] - v->t[i]) > 16)
-            return; /* not the model listed */
+            return 0; /* not the model listed */
     }
     PsyX_GTE_SetPreciseTranslation(t[0], t[1], t[2]);
+    return 1;
 }
+
+/* The models as meshes (flt_main_models.inc). */
+enum { MODEL_FT, MODEL_GT, MODEL_LIT };
+static int models_native(void);
+static void models_begin(void);
+static void model_draw(const unsigned char *a, Scratch3F24 *w, int kind, const double *place, int turned);
 
 static void objects_draw(void)
 {
@@ -542,9 +480,6 @@ static void objects_draw(void)
         alphaville_view_turn(&view_turn);
         aircraft_places();
         back_n3 = back_n4 = back_nf = 0;
-#ifdef ALPHAVILLE_DEVELOPMENT
-        back_nm = 0;
-#endif
     }
     if (alphaville_cam_turned)
     {
@@ -560,7 +495,7 @@ static void objects_draw(void)
     }
     else
         objects_game();
-    alphaville_aircraft_backs = back_n3 + back_n4 + back_nf;
+    alphaville_aircraft_backs = back_n3 + back_n4 + back_nf + model_backs;
     plr_muzzle_flash->flags |= flash;
     view_ready = 0;
     whole_ready = 0;
@@ -569,26 +504,74 @@ static void objects_draw(void)
 /* Counts the player's whole model drawn, for the camera log. */
 void mdl_draw_gt(unsigned char *a, Scratch3F24 *w)
 {
+    double place[3];
+    int placed;
+
     if (whole_ready && a == obj_model_lods[obj_table[0]->lod_slot].lod_near)
         alphaville_aircraft_whole = 1;
-    model_precise(w, trace_models);
+    placed = model_precise(w, trace_models, place);
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, trace_models++);
-    BELLISSIMA(mdl_draw_gt)(a, w);
+    if (models_native())
+        model_draw(a, w, MODEL_GT, placed ? place : NULL, 0);
+    else
+        BELLISSIMA(mdl_draw_gt)(a, w);
 }
 
 void mdl_draw_ft(unsigned char *a, Scratch3F24 *w)
 {
-    model_precise(w, trace_models);
+    double place[3];
+    int placed = model_precise(w, trace_models, place);
+
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, trace_models++);
-    BELLISSIMA(mdl_draw_ft)(a, w);
+    if (models_native())
+        model_draw(a, w, MODEL_FT, placed ? place : NULL, 0);
+    else
+        BELLISSIMA(mdl_draw_ft)(a, w);
+}
+
+/* A part of the aircraft behind it: where obj_set_part_trans puts it,
+   without its rounding to a quarter unit (the part's offset turned by the
+   controls' deflection), for the part's mesh. */
+static double part_place[3];
+static int part_placed;
+
+void obj_set_part_trans(int *pos, int *vec, int *out)
+{
+    MATRIX r;
+    int i;
+
+    BELLISSIMA(obj_set_part_trans)(pos, vec, out);
+    gte_ReadRotMatrix(&r);
+    for (i = 0; i < 3; i++)
+        part_place[i] = pos[i] - (r.m[i][0] * (short)vec[0] + r.m[i][1] * (short)vec[1] +
+                                  r.m[i][2] * (short)vec[2]) / 4096.0;
+    part_placed = 1;
 }
 
 void mdl_draw_lit(unsigned char *a, Scratch3F24 *w)
 {
     MATRIX saved;
-    int turned = view_apply(&saved);
+    int turned;
 
     PsyX_Trace_Object(ALPHAVILLE_TRACE_PLAYER, trace_parts++);
+    if (models_native())
+    {
+        /* the part's place: obj_set_part_trans's, when it is the GTE's
+           within its rounding (the body's is whole) */
+        int placed = part_placed;
+        int i;
+
+        gte_ReadRotMatrix(&saved);
+        for (i = 0; i < 3; i++)
+            if (fabs(part_place[i] - saved.t[i]) > 1)
+                placed = 0;
+        part_placed = 0;
+        model_draw(a, w, MODEL_LIT, placed ? part_place : NULL, view_ready);
+        PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
+        return;
+    }
+    part_placed = 0;
+    turned = view_apply(&saved);
     BELLISSIMA(mdl_draw_lit)(a, w);
     if (turned)
     {
@@ -2172,3 +2155,4 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
 }
 
 #include "flt_main_ground.inc"
+#include "flt_main_models.inc"
