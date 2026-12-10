@@ -211,7 +211,11 @@ of the display's, a late frame up to a game step (the game slows, never
 runs steps to catch up), the window moved or dragged to another display,
 vertical sync off; each of the game's steps in a call of its own, as the
 game reads the controls once a call (the `logic-display` tests, with a
-development build's frame times: `--logic-dt display:...`).
+development build's frame times: `--logic-dt display:...`). The aim's
+last gaps: a target box no longer drops to its whole pixel in the frames
+between (1.9 pixels off before, within a tenth now), and a missile whose
+step hits is drawn closing in to meet the explosion, not flying past its
+target for the rest of the step.
 
 **Before `logic=display` is the default** (for the user to decide after
 a playtest; `framerate=display` with it, as `logic=display` draws a frame
@@ -240,6 +244,11 @@ for each step whatever `framerate` says):
 - The web build: not tried. Where SDL does not report the display's
   rate it is taken as 60, and frames of another rate are measured each
   rather than taken as on time.
+- Gaps known: mission 4's combat at 5/24 has two frames whose gun lead
+  mark is half its step's move from where the console's frames place it
+  (a jump of the ring the `aim` tests do not tell from one); hits are
+  measured in one flight (mission 25), as the tests' scripts seldom
+  lock on.
 - The docs a player needs: the `logic` row of [settings](settings.md)
   and [refresh-rate](refresh-rate.md#the-setting) say what it does and
   what it changes; the players' README would name it with `framerate`.

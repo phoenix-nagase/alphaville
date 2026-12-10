@@ -24,16 +24,20 @@ frames draw them (--trace-fine with --log placed).
   (its corner with its part of a pixel) but in BOX_ENTERING whole times
   after it comes on the screen; between two whole times where the
   console's two frames place it within BOX_SLACK pixels and BOX_SHARE of
-  its move over the step. The slack is a box drawn at the game's whole
-  pixel when its part is not found (the game's projection from the
-  camera's whole angles more than a pixel and a half from the scene's:
-  src/game/replace/dat00/hud_targets.c, markers_part).
+  its move over the step. The slack is the curve of the projection over
+  a step and the parts of a pixel the frames are drawn at (a box at the
+  game's whole pixel, its part lost where the game's projection from the
+  camera's whole angles was more than a pixel and a half from the
+  scene's, was up to 1.9 pixels off: src/game/replace/dat00/hud_targets.c,
+  markers_part).
 - Each missile with a target, in each frame between two whole times: no
   further from its target, as the frame draws the two, than the farther of
   the game's two steps put them, and no nearer than the nearer less
   MISSILE_PASS of the step's closing: the two are drawn at the same time,
   each on its step's line, so the missile closes in on its target as it
-  does at the steps and reaches it in the frame its step does.
+  does at the steps and reaches it in the frame its step does. The hits
+  are printed: at the last frame before the game's step removes the
+  missile, how far it was drawn from its target.
 
 tests/CMakeLists.txt, the aim tests.
 
@@ -56,7 +60,7 @@ LEAD_SLACK = 2.0      # pixels
 LEAD_SHARE = 0.12     # of the mark's move in the game step
 BOX_WHOLE = 0.05      # pixels
 BOX_ENTERING = 4      # game steps
-BOX_SLACK = 2.0
+BOX_SLACK = 0.25    # pixels
 BOX_SHARE = 0.1
 MISSILE_PASS = 1.0    # of the closing in the step
 NEAR = 1e-3
@@ -100,6 +104,41 @@ def missiles(text, fine):
                     farther = max(farther, d - max(d0, d1))
                     nearer = max(nearer, (min(d0, d1) - d) / max(abs(d1 - d0), 1))
     return n, farther, nearer
+
+
+def hits(text, fine):
+    """The missiles that hit (their slot empty the game step after one at
+    which they had a target within two of the step's closings): for each,
+    the distance to the target as the frames between drew the two at the
+    last of them, of the step's closing. The game's step tests the hit (a
+    target nearer than a step's flight), so the missile is drawn closing
+    in until the frame of the step that removes it: a share of the last
+    step's closing at the last frame before, never past the target."""
+    targets = {int(m[1]): dict(tuple(map(int, p.split(":"))) for p in m[2].split())
+               for m in TARGETS.finditer(text)}
+    drawn, seated = collections.defaultdict(dict), collections.defaultdict(dict)
+    for line in fine.splitlines():
+        w = line.split()
+        if len(w) < 7 or w[0] not in ("drawn", "seated") or w[2] not in ("missile", "actor"):
+            continue
+        (drawn if w[0] == "drawn" else seated)[(w[2], int(w[3][:-1]))][round(float(w[1]), 6)] = \
+            tuple(float(x) for x in w[4:7])
+    out = []
+    for frame, these in targets.items():
+        for slot, actor in these.items():
+            sm, sa = seated[("missile", slot)], seated[("actor", actor)]
+            if frame - 1 not in sm or frame not in sm or frame + 1 in sm or frame not in sa or frame - 1 not in sa:
+                continue
+            d0, d1 = math.dist(sm[frame - 1], sa[frame - 1]), math.dist(sm[frame], sa[frame])
+            closing = d0 - d1
+            if closing <= 0 or d1 > 2 * closing:
+                continue  # not a hit: run out, or turned away
+            dm, da = drawn[("missile", slot)], drawn[("actor", actor)]
+            last = [t for t in dm if frame < t < frame + 1 and t in da]
+            if last:
+                t = max(last)
+                out.append((frame, math.dist(dm[t], da[t]) / closing, d1 / closing, t - frame))
+    return out
 
 
 def check(dt, work):
@@ -191,6 +230,12 @@ def check(dt, work):
                             f"{nearer:.2f} of the step's closing nearer")
         print(f"aim: in {n} frames between a missile toward its target, {farther:.0f} further from it than the "
               f"farther of the game's steps around and {nearer:.2f} of the step's closing nearer than the nearer")
+        hit = hits(text, fine)
+        if hit:
+            print(f"aim: {len(hit)} missiles hit, the last frame before each drawing them "
+                  + ", ".join(f"{h[1]:.2f}" for h in hit) + " of the step's closing apart (the game's step: "
+                  + ", ".join(f"{h[2]:.2f}" for h in hit) + "), at the step's part "
+                  + ", ".join(f"{h[3]:.2f}" for h in hit))
     return failures
 
 

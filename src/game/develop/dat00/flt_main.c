@@ -185,7 +185,10 @@ static void develop_frame_update(void)
     int landing = flt_phase == 0x100;
 
     if (flt_phase == 0x40 && !replay_said)
+    {
+        develop_results();
         alphaville_develop_replays(flt_mission, alphaville_flight_frames);
+    }
     replay_said = flt_phase == 0x40;
 
     if (flt_phase == 1 && !flies_said)

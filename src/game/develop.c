@@ -565,6 +565,7 @@ int alphaville_develop_draws;
 extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[32];
 extern unsigned int alphaville_frame_kinds[]; /* frame.c */
+extern unsigned int alphaville_missile_hits;  /* src/game/replace/dat00/plr_flight.c */
 extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
@@ -723,6 +724,8 @@ void alphaville_develop_vsync(void)
             printf(" %s %u, off %u (%.1f at most)%s", kinds[i], alphaville_fine_landed_count[i],
                    alphaville_fine_off_count[i], alphaville_fine_off_most[i], i < 4 ? ";" : "\n");
         }
+        printf("alphaville: develop: missiles' steps that hit, stepped to meet their targets: %u\n",
+               alphaville_missile_hits);
         printf("alphaville: develop: the other actors on the clock: places arrived %u, off %u (%.1f at "
                "most); attitudes arrived %u, off %u (%.1f angle units at most); %u drawn from the logic, %u of "
                "the map's objects placed on them\n",

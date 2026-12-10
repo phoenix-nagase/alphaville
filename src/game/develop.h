@@ -33,12 +33,14 @@ void alphaville_develop_started(int n, const char *name);
 /* Says that the player starts flying mission n (the flight's own number,
    as --mission numbers it), once a flight (develop/dat00/flt_main.c). */
 void alphaville_develop_flies(int n);
-/* With it, the game's results as the last flight and its debriefing left
-   them (game_state): the stage, the mission's time, the player's hit
-   points at its end (-1 lost), the events, whether it went well, the rank,
-   and digests of the debriefing's log, of the campaign's slot (kills and
-   times by stage) and of the shared record. The campaign's tests compare
-   them across logic rates (tests/campaign.py). */
+/* With it, and as the replay after a mission starts, the game's results
+   (game_state): the stage, the mission's time, the player's hit points at
+   its end (-1 lost), the events, whether it went well, the rank, and
+   digests of the debriefing's log, of the campaign's slot (kills and
+   times by stage) and of the shared record: at the replay, the flight's
+   (the flight's start clears the first four and the log); as a flight
+   starts, what the last one's debriefing made of the records. The
+   campaign's tests compare them across logic rates (tests/campaign.py). */
 void alphaville_develop_results(const int values[6], const unsigned int digests[3]);
 
 /* Says that the replay after mission n's flight starts (the phase 0x40),

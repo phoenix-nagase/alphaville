@@ -103,13 +103,13 @@ static int markers_place(const Actor *o, const CamObj *c, short *x, short *y)
    projection without its roundings, and the box's corner at (x, y), which the game or
    markers_place put at the whole pixel: 0 when the two are not the same
    projection (more than a pixel and a half apart: the lock's box kept off
-   the screen, a box held at the screen's side). placed: markers_place put
-   the box there from this camera, so it is the same projection whatever
-   the two's distance: the game's projection from the camera's whole
-   angles, turned by the frame's camera (the logic's, between two game
-   steps), can be more than a pixel and a half from the scene's, near the
-   screen's edges most (mission 1 with half steps: 1.9 pixels), where the
-   box would drop to its whole pixel. */
+   the screen, a box held at the screen's side). placed: the box is the
+   game's projection of the target from this camera's whole angles
+   (markers_place put it there, or the game did and markers_place puts it
+   there again), so it is the same projection whatever the two's
+   distance: the whole angles can turn the view by more than a pixel and
+   a half from the scene's (mission 1 with half steps: 1.9 pixels, in
+   frames between), where the box would drop to its whole pixel. */
 static int markers_part(const Actor *o, const CamObj *c, int x, int y, int placed, float *px, float *py)
 {
     const MATRIX *r = &c->mat;
@@ -282,9 +282,22 @@ void hud_draw_markers(HudMarker *r, int count)
         {
             float px, py;
 
+            int same = moved;
+
             if (list[i].x == -0x400)
                 continue;
-            if (markers_part(of[i], c, list[i].x, list[i].y, moved, &px, &py))
+            if (!same)
+            {
+                /* the game's own box: its projection of the target from
+                   the camera's whole angles, or held elsewhere */
+                short gx, gy;
+
+                PushMatrix();
+                markers_project(c);
+                same = markers_place(of[i], c, &gx, &gy) && abs(gx - list[i].x) <= 1 && abs(gy - list[i].y) <= 1;
+                PopMatrix();
+            }
+            if (markers_part(of[i], c, list[i].x, list[i].y, same, &px, &py))
             {
                 PsyX_Nudge_Add(&base->marker[i], px, py);
                 PsyX_Nudge_Add(&base->icon[i], px, py);

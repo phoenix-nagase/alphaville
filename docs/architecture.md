@@ -657,6 +657,19 @@ what it homes on before it moves it (its target shot down by the gun, or
 brought back, in the same step): it is then seated where the game put
 it, off by less than a step's turn. None was in the tests' flights.
 
+A missile's step that hits ends with no missile: the game tests the hit
+before it moves it (its target nearer than it flies in a step, and dead
+ahead), removes it after, and makes the explosion where the target was
+as the step began (the missiles are stepped before the actors move). The
+seat tells such a step ahead with the same test, on the copy, and steps
+the missile toward that place instead of along its velocity, so that the
+frames between draw it closing in to meet the explosion, not flying on
+past its target for the rest of the step: in mission 25's combat the
+last frame before the explosion drew it 0.94 of the step's closing from
+its target with half steps, 1.47 with 5/24, beyond it; now 0.43 and
+0.57, short of the explosion's place, from which the target moves on
+(`tests/aim.py` prints the hits).
+
 **Drawn from the fine state.** The values of the last game step and more
 are kept by time. While the player's aircraft is on the clock (the
 flight, with logic steps shorter than the game's: [below](#the-player-on-the-clock))
@@ -984,9 +997,22 @@ that do not divide the game's) does the same. The `aim` tests hold the
 mark at every whole time to the console's, to the pixel, and between to
 within 2 pixels and 0.12 of its move in the step (it is within the 2);
 the first target box to the console's within 0.05 of a pixel at the
-whole times and within 2 pixels between; and each missile, as the frames
+whole times and within a quarter of a pixel between (below); and each missile, as the frames
 draw it and its target, no further from the target than at the game's
 steps around ([testing](testing.md)).
+
+A target box is drawn at the game's whole pixel plus the part of a pixel
+by which the scene's projection of its target differs
+(`markers_part`, `hud_targets.c`), when the box is the game's projection
+of it: the game projects from the camera's whole angles, the scene from
+its finer turn, and in the frames between, or near the screen's edges,
+the two can be more than a pixel and a half apart. That was taken for
+another projection (a box held at the side), and the box dropped to its
+whole pixel: in mission 1's combat with half steps 12 frames between
+drew it 1.9 pixels from where the console's two frames place it. A box
+is now known to be the game's projection by projecting its target again
+from the whole angles, and keeps its part however far: within 0.04 of a
+pixel in those frames.
 
 ### The display's own steps
 
@@ -1019,10 +1045,10 @@ build's given ones (`--logic-dt display:...`, [releases](release.md)):
   a 32nd, and a frame that took less than 2 ms is first held to 2 (500
   frames a second), so that a game step has at most 32 logic steps.
 
-A step changes the display's rate (the window dragged to another
-display) by putting the clock's fraction in the new display's parts,
-rounded up but short of the next whole time: the clock never goes back,
-so no time is crossed twice and none is passed over.
+When the display's rate changes (the window dragged to another display)
+the clock puts its fraction in the new display's parts, rounded up but
+short of the next whole time: it never goes back, so no time is crossed
+twice and none is passed over.
 
 **The gate.** The game reads the controls and steps its sound once for
 each call of its frame (`flt_run`), so a call of `flt_frame` is to hold
@@ -1031,9 +1057,9 @@ and ends before the next that will (`logic_run`). With steps of one
 length that is known ahead; the display's next step is not, so it is
 taken at the end of each logic step, once its frame is shown, and the
 gate asks whether that step will complete a game step. (Before, the gate
-asked with the step just run: under a jittered 144 a second some calls
-ran no game step and others ran it from their second step, with the
-controls read for a frame between, where the console's step reads them
+asked with the step just run: over the `logic-display-144` test's flight
+64 calls ran no game step and 66 ran two, the second with the controls
+read as for a frame between, where the console's step reads them
 itself.) A call's first step that would complete none, the flight's
 first (the clock where the last flight left it), ends at the next whole
 time. The `logic-display` tests count the calls that ran no game step:
@@ -1051,8 +1077,8 @@ and the steps go on. A change of `logic` or `framerate` waits for a
 whole time, as before.
 
 **What it measures.** The `logic-display` tests fly mission 1 with a
-jittered 144 a second (most frames on time, one in eight off by up to
-half a period, frames dropped, hitches of 45 to 105 ms, runs of frames
+jittered 144 a second (most frames on time, one in eight early or late
+by up to some half a period, frames dropped, hitches of 45 to 105 ms, runs of frames
 that took no time, waits of half a second; the pause; the settings
 menu) and mission 4's combat with the display changed every 10 seconds
 between 60, 165, 120 and 144, the scripts' lines at the game's steps,
@@ -1064,7 +1090,9 @@ time, 447 measured, 11 capped, 66 the shortest, 3 waits). With the
 player's script, whose controls change between the game's steps, the
 aircraft stays within the bounds of the `player` tests and a push of the
 stick shows 9 ms later (1.7 to 12.9) against 54 with the console's
-logic (`player-display`).
+logic (`player-display`). A development build's `--log display` prints
+each frame's time as taken, so a playtest's frames can be played back
+under `--fast` (`--logic-dt display:R:FILE`, [releases](release.md)).
 
 ## Sound
 

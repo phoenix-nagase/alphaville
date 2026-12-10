@@ -248,24 +248,45 @@ static int fine_turn(int a, int b)
 /* The missile's next step, as flt_update will take it from what the game
    step just run left: the turn toward its target while it homes (at most
    7 angle units on each axis), then the velocity along its nose from its
-   speed. With the game's own functions, on a copy. */
+   speed. With the game's own functions, on a copy.
+
+   A step that will hit (the game's test, before the move: the target
+   nearer than the missile flies in a step, and dead ahead) ends with the
+   missile gone and an explosion where the target was as the step began
+   (the missiles are stepped before the actors move): the missile is
+   stepped toward that place, so the frames between draw it closing in on
+   its target to meet it there, rather than flying on past it for the
+   rest of the step, as its velocity would take it (mission 25, half
+   steps: drawn 0.94 of the step's closing from its target, past it, half
+   a step before the explosion). */
+unsigned int alphaville_missile_hits; /* steps of a missile that hits, counted */
+
 static void missile_step(const Missile *b, AlphavilleFineSeat v[7])
 {
     Missile m = *b;
     short sp[2];
-    int k = m.target;
+    int k = m.target, hits = 0;
 
     if (m.age < m.life)
     {
         if (k >= 0 && obj_table[k]->hp > 0 && m.age >= m.guide_from && m.age < m.guide_until)
         {
-            vec_local_angles(&m.rot.pitch, (int *)&m, &obj_table[k]->m.pos.vx, sp);
+            int r = vec_local_angles(&m.rot.pitch, (int *)&m, &obj_table[k]->m.pos.vx, sp);
+
             m.rot_rate.pitch = sp[0] > 7 ? 7 : sp[0] < -7 ? -7 : sp[0];
             m.rot_rate.yaw = sp[1] > 7 ? 7 : sp[1] < -7 ? -7 : sp[1];
             m.rot_rate.roll = 0;
+            hits = r < (m.speed >> 11) && abs(m.rot_rate.pitch) < 0x24 && abs(m.rot_rate.yaw) < 0x24;
             obj_turn(&m.rot.pitch, &m.rot_rate.pitch);
         }
         obj_velocity_from_angles(&m);
+        if (hits)
+        {
+            m.vel.vx = obj_table[k]->m.pos.vx - b->pos.vx;
+            m.vel.vy = obj_table[k]->m.pos.vy - b->pos.vy;
+            m.vel.vz = obj_table[k]->m.pos.vz - b->pos.vz;
+            alphaville_missile_hits++;
+        }
     }
     else
         m.vel.vx = m.vel.vy = m.vel.vz = 0;
