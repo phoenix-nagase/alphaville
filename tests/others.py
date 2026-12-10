@@ -116,12 +116,12 @@ def moves(steps):
     return out
 
 
-def main():
-    dt, work = Fraction(sys.argv[1]), sys.argv[-1]
-    log_kind = sys.argv[2] if len(sys.argv) > 3 else "others"
-    text = open(os.path.join(work, "output.txt"), errors="replace").read()
-    base = open(os.path.join(work, "baseline.txt"), errors="replace").read()
+def check(dt, text, base, log_kind="others", say=print):
+    """The checks of a run's output (text) against the baseline's, with
+    logic steps of dt: the failures, and what was measured (for
+    tools/rates.py)."""
     failures = []
+    measured = {}
 
     run, console = parse(text, log_kind), parse(base, log_kind)
     steps = [e for e in run if e["what"] == "step"]
@@ -140,8 +140,8 @@ def main():
                         f"{steps[k]['line'][:160] if k < len(steps) else None}")
     if STATE.findall(text) != STATE.findall(base) or not STATE.findall(base):
         failures.append("the game's state differs from the console's logic's (--log state)")
-    print(f"others: {len(steps)} game steps the console's logic's, in the phases "
-          f"{', '.join(hex(p) for p in phases)}; {len(frames)} frames")
+    say(f"others: {len(steps)} game steps the console's logic's, in the phases "
+        f"{', '.join(hex(p) for p in phases)}; {len(frames)} frames")
 
     by_step = {e["frame"]: e for e in steps}
     most = moves(steps)
@@ -170,14 +170,16 @@ def main():
         if behind:
             failures.append(f"{len(behind)} frames show a time other than the logic's, the first "
                             f"{behind[0]['line'][:120]}")
-        if ahead < 100 and (log_kind == "replay" or any(p != 1 for p in phases)):
+        measured.update(frames=len(frames), ahead=ahead, newest=newest)
+        # the views after the flight (the won view, the landing, the crash)
+        if ahead < 100 and (log_kind == "replay" or any(p not in (1, 2) for p in phases)):
             failures.append(f"{ahead} frames placed ahead of the last poses, too few to tell")
         if log_kind == "replay":
-            print(f"others: every frame placed shows the logic's time ({ahead} toward the recording's next "
-                  f"frame); {newest} of the newest poses (cuts)")
+            say(f"others: every frame placed shows the logic's time ({ahead} toward the recording's next "
+                f"frame); {newest} of the newest poses (cuts)")
         else:
-            print(f"others: every frame placed shows the logic's time ({ahead} ahead of the last poses, in the "
-                  f"phases the player does not fly); {newest} of the newest poses (cuts)")
+            say(f"others: every frame placed shows the logic's time ({ahead} ahead of the last poses, in the "
+                f"phases the player does not fly); {newest} of the newest poses (cuts)")
 
     # Smooth.
     jumps = []
@@ -236,10 +238,10 @@ def main():
         if jumps:
             failures.append(f"{len(jumps)} things moved further from a frame to the next than the logic step's "
                             f"share of a game step's move, the first {jumps[:3]}")
-        print(f"others: {checked} moves from a frame to the next, each within {SHARE} of the logic step's "
-              f"share of a game step's (at most, of that share: the camera {worst['camera']:.2f}, the "
-              f"player's aircraft {worst['player']:.2f}, an actor {worst['actor']:.2f}, a turn "
-              f"{worst['turn']:.2f}) and none past {SPIKE} times the frames' on either side")
+        say(f"others: {checked} moves from a frame to the next, each within {SHARE} of the logic step's "
+            f"share of a game step's (at most, of that share: the camera {worst['camera']:.2f}, the "
+            f"player's aircraft {worst['player']:.2f}, an actor {worst['actor']:.2f}, a turn "
+            f"{worst['turn']:.2f}) and none past {SPIKE} times the frames' on either side")
 
     # Bounds at the whole times.
     if dt < 1:
@@ -293,15 +295,29 @@ def main():
             failures.append(f"an actor drawn at a whole time {turn_off:.0f} angle units from the game's attitude, "
                             f"more than {ACTOR_TURN}")
         if log_kind == "replay":
-            print(f"others: at {whole} whole times the recording's frame drawn as the game's step loaded it: the "
-                  f"player's aircraft and the camera, the other actors but {places_off} of {places} (within "
-                  f"{place_off:.0f}), their attitudes within {turn_off:.0f} angle units")
+            say(f"others: at {whole} whole times the recording's frame drawn as the game's step loaded it: the "
+                f"player's aircraft and the camera, the other actors but {places_off} of {places} (within "
+                f"{place_off:.0f}), their attitudes within {turn_off:.0f} angle units")
         else:
-            print(f"others: at {whole} whole times the player's aircraft and the camera where the game put them "
-                  f"(ahead of the last poses, within what the change of the step's move gives back: at most "
-                  f"{given:.0f}), the other actors where the game put them but {places_off} of {places} (within "
-                  f"{place_off:.0f}), their attitudes within {turn_off:.0f} angle units")
+            say(f"others: at {whole} whole times the player's aircraft and the camera where the game put them "
+                f"(ahead of the last poses, within what the change of the step's move gives back: at most "
+                f"{given:.0f}), the other actors where the game put them but {places_off} of {places} (within "
+                f"{place_off:.0f}), their attitudes within {turn_off:.0f} angle units")
 
+        measured.update(whole=whole, places=places, places_off=places_off, place_off=place_off,
+                        turn_off=turn_off, given=given)
+    if dt < 1:
+        measured.update(checked=checked, jumps=len(jumps), worst=worst)
+    measured.update(steps=len(steps), phases=phases)
+    return failures, measured
+
+
+def main():
+    dt, work = Fraction(sys.argv[1]), sys.argv[-1]
+    log_kind = sys.argv[2] if len(sys.argv) > 3 else "others"
+    text = open(os.path.join(work, "output.txt"), errors="replace").read()
+    base = open(os.path.join(work, "baseline.txt"), errors="replace").read()
+    failures, _ = check(dt, text, base, log_kind)
     for f in failures:
         print("others: " + f)
     return 1 if failures else 0
