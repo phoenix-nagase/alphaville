@@ -103,8 +103,14 @@ static int markers_place(const Actor *o, const CamObj *c, short *x, short *y)
    projection without its roundings, and the box's corner at (x, y), which the game or
    markers_place put at the whole pixel: 0 when the two are not the same
    projection (more than a pixel and a half apart: the lock's box kept off
-   the screen, a box held at the screen's side). */
-static int markers_part(const Actor *o, const CamObj *c, int x, int y, float *px, float *py)
+   the screen, a box held at the screen's side). placed: markers_place put
+   the box there from this camera, so it is the same projection whatever
+   the two's distance: the game's projection from the camera's whole
+   angles, turned by the frame's camera (the logic's, between two game
+   steps), can be more than a pixel and a half from the scene's, near the
+   screen's edges most (mission 1 with half steps: 1.9 pixels), where the
+   box would drop to its whole pixel. */
+static int markers_part(const Actor *o, const CamObj *c, int x, int y, int placed, float *px, float *py)
 {
     const MATRIX *r = &c->mat;
     double d[3], v[3], fx, fy;
@@ -131,7 +137,9 @@ static int markers_part(const Actor *o, const CamObj *c, int x, int y, float *px
     /* the flight's projection (flt_init_gfx) */
     fx = 160.0 + v[0] * 384.0 / v[2] - 7 - x;
     fy = 120.0 + v[1] * 384.0 / v[2] - 7 - y;
-    if (fabs(fx) > 1.5 || fabs(fy) > 1.5)
+    if (!placed && (fabs(fx) > 1.5 || fabs(fy) > 1.5))
+        return 0;
+    if (fabs(fx) > 8 || fabs(fy) > 8)
         return 0;
     *px = (float)fx;
     *py = (float)fy;
@@ -276,7 +284,7 @@ void hud_draw_markers(HudMarker *r, int count)
 
             if (list[i].x == -0x400)
                 continue;
-            if (markers_part(of[i], c, list[i].x, list[i].y, &px, &py))
+            if (markers_part(of[i], c, list[i].x, list[i].y, moved, &px, &py))
             {
                 PsyX_Nudge_Add(&base->marker[i], px, py);
                 PsyX_Nudge_Add(&base->icon[i], px, py);

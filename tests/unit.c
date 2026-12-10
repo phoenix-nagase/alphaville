@@ -361,6 +361,94 @@ static void clock_run(int num, int den)
     }
 }
 
+/* The display's frames (alphaville_clock_frame): what a frame's time is
+   taken as, and a run of frames of varying lengths, the display's rate
+   changed mid-way, on the clock: the count the whole part of its time,
+   each whole time crossed once, the steps adding up to the frames' times
+   but for what was let go, and the gate (alphaville_clock_whole, given
+   the next step's length) telling ahead every step that completes a game
+   step. */
+static void test_clock_frames(void)
+{
+    int num, den, k, i;
+    int count = 0, crossed = 0, told = 1, counts_ok = 1, back = 0;
+    double last = 0, sum = 0, let_go = 0;
+    unsigned int seed = 12345;
+    int nums[4000], dens[4000];
+
+    /* on time, within a tenth of the period: 30/rate exactly */
+    CHECK(alphaville_clock_frame(1.0 / 144, 144, &num, &den) == ALPHAVILLE_FRAME_ON_TIME);
+    CHECK(num == 30 * 64 && den == 144 * 64);
+    CHECK(alphaville_clock_frame(1.04 / 144, 144, &num, &den) == ALPHAVILLE_FRAME_ON_TIME && num == 30 * 64);
+    CHECK(alphaville_clock_frame(1.0 / 165, 165, &num, &den) == ALPHAVILLE_FRAME_ON_TIME && num * 11 == den * 2);
+    /* two frames dropped: three of the display's, measured */
+    k = alphaville_clock_frame(3.0 / 144, 144, &num, &den);
+    CHECK(k == ALPHAVILLE_FRAME_MEASURED && num == 3 * 30 * 64);
+    /* a hitch longer than a game step: one game step */
+    CHECK(alphaville_clock_frame(0.08, 144, &num, &den) == ALPHAVILLE_FRAME_CAPPED && num == den);
+    /* a wait of more than four game steps (the window moved): a frame */
+    CHECK(alphaville_clock_frame(0.5, 144, &num, &den) == ALPHAVILLE_FRAME_WAIT && num == 30 * 64);
+    CHECK(alphaville_clock_frame(0, 60, &num, &den) == ALPHAVILLE_FRAME_WAIT && num * 2 == den);
+    /* no time at all: the shortest step */
+    CHECK(alphaville_clock_frame(0.0001, 144, &num, &den) == ALPHAVILLE_FRAME_SHORTEST_KIND);
+    CHECK(num * ALPHAVILLE_FRAME_SHORTEST == den);
+    /* a display of 25 a second: a game step each, the game slower */
+    alphaville_clock_frame(1.0 / 25, 25, &num, &den);
+    CHECK(num == den);
+
+    /* A run of 4000 frames, 144 a second and then 60, jittered. */
+    for (i = 0; i < 4000; i++)
+    {
+        double u, t;
+
+        seed = seed * 1103515245u + 12345u;
+        u = (seed >> 8) / 16777216.0;
+        t = (i < 2000 ? 1.0 / 144 : 1.0 / 60) * (u < 0.1 ? 2.5 : u < 0.2 ? 0.3 : 0.9 + 0.2 * u);
+        if (i % 700 == 0)
+            t = 0.07;
+        k = alphaville_clock_frame(t, i < 2000 ? 144 : 60, &nums[i], &dens[i]);
+        sum += t;
+        if (k == ALPHAVILLE_FRAME_CAPPED)
+            let_go += t - 1.0 / 30;
+    }
+    alphaville_clock_reset();
+    for (i = 0; i < 4000; i++)
+    {
+        int whole = alphaville_clock_begin(nums[i], dens[i]);
+        double t = alphaville_clock_time();
+
+        if (t < last - 1e-12)
+            back = 1;
+        if (count != (int)t)
+            counts_ok = 0;
+        crossed += alphaville_clock_crossed(count, 300);
+        alphaville_clock_end();
+        count += whole;
+        last = alphaville_clock_time();
+        /* told ahead: a step completes a game step when the step before
+           said it would, given its length */
+        if (i + 1 < 4000 && (alphaville_clock_whole(nums[i + 1], dens[i + 1]) > 0) !=
+                                (alphaville_clock_time() + (double)nums[i + 1] / dens[i + 1] >= count + 1 - 1e-9))
+            told = 0;
+    }
+    CHECK(!back);
+    CHECK(counts_ok);
+    CHECK(crossed == 1);
+    CHECK(told);
+    /* the clock's time is the steps' added up, to a part of the change
+       of rate's rounding; and the frames' times less what the hitches let
+       go, to the tenth a frame on time is taken to be the display's */
+    {
+        double steps = 0;
+
+        for (i = 0; i < 4000; i++)
+            steps += (double)nums[i] / dens[i];
+        CHECK(fabs(alphaville_clock_time() - steps) <= 1.0 / (60 * 64) + 1e-9);
+        CHECK(fabs(alphaville_clock_time() - (sum - let_go) * 30) < 0.05 * steps);
+    }
+    alphaville_clock_reset();
+}
+
 static void test_clock(void)
 {
     int count, whole;
@@ -790,6 +878,7 @@ int main(int argc, char **argv)
     test_memory();
     test_controls(argv[1]);
     test_clock();
+    test_clock_frames();
     test_timed();
     test_fine();
     test_turn();

@@ -213,7 +213,7 @@ effect at the next frame or step of the game's.
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -312,6 +312,13 @@ drawn so far, which `--trace-motion` counts by:
   the first box's target (-1 for none) and its corner with its part of a
   pixel. `aim: frame N missiles SLOT:TARGET ...`: each missile in flight
   toward a target.
+- `display`: with `logic=display` (or `--logic-dt display:...`), each
+  frame of the display's as the logic's step takes it: its time in ms,
+  the display's rate, how it was taken (on time, measured, a wait,
+  capped, the shortest) and the step it made
+  ([architecture](architecture.md#the-displays-own-steps)). A run's
+  output is a file `--logic-dt display:R:FILE` plays back: a playtest's
+  frames, under `--fast`, against the console's logic.
 - `settings`: every frame drawn, anywhere in the game, counted from the
   first: the settings in effect as it was drawn (`vertices=native ...`),
   then what they changed in it: the meshes drawn, the polygons' vertices
@@ -332,7 +339,7 @@ drawn so far, which `--trace-motion` counts by:
 ([architecture](architecture.md#the-clock)), each step `N/D` of the
 game's own, a 30th of a second, whatever `logic` says in the settings: `1`
 is the game's step by way of the clock, `1/2` two logic steps for each of
-the game's (60 a second), `5/24` 144 a second, `3/2` 20; from `1/16` to
+the game's (60 a second), `5/24` 144 a second, `3/2` 20; from `1/32` to
 `4`. With steps shorter than the game's a frame is drawn for each, those
 that complete no game step between the last two, as `--draws` draws them
 (which, given too, counts the frames itself and leaves the logic the
@@ -344,6 +351,25 @@ and of the player's step shared among them
 the frames drawn from them, and the game steps that were the game's own,
 summed over a change of the controls, or left to the game's step, with
 the first of those.
+
+`--logic-dt display:R` steps it as `logic=display` does on a display of
+`R` a second, each frame's step its own length, but the frames' times
+given rather than measured: they go through the same conversion as the
+measured ones ([architecture](architecture.md#the-displays-own-steps)),
+so a run under `--fast` plays what a display's timing makes of the game.
+`display:R` alone is every frame on time; `display:R:jitter` draws the
+times from a fixed sequence of numbers, the same each run: most frames on
+time give or take 5%, one in eight off by more (a display whose rate
+varies), one in twenty-two or three frames long (frames dropped), one in
+three hundred a hitch of 45 to 105 ms (longer than a game step), runs of
+frames that took no time (vertical sync off) and now and then a wait of
+half a second (the window moved); `display:R:FILE` takes the times from a
+file, a frame's in ms on each line, again and again (a frame log of a
+real display, say). Several rates, `display:60,165,120,144:jitter`, change
+the display to the next every 10 seconds of the frames' time (the window
+dragged to another display). `--quit` prints the clock's time and the
+frames taken as on time, measured, waits, capped at a game step and the
+shortest, and the calls of the game's frame that ran no game step.
 
 With steps shorter than the game's a script's `pad` lines are applied to
 the logic step: the game's time goes on a game step at a time, and a

@@ -254,6 +254,27 @@ default once playtests agree) draws at the display's rate. Interpolation
 needs no other setting: with `vertices=console` the frames in between still
 draw at whole pixels.
 
+`logic=display` (0.6, [roadmap](roadmap.md)) goes further: the logic is
+stepped once a frame, by the time the frame took, and nothing is drawn a
+game step behind. How a display's timing is taken
+([architecture](architecture.md#the-displays-own-steps)):
+
+| What the display does | The step |
+|---|---|
+| a frame on time, with vertical sync (60, 120, 144, 165 a second...) | 30 over the rate, exactly: 1/2, 1/4, 5/24, 2/11 of a game step |
+| a frame late or early by more than a tenth (a display whose rate varies, a busy host) | its time, to a 64th of the display's frame |
+| frames dropped, two or three of the display's | their time |
+| a hitch longer than a 30th of a second, up to four | a game step: the game slows, never running steps to catch up |
+| a wait of more than four 30ths (the window moved or dragged) | one frame of the display's |
+| vertical sync off, the frame limiter off | each frame held to 2 ms, then its time |
+| the window dragged to a display of another rate | the next frame's at the new rate, the clock's fraction kept |
+| paused, or the settings menu open | steps as usual: the counts stand while paused, the game is given nothing while the menu is open |
+
+A display slower than 30 a second, or a computer that cannot draw 30
+frames a second, plays the game slower, as `logic=console` does. The
+shortest step is a 32nd of a game step: on a display faster than 960 a
+second the game would run fast.
+
 ## Tests
 
 By logs and rules, as the rest ([testing](testing.md)):

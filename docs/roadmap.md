@@ -201,9 +201,48 @@ game's steps ([architecture](architecture.md#the-aim), the `aim` tests).
 Every mission's first 16 seconds pass at steps of 1, a half, 5/24 and a
 quarter, the same game state for state and every frame within the
 bounds above (`tools/rates.py`, the `rates` tests, the table in
-[testing](testing.md#every-mission-at-every-rate)). Next: the
-campaign's checks at every rate (the `campaign` tests with
-`--logic-dt`).
+[testing](testing.md#every-mission-at-every-rate)). The campaign plays
+the same at every rate: with steps of 1, a half, 5/24 and a jittered
+display's, the same missions to the ending and the same results of each
+(the `campaign-logic` tests). The display's own timing
+([architecture](architecture.md#the-displays-own-steps)): each logic step
+as long as the display's last frame, frames on time taken as exactly one
+of the display's, a late frame up to a game step (the game slows, never
+runs steps to catch up), the window moved or dragged to another display,
+vertical sync off; each of the game's steps in a call of its own, as the
+game reads the controls once a call (the `logic-display` tests, with a
+development build's frame times: `--logic-dt display:...`).
+
+**Before `logic=display` is the default** (for the user to decide after
+a playtest; `framerate=display` with it, as `logic=display` draws a frame
+for each step whatever `framerate` says):
+
+- A playtest at 60, 120, 144 and 165 a second, with vertical sync and
+  without, a display whose rate varies, and the window dragged between
+  two displays; a development build's `--log display` records each
+  frame's time as taken, which `--logic-dt display:R:FILE` plays back
+  under `--fast` against the console's logic.
+- What differs from the console's logic, by design: a change of the
+  controls within a game step is taken for the time it was held, so the
+  game's state is its own from there (the aircraft within the `player`
+  tests' bounds); the replay records that game. What stays on the game's
+  steps (the other actors' decisions, periods and countdowns, collisions,
+  the HUD's text and numbers) is drawn at the logic's time but changes
+  30 times a second.
+- The settings: `model=replay` draws the player's aircraft from the
+  logic too, as the other views do, and wants a look in the playtest;
+  a change of `logic` or `framerate` from the menu waits for a whole
+  game step (at most a 30th of a second); the settings menu and the
+  pause leave the steps going.
+- Slow computers: below 30 frames a second the game slows, as with the
+  console's logic; the shortest step is a 32nd of a game step (960 a
+  second).
+- The web build: not tried. Where SDL does not report the display's
+  rate it is taken as 60, and frames of another rate are measured each
+  rather than taken as on time.
+- The docs a player needs: the `logic` row of [settings](settings.md)
+  and [refresh-rate](refresh-rate.md#the-setting) say what it does and
+  what it changes; the players' README would name it with `framerate`.
 
 ## Later
 

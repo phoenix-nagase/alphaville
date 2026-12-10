@@ -171,6 +171,14 @@ void alphaville_develop_flies(int n)
     printf("alphaville: develop: %.1f s: mission %d flies\n", develop_ms() / 1000.0, n);
 }
 
+void alphaville_develop_results(const int values[6], const unsigned int digests[3])
+{
+    printf("alphaville: develop: %.1f s: results: stage %d time %d hp %d events %08x ok %d rank %d "
+           "log %08x slot %08x shared %08x\n",
+           develop_ms() / 1000.0, values[0], values[1], values[2], values[3], values[4], values[5], digests[0],
+           digests[1], digests[2]);
+}
+
 void alphaville_develop_replays(int n, unsigned int frame)
 {
     if (n)
@@ -196,7 +204,7 @@ void alphaville_develop_map_box(int columns, int rows)
 int alphaville_develop_log;
 
 int alphaville_develop_dt_num, alphaville_develop_dt_den;
-extern unsigned int alphaville_logic_steps; /* src/game/replace/dat00/flt_main.c */
+extern unsigned int alphaville_logic_steps, alphaville_logic_idle; /* src/game/replace/dat00/flt_main.c */
 
 /* --logic-dt display:...: the display's frames (develop.h). */
 int alphaville_develop_dt_display;
@@ -267,6 +275,15 @@ int alphaville_develop_frame_time(double *seconds, int *rate)
     return 1;
 }
 
+void alphaville_develop_display(double seconds, int rate, int kind, int num, int den)
+{
+    static const char *const kinds[] = { "on time", "measured", "a wait", "capped", "the shortest" };
+
+    if (alphaville_develop_log & ALPHAVILLE_LOG_DISPLAY)
+        printf("alphaville: display: frame %.3f ms at %d a second: %s, a step of %d/%d\n", seconds * 1000, rate,
+               kinds[kind], num, den);
+}
+
 /* The display's part of --logic-dt: "display:R[,R2...][:jitter|:FILE]". */
 static int frame_times_parse(const char *value)
 {
@@ -298,9 +315,13 @@ static int frame_times_parse(const char *value)
                 return 0;
             while (fgets(line, sizeof line, f))
             {
-                double ms = strtod(line, &end);
+                /* a time in ms at the line's start, or --log display's */
+                const char *at = strstr(line, "display: frame ");
+                double ms;
 
-                if (end == line || line[0] == '#')
+                at = at ? at + strlen("display: frame ") : line;
+                ms = strtod(at, &end);
+                if (end == at || line[0] == '#')
                     continue;
                 if (frame_file_count == room)
                 {
@@ -543,6 +564,7 @@ int alphaville_develop_draws;
 /* The flight's frames drawn and its updates (src/game/replace/dat00/flt_main.c). */
 extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
 extern unsigned int alphaville_flight_spread[32];
+extern unsigned int alphaville_frame_kinds[]; /* frame.c */
 extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
@@ -678,6 +700,12 @@ void alphaville_develop_vsync(void)
         printf("\n");
         printf("alphaville: develop: %u logic steps for %u of the flight's\n", alphaville_logic_steps,
                alphaville_flight_updates);
+        printf("alphaville: develop: the logic's clock at %.4f game steps; the display's frames on time %u, "
+               "measured %u, waits %u, capped at a game step %u, the shortest %u; calls of the game's frame with no game step %u\n",
+               alphaville_clock_time_end(), alphaville_frame_kinds[ALPHAVILLE_FRAME_ON_TIME],
+               alphaville_frame_kinds[ALPHAVILLE_FRAME_MEASURED], alphaville_frame_kinds[ALPHAVILLE_FRAME_WAIT],
+               alphaville_frame_kinds[ALPHAVILLE_FRAME_CAPPED],
+               alphaville_frame_kinds[ALPHAVILLE_FRAME_SHORTEST_KIND], alphaville_logic_idle);
         printf("alphaville: develop: %u things placed between, %u drawn where they are; "
                "in recordings %u and %u\n",
                alphaville_things_between, alphaville_things_newest, alphaville_replayed_between,
@@ -1415,10 +1443,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_AIM;
             else if (strcmp(name, "settings") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_SETTINGS;
+            else if (strcmp(name, "display") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_DISPLAY;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay, aim and settings, comma-separated");
+                                 "others, replay, aim, settings and display, comma-separated");
                 return 0;
             }
         }

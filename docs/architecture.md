@@ -536,14 +536,11 @@ what is converted:
   of the console's time either way.
 
 `logic=display` ([settings](settings.md)) turns it on: the step's length
-is then the time the display's frame took (`alphaville_frame_step` in
-`frame.c`: 30 over the display's rate exactly for a frame that came on
-time, never more than a game step, so a display slower than 30 a second
-slows the game as the console's long frames did), a half under `--fast`,
-and whatever a development build's `--logic-dt` says
-([releases](release.md)). With `logic=console`, the default, each of the
-game's frames is a logic step of 1 on the same clock, so converted code
-asks it the same way.
+is then the time the display's frame took
+([below](#the-displays-own-steps)), a half under `--fast`, and whatever a
+development build's `--logic-dt` says ([releases](release.md)). With
+`logic=console`, the default, each of the game's frames is a logic step
+of 1 on the same clock, so converted code asks it the same way.
 
 ### What the clock runs
 
@@ -764,7 +761,6 @@ game step then no longer the console's (the decisions draw the BIOS's
 random numbers, which the whole step shares, and write the target
 records), and nothing drawn would move otherwise.
 
-### The player on the clock
 ### The player on the clock
 
 The player's step is the one the game cannot work out ahead: it reads the
@@ -991,6 +987,84 @@ the first target box to the console's within 0.05 of a pixel at the
 whole times and within 2 pixels between; and each missile, as the frames
 draw it and its target, no further from the target than at the game's
 steps around ([testing](testing.md)).
+
+### The display's own steps
+
+With `logic=display` on a display, each logic step is as long as the
+display's last frame took: the time since the last was taken, measured
+once a logic step, at the end of the step before, by `alphaville_frame_step`
+(`src/game/frame.c`), and made a step by `alphaville_clock_frame`
+(`src/game/clock.c`), the same for a measured time and for a development
+build's given ones (`--logic-dt display:...`, [releases](release.md)):
+
+- a frame within a tenth of the display's period is one frame of it,
+  30 over its rate exactly (5/24 at 144 a second, 2/11 at 165), in
+  64ths of a frame of the display's, so that the steps add up to game
+  steps exactly over a whole number of frames, and the swap's wait,
+  which comes back a little early or late, does not add up to a frame
+  more or less now and then;
+- any other is its time to the 64th of a frame: frames dropped (two or
+  three of the display's), a display whose rate varies, vertical sync
+  off;
+- one longer than a game step and up to four is a game step: the most a
+  frame steps the logic, so a display or a computer slower than 30
+  frames a second slows the game, as the console's long frames did,
+  and a hitch never makes the game run several steps at once to catch
+  up (no spiral of death: a frame's work never grows with the time
+  behind);
+- one longer than four game steps (the window moved or dragged, which
+  stops the program on some systems; the first frame) is one frame of
+  the display's, the rest let go;
+- one shorter than a 32nd of a game step (a frame that took no time) is
+  a 32nd, and a frame that took less than 2 ms is first held to 2 (500
+  frames a second), so that a game step has at most 32 logic steps.
+
+A step changes the display's rate (the window dragged to another
+display) by putting the clock's fraction in the new display's parts,
+rounded up but short of the next whole time: the clock never goes back,
+so no time is crossed twice and none is passed over.
+
+**The gate.** The game reads the controls and steps its sound once for
+each call of its frame (`flt_run`), so a call of `flt_frame` is to hold
+exactly one game step: it begins with the logic step that completes one
+and ends before the next that will (`logic_run`). With steps of one
+length that is known ahead; the display's next step is not, so it is
+taken at the end of each logic step, once its frame is shown, and the
+gate asks whether that step will complete a game step. (Before, the gate
+asked with the step just run: under a jittered 144 a second some calls
+ran no game step and others ran it from their second step, with the
+controls read for a frame between, where the console's step reads them
+itself.) A call's first step that would complete none, the flight's
+first (the clock where the last flight left it), ends at the next whole
+time. The `logic-display` tests count the calls that ran no game step:
+none.
+
+A step of a whole game step (a hitch, capped) is on the clock as the
+shorter ones are: the player's aircraft, the camera and the things
+stepped in finer units go on from where the logic was, and the frame
+shows the logic's time (before, such a step left the clock's drawing
+and drew the poses a game step behind for that frame, a step back in the
+picture at each hitch). Paused, the logic steps go on, the counts stand
+and nothing converted runs, as above; with the settings menu open the
+game is given nothing ([Settings during play](#settings-during-play))
+and the steps go on. A change of `logic` or `framerate` waits for a
+whole time, as before.
+
+**What it measures.** The `logic-display` tests fly mission 1 with a
+jittered 144 a second (most frames on time, one in eight off by up to
+half a period, frames dropped, hitches of 45 to 105 ms, runs of frames
+that took no time, waits of half a second; the pause; the settings
+menu) and mission 4's combat with the display changed every 10 seconds
+between 60, 165, 120 and 144, the scripts' lines at the game's steps,
+against the console's logic: the same game at every game step, each
+game step in a call of its own, the clock's times within a game step of
+the console's, and the clock at the game's steps when the steps are
+added up (25 seconds of mission 1: 3419 logic steps, 2892 frames on
+time, 447 measured, 11 capped, 66 the shortest, 3 waits). With the
+player's script, whose controls change between the game's steps, the
+aircraft stays within the bounds of the `player` tests and a push of the
+stick shows 9 ms later (1.7 to 12.9) against 54 with the console's
+logic (`player-display`).
 
 ## Sound
 

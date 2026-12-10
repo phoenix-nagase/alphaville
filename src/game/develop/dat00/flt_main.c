@@ -148,6 +148,35 @@ static void flight_log(void)
     }
 }
 
+/* FNV-1a of n bytes. */
+static unsigned int develop_digest(const void *p, int n)
+{
+    const unsigned char *b = p;
+    unsigned int h = 2166136261u;
+
+    while (n-- > 0)
+        h = (h ^ *b++) * 16777619u;
+    return h;
+}
+
+/* The results as the last flight left them (develop.h). */
+static void develop_results(void)
+{
+    int values[6];
+    unsigned int digests[3];
+
+    values[0] = game_state->stage;
+    values[1] = game_state->end_time;
+    values[2] = game_state->end_hp;
+    values[3] = game_state->events;
+    values[4] = game_state->ok;
+    values[5] = game_state->rank;
+    digests[0] = develop_digest(game_state->log, sizeof game_state->log);
+    digests[1] = develop_digest(&game_state->slot, sizeof game_state->slot);
+    digests[2] = develop_digest(&game_state->sys, sizeof game_state->sys);
+    alphaville_develop_results(values, digests);
+}
+
 /* The replay's start said. */
 static int replay_said;
 
@@ -162,6 +191,7 @@ static void develop_frame_update(void)
     if (flt_phase == 1 && !flies_said)
     {
         flies_said = 1;
+        develop_results();
         alphaville_develop_flies(flt_mission);
     }
     else if (flt_phase != 1 && !landing)

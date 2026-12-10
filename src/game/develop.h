@@ -33,6 +33,13 @@ void alphaville_develop_started(int n, const char *name);
 /* Says that the player starts flying mission n (the flight's own number,
    as --mission numbers it), once a flight (develop/dat00/flt_main.c). */
 void alphaville_develop_flies(int n);
+/* With it, the game's results as the last flight and its debriefing left
+   them (game_state): the stage, the mission's time, the player's hit
+   points at its end (-1 lost), the events, whether it went well, the rank,
+   and digests of the debriefing's log, of the campaign's slot (kills and
+   times by stage) and of the shared record. The campaign's tests compare
+   them across logic rates (tests/campaign.py). */
+void alphaville_develop_results(const int values[6], const unsigned int digests[3]);
 
 /* Says that the replay after mission n's flight starts (the phase 0x40),
    or for n 0 the title's demo, with the count of the flight's frames
@@ -78,7 +85,8 @@ enum
     ALPHAVILLE_LOG_OTHERS = 256, /* the camera, the player and the other actors at each game step and in each frame */
     ALPHAVILLE_LOG_REPLAY = 512, /* the same in the replay after a mission and in the title's demo */
     ALPHAVILLE_LOG_AIM = 1024,   /* the gun's lead mark and the first target box in each frame */
-    ALPHAVILLE_LOG_SETTINGS = 2048 /* the settings in effect in each frame drawn, and what they changed in it */
+    ALPHAVILLE_LOG_SETTINGS = 2048, /* the settings in effect in each frame drawn, and what they changed in it */
+    ALPHAVILLE_LOG_DISPLAY = 4096   /* each frame of the display's with logic=display: its time, as taken */
 };
 extern int alphaville_develop_log;
 
@@ -199,6 +207,11 @@ extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
    next frame's time in seconds and the display's rate. */
 extern int alphaville_develop_dt_display;
 int alphaville_develop_frame_time(double *seconds, int *rate);
+/* --log display: a frame of the display's took `seconds` at its `rate`, and
+   was taken as a step of num/den game steps, of the kind
+   alphaville_clock_frame says (src/game/frame.c). A run's lines are a
+   file --logic-dt display:R:FILE reads back. */
+void alphaville_develop_display(double seconds, int rate, int kind, int num, int den);
 /* --log clock: one of the game's step counts (name) is at a multiple of 30
    (set 0) in the logic step that starts at `time`, in game steps on the
    logic's clock; or the game set it to `value` (set 1: it counts from

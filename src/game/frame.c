@@ -134,6 +134,7 @@ int alphaville_frame_step(int *num, int *den)
     {
         kind = alphaville_clock_frame(passed, rate, num, den);
         alphaville_frame_kinds[kind]++;
+        alphaville_develop_display(passed, rate, kind, *num, *den);
         return kind;
     }
 #endif
@@ -152,6 +153,9 @@ int alphaville_frame_step(int *num, int *den)
         rate = mode.refresh_rate;
     kind = alphaville_clock_frame(passed, rate, num, den);
     alphaville_frame_kinds[kind]++;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_develop_display(passed, rate, kind, *num, *den);
+#endif
     return kind;
 }
 

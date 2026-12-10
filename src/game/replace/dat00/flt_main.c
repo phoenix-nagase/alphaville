@@ -2767,6 +2767,10 @@ static int frames_demo;
    alphaville_frame_step); under virtual time a half; a development
    build's --logic-dt fixes it. */
 unsigned int alphaville_logic_steps;
+/* Calls of the game's frame whose logic steps ran no game step (the gate
+   below told wrong, or 32 steps came to none); the game reads the
+   controls and steps its sound once a call, as once a game step. */
+unsigned int alphaville_logic_idle;
 /* The game steps a logic step longer than the game's completed past its
    first: each is run by a call of its own (logic_run). */
 static int logic_owed;
@@ -2901,6 +2905,7 @@ static void input_between(void)
 static int logic_run(void (*frame)(void), void (*between)(void))
 {
     int num, den, interpolated, varies, whole, steps = 0, ran = 0;
+    int gate_num, gate_den; /* the next step's length, for the gate */
 
     if (logic_owed)
     {
@@ -2926,10 +2931,17 @@ static int logic_run(void (*frame)(void), void (*between)(void))
     {
         if (!logic_dt(&num, &den, &interpolated, &varies))
             return 0;
+        gate_num = num;
+        gate_den = den;
         /* A change of framerate or logic waits for the clock at a whole
            step of the game's: this call's first step, which completes one,
-           ends there, and the call with it (frames_run). */
-        if (steps == 0 && alphaville_settings_step_waits())
+           ends there, and the call with it (frames_run). And a call's first
+           step that would complete none (the flight's first, the clock
+           where the last flight left it; the gate below sees to the
+           others) ends at the next whole time: the game reads the controls
+           and steps its sound once a call, so that every call runs its
+           step, as on the console. */
+        if (steps == 0 && (alphaville_settings_step_waits() || !alphaville_clock_whole(num, den)))
         {
             int past, parts;
 
@@ -2939,6 +2951,8 @@ static int logic_run(void (*frame)(void), void (*between)(void))
                 num = parts - past;
                 den = parts;
             }
+            else if (num < den)
+                num = den; /* at a whole time: a step of one */
         }
         if (steps > 0 && !frames_demo && (num < den || varies))
             input_between();
@@ -2989,16 +3003,19 @@ static int logic_run(void (*frame)(void), void (*between)(void))
         if (varies)
         {
             logic_next();
-            num = next_num;
-            den = next_den;
+            gate_num = next_num;
+            gate_den = next_den;
         }
         /* by the next step's length (the display's, as just taken; else
-           this one's), it completes a game step: it begins the next call */
-    } while (whole < 2 && !alphaville_clock_whole(num, den) && steps <= BETWEEN_MAX &&
+           this one's, as given), it completes a game step: it begins the
+           next call */
+    } while (whole < 2 && !alphaville_clock_whole(gate_num, gate_den) && steps <= BETWEEN_MAX &&
              !(ran && alphaville_settings_step_waits()));
     logic_owed = whole > 1 ? whole - 1 : 0;
     if (ran)
         alphaville_flight_spread[steps - 1]++;
+    else
+        alphaville_logic_idle++;
     alphaville_frame_paced(0);
     return 1;
 }

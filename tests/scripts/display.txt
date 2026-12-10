@@ -1,0 +1,36 @@
+# The display's own steps (the logic-display tests, tests/logic.py):
+# mission 1's flight, which starts at about 3.5 seconds; shooting and
+# turning as tests/scripts/combat.txt does, then the controls let go, the
+# pause, and the settings menu opened and closed (the game given nothing
+# while it is open, which is the controls at rest), then shooting again.
+4 pad a 1
+4.5 pad b 1
+4.7 pad b 0
+6.0 pad b 1
+6.2 pad b 0
+7.5 pad b 1
+7.7 pad b 0
+9.0 pad b 1
+9.2 pad b 0
+10.0 pad leftx 0.5
+10.5 pad b 1
+10.7 pad b 0
+12.0 pad leftx 0
+12.0 pad a 0
+13.0 pad start 1        # the pause
+13.2 pad start 0
+15.0 pad start 1        # and back
+15.2 pad start 0
+16.5 key F1             # the settings menu
+18.0 key Escape         # closed
+19.0 pad a 1
+19.5 pad b 1
+19.7 pad b 0
+20.0 pad lefty 0.4
+21.0 pad b 1
+21.0 pad lefty 0
+21.2 pad b 0
+22.5 pad leftx -0.6
+23.5 pad leftx 0
+24.0 pad b 1
+24.2 pad b 0
