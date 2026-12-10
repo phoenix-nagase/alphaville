@@ -574,6 +574,71 @@ corners (under 1% over the demo's low flight over the city, the
 `subpixel-near` test). In mission 1's flight over nine in ten polygons are drawn
 in perspective. `textures=console` turns it off.
 
+**Meshes.** The fork can also be given polygons in 3D and draw them as a
+modern game's (`PsyX_Mesh_*`, `PsyX_public.h`; the [plan](native-3d.md)
+for the world drawn so). A mesh is triangles and quads with their corners
+in the camera's space, as the coprocessor has them after its rotation and
+translation and before it divides (x right, y down, z forward), in
+floating point. Each polygon carries what the console's polygon it stands
+for does: its GPU code (`POLY_F3` to `POLY_GT4`, with the bits for
+semi-transparency and for a texture unlit), its texture page and palette,
+and each corner's colour and place in the texture.
+
+```c
+PsyX_MeshVertex v[4];            /* x y z, r g b, u v, the vertex's number */
+PsyX_Mesh_Begin(packet);         /* a DR_PSYX_MESH in the game's packets */
+PsyX_Mesh_Add(0x3C, tpage, clut, v);   /* any number of polygons */
+PsyX_Mesh_End();
+addPrim(ot + depth, packet);     /* drawn at this place in the table */
+```
+
+`PsyX_Mesh_Polygon(packet, code, tpage, clut, v)` is the three calls for a
+mesh of one polygon, for what the game sorts polygon by polygon.
+
+- **The order is the ordering table's.** The game links the mesh's packet
+  where the polygons would have gone. The packet is a tag and two words
+  that only the fork reads (code `0xB3`; a GPU dump leaves it out); the
+  polygons are kept by the fork, in a buffer of the scene's, so nothing of
+  them needs an address a tag's 24 bits reach. When the table is drawn the
+  polygons join the stream of vertices at the packet's place, between the
+  console's primitives before and after it. The buffer holds the scene the
+  mesh was begun in and the next one; a packet drawn later draws nothing
+  (`PsyX_Mesh_Counts` counts those).
+- **The projection is the coprocessor's**: its screen distance (H) and
+  centre (OFX, OFY) as they are when the mesh is begun, or the game's own
+  (`PsyX_Mesh_SetProjection`). A vertex is handed to the GPU undivided:
+  its place on the screen times its depth, and the depth. Divided, that is
+  where the coprocessor's projection of the vertex falls, without the
+  rounding to a pixel; no table of vertices is looked up.
+- **The GPU clips.** A polygon reaching past the screen's edges or behind
+  the camera is cut there (at the near plane, depth 1 unless
+  `PsyX_Mesh_SetNear` says otherwise), not dropped; its texture and
+  colours are interpolated in perspective. Nothing is culled by its facing
+  or sorted by depth: the game still leaves out what faces away and
+  chooses the table's entries.
+- **The drawing environment is the packet's**: the drawing area's offset
+  and clip as they are when the packet is drawn, the display's two
+  buffers, an anchor or a moved set the packet is in, a
+  [wide view](#widescreen)'s margins, the render target's scale. A
+  textured polygon sets the texture page for what follows, as the
+  console's does.
+- **The motion trace** writes a mesh's polygons as the console's they
+  stand for, in perspective, each corner where its vertex falls on the
+  screen and with its vertex's id: the object named when the mesh was
+  begun (`PsyX_Trace_Object`) and the number the vertex carries, so
+  `tools/motion.py` follows them as before.
+
+Given the same vertices, a mesh and the coprocessor's polygons are drawn
+at the same places: within the hundredth of a pixel the trace is written
+to, and one pixel in ten thousand of a picture at four times the console's
+resolution differs (the `mesh` and `mesh-gpu` tests,
+[testing](testing.md)). A frame of 4000 quads takes the host a quarter of
+a millisecond to build and parse as meshes, where projecting them and
+finding their vertices again takes a millisecond and a half (an Apple M1).
+In the game only a development build's `--mesh-demo` draws anything so
+yet: the aircraft's faces the port draws from the back
+([releases](release.md)).
+
 ## Widescreen
 
 Every screen is shown at its shape, centred in the window with black bars

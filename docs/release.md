@@ -307,6 +307,13 @@ ground's cells finer as they come closer; `--worst N` lists the worst
 jumps and bends, with the frame, the texture, the place in it, its depth
 and the polygons that drew it.
 
+`--mesh-demo` gives PsyCross the aircraft's faces the port draws from the
+back (behind the aircraft, the view turned) as meshes, each face's corners
+in the camera's space, in place of the polygons the geometry coprocessor
+projects ([architecture](architecture.md#resolution)); `--quit` then
+prints how many meshes were drawn and how many left out. Nothing else of
+the game is drawn so yet.
+
 ### Pictures and crashes
 
 `--shots DIR` (`DIR:SECONDS`; every second when not given, every frame
