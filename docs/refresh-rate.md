@@ -18,8 +18,12 @@ aircraft, the ground units and the ships are drawn from the finer state
 too ([architecture](architecture.md#the-other-actors-on-the-clock)); and
 after the flight (the won view, a crash, the landing) the aircraft and
 the camera are placed ahead of their last pose, at the logic's time, not
-between the last two. What is said below holds for the replays and the
-console's logic. This is how the port
+between the last two; in the replays and the demo each frame is placed
+toward the next recorded frame, read ahead, at the logic's time too
+([architecture](architecture.md#the-replays-and-the-demo)); and the
+gun's lead mark keeps its ring by the game's steps, not the frames drawn
+([architecture](architecture.md#the-aim)). What is said below holds for
+the console's logic. This is how the port
 draws the flight at the display's rate (60, 120, 144 Hz or more) while the
 game keeps its own.
 

@@ -27,21 +27,30 @@ same flight with the console's logic (the baseline), by --log others and
   catch given back); and no frame's move is past SPIKE times the frames'
   on either side: nothing stands and then catches up a game step at
   once. The camera's cuts (a frame that does not place it) and the
-  game's own cuts (a move of CUT or more in a step) are left out.
+  game's own cuts (a move of CUT or more in a step) are left out, and so
+  is a thing's start from rest or its stop at a whole time against the
+  frame on the other side of it: the game's step decides it there, and
+  the logic gives it back over the game step that follows.
 - Bounds: at a whole time the frame draws the player's aircraft and the
   camera where the game's step put them, or, placed ahead of the last
   poses (the views after the flight, the landing, the crash), where they
   were heading, off it by no more than the change of the step's move;
   each other actor's place there within ROUND (the shares of the move,
-  rounded) but for ACTORS_OFF of them (a move of the game's other than
-  by its velocity or the step before's), its attitude within ACTOR_TURN
+  rounded) and what its step's move changed by from the step before's
+  (a unit that speeds up: the logic went on by the step before's), but
+  for ACTORS_OFF of them (a move of the game's other than by its velocity
+  or the step before's), its attitude within ACTOR_TURN
   of the record (the turn of the step before went on; the step's own is
   the decision of the game's step at that time), what it was off given
   back over the game step that follows.
 
 tests/CMakeLists.txt, the others tests.
 
-    tests/others.py N/D WORK
+    tests/others.py N/D [replay] WORK
+
+With `replay`, the same of the replay after a mission and the title's demo
+(--log replay): there every frame is drawn between the recorded frame the
+last game step loaded and the next, read ahead, at the logic's time.
 """
 
 import math
@@ -50,9 +59,9 @@ import re
 import sys
 from fractions import Fraction
 
-LINE = re.compile(r"others: (step|frame) (\d+) logic ([\d.]+) shows ([-\d.]+) phase (\w+) how (\d+) "
-                  r"camera (-?\d+) (-?\d+) (-?\d+) forward (-?\d+) (-?\d+) (-?\d+) "
-                  r"player (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) actors(.*)")
+LINE = (r"{kind}: (step|frame) (\d+) logic ([\d.]+) shows ([-\d.]+) phase (\w+) how (\d+) "
+        r"camera (-?\d+) (-?\d+) (-?\d+) forward (-?\d+) (-?\d+) (-?\d+) "
+        r"player (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) actors(.*)")
 STATE = re.compile(r"state: frame (\d+): ([0-9a-f]{8})")
 
 SHARE = 2.2        # of the logic step's part of a game step's move: a catch gives back up to as much again
@@ -65,16 +74,16 @@ ACTORS_OFF = 0.02  # tests/fine.py's
 ROUND = 2          # the shares of a game step's move, rounded
 NEAR = 1e-3        # of a game step
 
-PLACED, CAMERA, SHOWN, AHEAD, DRAWN, PAUSED = 1, 2, 4, 8, 16, 32
+PLACED, CAMERA, SHOWN, AHEAD, DRAWN, PAUSED, RECORDED = 1, 2, 4, 8, 16, 32, 64
 
 
 def turn(a, b):
     return (b - a + 2048) % 4096 - 2048
 
 
-def parse(text):
+def parse(text, kind="others"):
     out = []
-    for m in LINE.finditer(text):
+    for m in re.finditer(LINE.replace("{kind}", kind), text):
         g = m.groups()
         actors = {}
         for tok in g[18].split():
@@ -112,13 +121,14 @@ def moves(steps):
     return out
 
 
-def main():
-    dt, work = Fraction(sys.argv[1]), sys.argv[2]
-    text = open(os.path.join(work, "output.txt"), errors="replace").read()
-    base = open(os.path.join(work, "baseline.txt"), errors="replace").read()
+def check(dt, text, base, log_kind="others", say=print):
+    """The checks of a run's output (text) against the baseline's, with
+    logic steps of dt: the failures, and what was measured (for
+    tools/rates.py)."""
     failures = []
+    measured = {}
 
-    run, console = parse(text), parse(base)
+    run, console = parse(text, log_kind), parse(base, log_kind)
     steps = [e for e in run if e["what"] == "step"]
     base_steps = [e for e in console if e["what"] == "step"]
     frames = [e for e in run if e["what"] == "frame"]
@@ -126,7 +136,7 @@ def main():
 
     # The gate.
     if len(base_steps) < 300:
-        failures.append(f"{len(base_steps)} game steps logged, too few (--log others)")
+        failures.append(f"{len(base_steps)} game steps logged, too few (--log {log_kind})")
     if [e["line"].split(" logic ")[0] + e["line"].split(" how ")[1] for e in steps] != \
             [e["line"].split(" logic ")[0] + e["line"].split(" how ")[1] for e in base_steps]:
         k = next((i for i, (a, b) in enumerate(zip(steps, base_steps)) if a["line"] != b["line"]),
@@ -135,8 +145,8 @@ def main():
                         f"{steps[k]['line'][:160] if k < len(steps) else None}")
     if STATE.findall(text) != STATE.findall(base) or not STATE.findall(base):
         failures.append("the game's state differs from the console's logic's (--log state)")
-    print(f"others: {len(steps)} game steps the console's logic's, in the phases "
-          f"{', '.join(hex(p) for p in phases)}; {len(frames)} frames")
+    say(f"others: {len(steps)} game steps the console's logic's, in the phases "
+        f"{', '.join(hex(p) for p in phases)}; {len(frames)} frames")
 
     by_step = {e["frame"]: e for e in steps}
     most = moves(steps)
@@ -159,16 +169,22 @@ def main():
             if not e["how"] & PLACED:
                 newest += 1
                 continue
-            ahead += bool(e["how"] & AHEAD)
+            ahead += bool(e["how"] & (RECORDED if log_kind == "replay" else AHEAD))
             if abs(e["shows"] - e["logic"]) > NEAR:
                 behind.append(e)
         if behind:
             failures.append(f"{len(behind)} frames show a time other than the logic's, the first "
                             f"{behind[0]['line'][:120]}")
-        if ahead < 100 and any(p != 1 for p in phases):
+        measured.update(frames=len(frames), ahead=ahead, newest=newest)
+        # the views after the flight (the won view, the landing, the crash)
+        if ahead < 100 and (log_kind == "replay" or any(p not in (1, 2) for p in phases)):
             failures.append(f"{ahead} frames placed ahead of the last poses, too few to tell")
-        print(f"others: every frame placed shows the logic's time ({ahead} ahead of the last poses, in the "
-              f"phases the player does not fly); {newest} of the newest poses (cuts)")
+        if log_kind == "replay":
+            say(f"others: every frame placed shows the logic's time ({ahead} toward the recording's next "
+                f"frame); {newest} of the newest poses (cuts)")
+        else:
+            say(f"others: every frame placed shows the logic's time ({ahead} ahead of the last poses, in the "
+                f"phases the player does not fly); {newest} of the newest poses (cuts)")
 
     # Smooth.
     jumps = []
@@ -212,7 +228,16 @@ def main():
                 jumps.append((b["logic"], thing, "turned", turned, round(h * angle, 1)))
             # and no frame's move far past the frames' on either side
             last = seen.get(thing)
-            if last and abs(last[0] - (b["logic"] - h)) < NEAR:
+            # a start from rest or a stop at the whole time is the game's
+            # decision there: given back over the game step after it, the
+            # move from the frame before or to the frame after changes so
+            def stood(f):
+                return most.get(f, {}).get(thing, (0,))[0] == 0
+
+            # (the game step this frame is in, or the one before, for the
+            # frame before it)
+            changed = any(stood(f) != stood(f - 1) for f in (frame, frame - 1))
+            if last and abs(last[0] - (b["logic"] - h)) < NEAR and not changed:
                 if moved > SPIKE * last[1] + SLACK and moved > SPIKE * h * place / SHARE + SLACK:
                     jumps.append((b["logic"], thing, "moved past the frame before's", round(moved),
                                   round(last[1])))
@@ -227,15 +252,15 @@ def main():
         if jumps:
             failures.append(f"{len(jumps)} things moved further from a frame to the next than the logic step's "
                             f"share of a game step's move, the first {jumps[:3]}")
-        print(f"others: {checked} moves from a frame to the next, each within {SHARE} of the logic step's "
-              f"share of a game step's (at most, of that share: the camera {worst['camera']:.2f}, the "
-              f"player's aircraft {worst['player']:.2f}, an actor {worst['actor']:.2f}, a turn "
-              f"{worst['turn']:.2f}) and none past {SPIKE} times the frames' on either side")
+        say(f"others: {checked} moves from a frame to the next, each within {SHARE} of the logic step's "
+            f"share of a game step's (at most, of that share: the camera {worst['camera']:.2f}, the "
+            f"player's aircraft {worst['player']:.2f}, an actor {worst['actor']:.2f}, a turn "
+            f"{worst['turn']:.2f}) and none past {SPIKE} times the frames' on either side")
 
     # Bounds at the whole times.
     if dt < 1:
         place_off = turn_off = 0.0
-        whole = places = places_off = 0
+        whole = places = places_off = places_changed = 0
         given = 0.0
         for e in frames:
             if not e["how"] & PLACED or e["how"] & PAUSED or abs(e["logic"] - round(e["logic"])) > NEAR:
@@ -268,12 +293,22 @@ def main():
                                 f"game's {rec['camera']}")
                 break
             given = max(given, math.dist(e["camera"], rec["camera"]) if e["how"] & AHEAD else 0)
+            n = rec["frame"]
             for k, v in e["actors"].items():
                 if k in rec["actors"]:
                     w = rec["actors"][k]
+                    # what the step's move changed by from the step before's
+                    # (a unit that speeds up, a script's moves): the logic
+                    # went on by the step before's, and is off by that
+                    change = 0.0
+                    if all(k in by_step.get(n - i, {"actors": {}})["actors"] for i in (1, 2)):
+                        p1, p2 = by_step[n - 1]["actors"][k], by_step[n - 2]["actors"][k]
+                        change = math.dist([x - y for x, y in zip(w[:3], p1[:3])],
+                                           [x - y for x, y in zip(p1[:3], p2[:3])])
                     place_off = max(place_off, math.dist(v[:3], w[:3]))
                     places += 1
-                    places_off += math.dist(v[:3], w[:3]) > ROUND
+                    places_changed += ROUND < math.dist(v[:3], w[:3]) <= ROUND + change
+                    places_off += math.dist(v[:3], w[:3]) > ROUND + change
                     turn_off = max(turn_off, max(abs(turn(x, y)) for x, y in zip(v[3:], w[3:])))
         if whole < 40:
             failures.append(f"{whole} frames at a whole time, too few to tell")
@@ -283,11 +318,32 @@ def main():
         if turn_off > ACTOR_TURN:
             failures.append(f"an actor drawn at a whole time {turn_off:.0f} angle units from the game's attitude, "
                             f"more than {ACTOR_TURN}")
-        print(f"others: at {whole} whole times the player's aircraft and the camera where the game put them (ahead "
-              f"of the last poses, within what the change of the step's move gives back: at most {given:.0f}), the "
-              f"other actors where the game put them but {places_off} of {places} (within {place_off:.0f}), "
-              f"their attitudes within {turn_off:.0f} angle units")
+        if log_kind == "replay":
+            say(f"others: at {whole} whole times the recording's frame drawn as the game's step loaded it: the "
+                f"player's aircraft and the camera, the other actors but {places_off} of {places} (within "
+                f"{place_off:.0f}), their attitudes within {turn_off:.0f} angle units")
+        else:
+            say(f"others: at {whole} whole times the player's aircraft and the camera where the game put them "
+                f"(ahead of the last poses, within what the change of the step's move gives back: at most "
+                f"{given:.0f}), the other actors where the game put them but {places_off} of {places} (within "
+                f"{place_off:.0f}; {places_changed} more within the change of their step's move), their "
+                f"attitudes within {turn_off:.0f} angle units")
 
+        measured.update(whole=whole, places=places, places_off=places_off, places_changed=places_changed,
+                        place_off=place_off,
+                        turn_off=turn_off, given=given)
+    if dt < 1:
+        measured.update(checked=checked, jumps=len(jumps), worst=worst)
+    measured.update(steps=len(steps), phases=phases)
+    return failures, measured
+
+
+def main():
+    dt, work = Fraction(sys.argv[1]), sys.argv[-1]
+    log_kind = sys.argv[2] if len(sys.argv) > 3 else "others"
+    text = open(os.path.join(work, "output.txt"), errors="replace").read()
+    base = open(os.path.join(work, "baseline.txt"), errors="replace").read()
+    failures, _ = check(dt, text, base, log_kind)
     for f in failures:
         print("others: " + f)
     return 1 if failures else 0

@@ -202,7 +202,7 @@ and lets it go (`6 key F9`; SDL's names).
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -286,7 +286,21 @@ drawn so far, which `--trace-motion` counts by:
   frame shows, both in game steps, and `how`, the sum of 1 (the poses
   placed), 2 (the camera placed), 4 (the player's aircraft from the
   logic), 8 (placed ahead of the last poses, at the logic's time), 16
-  (the player's aircraft drawn) and 32 (paused).
+  (the player's aircraft drawn), 32 (paused) and 64 (a recording placed
+  toward its next frame, read ahead).
+- `replay`: the same lines, `replay:` for `others:`, in the replay after
+  a mission and in the title's demo
+  ([architecture](architecture.md#the-replays-and-the-demo)).
+- `aim`: the gun's lead mark and the first target box as each frame
+  draws them, while the player flies
+  ([architecture](architecture.md#the-aim)). `aim: frame N logic L shows S
+  lead D X Y steps Q box T X Y`: the time the logic has come to and the
+  time the frame shows; whether the mark was worked out this frame (1),
+  and its place from the screen's middle; the round's flight to the target
+  in game steps (the age of the ring's entry it shows; -1 for no target);
+  the first box's target (-1 for none) and its corner with its part of a
+  pixel. `aim: frame N missiles SLOT:TARGET ...`: each missile in flight
+  toward a target.
 
 ### The logic's steps: `--logic-dt`
 

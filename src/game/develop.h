@@ -75,7 +75,9 @@ enum
     ALPHAVILLE_LOG_EVENTS = 32, /* what the game does at a time, and when */
     ALPHAVILLE_LOG_PLACED = 64, /* with --trace-fine: where each frame draws the things */
     ALPHAVILLE_LOG_PLAYER = 128, /* the player's aircraft at each game step, in each frame, and the controls */
-    ALPHAVILLE_LOG_OTHERS = 256  /* the camera, the player and the other actors at each game step and in each frame */
+    ALPHAVILLE_LOG_OTHERS = 256, /* the camera, the player and the other actors at each game step and in each frame */
+    ALPHAVILLE_LOG_REPLAY = 512, /* the same in the replay after a mission and in the title's demo */
+    ALPHAVILLE_LOG_AIM = 1024    /* the gun's lead mark and the first target box in each frame */
 };
 extern int alphaville_develop_log;
 
@@ -115,7 +117,7 @@ void alphaville_develop_player_input(double logic, int held, const int axes[4]);
    then the camera's place and the way it looks (4096
    long), the player's place and angles, and for each actor n its slot,
    place and angles (7 numbers each, in actors). */
-void alphaville_develop_others(const char *what, int frame, double logic, double shows, int phase, int how,
+void alphaville_develop_others(const char *kind, const char *what, int frame, double logic, double shows, int phase, int how,
                                const int camera[3], const int forward[3], const int player[3],
                                const int player_rot[3], int n, const int *actors);
 
