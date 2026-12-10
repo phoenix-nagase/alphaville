@@ -748,6 +748,16 @@ static void frame(u_long *ot)
     DrawOTag(ot);
 }
 
+/* A texel's share of a pixel as PsyCross's sharp 2D textures take it: of
+   the two texels a pixel covers along a row or a column, a share under a
+   34th is none (a pixel whose side is on the line between two texels, give
+   or take the arithmetic, is one texel whole). */
+static double sharp_share(double s)
+{
+    s = (s - 0.5) * 1.0625 + 0.5;
+    return s < 0.0 ? 0.0 : s > 1.0 ? 1.0 : s;
+}
+
 static int test_gpu(void)
 {
     static u_short texture[64 * 64];
@@ -1710,6 +1720,292 @@ static int test_gpu(void)
         for (pass = 0; pass < 3; pass++)
             free(shot[pass]);
     }
+
+    /* 2D primitives' sharp textures (PsyX_SetSharp2D): sprites and upright
+       quads of a checker of single texels over a grey tile, not
+       see-through, with texels the console does not draw, and see-through
+       in each of the console's four modes; the quads one and a half times
+       their texture's size, one mirrored. Green lies beside the checkers
+       in VRAM. At four times the console's resolution the pictures with
+       and without are the same bytes. At four and a half (a window of
+       1440x1080) the nearest texel draws texels four pixels wide and five;
+       sharp, each pixel is the cells of the checker it covers by their
+       shares, each cell the colour the nearest texel gives it (so a pixel
+       within a cell is that colour and one across two their blend), every
+       texel four and a half pixels wide, and no green. (The sprites are at
+       an odd place, so that their far edges fall in the middle of a
+       pixel.) */
+    if (PsyX_Sharp2DAvailable())
+    {
+        static u_short checker[34 * 18];
+        static const struct { int quad, u, semi, abr, mirror; const char *name; } cases[] = {
+            { 0, 0, 0, 0, 0, "a sprite" },
+            { 0, 16, 0, 0, 0, "a sprite with texels not drawn" },
+            { 0, 16, 1, 0, 0, "a see-through sprite, averaged" },
+            { 0, 16, 1, 1, 0, "a see-through sprite, added" },
+            { 0, 16, 1, 2, 0, "a see-through sprite, subtracted" },
+            { 0, 16, 1, 3, 0, "a see-through sprite, a quarter added" },
+            { 0, 0, 1, 0, 0, "a sprite with see-through texels" },
+            { 1, 0, 0, 0, 0, "a quad one and a half times its texture" },
+            { 1, 16, 1, 0, 1, "a see-through quad, mirrored" },
+        };
+        enum { CASES = sizeof cases / sizeof cases[0], AT_X = 41, AT_Y = 41 };
+        static SPRT sprite;
+        static POLY_FT4 quad;
+        static TILE ground;
+        static DR_TPAGE page;
+        RECT16 at = { TEX_X, TEX_Y + 64, 34, 18 };
+        unsigned char *shot[2];
+        SDL_Event resized;
+        int size, c, on, k;
+
+        /* u 0 to 15: white, and blue marked see-through; 16 to 31: yellow
+           marked see-through, and not drawn; green right of and below them */
+        for (y = 0; y < 18; y++)
+            for (x = 0; x < 34; x++)
+                checker[y * 34 + x] = (u_short)(x >= 32 || y >= 16 ? 0x83E0
+                                                : x < 16 ? (((x ^ y) & 1) ? 0x7FFF : 0x8000 | (20 << 10) | (4 << 5) | 2)
+                                                         : (((x ^ y) & 1) ? 0x8000 | (2 << 10) | (28 << 5) | 30 : 0));
+        LoadImage(&at, (u_long *)checker);
+        PsyX_SetDither(0);
+        PsyX_SetScreenSamples(1);
+
+        for (size = 0; size < 2; size++)
+        {
+            /* a pixel of the console's, in the target's */
+            const double scale = size ? 4.5 : 4.0;
+            long between = 0, uneven = 0, greens = 0;
+            int worst = 0, widest = 0, narrowest = 99;
+            double sharp_wide = 0.0, sharp_narrow = 99.0;
+
+            if (size)
+            {
+                /* the window resized, as PsyCross hears of it */
+                SDL_SetWindowSize(SDL_GL_GetCurrentWindow(), 1440, 1080);
+                memset(&resized, 0, sizeof resized);
+                resized.type = SDL_WINDOWEVENT;
+                resized.window.windowID = SDL_GetWindowID(SDL_GL_GetCurrentWindow());
+                resized.window.event = SDL_WINDOWEVENT_RESIZED;
+                resized.window.data1 = 1440;
+                resized.window.data2 = 1080;
+                SDL_PushEvent(&resized);
+                for (i = 0; i < 2; i++)
+                {
+                    ClearOTag(arena.ot[1], OT_SLOTS);
+                    frame(arena.ot[1]);
+                    DrawSync(0);
+                    PsyX_EndScene();
+                }
+            }
+            for (c = 0; c < CASES; c++)
+            {
+                /* a cell of the checker, in the console's pixels */
+                const double cell = cases[c].quad ? 1.5 : 1.0;
+                /* what is drawn at a scale that is not whole is placed a 256th of
+                   a pixel of the console's right and down */
+                const double nudge = size ? 1.0 / 256.0 : 0.0;
+                /* (dark enough see-through that adding it does not reach white) */
+                const int shade = cases[c].semi ? 40 : 128;
+
+                for (on = 0; on < 2; on++)
+                {
+                    PsyX_SetSharp2D(on);
+                    /* (the last linked is drawn first) */
+                    ClearOTag(arena.ot[1], OT_SLOTS);
+                    if (cases[c].quad)
+                    {
+                        setPolyFT4(&quad);
+                        setSemiTrans(&quad, cases[c].semi);
+                        setRGB0(&quad, shade, shade, shade);
+                        setXYWH(&quad, AT_X, AT_Y, 24, 24);
+                        if (cases[c].mirror)
+                            setUV4(&quad, cases[c].u + 16, 64, cases[c].u, 64, cases[c].u + 16, 80, cases[c].u, 80);
+                        else
+                            setUVWH(&quad, cases[c].u, 64, 16, 16);
+                        quad.tpage = (u_short)getTPage(2, cases[c].abr, TEX_X, TEX_Y);
+                        quad.clut = 0;
+                        addPrim(arena.ot[1], &quad);
+                    }
+                    else
+                    {
+                        setSprt(&sprite);
+                        setSemiTrans(&sprite, cases[c].semi);
+                        setRGB0(&sprite, shade, shade, shade);
+                        setXY0(&sprite, AT_X, AT_Y);
+                        setWH(&sprite, 16, 16);
+                        setUV0(&sprite, cases[c].u, 64);
+                        sprite.clut = 0;
+                        addPrim(arena.ot[1], &sprite);
+                    }
+                    setDrawTPage(&page, 1, 0, getTPage(2, cases[c].abr, TEX_X, TEX_Y));
+                    addPrim(arena.ot[1], &page);
+                    setTile(&ground);
+                    setRGB0(&ground, 150, 140, 130);
+                    setXY0(&ground, 0, 0);
+                    setWH(&ground, SCREEN_W, SCREEN_H);
+                    addPrim(arena.ot[1], &ground);
+                    frame(arena.ot[1]);
+                    shot[on] = picture(&w, &h);
+                    PsyX_EndScene();
+                }
+                CHECK(w == (int)(SCREEN_W * scale) && h == (int)(SCREEN_H * scale));
+                if (!size)
+                {
+                    /* a whole scale: the same bytes */
+                    {
+                        long differ = 0;
+
+                        for (i = 0; i < w * h; i++)
+                            differ += memcmp(shot[0] + (size_t)i * 4, shot[1] + (size_t)i * 4, 3) != 0;
+                        printf("mesh: sharp 2D, %s, at a whole scale: %ld pixels are not the nearest texel's\n",
+                               cases[c].name, differ);
+                        CHECK(differ == 0);
+                    }
+                }
+                else
+                {
+                    /* each pixel wholly inside the checker: the cells it
+                       covers by their shares, a cell's colour the nearest
+                       texel's at its middle */
+                    const int first = (int)(AT_X * scale) + 1, last = (int)((AT_X + 16 * cell) * scale) - 1;
+                    int runs = 0;
+
+                    for (y = first; y < last; y++)
+                    {
+                        for (x = first; x < last; x++)
+                        {
+                            const unsigned char *q0 = shot[0] + ((size_t)(h - 1 - y) * w + x) * 4;
+                            const unsigned char *q1 = shot[1] + ((size_t)(h - 1 - y) * w + x) * 4;
+                            double want[3] = { 0.0, 0.0, 0.0 };
+                            int cx, cy, far0 = 0, far1 = 0;
+
+                            for (cy = 0; cy < 16; cy++)
+                            {
+                                const double top = (AT_Y + cy * cell + nudge) * scale, bottom = (AT_Y + (cy + 1) * cell + nudge) * scale;
+                                double sy = (bottom < y + 1 ? bottom : y + 1) - (top > y ? top : y);
+
+                                if (sy <= 0.0)
+                                    continue;
+                                sy = sharp_share(sy);
+                                for (cx = 0; cx < 16; cx++)
+                                {
+                                    const double left = (AT_X + cx * cell + nudge) * scale, right = (AT_X + (cx + 1) * cell + nudge) * scale;
+                                    double sx = (right < x + 1 ? right : x + 1) - (left > x ? left : x);
+                                    const unsigned char *m;
+
+                                    if (sx <= 0.0)
+                                        continue;
+                                    sx = sharp_share(sx);
+                                    m = shot[0] + ((size_t)(h - 1 - (int)((top + bottom) / 2)) * w + (int)((left + right) / 2)) * 4;
+                                    for (k = 0; k < 3; k++)
+                                        want[k] += sx * sy * m[k];
+                                }
+                            }
+                            for (k = 0; k < 3; k++)
+                            {
+                                const int d0 = abs(q0[k] - (int)(want[k] + 0.5)), d1 = abs(q1[k] - (int)(want[k] + 0.5));
+
+                                if (far0 < d0)
+                                    far0 = d0;
+                                if (far1 < d1)
+                                    far1 = d1;
+                            }
+                            uneven += far0 > 3;
+                            between += memcmp(q0, q1, 3) != 0;
+                            if (worst < far1)
+                                worst = far1;
+                        }
+                    }
+                    /* green: more of it than of red and blue, as none of
+                       the checkers' colours nor the tile's blended with
+                       them has; anywhere (the sprite's right and lower
+                       edges are in the middle of a pixel, which the sprite
+                       covers and whose part past the edge is the green's
+                       in VRAM) */
+                    for (i = 0; i < w * h; i++)
+                    {
+                        const unsigned char *q1 = shot[1] + (size_t)i * 4;
+
+                        greens += q1[1] > q1[0] + 40 && q1[1] > q1[2] + 40;
+                    }
+                    /* the first case's texels' widths along a row in a
+                       cell's middle: runs of the nearest texel's pixels;
+                       sharp, the white texels' shares of the pixels from
+                       the blue before each to the blue after */
+                    if (c == 0)
+                    {
+                        const int row = h - 1 - (int)((AT_Y + 0.5) * scale);
+                        const int blue = shot[0][((size_t)row * w + (int)((AT_X + 0.5) * scale)) * 4];
+                        const int white = shot[0][((size_t)row * w + (int)((AT_X + 1.5) * scale)) * 4];
+                        int was = -1, length = 0;
+
+                        for (x = (int)(AT_X * scale); x <= (int)((AT_X + 16) * scale); x++)
+                        {
+                            const int now = x < (int)((AT_X + 16) * scale) ? shot[0][((size_t)row * w + x) * 4] : -1;
+
+                            if (now != was)
+                            {
+                                /* (but the first and the last, cut by the sprite's edges) */
+                                if (was >= 0 && runs++ > 0 && now >= 0)
+                                {
+                                    if (widest < length)
+                                        widest = length;
+                                    if (narrowest > length)
+                                        narrowest = length;
+                                }
+                                was = now;
+                                length = 0;
+                            }
+                            length++;
+                        }
+                        for (k = 1; k < 15; k += 2)
+                        {
+                            double wide = 0.0;
+
+                            for (x = (int)((AT_X + k - 0.5) * scale); x < (int)((AT_X + k + 1.5) * scale); x++)
+                                wide += (double)(shot[1][((size_t)row * w + x) * 4] - blue) / (white - blue);
+                            if (sharp_wide < wide)
+                                sharp_wide = wide;
+                            if (sharp_narrow > wide)
+                                sharp_narrow = wide;
+                        }
+                        CHECK(white > blue + 100);
+                    }
+                }
+                free(shot[0]);
+                free(shot[1]);
+                if (size)
+                {
+                    printf("mesh: gpu: sharp 2D at 4.5 times, %s: a pixel within %d of its cells' shares, %ld pixels "
+                           "not the nearest texel's; the nearest texel's, %ld more than 3 from them\n",
+                           cases[c].name, worst, between, uneven);
+                    if (worst > 3 || between == 0 || uneven == 0 || greens != 0)
+                        printf("mesh: sharp 2D, %s: a pixel %d from its cells' shares (3 at most), %ld pixels changed "
+                               "and %ld of the nearest texel's uneven (some of each wanted), %ld green (0)\n",
+                               cases[c].name, worst, between, uneven, greens);
+                    CHECK(worst <= 3);
+                    CHECK(between > 0 && uneven > 0);
+                    CHECK(greens == 0);
+                    between = uneven = greens = 0;
+                    worst = 0;
+                }
+            }
+            if (!size)
+                printf("mesh: gpu: sharp 2D at 4 times: %d pictures of %dx%d the same bytes as the nearest texel's\n",
+                       (int)CASES, w, h);
+            else
+            {
+                printf("mesh: gpu: at 4.5 times a texel is %d to %d pixels wide as the nearest texel, %.2f to %.2f "
+                       "sharp\n",
+                       narrowest, widest, sharp_narrow, sharp_wide);
+                CHECK(widest - narrowest == 1);
+                CHECK(sharp_wide - sharp_narrow < 0.1 && fabs(sharp_wide - 4.5) < 0.1);
+            }
+        }
+        PsyX_SetSharp2D(0);
+    }
+    else
+        printf("mesh: gpu: no sharp 2D here\n");
     return 1;
 }
 #endif

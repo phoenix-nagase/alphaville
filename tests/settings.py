@@ -8,7 +8,7 @@ settings) or the next step of the game's (framerate and logic), and each
 frame drawn after it shows what it changes, by --log settings: the meshes
 drawn, the vertices between the console's pixels, the polygons in
 perspective, the cells faded by the pixel, the render target's samples, the view's size, the HUD's
-corners and lines, the aircraft's whole model, the trace kept, the frames
+corners and lines, the 2D primitives drawn sharp, the aircraft's whole model, the trace kept, the frames
 for each update and the logic's steps. The game's state, by --log state,
 is the one of the baseline's run, without the changes.
 
@@ -27,7 +27,7 @@ import sys
 
 FRAME = re.compile(r"settings: frame (\d+) at ([\d.]+) s: (.*?); meshes (\d+) subpixel (\d+) of (\d+) "
                    r"perspective (\d+) of (\d+) samples (\d+) whole (\d+) fogged (\d+) view (\d+)x(\d+) anchored (\d) "
-                   r"line ([\d.]+) aircraft whole (\d) trace (\d+); frames (\d+) updates (\d+) logic (\d+)")
+                   r"line ([\d.]+) sharp (\d+) aircraft whole (\d) trace (\d+); frames (\d+) updates (\d+) logic (\d+)")
 
 failures = []
 
@@ -47,7 +47,7 @@ class Frame:
         (self.meshes, self.exact, self.total, self.persp, self.ptotal, self.samples, self.whole, self.fogged,
          self.width, self.height, self.anchored) = (int(x) for x in g[3:14])
         self.line = float(g[14])
-        self.aircraft, self.trace, self.frames, self.updates, self.logic = (int(x) for x in g[15:20])
+        self.sharp, self.aircraft, self.trace, self.frames, self.updates, self.logic = (int(x) for x in g[15:21])
 
 
 # What a frame drawn with each value shows (f: the frame, first: the
@@ -64,6 +64,8 @@ EFFECTS = {
     ("edges", "smooth"): lambda f, first: f.samples == first.samples,
     ("lines", "console"): lambda f, first: f.line == 1.0,
     ("lines", "thin"): lambda f, first: f.line == 0.5,
+    ("sprites", "console"): lambda f, first: f.sharp == 0,
+    ("sprites", "sharp"): lambda f, first: f.sharp > 0,
     ("widescreen", "off"): lambda f, first: f.width == 320 and f.height == 240,
     ("widescreen", "on"): lambda f, first: f.width > 320,
     ("hud", "edges"): lambda f, first: f.anchored == 1,
@@ -96,7 +98,7 @@ def settings_test(work, out):
                 if c[0] == m.group(1) and c[1] == m.group(2) and c[3] is None:
                     c[3] = len(frames)
     check(len(frames) > 600, f"--log settings has the frames drawn ({len(frames)})")
-    check(len(changes) == 35, f"every change of the script saved ({len(changes)} of 35)")
+    check(len(changes) == 37, f"every change of the script saved ({len(changes)} of 37)")
     first = next(f for f in frames if f.meshes > 0)
     for key, value, saved, effect in changes:
         what = f"{key}={value}"

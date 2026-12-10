@@ -1530,6 +1530,35 @@ corners meet and its sides still touch what fills it (the radar's dark
 square). The places of the lines are the game's; with `lines=console` they
 are drawn as before.
 
+**Sharp 2D.** `PsyX_SetSharp2D(1)` (`sprites=sharp`) is for the scales
+that are not whole ([what it does](native-3d.md#the-2d-sharp-at-every-window-size)).
+When the fork makes the vertices of a textured rectangle, or of a textured
+quad that is an upright rectangle of the screen and of its texture with no
+corner from the coprocessor's table, drawn on screen from video memory, it
+marks them and gives them the primitive's first and last texels (a quad's
+corners at 0 and 16 are the texels 0 to 15). The fragment shader takes the
+part of the texture the pixel covers, by how far the place in the texture
+moves from this pixel to the next, kept within those texels; within one
+texel it reads that one, and across two (four at a corner) it reads each
+at its middle, through its palette, and weighs it by its share. What it
+writes depends on how the primitive's split is blended, which the fork
+tells the shader for each split: one that is not see-through is drawn by
+its share, over what is behind it (the blend the meshes' averaged textures
+use), the pixel's alpha left 1; one the console averages with the
+background has its see-through texels at half their share; the modes that
+add or subtract have the colour times the share. Each of the console's
+blends is a straight line from the background to the texel's result, so
+the pixel is what the console's blend gives for each texel, mixed by the
+shares. A share under a 34th counts as none, so that a pixel whose side
+lies on the line between two texels (every pixel, at a whole scale, give
+or take the arithmetic) is one texel. Across or down, where the screen's
+scale or the texel's size in pixels is within a 20th of whole, the shader
+reads the nearest texel at the pixel's own place, exactly as it does
+without the setting. A primitive drawn smaller than its texture is the
+nearest texel too. The shader needs the derivatives (OpenGL 3, OpenGL
+ES 3; `PsyX_Sharp2DAvailable`); `PsyX_Sharp2DCount` counts the primitives
+marked, for `--log settings`.
+
 **Far textures and depths** are the fork's too
 ([what they are for](native-3d.md#far-textures-and-depths-done)).
 `PsyX_Mesh_SetAverage(1)` (`far=smooth`) averages a mesh's texture where
@@ -1882,7 +1911,7 @@ kind:
   `alphaville_PutDispEnv` once the frame is shown and before the next is
   begun): all the graphics settings and `trace`. What they set is read
   while a frame is built or drawn (PsyCross's sub-pixel vertices, its
-  meshes' filtering and averaging, its dither, the screen's render target,
+  meshes' filtering and averaging, its sharp 2D, its dither, the screen's render target,
   made again with the samples `edges` asks for at the next frame; the
   view's width, the HUD's anchors and lines, worked out each frame by
   `alphaville_view_frame`; the flags the game's replaced drawing reads for

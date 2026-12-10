@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Checks the picture's settings of 0.5 (docs/settings.md): the
 picture-default, picture-filtering, picture-edges, picture-dither,
-picture-far, picture-depth and picture-lines tests, tests/CMakeLists.txt. Mission 1's flight flown by
-tests/scripts/turn.txt in a 1280x960 window, a frame every half second,
+picture-far, picture-depth, picture-lines, picture-sprites and
+picture-sprites-between tests, tests/CMakeLists.txt. Mission 1's flight flown by
+tests/scripts/turn.txt in a 1280x960 window (picture-sprites-between:
+1440x1080), a frame every half second,
 twice: with the settings' lines given (WORK/shots) and with none
 (WORK/baseline-shots):
 
@@ -18,6 +20,12 @@ twice: with the settings' lines given (WORK/shots) and with none
   lines: lines=console, the HUD's lines a console's pixel wide where the
     default draws them thin: they differ along the HUD's lines, in a small
     share of the pixels.
+  sprites: sprites=console, the 2D's textures the nearest texel where the
+    default draws them sharp: at four times the console's resolution
+    every frame the same pixels;
+  sprites-between: the same at four and a half times: they differ at the
+    pixels between two texels of the HUD's text and pictures, a small
+    share.
 
 That the filter takes no texel from outside a polygon's own part of the
 texture and leaves every other polygon alone, and what the samples and the
@@ -25,7 +33,7 @@ pattern do to one polygon, are checked on PsyCross's own drawing
 (tests/mesh.c, the mesh-gpu test); here, that the game runs with each and
 its picture changes as much as it should.
 
-    tests/options_picture.py default|filtering|edges|dither|far|depth|lines WORK
+    tests/options_picture.py default|filtering|edges|dither|far|depth|lines|sprites|sprites-between WORK
 """
 
 import glob
@@ -47,6 +55,8 @@ RULES = {
     "far": (0.02, 0.5, None),
     "depth": (0.00001, 0.01, None),
     "lines": (0.0005, 0.05, None),
+    "sprites": (0.0, 0.0, 0),
+    "sprites-between": (0.002, 0.1, None),
 }
 
 
@@ -88,7 +98,7 @@ def main(argv):
               f"pixels differ, {shares[0]:.3%} to {shares[-1]:.3%}; a pixel by {deepest} at most")
         if median < least or median > most:
             failures.append(f"{median:.3%} of the median frame's pixels differ, not {least:.2%} to {most:.2%}")
-        if mode == "default" and shares[-1] > 0:
+        if mode in ("default", "sprites") and shares[-1] > 0:
             failures.append(f"a frame differs in {shares[-1]:.3%} of its pixels")
         if depth is not None and deepest > depth:
             failures.append(f"a pixel differs by {deepest}, more than {depth}")

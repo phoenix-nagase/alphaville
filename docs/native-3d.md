@@ -101,8 +101,9 @@ meshes drawn by their depths (`depth=on`), both the default
 ([below](#far-textures-and-depths-done)), texture filtering
 (`filtering=smooth`), smooth edges (`edges=smooth`, the default since the
 render target is the window's, [below](#the-picture-finished)), the
-dither's pattern left out (`dither=off`) and the HUD's lines at the
-window's resolution (`lines=thin`, the default).
+dither's pattern left out (`dither=off`), the HUD's lines at the
+window's resolution (`lines=thin`, the default) and the 2D's texels even
+at every window size (`sprites=sharp`, the default).
 
 Also in 0.5, from the [refresh rate](refresh-rate.md)'s plan: the demo and
 the replays drawn between their recorded poses.
@@ -478,6 +479,75 @@ they are is the game's; the `radar` and `hud` tests check the frame
 against the square at every window size. The menus' lines stay the
 console's.
 
+### The 2D sharp at every window size
+
+The render target being the window's size, a pixel of the console's is
+four and a half of the window's at 1920x1080 or 1440x1080. The 2D (the
+HUD's text, numbers and pictures, the menus, the briefing) was drawn with
+the nearest texel, so its texels were four pixels wide and five by turns:
+letters of uneven strokes, the same letter another shape from one place to
+the next.
+
+With `sprites=sharp`, the default, a 2D primitive's pixel is the texels it
+covers, each by its share of the pixel
+(`PsyX_SetSharp2D`, [architecture](architecture.md#resolution)). A pixel
+within one texel is that texel; one across the line between two texels is
+their blend, so that every texel is as wide as the scale. Each texel is
+looked up in its palette first, none is taken from outside the primitive's
+own texels, and one the console does not draw has no share: the pixel is
+drawn over what is behind it by the share of those that are, and a
+see-through primitive is blended in the console's mode with that share.
+Nothing moves: the primitives are where the game put them.
+
+Measured on PsyCross's own drawing (the `mesh-gpu` test): a checker of
+single texels at four and a half times has texels 4 and 5 pixels wide as
+the nearest texel and 4.5 sharp (4.52 measured, a share under a 34th of a
+pixel counting as none); sprites and upright quads, opaque, with texels
+not drawn and see-through in each of the console's four modes, are at
+every pixel within 1 of 255 of the blend of the cells the pixel covers.
+At four times the nine pictures are the same bytes with it and without.
+
+In the game, mission 1's turning flight (`tests/scripts/turn.txt`), a
+frame every half second, with `sprites=sharp` and `sprites=console`:
+
+| window | scale | frames the same bytes | pixels that differ in a frame |
+|---|---|---|---|
+| 1280x960 | 4 | 17 of 17 | none |
+| 1280x720 | 3 (3.005 across) | 17 of 17 | none |
+| 2560x1440 | 6 (6.009 across) | 17 of 17 | none |
+| 1440x1080 | 4.5 | 3 of 17 (before the HUD is drawn) | 0.5% to 2.4% |
+| 1920x1080 | 4.5 (4.507 across) | 3 of 17 | 0.7% to 3.2% |
+
+and the briefing and its menus at 1440x1080 differ in 0.06% to 4.1% of a
+frame's pixels, at 1280x960 in none. A frame of the flight has 47 to 122
+such primitives, the menus up to 94.
+
+It costs nothing to speak of: at 1920x1080 on an Apple M1 the canyon's
+frame is 12.2 and 12.5 ms with it (two runs' medians) and 12.2 and 12.6
+without, the GPU's part 10.8 and 10.9 against 10.7 and 10.9; the city's 7.0
+and 7.1 against 7.0 and 7.0 (`tools/frametime.py`, which has
+`sprites=console` among its settings).
+
+Where the scale across or down is whole or within a 20th of it, the
+nearest texel is taken as before, by the same arithmetic: there the texels
+are even already, and blending would only soften a sprite placed between
+pixels (a label that follows a target). A wide view's margins are whole
+columns of the console's, so the scale across a 16:9 window is a 200th or
+so from its height's (3.005 at 1280x720): one texel in two hundred a pixel
+wider, left as it is. So the setting changes nothing in a window of a
+whole scale, and it is on by default.
+
+What it is for: the textured rectangles (the console's sprites) and the
+textured quads that are upright rectangles of the screen with an upright
+rectangle of their texture on them, drawn on screen and no smaller than
+their texture, none of their corners one the 3D projected. Not the meshes
+(theirs is `filtering`), not what turns (a quad at an angle is the nearest
+texel, as at a whole scale), and not what is drawn into video memory. With
+`vertices=console`, where nothing says which quads are the 3D's, an
+upright quad of the scene (a puff of smoke facing the camera) is taken as
+2D too. On OpenGL ES 2 (the web) the shader has no derivatives and the 2D
+stays the nearest texel.
+
 ## Shading per pixel, done
 
 With `shading=pixel`, the default ([settings](settings.md)), what the
@@ -614,6 +684,11 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   pixel, neither with `shading=console`, and the two pictures (`shading`);
   PsyCross's light and fog by the pixels, a corner's colour and the
   middle's, and a floor's fade row by row and its cut (`mesh-gpu`).
+- The 2D sharp: sprites and upright quads by the pixels at four and at
+  four and a half times (`mesh-gpu`), the flight's pictures with
+  `sprites=console` the same at 1280x960 and another at 1440x1080
+  (`picture-sprites`, `picture-sprites-between`), and the setting changed
+  in a flight (`settings`).
 - The picture finished: what a frame costs (`frame-time-city`,
   `frame-time-canyon`, printed; the full table by `tools/frametime.py`),
   the far ground filtered and averaged moving smoothly and the thin lines

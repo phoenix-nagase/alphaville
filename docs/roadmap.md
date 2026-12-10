@@ -106,6 +106,13 @@ natively once the meshes are (each a setting, [by kind](#enhancement-kinds)):
 - **The HUD's lines at the window's resolution** (Graphics): the pitch
   ladder, the boxes and the radar drawn as thin lines, not as the
   console's pixels scaled up. Done, the default: `lines=thin`.
+- **The 2D sharp at every window size** (Graphics): in a window that is
+  not a whole number of times the console's 320x240 (1920x1080 is four
+  and a half), the HUD's and the menus' texels all the same width, the
+  pixels between two blended, where the nearest texel made them four
+  pixels wide and five by turns and the text uneven. Done, the default:
+  `sprites=sharp` ([native 3D](native-3d.md#the-2d-sharp-at-every-window-size));
+  at a whole scale it is the same picture as before.
 - **The render target the window's size**: the 3D drawn at the window's
   pixels one for one, not at a whole scale of all of VRAM and shown
   smaller, so that a frame costs what the window's pixels do. Done
@@ -267,7 +274,8 @@ for each step whatever `framerate` says):
 - **Sharper 2D** (Graphics): the HUD's, the text's and the menus' textures
   scaled up when they are loaded from the player's disc (a pixel-art
   scaler), and the movies scaled smoothly, rather than shown as the
-  console's pixels made larger.
+  console's pixels made larger. (Their texels are already even at every
+  window size: `sprites=sharp`, 0.5.)
 - **Sound resampled** as the console's SPU does (its 4-point
   interpolation), or better, in place of the linear interpolation now.
 - **Wingman orders in flight** (Gameplay).

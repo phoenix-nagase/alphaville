@@ -177,6 +177,7 @@ int alphaville_shading_pixel;
 static void apply_geometry(void);
 static void apply_view(void);
 static void apply_lines(void);
+static void apply_sprites(void);
 static void apply_model(void);
 static void apply_framerate(void);
 static void apply_logic(void);
@@ -217,6 +218,10 @@ static const AlphavilleSettingInfo settings_table[] = {
     { "lines", "Graphics", { "thin", "console" }, ALPHAVILLE_SETTING_FRAME, apply_lines,
       "The HUD's lines in the flight. thin: half a console's pixel wide, at the window's "
       "resolution. console: a console's pixel wide." },
+    { "sprites", "Graphics", { "sharp", "console" }, ALPHAVILLE_SETTING_FRAME, apply_sprites,
+      "The HUD's text and pictures and the menus', in a window that is not a whole number of "
+      "times the console's 320x240. sharp: every texel the same width, the pixels between two "
+      "blended. console: the nearest texel, some a pixel wider than others." },
     { "widescreen", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_view,
       "on: the flight fills the window, whatever its shape, with more of the world at the sides "
       "(or above and below). off: the console's 4:3, with black bars." },
@@ -413,6 +418,14 @@ static void apply_lines(void)
     /* lines=console: the HUD's lines a console's pixel wide; anything
        else, thin. */
     alphaville_view_lines(setting_is("lines", "thin"));
+}
+
+static void apply_sprites(void)
+{
+    /* sprites=console: the 2D's textures the nearest texel; anything else,
+       sharp at every scale (PsyX_SetSharp2D), which at a whole scale is the
+       nearest. */
+    PsyX_SetSharp2D(setting_is("sprites", "sharp"));
 }
 
 static void apply_model(void)
