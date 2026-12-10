@@ -35,12 +35,14 @@
 #include "assets.h"
 #include "alphaville_version.h"
 #include "trace.h"
+#include "overlay.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
 
 /* The keys the game does not read as the controller's: F9 (trace=on,
-   trace.c) and, in a development build, F7 and F8. */
+   trace.c) and, in a development build, F7 and F8. The settings' keys and
+   the menu's are the overlay's (overlay.cpp), which sees them first. */
 static void keys(int key, char down)
 {
     alphaville_trace_key(key, down);
@@ -204,6 +206,12 @@ int main(int argc, char **argv)
         PsyX_Initialise("Alphaville", 640, 480, 0);
     set_window_title();
     g_dbg_gameDebugKeys = keys;
+#ifndef ALPHAVILLE_DEVELOPMENT
+    /* PsyCross's own debug keys (F3 to F6, F12, Backspace) only in a
+       development build: a player's keys do nothing the port does not
+       document. */
+    g_dbg_keys = 0;
+#endif
     /* PsyCross's own crash handler, on Windows, in the log's place. */
     alphaville_log_crashes();
 
@@ -218,6 +226,8 @@ int main(int argc, char **argv)
         alphaville_prefs_init();
         alphaville_settings_apply();
         alphaville_input_init();
+        /* The settings' keys and menu, over the game's picture. */
+        alphaville_overlay_init();
         alphaville_memory_init();
         alphaville_run_programs();
     }

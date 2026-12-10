@@ -26,6 +26,9 @@ enum
    trace=on (anything else, none). */
 void alphaville_trace_apply(int on);
 
+/* The frames trace=on keeps: 0 with it off. */
+int alphaville_trace_kept(void);
+
 /* F9 with trace=on: the frames kept written to the player's folder, as
    trace-DATE-TIME.txt, and the log says so. */
 void alphaville_trace_key(int key, char down);

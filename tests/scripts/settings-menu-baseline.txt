@@ -1,0 +1,5 @@
+# What tests/scripts/settings-menu.txt does to the game, without the
+# settings' keys, the menu and the throttle held while it is open: the
+# game's state must be the same (the settings-menu test, tests/settings.py).
+4 pad a 0
+4.5 select

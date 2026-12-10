@@ -1,0 +1,38 @@
+# Every setting changed during a flight, each way, as its key or the menu
+# changes it (the settings test, tests/settings.py): each takes effect at
+# the next frame, and the game's state is the one of
+# tests/scripts/settings-baseline.txt, which only presses select.
+4.5 select              # the view from behind the aircraft (model)
+6 set vertices precise
+6.5 set vertices console
+7 set vertices native
+7.5 set textures console
+8 set textures perspective
+8.5 set filtering smooth
+9 set filtering console
+9.5 set far console
+10 set far smooth
+10.5 set depth off
+11 set depth on
+11.5 set edges console
+12 set edges smooth
+12.5 set dither off
+13 set dither console
+13.5 set lines console
+14 set lines thin
+14.5 set widescreen off
+15 set widescreen on
+15.5 set hud edges
+16 set hud center
+16.5 set model replay
+17 set model original
+17.5 set trace on
+18 set trace off
+18.5 set framerate display
+19.5 set framerate console
+20.5 set logic display
+21.5 set logic console
+22.5 set logic display
+23 set framerate display
+24 set logic console
+25 set framerate console

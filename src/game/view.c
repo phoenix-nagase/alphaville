@@ -108,6 +108,17 @@ int alphaville_sky_fog_depth(int depth)
 static int view_wide;
 static int view_hud_edges;
 static int view_thin_lines;
+/* What the frame is drawn with (alphaville_view_drawn). */
+static float view_line = 1.0f;
+static int view_anchored;
+
+void alphaville_view_drawn(int *width, int *height, int *anchored, float *line)
+{
+    *width = alphaville_view_right - alphaville_view_left;
+    *height = alphaville_view_bottom - alphaville_view_top;
+    *anchored = view_anchored;
+    *line = view_line;
+}
 
 void alphaville_view_lines(int thin)
 {
@@ -140,10 +151,12 @@ void alphaville_view_frame(void)
     }
     /* lines=thin: the HUD's lines half a console's pixel wide, at the
        window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
-    PsyX_SetLineWidth(view_thin_lines && (sys_mode == VIEW_FLIGHT || sys_mode == VIEW_DEMO) ? 0.5f : 1.0f);
+    view_line = view_thin_lines && (sys_mode == VIEW_FLIGHT || sys_mode == VIEW_DEMO) ? 0.5f : 1.0f;
+    PsyX_SetLineWidth(view_line);
     /* The HUD's ranges are the flight's: in other screens the memory holds
        other things. */
-    PsyX_Anchor_Enable(view_hud_edges && (margin > 0 || rows > 0));
+    view_anchored = view_hud_edges && (margin > 0 || rows > 0);
+    PsyX_Anchor_Enable(view_anchored);
 
     alphaville_view_left = -margin;
     alphaville_view_right = VIEW_WIDTH + margin;

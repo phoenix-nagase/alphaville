@@ -157,57 +157,309 @@ int alphaville_far_smooth;
    off: in the game's order alone. */
 int alphaville_depth_on;
 
-void alphaville_settings_apply(void)
+/* --- The settings and their changes during play --------------------------
+
+   Each setting's values, the first its default, and how a change takes
+   effect: between two frames (FRAME), at a step of the game's (STEP: the
+   logic's, at a frame of the flight that begins one), or at the next start
+   (RESTART). A value the table does not list is the default, as it has
+   always been read. The apply functions read the values in effect
+   (setting_is) and may run at any frame, at the start too. */
+
+static void apply_geometry(void);
+static void apply_view(void);
+static void apply_lines(void);
+static void apply_model(void);
+static void apply_framerate(void);
+static void apply_logic(void);
+static void apply_filtering(void);
+static void apply_edges(void);
+static void apply_dither(void);
+static void apply_trace(void);
+
+static const AlphavilleSettingInfo settings_table[] = {
+    { "vertices", "Graphics", { "native", "precise", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+      "How the 3D is drawn. native: the GPU draws the ground, the models and the effects in 3D, "
+      "as a modern game does. precise: the game's own polygons, between the console's pixels. "
+      "console: the game's polygons at whole pixels of 320x240, wobbling as on the console." },
+    { "textures", "Graphics", { "perspective", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+      "How textures lie on polygons. perspective: as on a surface seen at an angle. console: "
+      "across the screen, as the console draws them, sliding and bending on large polygons up "
+      "close (vertices=native then draws as precise)." },
+    { "filtering", "Graphics", { "console", "smooth" }, ALPHAVILLE_SETTING_FRAME, apply_filtering,
+      "The 3D's textures with vertices=native. console: each texel a square. smooth: the four "
+      "texels about each pixel blended (bilinear filtering), none taken from outside the polygon's "
+      "own part of the texture." },
+    { "far", "Graphics", { "smooth", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+      "Textures drawn smaller than they are, with vertices=native. smooth: each pixel the average "
+      "of the texels it covers, and the ground one picture at every distance. console: the nearest "
+      "texel, and the game's half-size copies far." },
+    { "depth", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+      "With vertices=native, what is drawn in 3D is drawn by its depth: the nearer of two things "
+      "shows. off: the game's order alone, as on the console." },
+    { "edges", "Graphics", { "smooth", "console" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
+      "smooth: every polygon's edges anti-aliased (four samples a pixel). console: each pixel "
+      "drawn whole, which gives a slower GPU a few milliseconds a frame back." },
+    { "dither", "Graphics", { "console", "off" }, ALPHAVILLE_SETTING_FRAME, apply_dither,
+      "console: shaded polygons drawn with the console's 4x4 dither pattern. off: drawn plain." },
+    { "lines", "Graphics", { "thin", "console" }, ALPHAVILLE_SETTING_FRAME, apply_lines,
+      "The HUD's lines in the flight. thin: half a console's pixel wide, at the window's "
+      "resolution. console: a console's pixel wide." },
+    { "widescreen", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_view,
+      "on: the flight fills the window, whatever its shape, with more of the world at the sides "
+      "(or above and below). off: the console's 4:3, with black bars." },
+    { "hud", "Graphics", { "center", "edges" }, ALPHAVILLE_SETTING_FRAME, apply_view,
+      "In a window that is not 4:3: edges puts the HUD's corners (fuel, radar, map, damage, "
+      "missiles, time) in the window's corners; center keeps the whole HUD around the console's "
+      "320x240." },
+    { "model", "Graphics", { "original", "replay" }, ALPHAVILLE_SETTING_FRAME, apply_model,
+      "The player's aircraft seen from behind it. original: the game's model for that view, with "
+      "moving control surfaces, but no faces below or ahead of it. replay: its whole model, as the "
+      "replays draw it, complete from every side." },
+    { "framerate", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_framerate,
+      "The flight's frames. console: one for each of the game's, 30 a second. display: as many "
+      "as the display shows, drawn between the game's, whose logic keeps its 30 a second." },
+    { "logic", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_logic,
+      "In the works: the flight's logic stepped once for each frame the display shows, not 30 "
+      "times a second, the controls read for every frame." },
+    { "trace", "Extras", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
+      "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
+};
+
+#define SETTINGS_TABLE ((int)(sizeof(settings_table) / sizeof(settings_table[0])))
+
+/* The values in effect, one of each setting's listed values. */
+static const char *settings_applied[SETTINGS_TABLE];
+
+int alphaville_settings_count(void)
 {
-    const char *model = alphaville_setting("model");
-    const char *framerate = alphaville_setting("framerate");
-    const char *logic = alphaville_setting("logic");
+    return SETTINGS_TABLE;
+}
 
-    const char *vertices = alphaville_setting("vertices");
-    const char *textures = alphaville_setting("textures");
-    const char *widescreen = alphaville_setting("widescreen");
-    const char *hud = alphaville_setting("hud");
-    const char *trace = alphaville_setting("trace");
-    const char *far_textures = alphaville_setting("far");
-    const char *depth = alphaville_setting("depth");
-    const char *filtering = alphaville_setting("filtering");
-    const char *edges = alphaville_setting("edges");
-    const char *dither = alphaville_setting("dither");
-    const char *lines = alphaville_setting("lines");
+const AlphavilleSettingInfo *alphaville_settings_info(int i)
+{
+    return i >= 0 && i < SETTINGS_TABLE ? &settings_table[i] : NULL;
+}
 
+static int settings_index(const char *key)
+{
+    int i;
+
+    for (i = 0; i < SETTINGS_TABLE; i++)
+        if (strcmp(settings_table[i].key, key) == 0)
+            return i;
+    return -1;
+}
+
+const AlphavilleSettingInfo *alphaville_settings_find(const char *key)
+{
+    return alphaville_settings_info(settings_index(key));
+}
+
+/* The listed value v is, or the default. */
+static const char *settings_listed(const AlphavilleSettingInfo *s, const char *v)
+{
+    int i;
+
+    for (i = 0; v && i < ALPHAVILLE_SETTING_VALUES && s->values[i]; i++)
+        if (strcmp(s->values[i], v) == 0)
+            return s->values[i];
+    return s->values[0];
+}
+
+const char *alphaville_setting_saved(const AlphavilleSettingInfo *s)
+{
+    return settings_listed(s, alphaville_setting(s->key));
+}
+
+const char *alphaville_setting_applied(const AlphavilleSettingInfo *s)
+{
+    int i = (int)(s - settings_table);
+
+    return settings_applied[i] ? settings_applied[i] : alphaville_setting_saved(s);
+}
+
+int alphaville_setting_waits(const AlphavilleSettingInfo *s)
+{
+    return strcmp(alphaville_setting_saved(s), alphaville_setting_applied(s)) != 0;
+}
+
+/* Whether the setting's value in effect is v. */
+static int setting_is(const char *key, const char *v)
+{
+    return strcmp(settings_applied[settings_index(key)], v) == 0;
+}
+
+int alphaville_setting_change(const char *key, const char *value)
+{
+    const AlphavilleSettingInfo *s = alphaville_settings_find(key);
+    int i;
+
+    if (!s)
+        return 0;
+    for (i = 0; i < ALPHAVILLE_SETTING_VALUES && s->values[i]; i++)
+        if (strcmp(s->values[i], value) == 0)
+            break;
+    if (i == ALPHAVILLE_SETTING_VALUES || !s->values[i])
+        return 0;
+    if (strcmp(alphaville_setting_saved(s), value) == 0)
+        return 1;
+    printf("alphaville: setting: %s=%s%s\n", key, value,
+           s->when == ALPHAVILLE_SETTING_RESTART ? " (after a restart)" : "");
+    return alphaville_setting_set(key, value);
+}
+
+const char *alphaville_setting_cycle(const char *key)
+{
+    const AlphavilleSettingInfo *s = alphaville_settings_find(key);
+    const char *now;
+    int i;
+
+    if (!s)
+        return NULL;
+    now = alphaville_setting_saved(s);
+    for (i = 0; s->values[i] != now; i++)
+        ;
+    i++;
+    if (i == ALPHAVILLE_SETTING_VALUES || !s->values[i])
+        i = 0;
+    alphaville_setting_change(key, s->values[i]);
+    return s->values[i];
+}
+
+/* The settings of one kind of change that wait, put in effect: their
+   values first, then each apply function once. */
+static void settings_apply_when(int when)
+{
+    void (*apply[SETTINGS_TABLE])(void);
+    int n = 0;
+    int i, j;
+
+    for (i = 0; i < SETTINGS_TABLE; i++)
+    {
+        const AlphavilleSettingInfo *s = &settings_table[i];
+
+        if (s->when != when || !alphaville_setting_waits(s))
+            continue;
+        settings_applied[i] = alphaville_setting_saved(s);
+        printf("alphaville: setting: %s=%s in effect\n", s->key, settings_applied[i]);
+        for (j = 0; j < n && apply[j] != s->apply; j++)
+            ;
+        if (j == n)
+            apply[n++] = s->apply;
+    }
+    for (j = 0; j < n; j++)
+        apply[j]();
+}
+
+void alphaville_settings_frame(void)
+{
+    settings_apply_when(ALPHAVILLE_SETTING_FRAME);
+}
+
+void alphaville_settings_step(void)
+{
+    settings_apply_when(ALPHAVILLE_SETTING_STEP);
+}
+
+int alphaville_settings_step_waits(void)
+{
+    int i;
+
+    for (i = 0; i < SETTINGS_TABLE; i++)
+        if (settings_table[i].when == ALPHAVILLE_SETTING_STEP && alphaville_setting_waits(&settings_table[i]))
+            return 1;
+    return 0;
+}
+
+static void apply_geometry(void)
+{
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
-    PsyX_Subpixel_Enable(!(vertices && strcmp(vertices, "console") == 0));
-    alphaville_vertices_between = !(vertices && strcmp(vertices, "console") == 0);
-    alphaville_vertices_native = !(vertices && (strcmp(vertices, "console") == 0 || strcmp(vertices, "precise") == 0)) &&
-                                 !(textures && strcmp(textures, "console") == 0);
-    alphaville_far_smooth = alphaville_vertices_native && !(far_textures && strcmp(far_textures, "console") == 0);
+    PsyX_Subpixel_Enable(!setting_is("vertices", "console"));
+    alphaville_vertices_between = !setting_is("vertices", "console");
+    alphaville_vertices_native = setting_is("vertices", "native") && !setting_is("textures", "console");
+    alphaville_far_smooth = alphaville_vertices_native && setting_is("far", "smooth");
     PsyX_Mesh_SetAverage(alphaville_far_smooth);
-    alphaville_depth_on = alphaville_vertices_native && !(depth && strcmp(depth, "off") == 0);
+    alphaville_depth_on = alphaville_vertices_native && setting_is("depth", "on");
     /* textures=console: textures drawn across the screen, as the console
        draws them; anything else, in perspective (with precise vertices). */
-    PsyX_Subpixel_Perspective(!(textures && strcmp(textures, "console") == 0));
+    PsyX_Subpixel_Perspective(!setting_is("textures", "console"));
+}
+
+static void apply_view(void)
+{
     /* widescreen=off: the flight at the console's 4:3 too. hud=edges: the
        HUD's corners at the wide view's sides; anything else, the whole HUD
-       in the middle, as on the console. */
-    alphaville_view_init(!(widescreen && strcmp(widescreen, "off") == 0),
-                         hud && strcmp(hud, "edges") == 0);
+       in the middle, as on the console. Read each frame (view.c). */
+    alphaville_view_init(setting_is("widescreen", "on"), setting_is("hud", "edges"));
+}
+
+static void apply_lines(void)
+{
     /* lines=console: the HUD's lines a console's pixel wide; anything
        else, thin. */
-    alphaville_view_lines(!(lines && strcmp(lines, "console") == 0));
-    alphaville_model_replay = model && strcmp(model, "replay") == 0;
-    alphaville_framerate_display = framerate && strcmp(framerate, "display") == 0;
-    alphaville_logic_display = logic && strcmp(logic, "display") == 0;
+    alphaville_view_lines(setting_is("lines", "thin"));
+}
+
+static void apply_model(void)
+{
+    alphaville_model_replay = setting_is("model", "replay");
+}
+
+static void apply_framerate(void)
+{
+    alphaville_framerate_display = setting_is("framerate", "display");
+}
+
+static void apply_logic(void)
+{
+    alphaville_logic_display = setting_is("logic", "display");
+}
+
+static void apply_filtering(void)
+{
     /* filtering=smooth: the meshes' textures filtered, each within its own
        polygon's part of the texture; anything else, the console's nearest
        texel. */
-    PsyX_Mesh_SetFilter(filtering && strcmp(filtering, "smooth") == 0);
+    PsyX_Mesh_SetFilter(setting_is("filtering", "smooth"));
+}
+
+static void apply_edges(void)
+{
     /* edges=console: one sample a pixel of the screen's render target;
-       anything else (smooth, the default), four. */
-    PsyX_SetScreenSamples(edges && strcmp(edges, "console") == 0 ? 1 : 4);
+       anything else (smooth, the default), four. The target is made again
+       at the next frame. */
+    PsyX_SetScreenSamples(setting_is("edges", "console") ? 1 : 4);
+}
+
+static void apply_dither(void)
+{
     /* dither=off: shaded polygons plain; anything else, the console's
        pattern on them. */
-    PsyX_SetDither(!(dither && strcmp(dither, "off") == 0));
+    PsyX_SetDither(setting_is("dither", "console"));
+}
+
+static void apply_trace(void)
+{
     /* trace=on: the last frames drawn kept for F9 (trace.c). */
-    alphaville_trace_apply(trace && strcmp(trace, "on") == 0);
+    alphaville_trace_apply(setting_is("trace", "on"));
+}
+
+void alphaville_settings_apply(void)
+{
+    void (*apply[SETTINGS_TABLE])(void);
+    int n = 0;
+    int i, j;
+
+    for (i = 0; i < SETTINGS_TABLE; i++)
+    {
+        settings_applied[i] = alphaville_setting_saved(&settings_table[i]);
+        for (j = 0; j < n && apply[j] != settings_table[i].apply; j++)
+            ;
+        if (j == n)
+            apply[n++] = settings_table[i].apply;
+    }
+    for (j = 0; j < n; j++)
+        apply[j]();
 }

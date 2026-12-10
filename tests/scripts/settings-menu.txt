@@ -1,0 +1,19 @@
+# The settings' keys and the settings menu by the keyboard, and the game
+# given nothing while the menu is open (the settings-menu test,
+# tests/settings.py): the throttle held on the script's controller while
+# the menu is open does not reach the game, whose state is the one of
+# tests/scripts/settings-baseline.txt.
+4 pad a 0               # the script's controller, as the baseline's
+4.5 select
+6 key 8                 # dither's key: off
+6.5 key 8               # and back: console
+7 key F1                # the menu
+7.3 pad righttrigger 1  # full throttle, which the game must not see
+7.5 key Down            # from the first setting (vertices) down
+7.6 key Down            # to filtering
+7.7 key Right           # its second value
+7.8 key Space           # chosen: smooth
+8.5 pad righttrigger 0
+9 key Escape            # closed
+10 key F1               # opened
+10.5 key F1             # and closed by its key

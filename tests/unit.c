@@ -152,6 +152,9 @@ static void test_controls(const char *work)
                "throttle = none\n"
                "yaw = rightx, -leftx\n"
                "rumble = off\n"
+               "key.vertices = F2, 3\n"
+               "key.framerate = none\n"
+               "key.menu = F10\n"
                "no.such = 1\n");
     alphaville_input_init();
     cross = input_button("cross");
@@ -169,6 +172,27 @@ static void test_controls(const char *work)
           input_yaw.sign[1] == -1);
     CHECK(alphaville_input_bit("cross") == 0x4000 && alphaville_input_bit("Start") == 0x0008 &&
           alphaville_input_bit("nothing") == 0);
+    /* The settings' keys and the menu's. */
+    CHECK(alphaville_input_hotkey(SDL_SCANCODE_F2) && strcmp(alphaville_input_hotkey(SDL_SCANCODE_F2), "vertices") == 0);
+    CHECK(alphaville_input_hotkey(SDL_SCANCODE_3) && strcmp(alphaville_input_hotkey(SDL_SCANCODE_3), "vertices") == 0);
+    CHECK(alphaville_input_hotkey(SDL_SCANCODE_1) == NULL);
+    CHECK(alphaville_input_hotkey(SDL_SCANCODE_7) && strcmp(alphaville_input_hotkey(SDL_SCANCODE_7), "edges") == 0);
+    {
+        SDL_Event e;
+
+        memset(&e, 0, sizeof e);
+        e.type = SDL_KEYDOWN;
+        e.key.keysym.scancode = SDL_SCANCODE_F10;
+        CHECK(alphaville_input_menu_event(&e));
+        e.key.repeat = 1;
+        CHECK(!alphaville_input_menu_event(&e));
+        e.key.repeat = 0;
+        e.key.keysym.scancode = SDL_SCANCODE_F1;
+        CHECK(!alphaville_input_menu_event(&e));
+        e.type = SDL_CONTROLLERBUTTONDOWN;
+        e.cbutton.button = SDL_CONTROLLER_BUTTON_GUIDE;
+        CHECK(alphaville_input_menu_event(&e));
+    }
 
     /* No file: the defaults, written out; read back, the same. */
     {
@@ -192,6 +216,8 @@ static void test_controls(const char *work)
                      defaults[i].pad_count * sizeof(InputPadBind)) == 0);
     }
     CHECK(input_mode == INPUT_AUTO && input_rumble_on == 1);
+    CHECK(alphaville_input_hotkey(SDL_SCANCODE_1) && strcmp(alphaville_input_hotkey(SDL_SCANCODE_1), "framerate") == 0);
+    CHECK(alphaville_input_hotkey(SDL_SCANCODE_F2) == NULL);
 
     /* The new file's preset: modern, its lines there to change. */
     CHECK(input_throttle.count == 2 && input_throttle.axis[0] == SDL_CONTROLLER_AXIS_TRIGGERRIGHT &&

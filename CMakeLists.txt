@@ -95,6 +95,8 @@ endif()
 
 include(cmake/PsyCross.cmake)
 
+include(cmake/ImGui.cmake)
+
 include(cmake/Game.cmake)
 
 # main.c starts PsyCross and the game's programs (src/game/programs.c);
@@ -102,7 +104,8 @@ include(cmake/Game.cmake)
 # names (src/bios.h); disc.c finds and opens the player's disc image;
 # prefs.c has the player's folder, settings.c its settings (alphaville.cfg),
 # input.c the controls and card.c the saves, which the game's replaced pad
-# and card code calls.
+# and card code calls; overlay.cpp draws the settings menu and notes over
+# the picture with Dear ImGui.
 # The executable at a fixed address, on the hosts that would move it: the
 # game keeps some addresses in 32 bits (alphaville_ptr32, src/game/memory.c),
 # and where the loader places the executable at random above 4 GB (Linux's
@@ -118,9 +121,10 @@ function(alphaville_fixed_address target)
     endif()
 endfunction()
 
-add_executable(alphaville src/main.c src/log.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c src/trace.c)
+add_executable(alphaville src/main.c src/log.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c src/trace.c
+    src/overlay.cpp)
 target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
-target_link_libraries(alphaville PRIVATE psycross)
+target_link_libraries(alphaville PRIVATE psycross imgui)
 alphaville_fixed_address(alphaville)
 
 if(MSVC)

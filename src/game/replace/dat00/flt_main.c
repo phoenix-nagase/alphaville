@@ -733,6 +733,11 @@ int alphaville_drawn_share = 4096;
 
 extern int alphaville_framerate_display; /* src/settings.c */
 extern int alphaville_logic_display;     /* src/settings.c */
+/* src/settings.h: changes of framerate and logic during play, put in
+   effect at a call of the game's frame that begins at a whole step of the
+   game's (frames_run). */
+extern int alphaville_settings_step_waits(void);
+extern void alphaville_settings_step(void);
 extern int PsyX_IsVirtualTime(void);
 
 #ifdef ALPHAVILLE_DEVELOPMENT
@@ -2876,6 +2881,20 @@ static int logic_run(void (*frame)(void), void (*between)(void))
     {
         if (!logic_dt(&num, &den, &interpolated))
             return 0;
+        /* A change of framerate or logic waits for the clock at a whole
+           step of the game's: this call's first step, which completes one,
+           ends there, and the call with it (frames_run). */
+        if (steps == 0 && alphaville_settings_step_waits())
+        {
+            int past, parts;
+
+            alphaville_clock_past(&past, &parts);
+            if (past)
+            {
+                num = parts - past;
+                den = parts;
+            }
+        }
         if (steps > 0 && !frames_demo && num < den)
             input_between();
         whole = alphaville_clock_begin(num, den);
@@ -2923,7 +2942,8 @@ static int logic_run(void (*frame)(void), void (*between)(void))
         steps++;
         /* by this step's length, the next completes a game step: it
            begins the next call */
-    } while (whole < 2 && !alphaville_clock_whole(num, den) && steps <= BETWEEN_MAX);
+    } while (whole < 2 && !alphaville_clock_whole(num, den) && steps <= BETWEEN_MAX &&
+             !(ran && alphaville_settings_step_waits()));
     logic_owed = whole > 1 ? whole - 1 : 0;
     if (ran)
         alphaville_flight_spread[steps - 1]++;
@@ -2939,6 +2959,14 @@ static void frames_run(void (*frame)(void), void (*between)(void))
     int counted = 0; /* the frames for each update, by count; 0 by the clock */
     int i = 1, share;
 
+    if (!logic_owed && alphaville_settings_step_waits())
+    {
+        int past, parts;
+
+        alphaville_clock_past(&past, &parts);
+        if (!past)
+            alphaville_settings_step();
+    }
     if (logic_run(frame, between))
         return;
 #ifdef ALPHAVILLE_DEVELOPMENT

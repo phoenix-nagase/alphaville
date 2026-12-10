@@ -65,6 +65,20 @@ void alphaville_input_rumble(int on);
    buttons ("lookback") have bits above those. */
 unsigned int alphaville_input_bit(const char *name);
 
+/* The settings' keys and the menu's (docs/controls.md, "Settings during
+   play"): the setting whose value a key of controls.cfg's key.SETTING
+   cycles, or NULL. */
+const char *alphaville_input_hotkey(int scancode);
+
+/* Whether an SDL event (an SDL_Event*) presses the settings menu's key or
+   game controller button (controls.cfg's key.menu and pad.menu). */
+int alphaville_input_menu_event(const void *event);
+
+/* While on, the game is given nothing held and the sticks at rest: a menu
+   of the port's has the keys and the controller. What is held when it goes
+   off stays from the game until it is let go. */
+void alphaville_input_block(int on);
+
 #ifdef __cplusplus
 }
 #endif

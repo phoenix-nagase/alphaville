@@ -23,6 +23,9 @@
 #include "memory.h"
 #include "../input.h"
 #include "../log.h"
+#include "../settings.h"
+#include "../trace.h"
+#include "view.h"
 
 int alphaville_develop_mission;
 int alphaville_develop_fly;
@@ -424,6 +427,7 @@ extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
 extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
+extern int alphaville_aircraft_whole; /* its flight's player drawn from the whole model */
 /* A recording's frames drawn toward its next frame, read ahead; the next
    frames read that the game's step then loaded, and those it did not. */
 extern unsigned int alphaville_recorded_frames, alphaville_recorded_arrived, alphaville_recorded_off;
@@ -639,6 +643,7 @@ typedef struct
     int window_w;     /* "window": the window's new size, or 0 */
     int window_h;
     int key;          /* "key": SDL's scancode of the key pressed, or 0 */
+    char *set;        /* "set": "KEY=VALUE", a setting changed as during play, or NULL */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -883,6 +888,19 @@ static int develop_script_args(const char *path)
                 x != 'x' || l->window_w <= 0 || l->window_h <= 0)
                 goto bad;
         }
+        else if (strcmp(word, "set") == 0)
+        {
+            const AlphavilleSettingInfo *info = words == 4 ? alphaville_settings_find(list) : NULL;
+            int i;
+
+            for (i = 0; info && i < ALPHAVILLE_SETTING_VALUES && info->values[i]; i++)
+                if (strcmp(info->values[i], value) == 0)
+                    break;
+            if (!info || i == ALPHAVILLE_SETTING_VALUES || !info->values[i])
+                goto bad;
+            l->set = (char *)malloc(strlen(list) + strlen(value) + 2);
+            sprintf(l->set, "%s=%s", list, value);
+        }
         else if (strcmp(word, "key") == 0)
         {
             if (words != 3 || (l->key = SDL_GetScancodeFromName(list)) == SDL_SCANCODE_UNKNOWN)
@@ -918,7 +936,7 @@ static int develop_script_args(const char *path)
 bad:
     alphaville_error("--script: %s, line %d: not \"SECONDS BUTTON\", "
             "\"SECONDS every BUTTON:SECONDS,...\", \"SECONDS pad NAME VALUE\" or "
-            "\"SECONDS window WxH\" or \"SECONDS key NAME\", in order",
+            "\"SECONDS window WxH\", \"SECONDS key NAME\" or \"SECONDS set KEY VALUE\", in order",
             path, number);
     fclose(f);
     return 0;
@@ -1028,6 +1046,17 @@ static void develop_window_lines(void)
         SDL_Window *window = SDL_GL_GetCurrentWindow();
         SDL_Event e;
 
+        if (script[next].set)
+        {
+            char key[64];
+            const char *eq = strchr(script[next].set, '=');
+
+            SDL_strlcpy(key, script[next].set, (size_t)(eq - script[next].set) + 1 < sizeof key
+                                                   ? (size_t)(eq - script[next].set) + 1
+                                                   : sizeof key);
+            alphaville_setting_change(key, eq + 1);
+            continue;
+        }
         if (script[next].key)
         {
             SDL_zero(e);
@@ -1055,8 +1084,51 @@ static void develop_window_lines(void)
     }
 }
 
+/* --log settings: for each frame drawn (counted from the first), the
+   settings in effect as it was drawn, and what they changed in it: the
+   meshes drawn, the polygons' vertices placed between the console's pixels
+   and the polygons in perspective (of all), the samples of a pixel of the
+   screen's render target, the ground's far faces with their whole picture,
+   the view's size, the HUD's corners at the window's and its lines' width,
+   the player's aircraft from its whole model; and the flight's frames, its
+   updates and its logic steps so far. */
+static void develop_settings_frame(void)
+{
+    static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0;
+    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal;
+    int width, height, anchored, i;
+    float line;
+
+    if (!(alphaville_develop_log & ALPHAVILLE_LOG_SETTINGS))
+        return;
+    PsyX_Mesh_Counts(&meshes, &polygons, &dropped);
+    PsyX_Subpixel_Counts(&exact, &total);
+    PsyX_Subpixel_PerspectiveCounts(&persp, &ptotal);
+    alphaville_view_drawn(&width, &height, &anchored, &line);
+    printf("alphaville: settings: frame %u at %.3f s:", frame++, develop_ms() / 1000.0);
+    for (i = 0; i < alphaville_settings_count(); i++)
+    {
+        const AlphavilleSettingInfo *info = alphaville_settings_info(i);
+
+        printf(" %s=%s", info->key, alphaville_setting_applied(info));
+    }
+    printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u view %dx%d "
+           "anchored %d line %.2f aircraft whole %d trace %d; frames %u updates %u logic %u\n",
+           meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
+           PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, width, height, anchored, line,
+           alphaville_aircraft_whole, alphaville_trace_kept(), alphaville_flight_frames,
+           alphaville_flight_updates, alphaville_logic_steps);
+    meshes0 = meshes;
+    exact0 = exact;
+    total0 = total;
+    persp0 = persp;
+    ptotal0 = ptotal;
+    whole0 = alphaville_ground_whole;
+}
+
 void alphaville_develop_frame(void)
 {
+    develop_settings_frame();
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     SDL_Window *window = SDL_GL_GetCurrentWindow();
     SDL_Surface *shot;
@@ -1210,10 +1282,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_REPLAY;
             else if (strcmp(name, "aim") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_AIM;
+            else if (strcmp(name, "settings") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_SETTINGS;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay and aim, comma-separated");
+                                 "others, replay, aim and settings, comma-separated");
                 return 0;
             }
         }

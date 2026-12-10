@@ -154,6 +154,27 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Every setting changed during a flight, each way: in effect at the next
+    # frame (or step of the game's), what it changes shown there, saved,
+    # and the game's state the same as without the changes; the settings'
+    # keys and the menu by the keyboard, the game given nothing while it is
+    # open (tests/settings.py).
+    set(_settings "--mission;1;--fly;--window;1280x720;--log;state,settings;--quit;27;--script")
+    add_test(NAME settings COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings
+        "-DARGS=${_settings};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings.txt"
+        "-DBASELINE=${_settings};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings-baseline.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    set(_menu "--mission;1;--fly;--log;state;--quit;13;--script")
+    add_test(NAME settings-menu COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings-menu
+        "-DARGS=${_menu};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings-menu.txt"
+        "-DBASELINE=${_menu};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings-menu-baseline.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py;menu"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Three frames drawn for each of the game's (--draws 3, as
     # framerate=display draws them between), and the game the same as with
     # one (tests/hfr.py).

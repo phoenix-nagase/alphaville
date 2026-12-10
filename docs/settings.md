@@ -1,8 +1,11 @@
 # Settings
 
 `alphaville.cfg`, in the player's folder (the [README](../README.md) lists
-it for each system), holds the settings, a line `key=value` each. Edit it
-while the game is closed; a line the port does not know is kept as it is.
+it for each system), holds the settings, a line `key=value` each. They can
+be changed during play, by a key each or in the settings menu (F1; [below](#changed-during-play)),
+which write the file; or the file edited while the game is closed (the
+game writes it over when a setting changes). A line the port does not know
+is kept as it is.
 
 Each setting but `disc` is an enhancement of one kind (the
 [roadmap](roadmap.md#enhancement-kinds)): graphics and quality of life
@@ -24,7 +27,7 @@ start on, fixes and gameplay changes off.
 | `lines` | graphics | `thin` (the default), `console` | the HUD's lines in the flight and the title's demo: the pitch ladder, the sight, the radar's frame and lines, the tapes' marks. `thin` draws them half a pixel of the console's wide, at the window's resolution (two of its pixels at 1280x960, and at least one), where they were; a box's sides lie against its inside, so the radar's frame still meets its square. `console` draws them a pixel of the console's wide, as it does. The menus' lines stay the console's |
 | `far` | graphics | `smooth` (the default), `console` | textures drawn smaller than they are, with `vertices=native`: the far ground, and anything seen along its surface. `smooth`: each pixel is the average of the texels it covers, so far water and far ground are even where the console's glitter; and the ground keeps one picture at every distance, where the game changes to a half-size copy of it two cells from the aircraft (in the mountains of mission 2 the ground's textures shifted there as the aircraft came closer). `console`: the nearest texel, and the game's half-size copies far, as the console draws |
 | `depth` | graphics | `on` (the default), `off` | with `vertices=native`, what is drawn in 3D is drawn by its depth: of two things at one place on the screen the nearer shows. The console has no depths, and the game draws far to near by a table of some two thousand places, where a part of an aircraft could show through another (a nozzle through the wing) and a far hillside over a near one. Smoke, explosions and exhausts are drawn after the rest, behind what is before them. `off`: the game's order alone |
-| `trace` | | `off` (the default), `on` | `on` keeps a record of the last frames drawn for F9 to write, to find what moves unevenly (below) |
+| `trace` | extras | `off` (the default), `on` | `on` keeps a record of the last frames drawn for F9 to write, to find what moves unevenly (below) |
 
 `trace=on` keeps PsyCross's record of the last 600 frames of the flight
 drawn (five seconds at 120 a second, some 15 MB), what each polygon was
@@ -32,6 +35,54 @@ and where its corners were drawn; F9 writes them to a file
 `trace-DATE-TIME.txt` beside `alphaville.cfg`, for `tools/motion.py` to
 find what moved unevenly ([releases](release.md)). It is off by default,
 and always off on the web.
+
+## Changed during play
+
+Every setting above but `disc` can be changed while the game runs, and
+takes effect at once: at the next frame, or, for `framerate` and `logic`,
+at the next step of the game's in the flight, a frame or two later (with
+`logic=display` the step under way is cut to end on one of the game's
+30ths, so that the console's logic picks up there; outside the flight they
+take effect when it starts). The change is written to `alphaville.cfg` at
+once. What the game builds for a frame is drawn at the next, so a change
+of how the 3D is built (`vertices`, `textures`) shows a frame after it
+takes effect. None changes what the game does: the `settings` test changes
+each one both ways in a flight and finds the game's state as without the
+changes ([testing](testing.md)).
+
+What is read only at the start: `disc` (the disc image is opened before
+anything else) and `controls.cfg` (the keys and controller inputs,
+[controls](controls.md)). A setting that needs a restart is marked so in
+the menu, and its key's note says "after a restart"; none of those above
+does.
+
+**Keys.** A key each changes a setting to its next value, after the last
+the first, and a note says the new value at the top of the window for two
+seconds; the keys are in `controls.cfg` (`key.SETTING`, [controls](controls.md#settings-during-play)):
+
+| Key | Setting | Key | Setting |
+|---|---|---|---|
+| 1 | `framerate` | 7 | `edges` |
+| 2 | `logic` | 8 | `dither` |
+| 3 | `vertices` | 9 | `lines` |
+| 4 | `textures` | 0 | `widescreen` |
+| 5 | `filtering` | - | `hud` |
+| 6 | `far` | = | `model` |
+
+`depth` and `trace` have none until one is given them.
+
+**The menu.** F1, or a game controller's guide button (or its share or
+capture button, where it has one), opens the settings menu over the game,
+and closes it again. It lists the settings by their kind (Graphics,
+Extras), each with its values, the one chosen marked; the help of the
+setting under the pointer, the keys' or the controller's focus is below
+the list. The arrow keys or the controller's directional pad move about
+it, Space, Enter or the controller's bottom button chooses, and Escape,
+the controller's right button or the menu's key closes it; the mouse
+works too. While it is open the game is given nothing from the keyboard or
+the controllers (what is held as it closes is kept from the game until it
+is let go), but it does not pause: pause first (Start) to change settings
+at leisure.
 
 For example, to keep the console's look:
 

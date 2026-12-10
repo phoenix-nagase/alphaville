@@ -38,6 +38,8 @@ which sit beside Bellissima's and not in it.
     disc      → the player's disc image (.bin/.cue, .iso, .chd); files
                 read at once
     input     → the keyboard and game controllers as the console's pad
+    settings  → alphaville.cfg, changed during play by keys and a menu
+                drawn over the picture (Dear ImGui)
     saves     → the memory card's files as files of the player's folder
     replace   → the port's own versions of game functions and units
     programs  → the three programs linked as one, switched where the game
@@ -53,10 +55,8 @@ which sit beside Bellissima's and not in it.
 | [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound (its SPU in software, on SDL's audio), the movie decoder, CD, pads | MIT |
 | [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz, zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
+| [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 2 on the web); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
-
-Planned, not in yet: [Dear ImGui](https://github.com/ocornut/imgui) (MIT)
-for settings and enhancement menus, as most decomp ports have.
 
 The submodule follows the `present` branch of a fork of PsyCross
 ([phoenix-nagase/PsyCross](https://github.com/phoenix-nagase/PsyCross)),
@@ -1715,6 +1715,62 @@ is let go, the target the game had kept.
 
 PsyCross still fills the buffers the game gave its pad driver, which the
 game no longer reads.
+
+## Settings during play
+
+`src/settings.c` has one table of the settings: each one's values (the
+first its default), its enhancement kind, when a change takes effect, an
+apply function that puts the values in effect into the port and PsyCross,
+and its help for the menu. At the start every apply function runs once.
+A change during play (a key, the menu, a script's `set` line) is written
+to `alphaville.cfg` and waits; the table keeps the value in effect apart
+from the one saved, and puts a change in effect at a safe point of its
+kind:
+
+- between two frames (`alphaville_settings_frame`, from
+  `alphaville_PutDispEnv` once the frame is shown and before the next is
+  begun): all the graphics settings and `trace`. What they set is read
+  while a frame is built or drawn (PsyCross's sub-pixel vertices, its
+  meshes' filtering and averaging, its dither, the screen's render target,
+  made again with the samples `edges` asks for at the next frame; the
+  view's width, the HUD's anchors and lines, worked out each frame by
+  `alphaville_view_frame`; the flags the game's replaced drawing reads for
+  the ground, the models and the effects as meshes, their depths and the
+  player's whole model), so a frame is drawn with one set of them.
+- at a step of the game's (`alphaville_settings_step`, from `frames_run`
+  in `flt_main.c` at a call of the game's frame with no game step owed):
+  `framerate` and `logic`, which say how a call steps and draws. The
+  logic's clock must be at a whole step of the game's for its fraction to
+  mean the same to both (`logic=console` takes each step as 1): with
+  `logic=display` and a change waiting, the call's first logic step, the
+  one that completes a game step, is cut to end exactly there, the call
+  ends with it, and the next begins with the change in effect. The fine
+  state ([amounts per step](#amounts-per-step)) is left as it is: at a
+  whole step it is where the game's step put it. Mission 1 flown with
+  `logic` switched four times on the game's time has every state digest
+  and every count of things that arrived where the game's step put them
+  (and of those off) the same as flown with `console` or with `display`
+  throughout.
+
+A setting the table marked as taking effect at the next start would be
+saved and shown so in the menu; none is now. The `settings` test changes
+every setting both ways during a flight and finds the game's state, step
+for step, as without the changes ([testing](testing.md)).
+
+The keys and the menu are `src/overlay.cpp`, on Dear ImGui. PsyCross
+gives the game two hooks: each SDL event as it reads it, before it handles
+it (`g_cfg_eventHook`), and a call after the frame is drawn to the
+window's framebuffer and before it is shown (`g_cfg_overlay`). The event
+hook opens and closes the menu on its key (`controls.cfg`'s `key.menu` and
+`pad.menu`), changes a setting on its key while the menu is closed, and
+while it is open gives ImGui the keys, the mouse and text, which go no
+further, and has `src/input.c` give the game nothing (what is held as the
+menu closes stays from the game until it is let go). The overlay draws the
+note of a setting changed by its key and the menu at the window's
+resolution, ImGui's style scaled to the window's height; ImGui's OpenGL
+backend keeps the GL's state as it found it. Until a note or the menu is
+first shown ImGui is not started, and a frame with neither draws nothing,
+so the pictures the tests take are the game's.
 
 ## Saves
 

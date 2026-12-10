@@ -16,12 +16,14 @@ with one folder:
 Beside the program in each: `LICENSE.txt` (Alphaville's), `README.txt`
 (for players: the disc image, starting it on each platform, the controls,
 where the settings and saves go; from `packaging/README.txt.in`) and
-`licenses/`, the third-party licence texts: PsyCross, libchdr and what it
-bundles (the LZMA SDK, miniz, zstd, dr_flac), SDL2 where it is in the
-package (Windows, the web), and on the web Emscripten's runtime, musl,
-libc++ and libc++abi. Those the sources carry come from the sources and the
-toolchain; `packaging/licenses/` has the three that live inside a source
-file or outside the bundled copy.
+`licenses/`, the third-party licence texts: PsyCross, Dear ImGui, its
+font (ProggyForever) and the list of kanji in its source (CC BY 4.0,
+`imgui-kanji.txt`: compiled in though unused, and ImGui has no switch to
+leave it out), libchdr and what it bundles (the LZMA SDK, miniz, zstd,
+dr_flac), SDL2 where it is in the package (Windows, the web), and on the
+web Emscripten's runtime, musl, libc++ and libc++abi. Those the sources
+carry come from the sources and the toolchain; `packaging/licenses/` has
+the five that live inside a source file or outside the bundled copy.
 
 An AppImage for Linux is not made: the 32-bit program would need a 32-bit
 AppImage runtime, and the system's SDL2 and OpenGL are what a desktop has
@@ -90,6 +92,12 @@ and the development versions of game code in `src/game/develop/<program>/`,
 written as replacements ([architecture](architecture.md#replacing-game-code)),
 with the replacements of `src/game/replace/` in the same unit where both
 have one.
+
+PsyCross's own debug keys act only in a development build: F3 its
+filtering of the console's textures, F4 which controller the keyboard is,
+F5 and F6 its precision correction's flags, F12 a screenshot
+(`SCREENSHOT.BMP` in the working folder), and Backspace held the wait for
+the display off. A player's build turns them off (`g_dbg_keys`).
 
 ### Reaching a mission: `--mission N`
 
@@ -197,12 +205,15 @@ as a player's controller would, in analog mode:
 ```
 
 A line `SECONDS window WxH` resizes the window, as a player dragging its
-corner does (`6 window 600x1000`), and `SECONDS key NAME` presses a key
-and lets it go (`6 key F9`; SDL's names).
+corner does (`6 window 600x1000`), `SECONDS key NAME` presses a key
+and lets it go (`6 key F9`; SDL's names), and `SECONDS set KEY VALUE`
+changes a setting as its key or the settings menu does (`6 set vertices
+precise`; [settings](settings.md#changed-during-play)): saved, and in
+effect at the next frame or step of the game's.
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -301,6 +312,19 @@ drawn so far, which `--trace-motion` counts by:
   the first box's target (-1 for none) and its corner with its part of a
   pixel. `aim: frame N missiles SLOT:TARGET ...`: each missile in flight
   toward a target.
+- `settings`: every frame drawn, anywhere in the game, counted from the
+  first: the settings in effect as it was drawn (`vertices=native ...`),
+  then what they changed in it: the meshes drawn, the polygons' vertices
+  placed between the console's pixels and the polygons drawn in
+  perspective (each of all), the samples of a pixel of the screen's render
+  target (`edges`), the ground's far faces given their whole picture
+  (`far`), the view's size in the console's pixels (`widescreen`), the
+  HUD's corners at the window's (`hud`) and its lines' width (`lines`),
+  the player's aircraft from its whole model (`model`), the frames the
+  trace keeps (`trace`); and the flight's frames, updates and logic steps
+  so far (`framerate`, `logic`). A change during play prints
+  `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
+  effect` when it is put in effect, before the frame it is drawn with.
 
 ### The logic's steps: `--logic-dt`
 

@@ -118,6 +118,12 @@ made of what the game makes its camera of and not of the game's matrix in
 Each comes with its measure in the trace or the state logs, and the tests
 and tools (`tools/motion.py`, the trace's records) follow the meshes.
 
+- **Settings changed during play** (Quality of life): every setting changed
+  by a key of the number row, with a note of its new value, or in a
+  settings menu (F1, or a controller's guide button) over the game, drawn
+  with Dear ImGui and grouped by enhancement kind, each in effect at the
+  next frame and saved. Done ([settings](settings.md#changed-during-play)).
+
 ## 0.6: delta time
 
 - **Logic at the display's rate**: the flight's per-frame quantities
