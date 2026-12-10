@@ -277,21 +277,35 @@ frame is a line `S NUMBER LABEL`, Alphaville's label `frame N update` or
 lists:
 
 ```
-P LIST CODE TEXTURE PERSPECTIVE CORNERS X Y GROUP:OBJECT:VERTEX ...
+P LIST CODE TEXTURE PERSPECTIVE CORNERS X Y GROUP:OBJECT:VERTEX ... [PAGE PALETTE U V DEPTH ...]
 ```
 
 the list it was drawn from, its GPU code and texture (page and palette, in
 hex), 1 if its texture is in perspective, and for each corner where it is
 drawn, in the console's pixels to the hundredth, and the vertex it was
-drawn at, or `-` for none. Lines `N ID NAME` at the top name the groups
-(the sky, the ground, the buildings, the other things, the aircraft behind
-the camera, the HUD) and the lists. `tools/motion.py PATH` follows each
-polygon from frame to frame by its vertices and prints, for each kind, how
-far its corners bend from the line through the frames before and after (0
-for a polygon moving evenly, half a step for one that steps on one frame
-and not the next), how many go in and out of perspective, and how many
-corners were drawn at another group's vertex; `--worst N` lists the worst
-of each, with the frame.
+drawn at, or `-` for none; then, for a textured one, its texture page and
+palette as the GPU has them (in hex), and for each corner its place in the
+texture, `U` and `V` (0 to 255), and its depth for the texture's
+perspective (0 for none); a sprite's one corner is its top left. Traces
+written before 0.5 end at the corners. Lines `N ID NAME` at the top name
+the groups (the sky, the ground, the buildings, the other things, the
+aircraft behind the camera, the HUD) and the lists. `tools/motion.py PATH`
+follows each polygon from frame to frame by its vertices and prints, for
+each kind, how far its corners bend from the line through the frames
+before and after (0 for a polygon moving evenly, half a step for one that
+steps on one frame and not the next), how many go in and out of
+perspective, and how many corners were drawn at another group's vertex;
+`--worst N` lists the worst of each, with the frame.
+
+`tools/motion.py PATH --texels` follows the textures instead of the
+polygons: places in each texture, every 16 texels (`--texels STEP`),
+where the GPU draws them (in perspective, from the polygon whose texture
+holds them), from frame to frame whatever polygon draws them. It prints
+for each kind how far they bend, and the jumps: how far those bend whose
+polygon is not the same in the three frames, as where the game cuts the
+ground's cells finer as they come closer; `--worst N` lists the worst
+jumps and bends, with the frame, the texture, the place in it, its depth
+and the polygons that drew it.
 
 `--mesh-demo` gives PsyCross the aircraft's faces the port draws from the
 back (behind the aircraft, the view turned) as meshes, each face's corners

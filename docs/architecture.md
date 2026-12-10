@@ -556,7 +556,10 @@ to a file as it goes ([releases](release.md)); `trace=on` keeps the last
 600 frames for F9 to write ([settings](settings.md)). `tools/motion.py`
 follows each polygon from frame to frame by its vertices, and lists the
 ones that move unevenly, take another thing's vertex, or go in and out of
-perspective; nothing in it, or in the fork's trace, is the game's own.
+perspective; with `--texels`, it follows places in the textures, by the
+textures' coordinates the trace keeps for each corner, whatever polygon
+draws them, and lists those that jump as their polygons change; nothing in
+it, or in the fork's trace, is the game's own.
 
 **Textures in perspective.** The console interpolates a polygon's texture
 coordinates and colours across the screen, without depth, so a texture

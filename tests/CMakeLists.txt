@@ -180,6 +180,16 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Down toward the ground and low over it, four frames drawn for each of
+    # the game's: the ground's textures move evenly on the screen, and jump
+    # no more than today where the game cuts its cells finer
+    # (tests/texels.py, tools/motion.py --texels).
+    add_test(NAME texels COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels
+        "-DARGS=--mission;1;--fly;--quit;14;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/low.txt;--trace-motion;${_work}/texels/motion.txt:900:600"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same with model=replay: the aircraft behind it from its whole
     # model, turned or not (tests/look.py reads the setting).
     add_test(NAME look-replay COMMAND ${CMAKE_COMMAND}

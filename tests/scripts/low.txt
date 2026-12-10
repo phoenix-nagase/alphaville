@@ -1,0 +1,9 @@
+# Down toward the ground and low over it (the texels test, tests/texels.py):
+# mission 1's flight, which starts at about 3.5 seconds; the left stick
+# pushed forward for nearly two seconds, a dive of about 35 degrees from
+# 16 million of the game's units up to 1.4 million, then pulled back to
+# level, and flown level from about 10 seconds on.
+4.0 pad lefty -1
+5.8 pad lefty 0
+8.6 pad lefty 1
+9.8 pad lefty 0
