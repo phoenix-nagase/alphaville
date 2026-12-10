@@ -295,12 +295,11 @@ if(Python3_FOUND)
     # "The clock"; tests/logic.py). With steps of 1 (--logic-dt 1) every
     # mission's flight, the gun held and missiles fired by
     # tests/scripts/combat.txt, is the game the console's logic plays: the
-    # same states, the same step counts at the same times. Not mission 25,
-    # whose flight does not always play the same from run to run, whatever
-    # the logic: one run in ten or so, an aircraft is not hit some seven
-    # seconds in, and the states differ from there.
+    # same states, the same step counts at the same times. (Two runs of a
+    # flight must play the same for it: these found a missile's side read
+    # from an address, docs/architecture.md, "64-bit hosts".)
     foreach(n RANGE 1 33)
-        if(n EQUAL 14 OR n EQUAL 18 OR n EQUAL 20 OR n EQUAL 25)
+        if(n EQUAL 14 OR n EQUAL 18 OR n EQUAL 20)
             continue()
         endif()
         set(_logic "--mission;${n};--fly;--quit;16;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;state,clock")

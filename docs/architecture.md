@@ -243,6 +243,7 @@ Replaced now:
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
 | `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `menu_link_parts` (`65F84.c`), `flt_link_mission` (`2CF84.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
 | `flt_frame`, `flt_draw`, `sky_draw`, `map_draw`, `map_draw_rows`, `map_draw_objs`, `mdl_draw_gt` and `mdl_draw_ft` in the game program's `flt_main.c`, `demo_frame` and `demo_draw` in its `demo_main.c`, and `demo_replay_load_frame` in its `demo_replay.c` | the flight, its replay and the title's demo drawn between the game's frames, and what they place between the console's pixels ([The frame](#the-frame)) |
+| `col_find_obj` in the game program's `flt_main.c` | the missile's side, which the game reads at the console's offset ([64-bit hosts](#64-bit-hosts)) |
 | `menu_print_typed` in the game program's `menu_widgets.c` | it writes into the game's string constants, which a native host keeps read-only ([64-bit hosts](#64-bit-hosts)) |
 
 A development build (`-DALPHAVILLE_DEVELOPMENT=ON`) also takes the files of
@@ -352,6 +353,16 @@ differs is handled where it lives:
   (`HUD_SECTION`): forms that keep the console's bytes, so they live there
   ([its docs/port.md](https://github.com/phoenix-nagase/bellissima/blob/main/docs/port.md)),
   not in the port.
+  One is still the port's, until Bellissima has it: `col_find_obj`, which
+  finds what a missile hits, reads the missile's side from the word at the
+  console's offset, where a 64-bit host has half of the owner's pointer.
+  The side was then four bits of an address, so a missile hit its own
+  side or flew through an enemy's by chance, differently from run to run
+  (macOS loads the executable elsewhere each time): one flight of mission
+  25 in ten or so played differently. The replacement hands the game's
+  function the words where it reads them; the `logic` tests
+  ([testing](testing.md)), which play each mission twice and compare the
+  states, found it.
 
 ## The frame
 
