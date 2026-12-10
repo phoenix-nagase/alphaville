@@ -154,6 +154,27 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Every setting changed during a flight, each way: in effect at the next
+    # frame (or step of the game's), what it changes shown there, saved,
+    # and the game's state the same as without the changes; the settings'
+    # keys and the menu by the keyboard, the game given nothing while it is
+    # open (tests/settings.py).
+    set(_settings "--mission;1;--fly;--window;1280x720;--log;state,settings;--quit;27;--script")
+    add_test(NAME settings COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings
+        "-DARGS=${_settings};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings.txt"
+        "-DBASELINE=${_settings};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings-baseline.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    set(_menu "--mission;1;--fly;--log;state;--quit;13;--script")
+    add_test(NAME settings-menu COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings-menu
+        "-DARGS=${_menu};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings-menu.txt"
+        "-DBASELINE=${_menu};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings-menu-baseline.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py;menu"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Three frames drawn for each of the game's (--draws 3, as
     # framerate=display draws them between), and the game the same as with
     # one (tests/hfr.py).
@@ -742,6 +763,72 @@ if(Python3_FOUND)
                 "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/others.py;${dt}"
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
         endforeach()
+    endforeach()
+    # The replay after a mission and the title's demo at the logic's time
+    # (docs/architecture.md, "The views after the flight"; tests/others.py
+    # with --log replay): mission 1 won four and a half seconds in and its
+    # replay, and the demo. With logic steps of 1 the same game; with a
+    # half, 5/24 and a quarter the same game too, every frame drawn between
+    # the recorded frame the last game step loaded and the next, read ahead,
+    # at the logic's time, nothing moving a game step's way at once, and
+    # the whole times the game's.
+    set(_replay_won "--mission;1;--fly;--finish;won:4.5;--quit;40;--log;replay,state")
+    set(_replay_demo "--quit;115;--log;replay,state")
+    foreach(test won:one:1 won:half:1/2 won:144:5/24 won:quarter:1/4 demo:144:5/24)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 what)
+        list(GET parts 1 kind)
+        list(GET parts 2 dt)
+        add_test(NAME replay-${what}-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/replay-${what}-${kind}
+            "-DARGS=${_replay_${what}};--logic-dt;${dt}"
+            "-DBASELINE=${_replay_${what}}"
+            "-DEXPECT=mission 1 replays|the demo plays"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/others.py;${dt};replay"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # Every mission at a rate (docs/testing.md, "Every mission at every
+    # rate"; tests/rates.py): the first seconds of each mission's flight,
+    # shooting as the logic tests do, the scripts' lines at the game's
+    # steps, with logic steps of a half, 5/24 or a quarter in turn (the
+    # logic tests fly each with steps of 1): the same game as the console's
+    # logic, every frame at the logic's time, nothing drawn moving a game
+    # step's way at once, and the things stepped in finer units arriving
+    # where the game's step puts them. tools/rates.py flies every mission
+    # at every rate.
+    set(_rates 1/2 5/24 1/4)
+    foreach(n RANGE 1 33)
+        if(n EQUAL 14 OR n EQUAL 18 OR n EQUAL 20)
+            continue()
+        endif()
+        math(EXPR _k "${n} % 3")
+        list(GET _rates ${_k} dt)
+        set(_flight "--mission;${n};--fly;--quit;16;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;others,state")
+        add_test(NAME rates-${n} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/rates-${n}
+            "-DARGS=${_flight};--trace-fine;${_work}/rates-${n}/fine.txt;--logic-dt;${dt};--pad-steps"
+            "-DBASELINE=${_flight};--trace-fine;${_work}/rates-${n}/fine-baseline.txt"
+            "-DEXPECT=mission ${n} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/rates.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # The aim at the logic's time (docs/refresh-rate.md, "The aim";
+    # tests/aim.py): mission 9's first 41 seconds, shooting, with logic
+    # steps of a half and 5/24: the gun's lead mark and the first target
+    # box where the console's frames place them, and a missile closing in
+    # on its target as the game's steps do.
+    set(_aim "--mission;9;--fly;--quit;41;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    foreach(test half:1/2 144:5/24)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 kind)
+        list(GET parts 1 dt)
+        add_test(NAME aim-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/aim-${kind}
+            "-DARGS=${_aim};--log;aim,placed,state;--trace-fine;${_work}/aim-${kind}/fine.txt;--logic-dt;${dt};--pad-steps"
+            "-DBASELINE=${_aim};--log;aim,state"
+            "-DEXPECT=mission 9 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 endif()
 

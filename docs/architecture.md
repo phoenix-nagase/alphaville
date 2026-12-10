@@ -38,6 +38,8 @@ which sit beside Bellissima's and not in it.
     disc      → the player's disc image (.bin/.cue, .iso, .chd); files
                 read at once
     input     → the keyboard and game controllers as the console's pad
+    settings  → alphaville.cfg, changed during play by keys and a menu
+                drawn over the picture (Dear ImGui)
     saves     → the memory card's files as files of the player's folder
     replace   → the port's own versions of game functions and units
     programs  → the three programs linked as one, switched where the game
@@ -53,10 +55,8 @@ which sit beside Bellissima's and not in it.
 | [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound (its SPU in software, on SDL's audio), the movie decoder, CD, pads | MIT |
 | [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz, zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
+| [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 2 on the web); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
-
-Planned, not in yet: [Dear ImGui](https://github.com/ocornut/imgui) (MIT)
-for settings and enhancement menus, as most decomp ports have.
 
 The submodule follows the `present` branch of a fork of PsyCross
 ([phoenix-nagase/PsyCross](https://github.com/phoenix-nagase/PsyCross)),
@@ -708,15 +708,17 @@ does with the state the last step left:
 - An aircraft (`ai_air_update`, `ai_air.c`) moves first (`obj_move`: its
   place by the velocity of the step before) and decides after. Its place
   at the next whole time is its record's and that velocity: exact, as a
-  missile's.
+  missile's. One a script moves besides (mission 27's that rise with no
+  velocity) goes on by what the step before moved it past its velocity
+  too.
 - A ground unit or a ship (`ai_surface_update`) decides first and then
   moves along its heading by its speed, or is placed by its parent (a
   turret on its hull); a script moves some by other amounts (the
-  mission 11 units that rise, the mission 27 ones that speed up). Its
-  step is taken as the one before's: its velocity's x and z while it
-  has a speed, else how its place changed in the last step (none past
-  0x100000, a cut: a unit put somewhere else), and a part's as its
-  parent's.
+  mission 11 units that rise). Its step is taken as the one before's:
+  its velocity's x and z while it has a speed, else how its place
+  changed in the last step (none past 0x100000, a cut: a unit put
+  somewhere else), and a part's as its parent's and its own move from
+  the parent in the step before.
 - The attitude goes on by the turn of the step before (the angles' change
   the short way). The step's own turn is the decision of the game's step
   at the whole time, so the attitude arrives off by how much the turn
@@ -744,6 +746,23 @@ the attitudes off by 2 to 8 units in most, 22 at most. The `fine` and
 `others` tests hold the places to 2% off and the attitudes to 40 units.
 The game's own step, run on the records, is the console's, so the
 game's state stays the console's at every game step.
+
+Their periods and countdowns stay on the game's steps: the period by
+which an aircraft works out its bearing to the player again
+(`ai_air.c`, `33634.c`), a maneuver's hold of its bank and its legs
+(`hold_count`, `step_timer`, `mnv_steps.c`, `38640.c`), a falling
+aircraft's smoke, fire and blasts every so many steps of its count and
+the fall's length (`38640.c`), all tagged `PERFRAME(every)` or
+`PERFRAME(timer)` in Bellissima. Each decides, on the step that reads
+it, what the actor does next, and what it decides is drawn at the
+logic's time by the actor's move shared among the logic steps, or as a
+sprite made then and stepped in finer units; so where a period ends
+shows within the game step its time lies in, as the console shows it,
+and what follows it moves with the display. On the clock they would
+decide at the logic step that holds the time, the actor's state at the
+game step then no longer the console's (the decisions draw the BIOS's
+random numbers, which the whole step shares, and write the target
+records), and nothing drawn would move otherwise.
 
 ### The player on the clock
 ### The player on the clock
@@ -903,9 +922,8 @@ by the change of their move in a step; that is given back over the game
 step that follows, as the actors' turns are. A cut of the view (the
 camera's mode, its target or its place changed by a cut's length) is
 not placed ahead, and its frame shows the newest poses. The replay
-after a mission and the title's demo are recordings, their frames a
-game step each, and stay placed between their last two poses, a game
-step behind; their start is a cut. With the console's logic or logic
+after a mission and the title's demo are drawn at the logic's time too
+([below](#the-replays-and-the-demo)). With the console's logic or logic
 steps of 1 or longer the frames place the aircraft and the camera
 between their poses as before.
 
@@ -918,6 +936,61 @@ from the script's time of a push to the end of the logic step whose
 frame shows it: 53.7 ms at 30 a second (47.7 to 59.7), 25.9 ms at 60
 and 12.0 ms at 144 (10.6 to 13.8), by the game's time; the display's own
 delay comes on top of each.
+
+### The replays and the demo
+
+The replay after a mission and the title's demo are recordings: each
+game step loads a recorded frame (`demo_replay_load_frame`: the
+player's aircraft, the other actors, the missiles, the rounds, the
+smoke, the explosions and the debris) and places the camera by the
+replay's view (`demo_replay_camera`: circling the aircraft, fixed, or
+by its attitude). With logic steps shorter than the game's the port
+reads the next recorded frame ahead (`recorded_next`, the port's
+`flt_main.c`): it parses its records as the loader does, places the
+player's aircraft and runs the replay's camera on a copy of what they
+change (the player's record, the camera, the view, the circling view's
+angle, the scratchpad and the coprocessor's matrices), then puts
+everything back. Each frame between is placed toward that next frame by
+the part of the game step the logic has come to, so the replay shows
+the logic's time, not a game step behind; the smoke, the explosions and
+the debris are stepped in finer units as in the flight. When the game's
+step loads the frame, it is checked against what was read ahead (the
+player, the camera, the replay's frame and the scroll): with half steps
+in mission 1's replay all 625 frames loaded were as read. Where the
+recording loops or the view cuts, no next frame is read and the frame
+shows the newest, as at the start. The game's state is the console's
+at every game step: nothing read ahead is kept.
+
+### The aim
+
+The HUD's lock and the gun's lead mark count frames drawn, not game
+steps. `hud_draw_seeker` moves the seeker toward the target and counts
+the lock's and the tone's timers on every frame drawn while not paused,
+the frames between, drawn with `sys_paused` 2, included: at 144 a
+second the lock came five times as fast, and the player's target the
+game reads with it was no longer the console's (missions 5, 13, 25, 26
+and 28 to 31 left the console's state). Each frame between now puts the
+seeker, the lock, its timers, the tone and the player's target back
+after it is drawn (`alphaville_hud_lock_keep`, the port's
+`hud_targets.c`).
+
+`hud_gun_lead` keeps the point ahead of the player's aircraft in a ring
+of 24, one each frame drawn while not paused, and shows the entry as old
+as a round's flight to the target. With frames between the ring ran
+faster than the game's steps and the mark showed an entry too young: at
+a whole time up to 345 pixels from the console's mark with half steps,
+1251 with 5/24. The port's `hud_gun_lead` (`hud_draw.c`) lets a frame
+between keep no entry, so the ring is the game steps', and with the
+player's aircraft on the clock shows the entry placed toward the next
+by the frame's part of the game step, projected from the aircraft as the
+frame draws it; a game step's frame drawn past its whole time (steps
+that do not divide the game's) does the same. The `aim` tests hold the
+mark at every whole time to the console's, to the pixel, and between to
+within 2 pixels and 0.12 of its move in the step (it is within the 2);
+the first target box to the console's within 0.05 of a pixel at the
+whole times and within 2 pixels between; and each missile, as the frames
+draw it and its target, no further from the target than at the game's
+steps around ([testing](testing.md)).
 
 ## Sound
 
@@ -1690,6 +1763,62 @@ is let go, the target the game had kept.
 
 PsyCross still fills the buffers the game gave its pad driver, which the
 game no longer reads.
+
+## Settings during play
+
+`src/settings.c` has one table of the settings: each one's values (the
+first its default), its enhancement kind, when a change takes effect, an
+apply function that puts the values in effect into the port and PsyCross,
+and its help for the menu. At the start every apply function runs once.
+A change during play (a key, the menu, a script's `set` line) is written
+to `alphaville.cfg` and waits; the table keeps the value in effect apart
+from the one saved, and puts a change in effect at a safe point of its
+kind:
+
+- between two frames (`alphaville_settings_frame`, from
+  `alphaville_PutDispEnv` once the frame is shown and before the next is
+  begun): all the graphics settings and `trace`. What they set is read
+  while a frame is built or drawn (PsyCross's sub-pixel vertices, its
+  meshes' filtering and averaging, its dither, the screen's render target,
+  made again with the samples `edges` asks for at the next frame; the
+  view's width, the HUD's anchors and lines, worked out each frame by
+  `alphaville_view_frame`; the flags the game's replaced drawing reads for
+  the ground, the models and the effects as meshes, their depths and the
+  player's whole model), so a frame is drawn with one set of them.
+- at a step of the game's (`alphaville_settings_step`, from `frames_run`
+  in `flt_main.c` at a call of the game's frame with no game step owed):
+  `framerate` and `logic`, which say how a call steps and draws. The
+  logic's clock must be at a whole step of the game's for its fraction to
+  mean the same to both (`logic=console` takes each step as 1): with
+  `logic=display` and a change waiting, the call's first logic step, the
+  one that completes a game step, is cut to end exactly there, the call
+  ends with it, and the next begins with the change in effect. The fine
+  state ([amounts per step](#amounts-per-step)) is left as it is: at a
+  whole step it is where the game's step put it. Mission 1 flown with
+  `logic` switched four times on the game's time has every state digest
+  and every count of things that arrived where the game's step put them
+  (and of those off) the same as flown with `console` or with `display`
+  throughout.
+
+A setting the table marked as taking effect at the next start would be
+saved and shown so in the menu; none is now. The `settings` test changes
+every setting both ways during a flight and finds the game's state, step
+for step, as without the changes ([testing](testing.md)).
+
+The keys and the menu are `src/overlay.cpp`, on Dear ImGui. PsyCross
+gives the game two hooks: each SDL event as it reads it, before it handles
+it (`g_cfg_eventHook`), and a call after the frame is drawn to the
+window's framebuffer and before it is shown (`g_cfg_overlay`). The event
+hook opens and closes the menu on its key (`controls.cfg`'s `key.menu` and
+`pad.menu`), changes a setting on its key while the menu is closed, and
+while it is open gives ImGui the keys, the mouse and text, which go no
+further, and has `src/input.c` give the game nothing (what is held as the
+menu closes stays from the game until it is let go). The overlay draws the
+note of a setting changed by its key and the menu at the window's
+resolution, ImGui's style scaled to the window's height; ImGui's OpenGL
+backend keeps the GL's state as it found it. Until a note or the menu is
+first shown ImGui is not started, and a frame with neither draws nothing,
+so the pictures the tests take are the game's.
 
 ## Saves
 

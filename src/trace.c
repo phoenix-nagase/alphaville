@@ -42,6 +42,11 @@ void alphaville_trace_apply(int on)
     PsyX_Trace_Keep(trace_kept);
 }
 
+int alphaville_trace_kept(void)
+{
+    return trace_kept;
+}
+
 void alphaville_trace_key(int key, char down)
 {
     char name[64];

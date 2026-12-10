@@ -123,6 +123,12 @@ made of what the game makes its camera of and not of the game's matrix in
 Each comes with its measure in the trace or the state logs, and the tests
 and tools (`tools/motion.py`, the trace's records) follow the meshes.
 
+- **Settings changed during play** (Quality of life): every setting changed
+  by a key of the number row, with a note of its new value, or in a
+  settings menu (F1, or a controller's guide button) over the game, drawn
+  with Dear ImGui and grouped by enhancement kind, each in effect at the
+  next frame and saved. Done ([settings](settings.md#changed-during-play)).
+
 ## 0.6: delta time
 
 - **Logic at the display's rate**: the flight's per-frame quantities
@@ -179,10 +185,25 @@ so a missile reaching its target and the gun's lead line up in every
 frame. The views after a flight, a crash and the landing are drawn at
 the logic's time, the camera and the aircraft placed ahead of their last
 pose, with no step back from the flight to them (the `others` tests, at
-steps of 1, a half, 5/24 and a quarter). Next: the periods and
-countdowns that steer the other aircraft (`PERFRAME(every)`), still on
-the game's steps; the replay at the display's rate; the tests at every
-rate over the campaign.
+steps of 1, a half, 5/24 and a quarter). The periods and countdowns that
+steer the other aircraft (`PERFRAME(every)`, `PERFRAME(timer)`) stay on
+the game's steps, for the reasons in
+[architecture](architecture.md#the-other-actors-on-the-clock): what they
+decide is drawn at the logic's time. The replays and the title's demo
+are drawn at the logic's time, each frame placed toward the next
+recorded frame read ahead ([architecture](architecture.md#the-replays-and-the-demo),
+the `replay` tests). The HUD's lock and the gun's lead mark no longer
+run with the frames drawn: the lock is the console's, and the mark at
+every whole time the console's to the pixel (it was up to 1251 pixels
+off at 144 a second), between them within 2 pixels of where the
+console's frames place it, a missile closing in on its target as at the
+game's steps ([architecture](architecture.md#the-aim), the `aim` tests).
+Every mission's first 16 seconds pass at steps of 1, a half, 5/24 and a
+quarter, the same game state for state and every frame within the
+bounds above (`tools/rates.py`, the `rates` tests, the table in
+[testing](testing.md#every-mission-at-every-rate)). Next: the
+campaign's checks at every rate (the `campaign` tests with
+`--logic-dt`).
 
 ## Later
 

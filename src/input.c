@@ -51,6 +51,7 @@ typedef struct
 #define INPUT_LOOK_RIGHT 0x40000u
 #define INPUT_LOOK_UP 0x80000u
 #define INPUT_LOOK_DOWN 0x100000u
+#define INPUT_MENU 0x200000u
 
 /* The controller's buttons, by their bits in the record (the console's
    order), then the port's, with the original preset's bindings. */
@@ -77,6 +78,9 @@ static InputButton input_buttons[] = {
     { "lookright", INPUT_LOOK_RIGHT, "", "", "the port's: look right while held" },
     { "lookup", INPUT_LOOK_UP, "", "", "the port's: look up while held" },
     { "lookdown", INPUT_LOOK_DOWN, "", "", "the port's: look down while held" },
+    /* The port's settings menu (src/overlay.cpp): opened and closed by a
+       press, never the game's. */
+    { "menu", INPUT_MENU, "F1", "guide, misc1", "the port's: the settings menu, opened and closed" },
 };
 
 #define INPUT_BUTTONS ((int)(sizeof(input_buttons) / sizeof(input_buttons[0])))
@@ -125,6 +129,41 @@ static InputAxis input_looky = { "looky", "none" };
 static InputAxis *const input_axes[] = { &input_throttle, &input_yaw, &input_lookx, &input_looky };
 
 #define INPUT_AXIS_SETTINGS ((int)(sizeof(input_axes) / sizeof(input_axes[0])))
+
+/* The settings' keys (key.SETTING): each press cycles the setting's
+   values (src/settings.h). */
+typedef struct
+{
+    const char *setting;
+    const char *keys; /* the defaults: SDL's key names */
+    SDL_Scancode key[INPUT_BINDS];
+    int key_count;
+} InputHotkey;
+
+static InputHotkey input_hotkeys[] = {
+    { "framerate", "1" },
+    { "logic", "2" },
+    { "vertices", "3" },
+    { "textures", "4" },
+    { "filtering", "5" },
+    { "far", "6" },
+    { "edges", "7" },
+    { "dither", "8" },
+    { "lines", "9" },
+    { "widescreen", "0" },
+    { "hud", "-" },
+    { "model", "=" },
+    { "depth", "" },
+    { "shading", "" },
+    { "trace", "" },
+};
+
+#define INPUT_HOTKEYS ((int)(sizeof(input_hotkeys) / sizeof(input_hotkeys[0])))
+
+/* Whether the game is given nothing (alphaville_input_block), and the
+   buttons held when it was, kept from it until let go. */
+static int input_blocked;
+static unsigned int input_masked;
 
 /* targethold: how long the game's next (or previous) target button is
    held for the target view, in seconds; 0, never (the button as the game
@@ -276,6 +315,34 @@ static void input_bind_list(InputButton *b, int pad, const char *list)
         input_bind(b, pad, input_trim(name));
 }
 
+/* A list of keys, comma-separated, for a setting's key: in place of what
+   it had. */
+static void input_hotkey_list(InputHotkey *h, const char *list)
+{
+    InputButton b;
+    char copy[256];
+    char *name;
+    int i;
+
+    memset(&b, 0, sizeof b);
+    SDL_strlcpy(copy, list, sizeof(copy));
+    for (name = strtok(copy, ","); name; name = strtok(NULL, ","))
+        input_bind(&b, 0, input_trim(name));
+    for (i = 0; i < b.key_count; i++)
+        h->key[i] = b.key[i];
+    h->key_count = b.key_count;
+}
+
+static InputHotkey *input_hotkey(const char *name)
+{
+    int i;
+
+    for (i = 0; i < INPUT_HOTKEYS; i++)
+        if (SDL_strcasecmp(input_hotkeys[i].setting, name) == 0)
+            return &input_hotkeys[i];
+    return NULL;
+}
+
 /* A list of a controller's axes, comma-separated and signed, for an
    analog input: in place of what it had. */
 static void input_axis_list(InputAxis *a, const char *list)
@@ -358,6 +425,7 @@ static void input_config_line(char *line, int number)
     char *value;
     InputButton *b;
     InputAxis *a;
+    InputHotkey *h;
 
     line[strcspn(line, "#\r\n")] = 0;
     name = input_trim(line);
@@ -396,6 +464,8 @@ static void input_config_line(char *line, int number)
         input_rumble_on = SDL_strcasecmp(value, "off") != 0 && SDL_strcasecmp(value, "0") != 0;
     else if (SDL_strncasecmp(name, "key.", 4) == 0 && (b = input_button(name + 4)) != NULL)
         input_bind_list(b, 0, value);
+    else if (SDL_strncasecmp(name, "key.", 4) == 0 && (h = input_hotkey(name + 4)) != NULL)
+        input_hotkey_list(h, value);
     else if (SDL_strncasecmp(name, "pad.", 4) == 0 && (b = input_button(name + 4)) != NULL)
         input_bind_list(b, 1, value);
     else
@@ -494,6 +564,9 @@ static void input_config_write(const char *path)
             "#   game has it.\n"
             "# rumble = on or off: the game's vibration (its KEY CONFIG has it too)\n"
             "#   on the game controller.\n"
+            "# key.SETTING = keys, as key.BUTTON: each press changes one of\n"
+            "#   alphaville.cfg's settings (vertices, edges, ...) to its next value.\n"
+            "#   key.menu and pad.menu open and close the settings menu.\n"
             "#\n"
             "# The game's own controls menu (OPTION, KEY CONFIG) chooses what each\n"
             "# of the console's buttons does; the comments give its defaults.\n"
@@ -511,6 +584,20 @@ static void input_config_write(const char *path)
     fprintf(f, "#lookside = %g\n", input_look_side);
     fprintf(f, "#lookupdown = %g\n", input_look_updown);
     fprintf(f, "#targethold = %g\n", input_target_hold);
+    fprintf(f, "\n# The settings' keys: each press changes the setting to its next value\n"
+               "# (alphaville.cfg's, docs/settings.md); key.menu opens the settings menu.\n");
+    for (i = 0; i < INPUT_HOTKEYS; i++)
+    {
+        const InputHotkey *h = &input_hotkeys[i];
+        int k;
+
+        fprintf(f, "#key.%s = ", h->setting);
+        for (k = 0; k < h->key_count; k++)
+            fprintf(f, "%s%s", k ? ", " : "", SDL_GetScancodeName(h->key[k]));
+        if (!h->key_count)
+            fputs("none", f);
+        fputc('\n', f);
+    }
     for (i = 0; i < INPUT_BUTTONS; i++)
     {
         const InputButton *b = &input_buttons[i];
@@ -559,6 +646,8 @@ void alphaville_input_init(void)
     }
     for (i = 0; i < INPUT_AXIS_SETTINGS; i++)
         input_axis_list(input_axes[i], input_axes[i]->pad);
+    for (i = 0; i < INPUT_HOTKEYS; i++)
+        input_hotkey_list(&input_hotkeys[i], input_hotkeys[i].keys);
     input_target_hold = 0;
     input_look_side = INPUT_LOOK_SIDE;
     input_look_updown = INPUT_LOOK_UPDOWN;
@@ -711,7 +800,7 @@ void alphaville_input_look(int *x, int *y, int *back)
 
     *x = 0;
     *y = 0;
-    if (pad)
+    if (pad && !input_blocked)
     {
         *x = input_axis_game(pad, &input_lookx);
         *y = input_axis_game(pad, &input_looky);
@@ -744,7 +833,7 @@ void alphaville_input_flight(int *throttle, int *yaw)
 
     *throttle = 0;
     *yaw = 0;
-    if (!pad)
+    if (!pad || input_blocked)
         return;
     *throttle = input_axis_game(pad, &input_throttle);
     *yaw = input_axis_game(pad, &input_yaw);
@@ -901,6 +990,21 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
         }
     }
 
+    /* A menu of the port's has the controls: the game is given nothing,
+       and what is held as it closes stays from it until let go. */
+    if (input_blocked)
+    {
+        input_masked = held;
+        held = 0;
+        lx = ly = rx = ry = 128;
+    }
+    else
+    {
+        input_masked &= held;
+        held &= ~input_masked;
+    }
+    held &= ~INPUT_MENU;
+
     input_held = held;
     record[0] = 0;
     record[1] = analog ? 0x73 : 0x41;
@@ -910,4 +1014,41 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
     record[5] = ry;
     record[6] = lx;
     record[7] = ly;
+}
+
+const char *alphaville_input_hotkey(int scancode)
+{
+    int i, k;
+
+    for (i = 0; i < INPUT_HOTKEYS; i++)
+        for (k = 0; k < input_hotkeys[i].key_count; k++)
+            if ((int)input_hotkeys[i].key[k] == scancode)
+                return input_hotkeys[i].setting;
+    return NULL;
+}
+
+int alphaville_input_menu_event(const void *event)
+{
+    const SDL_Event *e = (const SDL_Event *)event;
+    const InputButton *b = input_button("menu");
+    int i;
+
+    if (e->type == SDL_KEYDOWN && !e->key.repeat)
+    {
+        for (i = 0; i < b->key_count; i++)
+            if (b->key[i] == e->key.keysym.scancode)
+                return 1;
+    }
+    else if (e->type == SDL_CONTROLLERBUTTONDOWN)
+    {
+        for (i = 0; i < b->pad_count; i++)
+            if (!b->padbind[i].axis && b->padbind[i].index == e->cbutton.button)
+                return 1;
+    }
+    return 0;
+}
+
+void alphaville_input_block(int on)
+{
+    input_blocked = on;
 }
