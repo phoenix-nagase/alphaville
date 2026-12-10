@@ -25,8 +25,15 @@ extern "C" {
    game controllers. */
 void alphaville_input_init(void);
 
-/* The controller's record as it is now; once a frame. */
+/* The controller's record as it is now; once a frame, and once more for
+   each logic step between two of the game's (src/game/replace/dat00/
+   flt_main.c). */
 void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD]);
+
+/* The reads that follow are of logic steps between two of the game's (1),
+   or the game's own again (0): the rumble counts the game's frames, which
+   the others are not. */
+void alphaville_input_between(int on);
 
 /* The game controller's analog throttle and rudder (controls.cfg's
    throttle and yaw), -4096 to 4096, 0 at rest or with no controller: more

@@ -12,13 +12,21 @@
    and picks the target as it would have; held longer, the view turns to
    the player's target (19078.c) until the button is let go, and the
    target stays as it was. Paused, in the menus and the other phases, the
-   buttons are the game's. */
+   buttons are the game's.
+
+   And the reads between two of the game's steps (alphaville_pad_between;
+   flt_main.c reads the controls for every logic step, docs/architecture.md,
+   "The player on the clock"): what the game counts a read at a time stands
+   in those, the vibration's pattern, the buttons' auto-repeat and the
+   hold for the target view, which are counts of game steps. */
 REPLACES(pad_read)
 
 #include "dat00/flt.h"
 #include "../../../input.h"
 
 int alphaville_target_view; /* the view is turned to the target */
+/* This read is of a logic step that runs no game step (flt_main.c). */
+int alphaville_pad_between;
 
 typedef struct
 {
@@ -57,7 +65,9 @@ static void target_hold(void)
                 pad_held &= ~h->bit;
                 pad_pressed &= ~h->bit;
                 /* the game's frames, thirty a second */
-                if (++h->frames * 1000 >= ms * 30)
+                if (!alphaville_pad_between)
+                    h->frames++;
+                if (h->frames * 1000 >= ms * 30)
                     h->view = 1;
             }
         }
@@ -76,7 +86,27 @@ void pad_read(void)
     int throttle;
     int yaw;
 
-    BELLISSIMA(pad_read)();
+    if (alphaville_pad_between)
+    {
+        /* the game's counts of reads stand: the vibration's pattern (a
+           bit a step), the raw buttons and their auto-repeat (the pause
+           menu's), and the rumble's count of frames (src/input.c) */
+        int pattern = pad_vib_pattern, tick = pad_vib_tick;
+        int raw = pad_raw, raw_pressed = pad_raw_pressed, raw_repeat = pad_raw_repeat;
+        int timer = pad_repeat_timer;
+
+        alphaville_input_between(1);
+        BELLISSIMA(pad_read)();
+        alphaville_input_between(0);
+        pad_vib_pattern = pattern;
+        pad_vib_tick = tick;
+        pad_raw = raw;
+        pad_raw_pressed = raw_pressed;
+        pad_raw_repeat = raw_repeat;
+        pad_repeat_timer = timer;
+    }
+    else
+        BELLISSIMA(pad_read)();
     target_hold();
     if (pad_type == 0)
         return;

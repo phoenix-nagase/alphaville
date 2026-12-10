@@ -7,7 +7,18 @@ baseline).
 - The game is the same: its state, as --log state prints it, and its
   camera at each of the game's steps, as --log camera does (when logged),
   are the same in both runs, whatever the logic step's length: the game's
-  own step runs once for each game step the clock completes.
+  own step runs once for each game step the clock completes. With steps
+  shorter than the game's the player's aircraft takes the controls in each
+  logic step (docs/architecture.md, "The player on the clock"), so this
+  holds while the controls do not change within a game step: all through
+  a flight whose script's lines are applied at the game's steps
+  (--pad-steps), and otherwise up to the
+  first game step that was not the game's own, which the run names at its
+  quit; from there the player's aircraft is held to the bounds of
+  tests/player.py (--log player in both runs). The camera's lines are
+  then compared to within NEAR of each number: the look's turn is eased
+  by the logic step, in fractions of the units the game's frame eases it
+  by.
 - The clocks agree (--log clock): both runs say the same step counts at
   the same multiples of 30 and set by the game to the same values, in the
   same order; with steps of 1 at the same times, with others each within
@@ -41,6 +52,16 @@ CLOCK = re.compile(r"clock: (\w+) (at|set) (-?\d+): time ([\d.]+) dt (\d+)/(\d+)
 DRAWN = re.compile(r"drawn: frame (\d+): (update|between) share (\d+) camera (-?\d+) (-?\d+) (-?\d+) ")
 FRAMES = re.compile(r"develop: (\d+) frames drawn for (\d+) of the flight's;(.*)")
 STEPS = re.compile(r"develop: (\d+) logic steps for (\d+) of the flight's")
+OTHER = re.compile(r"left to the game's step \d+; the first of those at step (-?\d+)")
+NEAR = 64  # of a camera line's numbers: directions of length 4096, places in 2048ths
+
+
+def camera_near(a, b):
+    """Two camera lines, the same but for numbers within NEAR."""
+    x, y = re.split(r"(-?\d+)", a), re.split(r"(-?\d+)", b)
+    if len(x) != len(y) or x[0::2] != y[0::2]:
+        return False
+    return all(abs(int(p) - int(q)) <= NEAR for p, q in zip(x[1::2], y[1::2]))
 
 
 def clocks(text, dt_one):
@@ -112,8 +133,14 @@ def main():
     if {Fraction(int(m.group(5)), int(m.group(6))) for m in CLOCK.finditer(base)} - {Fraction(1)}:
         failures.append("the baseline's logic steps are not the game's")
 
-    # The game is the same.
+    # The game is the same: all through, or up to the first game step
+    # that took a change of the controls within it.
+    other = OTHER.search(text)
+    until = int(other.group(1)) if other and dt < 1 else -1
     states, base_states = STATE.findall(text), STATE.findall(base)
+    if until >= 0:
+        states = [s for s in states if int(s[0]) < until]
+        base_states = [s for s in base_states if int(s[0]) < until]
     if len(base_states) < 5:
         failures.append(f"{len(base_states)} states logged, too few (--log state)")
     if states != base_states:
@@ -122,10 +149,24 @@ def main():
         failures.append(f"the game's state differs from the console's logic's, from state {k} of "
                         f"{len(base_states)} on: {states[k:k + 1]} against {base_states[k:k + 1]}")
     cameras, base_cameras = CAMERA.findall(text), CAMERA.findall(base)
-    if cameras != base_cameras:
-        k = next((i for i, (a, b) in enumerate(zip(cameras, base_cameras)) if a != b),
+    if until >= 0:
+        frame = lambda line: int(line.split()[1].rstrip(":"))
+        cameras = [c for c in cameras if frame(c) < until]
+        base_cameras = [c for c in base_cameras if frame(c) < until]
+    same = cameras == base_cameras if dt >= 1 else (
+        len(cameras) == len(base_cameras) and all(camera_near(a, b) for a, b in zip(cameras, base_cameras)))
+    if not same:
+        k = next((i for i, (a, b) in enumerate(zip(cameras, base_cameras))
+                  if (a != b if dt >= 1 else not camera_near(a, b))),
                  min(len(cameras), len(base_cameras)))
         failures.append(f"the camera differs from the console's logic's, from line {k} on")
+    if until >= 0:
+        # from there, the player's aircraft within its bounds
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import player
+        line, bound_failures = player.bounds(player.steps(text), player.steps(base))
+        print("logic: the game's own up to step %d; then %s" % (until, line))
+        failures += bound_failures
 
     # The clocks agree.
     events, base_events = clocks(text, dt == 1), clocks(base, dt == 1)

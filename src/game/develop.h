@@ -73,9 +73,39 @@ enum
     ALPHAVILLE_LOG_DRAWN = 8,  /* the camera each frame is drawn from */
     ALPHAVILLE_LOG_CLOCK = 16, /* the step counts against the logic's clock */
     ALPHAVILLE_LOG_EVENTS = 32, /* what the game does at a time, and when */
-    ALPHAVILLE_LOG_PLACED = 64  /* with --trace-fine: where each frame draws the things */
+    ALPHAVILLE_LOG_PLACED = 64, /* with --trace-fine: where each frame draws the things */
+    ALPHAVILLE_LOG_PLAYER = 128 /* the player's aircraft at each game step, in each frame, and the controls */
 };
 extern int alphaville_develop_log;
+
+/* --log player (tests/player.py): the player's aircraft on the logic's
+   clock (src/game/replace/dat00/plr_flight_player.inc).
+
+   alphaville_develop_player_step: as a game step leaves it, at the mode's
+   step count `frame`: its place, its attitude's angles, its speed and its
+   three control rates (roll, pitch, yaw).
+
+   alphaville_develop_player_drawn: as a frame draws it: the time its
+   state is of, in game steps (the mode's step count and the part of a
+   step past it); the time the logic has come to; whether it is the
+   logic's own of this step (shown 1) or placed between its last two
+   poses; its place and angles with their fractions; the camera's place
+   and the way it looks; and the game's time to the logic step, in ms.
+
+   alphaville_develop_player_input: the controls the game reads changed,
+   in the logic step that starts at `logic`: the buttons held and the four
+   axes. */
+void alphaville_develop_player_step(int frame, const int place[3], const int angles[3], int speed,
+                                   const int rates[3]);
+void alphaville_develop_player_drawn(double time, double logic, int shown, const double place[3],
+                                     const double turn[3], const int camera[3], const int forward[3]);
+void alphaville_develop_player_input(double logic, int held, const int axes[4]);
+
+/* A logic step has ended. With steps shorter than the game's (fine): the
+   part of a game step the logic's clock is past the last one run, and
+   whether this step ran one. A script's "pad" lines are applied by it, to
+   the logic step: the game's time itself goes on a game step at a time. */
+void alphaville_develop_step_part(int fine, double part, int ran);
 
 /* The player's speed as the throttle sets it (the word the game steps,
    plr_throttle), and the throttle the game reads (pad_axes[0], -4096 all

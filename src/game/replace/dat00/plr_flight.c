@@ -12,6 +12,11 @@ REPLACES(plr_throttle)
 /* The game's step, around which the things stepped by the logic's clock
    move (plr_flight_fine.inc). */
 REPLACES(flt_update)
+/* The player's step, shared among the logic steps of a game step
+   (plr_flight_player.inc). */
+REPLACES(plr_update_attitude)
+REPLACES(plr_update_matrices)
+REPLACES(plr_update_ground)
 
 #include <stddef.h>
 #ifdef ALPHAVILLE_DEVELOPMENT
@@ -70,3 +75,4 @@ void plr_throttle(PS *o)
 }
 
 #include "plr_flight_fine.inc"
+#include "plr_flight_player.inc"

@@ -739,6 +739,7 @@ static void develop_draw_end(void);
 static void develop_drawn(void);
 static void develop_logic_step(void);
 static void develop_logic_stepped(int whole);
+static void develop_logic_ended(int fine, int ran);
 extern int alphaville_develop_draws;
 extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
 #endif
@@ -835,6 +836,17 @@ void alphaville_fine_unplaced(void);
 void alphaville_fine_place(int share, unsigned int *between, unsigned int *newest,
                            unsigned int *effects_between, unsigned int *effects_newest);
 void alphaville_fine_put(int placed);
+/* The player's aircraft on the clock (plr_flight.c): for a frame, its
+   record given the aircraft as the logic has it now, not placed between
+   its last two poses; and the camera that follows it, from that
+   (19078.c). */
+int alphaville_player_place(double *parts);
+void alphaville_player_put(int placed);
+int alphaville_player_shown(void);
+int alphaville_camera_place(double step);
+extern double alphaville_look_step;
+/* The logic step under way, in game steps (logic_run). */
+static double logic_step_length = 1;
 
 /* The game's camera while the look turns the view (19078.c), else the
    camera itself. */
@@ -1896,6 +1908,51 @@ void alphaville_camera_fix(const CamObj *c, double v[3], double per)
     camera_fix(v, per);
 }
 
+/* The frame's own camera in floating point, when the camera is placed
+   from the player's aircraft on the clock (poses_place) and not between
+   two updates' cameras: its rotation, the game's camera's (before the
+   look turns it), and its place by the rotation (camera_shift). The
+   aircraft's attitude is its matrix in 16384ths, made for the frame from
+   the logic's own rotation (plr_flight.c). */
+static int camera_own, camera_own_shifted;
+static Turn camera_own_turn, camera_own_game;
+static double camera_own_shift[3];
+
+static void camera_own_set(void)
+{
+    const int flight = (cam_mode == 1 || cam_mode == 2) && cam_target == 0;
+    int made = 2;
+
+    if (!flight)
+        camera_float(&camera_own_turn, &camera_own_game);
+    else
+    {
+        turn_from_ints(alphaville_cam_turned ? alphaville_cam_game.imat.f : cam_obj.imat.f, &camera_own_game);
+        camera_own_turn = camera_own_game;
+        if (alphaville_cam_turned && alphaville_look_free)
+        {
+            Turn look;
+
+            turn_from_angles(alphaville_look_turn[0], alphaville_look_turn[1], 0, &look);
+            turn_times(&camera_own_game, &look, &camera_own_turn);
+            made = 4;
+        }
+        else if (alphaville_cam_turned)
+        {
+            turn_from_matrix(&cam_obj.mat, &camera_own_turn);
+            made = 0;
+        }
+        if (turn_apart(&camera_own_turn, &cam_obj.mat) > TURN_SAME)
+        {
+            turn_from_matrix(&cam_obj.mat, &camera_own_turn);
+            made = 0;
+        }
+        alphaville_camera_made[made]++;
+    }
+    camera_own_shifted = camera_shift(&camera_own_turn, camera_own_shift);
+    camera_own = 1;
+}
+
 /* The frame's fix, the camera placed for it in cam_obj: its rotation in
    floating point is the newest update's, or share of the way from the
    one before when the camera is placed between them. The fix is that
@@ -1920,7 +1977,9 @@ static void camera_fix_set(int placed, int share)
     if (alphaville_develop_camera_game)
         return;
 #endif
-    if (placed)
+    if (camera_own)
+        f = camera_own_turn;
+    else if (placed)
         turn_place(&poses_before.turn, &poses_last.turn, share / 4096.0, &f);
     else
         f = poses_last.turn;
@@ -1955,7 +2014,7 @@ static void camera_fix_set(int placed, int share)
         double sh[3];
 
         for (j = 0; j < 3; j++)
-            sh[j] = placed ? sa[j] + (sb[j] - sa[j]) * share / 4096.0 : sb[j];
+            sh[j] = camera_own ? camera_own_shift[j] : placed ? sa[j] + (sb[j] - sa[j]) * share / 4096.0 : sb[j];
         camera_fix_t[i] = -(f.m[0][i] * sh[0] + f.m[1][i] * sh[1] + f.m[2][i] * sh[2]) / 4096.0;
     }
     camera_fix_of = *g;
@@ -1964,14 +2023,16 @@ static void camera_fix_set(int placed, int share)
     /* the aircraft behind the camera (camera_attach) */
     {
         const int turned = alphaville_cam_turned && cam_mode == 2 && cam_target == 0;
-        const int shifted = poses_last.shifted && (!placed || poses_before.shifted);
+        const int shifted = camera_own ? camera_own_shifted : poses_last.shifted && (!placed || poses_before.shifted);
         const PS *ob = plr_actor;
         Turn game;
 
         camera_attach_0[0] = 0;
         camera_attach_0[1] = ob ? ob->part_ofs[0][1] : 0;
         camera_attach_0[2] = ob ? ob->part_ofs[0][2] : 0;
-        if (placed)
+        if (camera_own)
+            game = camera_own_game;
+        else if (placed)
             turn_place(&poses_before.game_turn, &poses_last.game_turn, share / 4096.0, &game);
         else
             game = poses_last.game_turn;
@@ -2033,17 +2094,29 @@ static void camera_fix_set(int placed, int share)
 }
 
 /* The camera, the player and the other things placed for the frame (0
-   when the newest are drawn as they are). */
+   when the newest are drawn as they are).
+
+   With the player's aircraft on the clock (plr_flight.c: logic steps
+   shorter than the game's, while the player flies) the aircraft is the
+   logic's own of this logic step, and the camera that follows it is
+   placed from it (19078.c), not between two poses a game step behind; the
+   look goes on by the logic step with it. The other actors are still
+   placed between their last two poses. */
 static int poses_place(int share)
 {
     const Poses *a = &poses_before, *b = &poses_last;
+    double parts[3];
+    int player, follows;
 
     cam_pitch_part = cam_yaw_part = cam_roll_part = 0;
     camera_placed = 0;
+    camera_own = 0;
     alphaville_fine_unplaced();
     if (share >= 4096 || poses_kept < 2 || !poses_continue(a, b))
         return 0;
-    if (a->mode == b->mode && a->target == b->target && a->view == b->view &&
+    player = !b->replay && alphaville_player_place(parts);
+    follows = player && cam_mode;
+    if (!follows && a->mode == b->mode && a->target == b->target && a->view == b->view &&
         pose_near(&a->camera, &b->camera))
     {
         pose_between(&a->camera, &b->camera, share, &cam_obj);
@@ -2057,7 +2130,7 @@ static int poses_place(int share)
             alphaville_cam_view = cam_obj;
         }
     }
-    if (pose_near(&a->player, &b->player))
+    if (!player && pose_near(&a->player, &b->player))
         pose_between(&a->player, &b->player, share, POSE_PLAYER());
     if (b->replay)
     {
@@ -2069,6 +2142,18 @@ static int poses_place(int share)
     }
     else
         things_place(a, b, share);
+    if (follows)
+    {
+        /* from the records as placed; an update's frame moved the look
+           already, with the game's camera (poses_draw) */
+        if (alphaville_camera_place(alphaville_drawing_between ? logic_step_length : 0))
+        {
+            cam_pitch_part = parts[0];
+            cam_yaw_part = parts[1];
+            cam_roll_part = parts[2];
+        }
+        camera_own_set();
+    }
     return 1;
 }
 
@@ -2082,6 +2167,7 @@ static void poses_put(const Poses *from)
         alphaville_cam_view = cam_obj;
     }
     *POSE_PLAYER() = from->player;
+    alphaville_player_put(from != &poses_last);
     things_restore(from);
     alphaville_fine_put(from != &poses_last);
 }
@@ -2167,8 +2253,12 @@ static void poses_draw(void (*draw)(void), int flight)
 #endif
     if (!alphaville_drawing_between)
     {
+        /* with the player's aircraft on the clock the look goes on by the
+           logic step, in every frame (poses_place); else by the game's */
+        alphaville_look_step = flight && alphaville_player_shown() ? logic_step_length : 1;
         if (flight && cam_mode)
             cam_follow();
+        alphaville_look_step = 1;
         poses_keep();
     }
     else if (poses_kept)
@@ -2354,11 +2444,29 @@ static void timed_after(void)
     timed_run();
 }
 
+/* The controls for every logic step (docs/architecture.md, "The player
+   on the clock"). The game reads them before each call of its frame; the
+   logic steps of the call after its first read them again here, each for
+   itself, in the flight, with steps shorter than the game's: the player's
+   aircraft takes them in that logic step (plr_flight.c). A button newly
+   pressed in a logic step that runs no game step (pad_pressed, which
+   fires a missile, picks a target, pauses) is kept for the game's next
+   step, so that a press shorter than a game step is not lost. */
+extern int alphaville_pad_between; /* 47220.c */
+static int pressed_owed;
+
+static void input_between(void)
+{
+    alphaville_pad_between = 1;
+    pad_read();
+    alphaville_pad_between = 0;
+}
+
 /* The logic steps of one call of the game's frame: the one that completes
    a game step and runs it (frame), then those that complete none, each a
    frame between (between), up to the next that will: the game reads the
-   controls before each call, for its step. 0 when the logic is the
-   console's. */
+   controls before each call, for its step, and each logic step after
+   reads them for itself. 0 when the logic is the console's. */
 static int logic_run(void (*frame)(void), void (*between)(void))
 {
     int num, den, interpolated, whole, steps = 0, ran = 0;
@@ -2367,6 +2475,8 @@ static int logic_run(void (*frame)(void), void (*between)(void))
     {
         /* the rest of a long step: the game's steps one after the other */
         logic_owed--;
+        pad_pressed |= pressed_owed;
+        pressed_owed = 0;
         share_next = 4096;
 #ifdef ALPHAVILLE_DEVELOPMENT
         develop_logic_step();
@@ -2385,7 +2495,10 @@ static int logic_run(void (*frame)(void), void (*between)(void))
     {
         if (!logic_dt(&num, &den, &interpolated))
             return 0;
+        if (steps > 0 && !frames_demo && num < den)
+            input_between();
         whole = alphaville_clock_begin(num, den);
+        logic_step_length = (double)num / den;
         alphaville_logic_steps++;
 #ifdef ALPHAVILLE_DEVELOPMENT
         develop_logic_step();
@@ -2396,6 +2509,8 @@ static int logic_run(void (*frame)(void), void (*between)(void))
         timed_before(whole);
         if (whole)
         {
+            pad_pressed |= pressed_owed;
+            pressed_owed = 0;
             frame();
             timed_after();
             alphaville_flight_updates++;
@@ -2403,6 +2518,8 @@ static int logic_run(void (*frame)(void), void (*between)(void))
         }
         else
         {
+            if (!frames_demo)
+                pressed_owed |= pad_pressed;
             alphaville_drawing_between = 1;
             if (PsyX_IsVirtualTime())
                 alphaville_frame_unwaited(1);
@@ -2417,6 +2534,9 @@ static int logic_run(void (*frame)(void), void (*between)(void))
             develop_frame_logged();
 #endif
         alphaville_clock_end();
+#ifdef ALPHAVILLE_DEVELOPMENT
+        develop_logic_ended(num < den, whole > 0);
+#endif
         steps++;
         /* by this step's length, the next completes a game step: it
            begins the next call */

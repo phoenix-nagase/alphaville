@@ -97,6 +97,12 @@ void alphaville_fine_drop(AlphavilleFine *q);
    among those kept. */
 int alphaville_fine_at(const AlphavilleFine *q, double time, double *out);
 
+/* An amount the game eases toward a goal keeps `keep` of what is left of
+   the way in a game step (a third of the way each step: two thirds kept).
+   What it keeps over `part` of a step, so that the parts of a whole step,
+   one after the other, keep what the step does. */
+double alphaville_fine_eased(double keep, double part);
+
 /* The time back at 0 and nothing kept (a thing is dropped by its owner). */
 void alphaville_fine_reset(void);
 
