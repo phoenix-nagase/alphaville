@@ -31,6 +31,10 @@ extern int alphaville_gauges_kept;       /* 2CF84.c */
    shift and whether it is shown (the camera log, src/game/develop/). */
 int alphaville_hud_turned, alphaville_hud_shown, alphaville_hud_dx, alphaville_hud_dy;
 
+/* The game's HUD is running: what it does then is of the frame drawn, not
+   of the game's step (a development build's --log events says which). */
+int alphaville_hud_running;
+
 /* The packets this frame that keep their place: the target boxes
    (hud_targets.c), the radio's messages and the banners (hud_msg.c). */
 #define HUD_KEPT_MAX 0x400
@@ -146,7 +150,9 @@ static void hud_frame_drawn(int *arg)
 void hud_frame(int *arg)
 {
     alphaville_poses_newest(1);
+    alphaville_hud_running = 1;
     hud_frame_drawn(arg);
+    alphaville_hud_running = 0;
     alphaville_poses_newest(0);
     alphaville_hud_readouts_back();
 }
