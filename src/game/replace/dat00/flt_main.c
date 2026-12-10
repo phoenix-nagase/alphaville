@@ -678,7 +678,8 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    hfr test, docs/testing.md).
 
    Each frame, the update's and those between, is drawn with the camera,
-   the player, the other actors, the missiles, the gun's rounds and the
+   the player, the other actors, the missiles, the gun's rounds, the
+   smoke, the explosions, the shadow, the debris and the
    map's scroll placed between their last two poses, by the time since
    the update (share, of 4096): the update's own frame shows the pose
    before, the frames after it go on towards the newest, which the next
@@ -775,6 +776,8 @@ typedef struct
 #define ACTORS 0x40
 #define MISSILES 0x10
 #define ROUNDS 64
+#define SPRITES 32
+#define DEBRIS 0x40
 
 typedef struct
 {
@@ -782,6 +785,10 @@ typedef struct
     int mode, target;          /* cam_mode, cam_target */
     int turned;                /* the look's view turned from the game's camera (19078.c) */
     Thing actors[ACTORS], missiles[MISSILES], rounds[ROUNDS];
+    /* the smoke, the explosions and the shadow (which: the age; rot.pitch:
+       its step), and the debris (which: the life left; rot.pitch: its
+       step): their places */
+    Thing sprites[SPRITES], debris[DEBRIS];
     int scroll[2];             /* map_scroll_x, map_scroll_z */
     int replay;                /* the recorded frame the update loaded, plus 1; 0 for none */
     int loops;                 /* demo_loops: a recording started or looped */
@@ -848,6 +855,32 @@ static void things_keep(Poses *p)
         t->rot.pitch = r->tail_x;
         t->rot.yaw = r->tail_y;
         t->rot.roll = r->tail_z;
+    }
+    for (i = 0; i < SPRITES; i++)
+    {
+        const FxSprite *r = &((FxSprite *)fx_sprites)[i];
+        Thing *t = &p->sprites[i];
+
+        t->live = (r->flags & 0x500) == 0x500;
+        t->which = r->age;
+        t->rot.pitch = r->age_step;
+        t->pos.vx = r->x;
+        t->pos.vy = r->y;
+        t->pos.vz = r->z;
+    }
+    for (i = 0; i < DEBRIS; i++)
+    {
+        const FxDebris *b = &fx_debris[i];
+        Thing *t = &p->debris[i];
+
+        t->live = i < fx_debris_count && (b->flags & 0x100) != 0;
+        if (!t->live)
+            continue;
+        t->which = b->life;
+        t->rot.pitch = b->rate;
+        t->pos.vx = b->x;
+        t->pos.vy = b->y;
+        t->pos.vz = b->z;
     }
     p->scroll[0] = map_scroll_x;
     p->scroll[1] = map_scroll_z;
@@ -1066,6 +1099,58 @@ static int scroll_between(int a, int b, int share)
     return a + (int)((long long)d * share >> 12);
 }
 
+/* A sprite or a debris piece at two updates: the same one when its age
+   went on by its step (the life left, down by it) and it is not far. */
+static int effect_same(const Thing *a, const Thing *b, int sign)
+{
+    return a->live && b->live && b->which == a->which + sign * b->rot.pitch &&
+           abs(b->pos.vx - a->pos.vx) < POSE_CUT && abs(b->pos.vy - a->pos.vy) < POSE_CUT &&
+           abs(b->pos.vz - a->pos.vz) < POSE_CUT;
+}
+
+/* The smoke, the explosions, the shadow and the debris placed between
+   (the flight's; a recording's are drawn where they are). */
+static void effects_place(const Poses *a, const Poses *b, int share)
+{
+    VECTOR pos;
+    int i;
+
+    for (i = 0; i < SPRITES; i++)
+    {
+        FxSprite *r = &((FxSprite *)fx_sprites)[i];
+
+        if (!b->sprites[i].live)
+            continue;
+        if (effect_same(&a->sprites[i], &b->sprites[i], 1))
+        {
+            place_between(&a->sprites[i], &b->sprites[i], share, &pos, NULL);
+            r->x = pos.vx;
+            r->y = pos.vy;
+            r->z = pos.vz;
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+    for (i = 0; i < DEBRIS; i++)
+    {
+        FxDebris *d = &fx_debris[i];
+
+        if (!b->debris[i].live)
+            continue;
+        if (effect_same(&a->debris[i], &b->debris[i], -1))
+        {
+            place_between(&a->debris[i], &b->debris[i], share, &pos, NULL);
+            d->x = pos.vx;
+            d->y = pos.vy;
+            d->z = pos.vz;
+            alphaville_things_between++;
+        }
+        else
+            alphaville_things_newest++;
+    }
+}
+
 static void things_place(const Poses *a, const Poses *b, int share)
 {
     int i;
@@ -1114,6 +1199,7 @@ static void things_place(const Poses *a, const Poses *b, int share)
         else
             alphaville_things_newest++;
     }
+    effects_place(a, b, share);
     map_scroll_x = scroll_between(a->scroll[0], b->scroll[0], share);
     map_scroll_z = scroll_between(a->scroll[1], b->scroll[1], share);
 }
@@ -1302,6 +1388,26 @@ static void things_restore(const Poses *b)
         r->x = b->rounds[i].pos.vx;
         r->y = b->rounds[i].pos.vy;
         r->z = b->rounds[i].pos.vz;
+    }
+    for (i = 0; i < SPRITES; i++)
+    {
+        FxSprite *r = &((FxSprite *)fx_sprites)[i];
+
+        if (!b->sprites[i].live)
+            continue;
+        r->x = b->sprites[i].pos.vx;
+        r->y = b->sprites[i].pos.vy;
+        r->z = b->sprites[i].pos.vz;
+    }
+    for (i = 0; i < DEBRIS; i++)
+    {
+        FxDebris *d = &fx_debris[i];
+
+        if (!b->debris[i].live)
+            continue;
+        d->x = b->debris[i].pos.vx;
+        d->y = b->debris[i].pos.vy;
+        d->z = b->debris[i].pos.vz;
     }
     map_scroll_x = b->scroll[0];
     map_scroll_z = b->scroll[1];

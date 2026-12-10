@@ -191,6 +191,15 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The effects' motion: the combat flight, four frames drawn for each of
+    # the game's; the gun's rounds and the smoke, as meshes, move evenly
+    # between the console's pixels (tests/motion.py effects).
+    add_test(NAME motion-effects COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion-effects
+        "-DARGS=--mission;1;--fly;--quit;13;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--trace-motion;${_work}/motion-effects/motion.txt:600:900"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py;effects"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The recordings played back, drawn between their frames as the flight
     # is (tests/hfr_replays.py): the replay after mission 1, won five seconds
     # in, which loops every seven seconds through the replay's views; and the
@@ -328,6 +337,28 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 replays"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;replay"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # The effects as meshes and as the game's lines, tiles and polygons
+    # (--effects-polygons), over the same ground and models: the pictures
+    # alike (tests/effects_picture.py). The gun's rounds and the missiles'
+    # smoke in mission 1, the rain in mission 23, the debris of mission 28's
+    # first targets, the stars of mission 16, and the exhausts from behind
+    # the aircraft.
+    foreach(test combat:1:combat.txt:20 rain:23:combat.txt:12 debris:28:combat.txt:14 stars:16:turn.txt:12 look:1:look.txt:27)
+        string(REPLACE ":" ";" test ${test})
+        list(GET test 0 _kind)
+        list(GET test 1 _mission)
+        list(GET test 2 _script)
+        list(GET test 3 _quit)
+        set(_effects "--mission;${_mission};--fly;--quit;${_quit};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/${_script};--window;1280x960;--shots")
+        add_test(NAME effects-picture-${_kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/effects-picture-${_kind}
+            "-DARGS=${_effects};${_work}/effects-picture-${_kind}/shots:0.5;--effects-polygons"
+            "-DBASELINE=${_effects};${_work}/effects-picture-${_kind}/baseline-shots:0.5"
+            "-DEXPECT=mission ${_mission} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/effects_picture.py;${_kind}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
