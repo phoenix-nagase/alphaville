@@ -19,7 +19,9 @@
    Its part of the flight's frame (src/game/replace/dat00/flt_main.c,
    flt_frame) is develop_frame_update before the game's update and
    develop_frame_logged after it; of its drawing (flt_draw),
-   develop_draw_begin and develop_draw_end.
+   develop_draw_begin and develop_draw_end. The title's demo's frame
+   (alphaville_demo_frames) calls develop_demo_frame and
+   develop_frame_logged, its drawing (demo_draw) the same two.
 
    It also says when the player starts flying (phase 1), once a flight;
    and the largest box of ground the map is drawn from, for the wide view's
@@ -67,7 +69,9 @@ static void flight_log(void)
            between the game's must leave as they were,
            src/game/replace/dat00/flt_main.c). Not the camera, which the
            look turns (--log camera prints it). */
-        const int more[] = { flt_phase, flt_phase_time, (int)psx_rand_seed() };
+        const int more[] = { flt_phase, flt_phase_time, (int)psx_rand_seed(), map_scroll_x,
+                             map_scroll_z, demo_replay_frame, demo_replay_view, demo_loops,
+                             demo_input_seq };
 
         for (i = 0; i < 64; i++)
         {
@@ -78,6 +82,21 @@ static void flight_log(void)
                 continue;
             for (n = 0; n < 0x88; n++)
                 digest = (digest ^ p[n]) * 16777619u;
+        }
+        /* the missiles' and the gun rounds' places (the frames between
+           place them, and a replay loads them) */
+        for (i = 0; i < 16; i++)
+        {
+            if (wpn_missiles[i].flags & 0x100)
+                digest = ((digest ^ (unsigned int)wpn_missiles[i].pos.vx) * 16777619u ^
+                          (unsigned int)wpn_missiles[i].pos.vz) * 16777619u;
+        }
+        for (i = 0; i < 64; i++)
+        {
+            const Bullet *r = &((const Bullet *)wpn_bullets)[i];
+
+            if (r->flags & 0x100)
+                digest = ((digest ^ (unsigned int)r->x) * 16777619u ^ (unsigned int)r->z) * 16777619u;
         }
         digest = (digest ^ (unsigned int)tgt_records[0].target) * 16777619u;
         for (i = 0; i < (int)(sizeof more / sizeof more[0]); i++)
@@ -119,9 +138,16 @@ static void flight_log(void)
     }
 }
 
+/* The replay's start said. */
+static int replay_said;
+
 static void develop_frame_update(void)
 {
     int landing = flt_phase == 0x100;
+
+    if (flt_phase == 0x40 && !replay_said)
+        alphaville_develop_replays(flt_mission, alphaville_flight_frames);
+    replay_said = flt_phase == 0x40;
 
     if (flt_phase == 1 && !flies_said)
     {
@@ -155,9 +181,18 @@ static void develop_frame_update(void)
     }
 }
 
+/* The demo's first frame (demo_run counts them from 0) says it plays. */
+static void develop_demo_frame(void)
+{
+    if (sys_frame_count == 0)
+        alphaville_develop_replays(0, alphaville_flight_frames);
+}
+
+/* Logged while the player flies, in the replay after a mission (the
+   phase 0x40) and in the title's demo. */
 static void develop_frame_logged(void)
 {
-    if (alphaville_develop_log && flt_phase == 1)
+    if (alphaville_develop_log && (frames_demo || flt_phase == 1 || flt_phase == 0x40))
         flight_log();
 }
 
@@ -238,11 +273,23 @@ static void develop_drawn(void)
     {
         int forward[3], i;
 
+        int actor = 0;
+
         for (i = 0; i < 3; i++)
             forward[i] = cam_obj.mat.m[i][2];
+        /* the first other actor drawn that moved in the last update */
+        for (i = 1; i < ACTORS && !actor; i++)
+        {
+            const Thing *t = &poses_last.actors[i], *b = &poses_before.actors[i];
+
+            if (obj_table[i] && (obj_table[i]->flags & 0x500) == 0x500 && t->live && b->live &&
+                (t->pos.vx != b->pos.vx || t->pos.vy != b->pos.vy || t->pos.vz != b->pos.vz))
+                actor = i;
+        }
         alphaville_develop_drawn(sys_frame_count, alphaville_drawing_between, alphaville_drawn_share,
                                  &cam_obj.m.pos.vx, forward, &plr_actor->m.pos.vx,
                                  alphaville_box_first, alphaville_hud_angles,
-                                 alphaville_aircraft_turned);
+                                 alphaville_aircraft_turned, actor,
+                                 actor ? &obj_table[actor]->m.pos.vx : NULL);
     }
 }
