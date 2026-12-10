@@ -152,17 +152,13 @@ void alphaville_develop_vsync(void);
    said why, for one it cannot take. */
 int alphaville_develop_args(int argc, char **argv);
 
-/* --trace-motion PATH[:FROM:COUNT]: the file each drawn packet's corners
-   are written to (src/game/develop/dat00/disp_slot.c, tools/motion.py),
-   or 0; and whether the flight's frame drawn (counted from 0) is among
-   those traced. */
-extern const char *alphaville_develop_motion;
-int alphaville_develop_motion_now(int frame);
-/* A slot of a traced frame, then each of its packets: what drew it, its
-   ordering table's entry, its address, code and corners (x, y each). */
-void alphaville_develop_motion_frame(int frame, int between, int share, int slot);
-void alphaville_develop_motion_packet(int what, int entry, const void *at, int texture, int code, int corners,
-                                      const short *xy);
+/* --trace-motion PATH[:FROM:COUNT]: PsyCross's motion trace written to
+   PATH (src/trace.h, tools/motion.py), for the flight's frames drawn FROM
+   (counted from 0) for COUNT, or all of them; called as each is drawn. */
+void alphaville_develop_motion_frame(void);
+
+/* F7 and F8, in the flight (src/main.c passes the keys on). */
+void alphaville_develop_keys(int key, char down);
 
 
 #ifdef __cplusplus

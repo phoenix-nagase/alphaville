@@ -34,9 +34,20 @@
 #include "memory.h"
 #include "assets.h"
 #include "alphaville_version.h"
+#include "trace.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
+
+/* The keys the game does not read as the controller's: F9 (trace=on,
+   trace.c) and, in a development build, F7 and F8. */
+static void keys(int key, char down)
+{
+    alphaville_trace_key(key, down);
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_develop_keys(key, down);
+#endif
+}
 
 static const char usage[] =
     "Alphaville " ALPHAVILLE_VERSION ", a native port of Ace Combat 2 (USA) that\n"
@@ -188,6 +199,7 @@ int main(int argc, char **argv)
 #endif
         PsyX_Initialise("Alphaville", 640, 480, 0);
     set_window_title();
+    g_dbg_gameDebugKeys = keys;
     /* PsyCross's own crash handler, on Windows, in the log's place. */
     alphaville_log_crashes();
 

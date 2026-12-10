@@ -131,6 +131,20 @@ What the first playtest at 120 Hz found:
 the ground's corners went from bending up to 0.37 of a pixel from frame to
 frame to 0.12, and the sky's from 0.37 to 0.09.
 
+What the second playtest found, less often:
+
+- **The sky glitched and the buildings' textures jittered.** Where two
+  things' vertices fell on the same whole pixel in a frame, PsyCross's
+  sub-pixel table kept one for both: a corner of the sky, placed flat, gave
+  way to the ground's vertex beside it, and a building's base corner took
+  the ground's, each up to a pixel off and its texture leaning with the
+  other's depth, for that frame. The trace showed 30 of the sky's corners
+  and 204 of the buildings' so drawn in an eight-second turn. The table now
+  keeps each thing's vertex at a pixel, and each polygon takes its own
+  thing's ([architecture](architecture.md)): none are, in the turn, the
+  look or the combat flights, and nine in ten of the buildings' corners
+  bend up to 0.06 of a pixel between the game's frames.
+
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an
    update, on the console and in the port, and sort them: what the draw

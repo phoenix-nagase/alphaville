@@ -118,7 +118,7 @@ function(alphaville_fixed_address target)
     endif()
 endfunction()
 
-add_executable(alphaville src/main.c src/log.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c)
+add_executable(alphaville src/main.c src/log.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c src/trace.c)
 target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross)
 alphaville_fixed_address(alphaville)

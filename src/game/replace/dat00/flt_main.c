@@ -36,6 +36,7 @@ REPLACES(flt_draw)
 REPLACES(obj_draw_all)
 REPLACES(mdl_draw_lit)
 REPLACES(mdl_draw_gt)
+REPLACES(mdl_draw_ft)
 REPLACES(obj_draw_exhaust)
 REPLACES(sky_draw)
 REPLACES(map_draw)
@@ -43,6 +44,12 @@ REPLACES(map_draw_rows)
 REPLACES(map_draw_objs)
 
 extern int alphaville_model_replay; /* src/settings.c: model=replay */
+
+/* The motion trace (src/trace.h, PsyCross): what the GTE's projections
+   that follow belong to, for each group by its object. */
+#include "../../../trace.h"
+void PsyX_Trace_Object(int group, int object); /* PsyCross */
+#define TRACE_NONE (-1) /* an object not numbered */
 
 extern int alphaville_cam_turned;                         /* 19078.c */
 extern CamObj alphaville_cam_view;                        /* 19078.c */
@@ -285,22 +292,17 @@ static void aircraft_exhaust(void)
 
 static void objects_draw(void);
 
-#ifdef ALPHAVILLE_DEVELOPMENT
-void alphaville_motion_mark(int what); /* src/game/develop/dat00/disp_slot.c */
-#define MOTION_MARK(what) alphaville_motion_mark(what)
-#else
-#define MOTION_MARK(what)
-#endif
-
-/* What a development build's --trace-motion calls each packet: drawn
-   between two marks (src/game/develop/dat00/disp_slot.c). */
-enum { MOTION_WORLD, MOTION_OBJECTS, MOTION_PLAYER, MOTION_HUD };
+/* For the motion trace: the models drawn this frame, each the trace's
+   object by the order the game draws them in (the missiles, the other
+   aircraft), and the player's aircraft's parts. */
+static int trace_models, trace_parts;
 
 void obj_draw_all(void)
 {
-    MOTION_MARK(MOTION_OBJECTS);
+    trace_models = trace_parts = 0;
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
     objects_draw();
-    MOTION_MARK(MOTION_HUD);
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_HUD, TRACE_NONE);
 }
 
 static void objects_draw(void)
@@ -348,7 +350,14 @@ void mdl_draw_gt(unsigned char *a, Scratch3F24 *w)
 {
     if (whole_ready && a == obj_model_lods[obj_table[0]->lod_slot].lod_near)
         alphaville_aircraft_whole = 1;
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, trace_models++);
     BELLISSIMA(mdl_draw_gt)(a, w);
+}
+
+void mdl_draw_ft(unsigned char *a, Scratch3F24 *w)
+{
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, trace_models++);
+    BELLISSIMA(mdl_draw_ft)(a, w);
 }
 
 void mdl_draw_lit(unsigned char *a, Scratch3F24 *w)
@@ -356,14 +365,14 @@ void mdl_draw_lit(unsigned char *a, Scratch3F24 *w)
     MATRIX saved;
     int turned = view_apply(&saved);
 
-    MOTION_MARK(MOTION_PLAYER);
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_PLAYER, trace_parts++);
     BELLISSIMA(mdl_draw_lit)(a, w);
     if (turned)
     {
         back_faces(a, w);
         view_restore(&saved);
     }
-    MOTION_MARK(MOTION_OBJECTS);
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
 }
 
 void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
@@ -980,8 +989,9 @@ void flt_draw(int a)
     /* cam_follow has run: flt_draw's own call leaves the camera so. */
     alphaville_camera_held = 1;
     poses_placed = placed;
-    MOTION_MARK(MOTION_WORLD);
+    alphaville_trace_scene((int)alphaville_flight_frames, alphaville_drawing_between, share_next);
     BELLISSIMA(flt_draw)(a);
+    PsyX_Trace_Object(0, 0);
     poses_placed = 0;
     alphaville_camera_held = 0;
 #ifdef ALPHAVILLE_DEVELOPMENT
@@ -1130,6 +1140,15 @@ static void sky_turn_precise(int roll)
     sky_m[1][1] = c;
 }
 
+/* The sky's parts, each its own object in the motion trace (trace.h), so
+   that a vertex keeps its number when a part before it is left out */
+enum { SKY_TOP = 1, SKY_HIGH, SKY_BODIES, SKY_LOW = SKY_BODIES + 6, SKY_BOTTOM, SKY_FOG, SKY_BAND = 16 };
+
+static void sky_part(int part)
+{
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_SKY, part);
+}
+
 static void sky_precise(void)
 {
     int v = cam_obj.m.pos.vy, pitch = cam_obj.m.rot.pitch;
@@ -1158,6 +1177,7 @@ static void sky_precise(void)
     sky_turn_precise(cam_obj.m.rot.roll);
     side = abs(pitch) < 0x400 ? 1 : -1;
     /* x[0], x[1]: the top of the shaded band (p4) */
+    sky_part(SKY_TOP);
     sky_at(-0xCD, 0, -side * 0x78 + b + c, bf + cf, 0xA0, 0x78);
     sky_at(0xCD, 0, -side * 0x78 + b + c, bf + cf, 0xA0, 0x78);
     if (lim < pitch && pitch < 0x800 - lim)
@@ -1166,6 +1186,7 @@ static void sky_precise(void)
         {
             int up = abs(cam_obj_w[4]) <= 0x400 ? -0x26E : 0x26E;
 
+            sky_part(SKY_HIGH);
             sky_at(0, 0, up + b, bf, 0x80, 0x58);
             sky_at(0, 0, up + b, bf, 0xBF, 0x58);
             sky_at(0, 0, up + b, bf, 0x80, 0x97);
@@ -1181,6 +1202,7 @@ static void sky_precise(void)
                     int vy;
                     double vf;
 
+                    sky_part(SKY_BODIES + i);
                     s -= d;
                     vy = abs(pitch) <= 0x400 ? s - 0x26E : 0x26E - s;
                     vf = abs(pitch) <= 0x400 ? bf - df : bf + df;
@@ -1195,10 +1217,12 @@ static void sky_precise(void)
     }
     else
     {
+        sky_part(SKY_LOW);
         sky_at(-0xCD, 0, -side * 0x190 + b + c, bf + cf, 0xA0, 0x78);
         sky_at(0xCD, 0, -side * 0x190 + b + c, bf + cf, 0xA0, 0x78);
     }
     /* the bottom of the shaded band, and of the fog's (pf) */
+    sky_part(SKY_BOTTOM);
     sky_at(-0xCD, 0, b + c, bf + cf, 0xA0, 0x78);
     sky_at(0xCD, 0, b + c, bf + cf, 0xA0, 0x78);
     {
@@ -1206,6 +1230,7 @@ static void sky_precise(void)
 
         if (abs(pitch) < 0x400)
             fog = -fog;
+        sky_part(SKY_FOG);
         sky_at(-0xCD, 0, fog + b + c, bf + cf, 0xA0, 0x78);
         sky_at(0xCD, 0, fog + b + c, bf + cf, 0xA0, 0x78);
     }
@@ -1217,13 +1242,20 @@ static void sky_precise(void)
         /* the shift rounds down, so its fraction is the low bits' */
         double kf = (double)(along & 0xFF) / 256.0 + cam_yaw_part * 0x9C / 256.0;
 
+        /* which of the turn's 16 places for a quad the first is at */
+        int tile = (along >> 8) / 0x9C;
+
         k = (along >> 8) % 0x9C;
         if (k >= 0x4E)
+        {
             k -= 0x9C;
+            tile++;
+        }
         k = SKY_BAND_START - k;
         kf = -kf;
         for (n = 0, u = 0; n < SKY_BAND_QUADS; u += 0x9C, n++)
         {
+            sky_part(SKY_BAND + (n + tile) % 16);
             int x0 = side > 0 ? k + u : -u - k, x1 = side > 0 ? k + u + 0x9C : -u - k - 0x9C;
             double xf = side > 0 ? kf : -kf;
 
@@ -1239,6 +1271,7 @@ void sky_draw(void)
 {
     BELLISSIMA(sky_draw)();
     sky_precise();
+    PsyX_Trace_Object(0, 0);
 }
 
 /* --- The ground between the console's pixels
@@ -1280,6 +1313,7 @@ void map_draw(int arg0)
         cells_dz = (-(double)s2[2] / 2048.0 - 0x800) / 4.0 - ((cz - 0x800) >> 2);
         cells_h = -(double)s2[1] / 8192.0 - ((-s2[1]) >> 13);
     }
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_GROUND, TRACE_NONE);
     BELLISSIMA(map_draw)(arg0);
     cells_precise = 0;
 }
@@ -1355,6 +1389,7 @@ static void obj_precise(Scratch3F24 *w, const MapObj *r, const int *pos)
     double x, y, z, sv[3], t[3];
     int i;
 
+    PsyX_Trace_Object(ALPHAVILLE_TRACE_BUILDINGS, (int)(r - map_objs));
     if (!cells_precise)
         return;
     x = (double)(r->x - pos[0]) / 8192.0;
@@ -1577,6 +1612,8 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
                 w->view.c.col = (i & 7) + 0xF8;
             else
                 w->view.c.col = i;
+            /* Alphaville: the cell, by its row and column, for the motion trace */
+            PsyX_Trace_Object(ALPHAVILLE_TRACE_GROUND, w->view.c.row << 8 | w->view.c.col);
             s = map_cells[(w->view.c.row << 8) | w->view.c.col];
             if (s == 0)
                 continue;

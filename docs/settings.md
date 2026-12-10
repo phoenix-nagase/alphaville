@@ -17,6 +17,14 @@ start on, fixes and gameplay changes off.
 | `model` | graphics | `original` (the default), `replay` | the player's aircraft seen from behind it. `original` is the game's own model for that view, made to be seen from behind: its ailerons, elevators and airbrakes move with the controls and it is lit by the sun, but it has no faces below or ahead of it (turning the view there, the far side's faces are drawn from their backs to fill the gaps). `replay` is its whole model, as the replays and the enemies flying it are drawn: complete from every side, with fixed shading and no moving parts. Either is kept the whole flight, the view turned or not; the replays draw the whole model with both, as on the console. Unlike the other graphics settings it starts as the console's, each being better at something |
 | `framerate` | graphics | `console` (the default), `display` | the flight's frames. `console` draws one for each of the game's, 30 a second, as the console does; `display` draws as many as the display shows (60, 120, 144 a second or more), between the game's, whose logic keeps its own 30. The camera, the aircraft, the missiles, the gun's rounds and the ground's scroll move between the game's frames; so do the HUD's target boxes, pitch ladder, tapes and radar; its text and numbers, the smoke and the explosions still change at its 30 a second ([to come](refresh-rate.md)). The picture is one of the game's frames (a 30th of a second) behind, as interpolation needs |
 | `vertices` | graphics | `precise` (the default), `console` | where polygons are drawn: `precise` where the 3D was projected, between the console's pixels, so the scene holds still and its edges are smooth when the window is larger than the console's 320x240; `console` at whole pixels of 320x240, as the console draws them, with its wobbling polygons |
+| `trace` | | `off` (the default), `on` | `on` keeps a record of the last frames drawn for F9 to write, to find what moves unevenly (below) |
+
+`trace=on` keeps PsyCross's record of the last 600 frames of the flight
+drawn (five seconds at 120 a second, some 15 MB), what each polygon was
+and where its corners were drawn; F9 writes them to a file
+`trace-DATE-TIME.txt` beside `alphaville.cfg`, for `tools/motion.py` to
+find what moved unevenly ([releases](release.md)). It is off by default,
+and always off on the web.
 
 For example, to keep the console's look:
 
