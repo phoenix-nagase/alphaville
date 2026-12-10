@@ -20,6 +20,7 @@ extern int alphaville_develop_mission;
    have offered first. Without --fly, --mission passes the boot program's
    screens too (replace/boot/boot.c). */
 extern int alphaville_develop_fly;
+extern int alphaville_develop_expert; /* --expert: the flight started with the expert controls */
 
 /* --window WxH: the window's size at the start, in the screen's points
    (640x480 without it), for a test of what each size draws; 0 for none. */

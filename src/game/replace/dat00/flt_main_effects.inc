@@ -31,7 +31,9 @@
    (the game drops them: a whole unit is half a pixel 400 units away), is
    turned by the camera's rotation, in 4096ths as the game has it; a
    thing's own corners are turned by the rotation the game gives them,
-   the product of two worked out without its rounding. Near and far are
+   the product of two worked out without its rounding. Each corner is then
+   turned into the camera's rotation in floating point (effect_corner:
+   camera_fix, flt_main.c). Near and far are
    given in units alike (the game's near things are in quarter units).
 
    What is drawn is what the game draws: the same things by its tests of
@@ -177,11 +179,16 @@ static int effect_sz(double z, int near)
 
 static void effect_corner(PsyX_MeshVertex *v, const double p[3], u32 tex, u32 col, int n)
 {
+    double q[3];
     float f[3];
 
-    f[0] = (float)p[0];
-    f[1] = (float)p[1];
-    f[2] = (float)p[2];
+    q[0] = p[0];
+    q[1] = p[1];
+    q[2] = p[2];
+    camera_fix(q, 1.0);
+    f[0] = (float)q[0];
+    f[1] = (float)q[1];
+    f[2] = (float)q[2];
     ground_corner(v, f, tex, col, n);
 }
 
@@ -307,7 +314,7 @@ static void effects_exhaust(PS *o, int k, Scratch3F24 *w, int turned)
         s[i + 1].vy = o->nozzle_pts[k][i][1];
         s[i + 1].vz = o->nozzle_z;
     }
-    model_vertices(&s[0].vx, 5, NULL, turned, 0.25f);
+    model_vertices(&s[0].vx, 5, NULL, turned, 0.25f, 1);
     for (i = 0; i < 5; i++)
         if (z < model_sz[i])
             z = model_sz[i];

@@ -1,0 +1,95 @@
+#!/usr/bin/env python3
+"""Checks the picture's settings of 0.5 (docs/settings.md): the
+picture-default, picture-filtering, picture-edges and picture-dither
+tests, tests/CMakeLists.txt. Mission 1's flight flown by
+tests/scripts/turn.txt in a 1280x960 window, a frame every half second,
+twice: with the settings' lines given (WORK/shots) and with none
+(WORK/baseline-shots):
+
+  default: filtering=console, edges=console and dither=console written
+    out: every frame the same pixels as with no setting, which is what
+    the game drew before there were any;
+  filtering: filtering=smooth: the frames differ in a share of their
+    pixels, the ground's and the aircraft's textures, and not in most;
+  edges: edges=smooth: they differ along the polygons' edges, in a small
+    share of the pixels;
+  dither: dither=off: they differ wherever a polygon is shaded, each
+    pixel by no more than a few layers of the pattern (4 of 255 a colour each).
+
+That the filter takes no texel from outside a polygon's own part of the
+texture and leaves every other polygon alone, and what the samples and the
+pattern do to one polygon, are checked on PsyCross's own drawing
+(tests/mesh.c, the mesh-gpu test); here, that the game runs with each and
+its picture changes as much as it should.
+
+    tests/options_picture.py default|filtering|edges|dither WORK
+"""
+
+import glob
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from models_picture import load  # noqa: E402
+
+FRAMES = 8
+# the share of a frame's pixels that differ, at least and at most, in the
+# median frame; and the most a pixel's colour may differ by, summed over
+# red, green and blue (None: any)
+RULES = {
+    "default": (0.0, 0.0, 0),
+    "filtering": (0.02, 0.9, None),
+    "edges": (0.0005, 0.15, None),
+    "dither": (0.05, 1.0, 40),
+}
+
+
+def main(argv):
+    mode, work = argv[1], argv[-1]
+    least, most, depth = RULES[mode]
+    a = sorted(glob.glob(os.path.join(work, "shots", "*.bmp")))
+    b = sorted(glob.glob(os.path.join(work, "baseline-shots", "*.bmp")))
+    failures = []
+    if len(a) < FRAMES or [os.path.basename(p) for p in a] != [os.path.basename(p) for p in b]:
+        failures.append(f"{len(a)} frames with the settings, {len(b)} without, not the same ones")
+        a = b = []
+    shares = []
+    deepest = 0
+    for pa, pb in zip(a, b):
+        da, w, h = load(pa)
+        db, wb, hb = load(pb)
+        if (w, h) != (wb, hb):
+            failures.append(f"{os.path.basename(pa)}: {w}x{h} and {wb}x{hb}")
+            continue
+        if da == db:
+            shares.append(0.0)
+            continue
+        n = differ = 0
+        # every third pixel
+        for i in range(0, len(da), 12):
+            d = abs(da[i] - db[i]) + abs(da[i + 1] - db[i + 1]) + abs(da[i + 2] - db[i + 2])
+            n += 1
+            if d:
+                differ += 1
+                if deepest < d:
+                    deepest = d
+        # (a frame that differs only in pixels not looked at still differs)
+        shares.append(max(differ, 1) / n)
+    shares.sort()
+    if shares:
+        median = shares[len(shares) // 2]
+        print(f"options-picture: {mode}: {len(shares)} frames each way; {median:.3%} of the median frame's "
+              f"pixels differ, {shares[0]:.3%} to {shares[-1]:.3%}; a pixel by {deepest} at most")
+        if median < least or median > most:
+            failures.append(f"{median:.3%} of the median frame's pixels differ, not {least:.2%} to {most:.2%}")
+        if mode == "default" and shares[-1] > 0:
+            failures.append(f"a frame differs in {shares[-1]:.3%} of its pixels")
+        if depth is not None and deepest > depth:
+            failures.append(f"a pixel differs by {deepest}, more than {depth}")
+    for f in failures:
+        print("options-picture: " + f, file=sys.stderr)
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

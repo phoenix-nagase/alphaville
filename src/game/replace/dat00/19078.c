@@ -35,6 +35,11 @@ int alphaville_camera_held;
    them (hud_targets.c). */
 int alphaville_cam_turned;
 CamObj alphaville_cam_game, alphaville_cam_view;
+/* Whether the view is turned from the game's camera by the free look
+   alone this frame, and by which pitch and yaw (mat_rotate_local's): the
+   meshes' camera in floating point turns its own by them (flt_main.c). */
+int alphaville_look_free;
+int alphaville_look_turn[2];
 
 /* From the game's camera's space into the turned view's, while the view
    is turned (flt_main.c, 1CEC8.c): m * v + t, v in the game's. With G and
@@ -388,6 +393,7 @@ static void look_follow(double step)
 
     BELLISSIMA(cam_follow)();
     alphaville_cam_turned = 0;
+    alphaville_look_free = 0;
     if (look_placed && cam_target == 0 && (cam_mode == 1 || cam_mode == 2))
     {
         /* the aircraft's own matrices, turned by less than an angle unit a
@@ -431,6 +437,9 @@ static void look_follow(double step)
         if (cam_mode == 2)
             look_place_behind();
         turned = 1;
+        alphaville_look_free = 1;
+        alphaville_look_turn[0] = look_pitch;
+        alphaville_look_turn[1] = goal_yaw;
     }
 
     if (target_wanted)
@@ -452,6 +461,7 @@ static void look_follow(double step)
 
         look_blend(w);
         turned = 1;
+        alphaville_look_free = 0;
     }
     if (turned)
         look_turned();
