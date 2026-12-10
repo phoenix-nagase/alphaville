@@ -30,7 +30,12 @@
 
    And the flight's frame, flt_frame: frames drawn between the game's, at
    the display's rate; and the sky's corners and the ground's cells where
-   they fall between the console's pixels (at the end). */
+   they fall between the console's pixels (at the end).
+
+   With vertices=native (docs/settings.md) the ground and the models are
+   not projected by the GTE at all: they are given to PsyCross as meshes
+   (flt_main_ground.inc, flt_main_models.inc), the aircraft behind it
+   turned into the look's view in floating point, its backs meshes too. */
 REPLACES(flt_frame)
 REPLACES(flt_draw)
 REPLACES(obj_draw_all)
@@ -586,6 +591,20 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
     MATRIX saved;
     int turned = view_apply(&saved);
 
+    if (turned)
+    {
+        /* the turned translation without view_apply's rounding to a
+           quarter unit, for PsyCross's projections: the exhaust stays in
+           the nozzles of the aircraft's mesh, which is turned so
+           (flt_main_models.inc) */
+        double t[3];
+        int i;
+
+        for (i = 0; i < 3; i++)
+            t[i] = (view_turn.m[i][0] * (double)saved.t[0] + view_turn.m[i][1] * (double)saved.t[1] +
+                    view_turn.m[i][2] * (double)saved.t[2]) / 4096.0 + view_turn.t[i];
+        PsyX_GTE_SetPreciseTranslation(t[0], t[1], t[2]);
+    }
     BELLISSIMA(obj_draw_exhaust)(o, k, w);
     if (turned)
         view_restore(&saved);

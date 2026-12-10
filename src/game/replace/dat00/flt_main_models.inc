@@ -60,8 +60,18 @@ unsigned int alphaville_model_faces, alphaville_model_full;
 static float model_at[0xA0][3];
 static int model_sz[0xA0];
 
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* --models-polygons (docs/release.md): the models left the game's polygons
+   while the ground is meshes, for the tests that compare the two. */
+extern int alphaville_develop_models_polygons;
+#endif
+
 static int models_native(void)
 {
+#ifdef ALPHAVILLE_DEVELOPMENT
+    if (alphaville_develop_models_polygons)
+        return 0;
+#endif
     return alphaville_vertices_native;
 }
 

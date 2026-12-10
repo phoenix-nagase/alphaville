@@ -34,8 +34,16 @@ The modes, by the vertices setting the run had (docs/settings.md):
     makes (the high ground's quads in the fog are fanned in four, each
     piece with the fog of its own depth, and drawn whole nearer: their
     textures must not move where that changes).
+  buildings: native, the buildings' textures (the map's objects, drawn
+    as meshes with the ground) in the title's demo, where the recording
+    flies low through a city, the frames between two of its camera's cuts
+    traced (the texels-buildings test): no place jumps, of 40 thousand.
+    No limit for the bends: the recording's camera does not move evenly.
+  buildings-precise: the same with vertices=precise, the game's polygons:
+    a building's faces are cut as the ground's are, and jump by up to 30
+    pixels, 700 of 35 thousand places.
 
-    tests/texels.py [native|precise|high] WORK
+    tests/texels.py [native|precise|high|buildings|buildings-precise] WORK
 """
 
 import os
@@ -45,14 +53,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import motion  # noqa: E402
 
 BEND_LIMIT = 0.15  # in the console's pixels; 0.07 to 0.12, native and precise
-JUMP_LIMIT = {"native": 0.05, "precise": 2.5, "high": 0.15}  # 0.00, 2.36 and 0.11
-PLACES = {"native": 50000, "precise": 50000, "high": 5000}  # at least so many followed
-KIND = "ground"
+# 0.00, 2.36 and 0.11; the buildings' 0.00 and 30.12
+JUMP_LIMIT = {"native": 0.05, "precise": 2.5, "high": 0.15, "buildings": 0.05, "buildings-precise": 35.0}
+# at least so many followed
+PLACES = {"native": 50000, "precise": 50000, "high": 5000, "buildings": 5000, "buildings-precise": 5000}
+NO_BEND_LIMIT = ("high", "buildings", "buildings-precise")
 SORTS = ("frame between share", "frame update share")
 
 
 def main(argv):
     mode = argv[1] if len(argv) > 2 else "native"
+    KIND = "buildings" if mode.startswith("buildings") else "ground"
     out, _ = motion.analyse_texels(os.path.join(argv[-1], "motion.txt"), kind=KIND)
     failures = []
     for sort in SORTS:
@@ -68,11 +79,11 @@ def main(argv):
         print(f"texels: {mode}: {where}: {len(bends) + len(jumps)} places followed, 99 in 100 bend {p99:.2f} "
               f"or less; {len(jumps)} jump as their polygons change, nine in ten by "
               f"{motion.percentile(jumps, 0.9):.2f} or less, the most {worst:.2f}")
-        if mode != "high" and p99 > BEND_LIMIT:
+        if mode not in NO_BEND_LIMIT and p99 > BEND_LIMIT:
             failures.append(f"{where}: 99 in 100 bend up to {p99:.2f}, more than {BEND_LIMIT}")
         if worst > JUMP_LIMIT[mode]:
             failures.append(f"{where}: a jump of {worst:.2f}, more than {JUMP_LIMIT[mode]}")
-    if mode != "precise":
+    if not mode.endswith("precise"):
         # the ground was given as meshes, every face
         with open(os.path.join(argv[-1], "output.txt"), errors="replace") as f:
             text = f.read()

@@ -77,15 +77,16 @@ earth's curve at its own place, the frames between placed from the poses
 3. **The ground**: the cells (`map_draw_rows`, `map_draw_tris` and the
    high map's) as meshes, uncut. The measure above at zero. *Done*
    ([below](#the-ground-done)).
-4. **The buildings** and the map's other objects. *Drawn as meshes with
-   the ground*, their models being of the cells' kind; their measure (the
-   textures' moves on them, near a city) is still to be made.
+4. **The buildings** and the map's other objects. *Done*, drawn as meshes
+   with the ground, their models being of the cells' kind; their measure
+   is [below](#the-models-done).
 5. **The models**: the aircraft, the missiles, the ground targets
    (`mdl_draw_gt`, `mdl_draw_ft`) and the aircraft behind the camera, lit
    by the sun (`mdl_draw_lit`: its colours still the coprocessor's
-   lighting, its places the port's).
+   lighting, its places the port's). *Done* ([below](#the-models-done)).
 6. **What is left projected**: the effects, the shadows, the target
-   boxes, each either a mesh or kept as it is, case by case.
+   boxes, each either a mesh or kept as it is, case by case
+   ([what each needs](#what-is-left-projected)).
 7. **The setting**: `vertices=native` the default; `precise` keeps 0.4's
    reconstruction, `console` the console's whole pixels.
 
@@ -152,11 +153,97 @@ is in the [architecture](architecture.md#resolution). What it showed:
   per-vertex shading that the cuts made finer is the fog's alone on the
   ground, a palette a face, as before.
 
+## The models, done
+
+With `vertices=native` every model `obj_draw_all` draws is meshes: the
+missiles and the actors (the far and middle models, a colour a face; the
+near ones, a colour a corner) and the parts of the player's aircraft seen
+from behind, lit; how is in the [architecture](architecture.md#resolution).
+What it showed:
+
+- **The same polygons at the same places.** In a flight that looks about
+  from behind the aircraft, a mesh's corner is within the trace's
+  hundredth of a pixel of where the coprocessor projected the same vertex,
+  for the other aircraft and for the player's with the view at rest, and
+  the pictures drawn both ways differ in fewer than two pixels in ten
+  thousand (the `models-mesh` and `models-picture` tests). The colours are the game's:
+  the lit model's are still worked out by the coprocessor's light, corner
+  by corner.
+- **A far aircraft is whole.** The game leaves out a face whose first
+  three corners do not run clockwise on the screen, by their whole pixels:
+  that also drops every face whose three pixels fall in a line, as most
+  faces of a model a few pixels across do. In that flight the game draws
+  2200 polygons of the other aircraft where the meshes are 8700: at four
+  times the console's resolution a far aircraft was a few scattered
+  triangles, another few each frame. The facing is now tested in 3D, as
+  the ground's, and every face that faces the camera is drawn. Of the
+  player's aircraft seen from behind, one face in ten was so left out.
+- **No vertex is looked up.** Seen from behind, the aircraft's parts and
+  body have vertices that fall on the same whole pixel, and one corner in
+  eleven of its polygons was drawn at another of its vertices: for most
+  the same place, where parts meet; for one corner in a hundred a pixel
+  and more away, up to nine. A model beside the camera has corners past the
+  coprocessor's range of pixels, which it clamps, and behind the camera,
+  which it cannot project: such polygons were drawn wrongly or not at all;
+  the meshes are clipped by the GPU.
+- **The roundings that were left.** A part of the aircraft that moves with
+  the controls is placed by the game to a quarter unit, three quarters of
+  a pixel at the aircraft's distance; and the port's turn of the aircraft
+  into the look's view went through the coprocessor's matrices, rounded
+  the same way: turned, the aircraft was up to a pixel and a third from
+  where it belongs, by a different fraction each frame. Both are worked
+  out in floating point now (the exhausts, still projected, are given the
+  same translation).
+- **The motion is as it was**: in the replay's close views nine in ten of
+  the aircraft's corners bend by 0.06 of a pixel at the frames between and
+  0.09 at the updates', as before (the `motion-replay` test), with no
+  corner at a whole pixel. What bends them is the camera's rotation, which
+  is still the game's, in 4096ths.
+- **The buildings' measure.** In the title's demo, whose recording flies
+  low through a city, none of 42 thousand places followed in the
+  buildings' textures jumps, between two cuts of its camera; with
+  `vertices=precise` 700 of 35 thousand do, by up to 30 pixels: a
+  building's faces are cut as the ground's are, and their pieces' corners
+  are found again among many at the same pixels (the `texels-buildings`
+  tests). The missions start far from their cities (the demo's is 120
+  thousand units from its mission's start, more than a minute's flight),
+  so the test flies the demo, not a script.
+- **Less work**, again: what flies takes 0.02 ms a frame to give as
+  meshes, where projecting it takes 0.035 to 0.05 (an Apple M1; the
+  flights of the tests).
+
+## What is left projected
+
+Step 6. Each is still projected by the coprocessor and found again by its
+whole pixel, as with `vertices=precise`:
+
+- **The exhausts** (`obj_draw_exhaust`): four see-through triangles about
+  a point, with a drawing mode's packet linked after them. As a mesh:
+  the five points in the camera's space and the same packet; nothing
+  missing in PsyCross.
+- **The smoke, the explosions and the shadow** (`obj_draw_sprites`): flat
+  quads sized by their depth about one projected point. As meshes: the
+  quad's four corners in the camera's space at the point's depth, placed
+  from the thing's place without its rounding, as the models are.
+- **The debris**: a triangle, drawn from both sides, and a dot at its
+  first corner. The triangle is a mesh as it is; the dot needs a point.
+- **The gun's rounds, the rain and the stars** (`obj_draw_lines`,
+  `obj_draw_all`): lines and one-pixel tiles. PsyCross's meshes are
+  polygons only: they need a line and a point given in the camera's
+  space, clipped at the near plane and drawn at the window's resolution
+  (the roadmap's lines), or thin quads in their place.
+- **The HUD's target boxes and the gun's lead point**: flat marks at a
+  projected point, drawn in front of everything; they can stay marks,
+  placed where the point falls between pixels.
+
 ## Tests
 
 - The textures' moves (above) at zero for the ground (`texels`,
-  `texels-high`), then the buildings and the models, in the flights the
-  tests fly; and the pictures drawn both ways alike (`ground-picture`).
+  `texels-high`) and for the buildings (`texels-buildings`), in the
+  flights the tests fly; and the pictures drawn both ways alike
+  (`ground-picture`, `models-picture`).
+- The models' meshes at the places of the game's polygons, in their order
+  (`models-mesh`).
 - The `motion` test's bends, borrowed corners and flips, for meshes as for
   polygons.
 - The look, widescreen at every shape, tall windows and `hud=edges`, as

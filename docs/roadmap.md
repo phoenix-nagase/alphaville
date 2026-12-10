@@ -65,8 +65,9 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   the ground, the buildings and the models handed to the GPU in 3D, with
   its clipping and textures in perspective, in the game's own order. No
   more textures that readjust as the ground comes closer (the game's cuts
-  of near cells), no polygons lost near the camera. Done for the ground
-  and the buildings (`vertices=native`, the default); the models next.
+  of near cells), no polygons lost near the camera. Done for the ground,
+  the buildings and the models: the aircraft, the missiles and the ground
+  targets (`vertices=native`, the default); the effects next.
 - The demo and the replays drawn between their recorded poses, and the
   aircraft and missiles placed without the game's rounding to pixels, so
   the replay's close views hold them still (done: [plan](refresh-rate.md)).
