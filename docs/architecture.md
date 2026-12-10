@@ -1024,12 +1024,12 @@ once a logic step, at the end of the step before, by `alphaville_frame_step`
 build's given ones (`--logic-dt display:...`, [releases](release.md)):
 
 - a frame within a tenth of the display's period is one frame of it,
-  30 over its rate exactly (5/24 at 144 a second, 2/11 at 165), in
-  64ths of a frame of the display's, so that the steps add up to game
+  30 over its rate exactly (5/24 at 144 a second, 2/11 at 165), counted
+  in parts of 1/(64 × rate) of a game step, so that the steps add up to game
   steps exactly over a whole number of frames, and the swap's wait,
   which comes back a little early or late, does not add up to a frame
   more or less now and then;
-- any other is its time to the 64th of a frame: frames dropped (two or
+- any other is its time in those parts, 1/1920 of the display's frame: frames dropped (two or
   three of the display's), a display whose rate varies, vertical sync
   off;
 - one longer than a game step and up to four is a game step: the most a
