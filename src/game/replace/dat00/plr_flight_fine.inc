@@ -401,6 +401,7 @@ static void sprites_seat(void)
 #define ACTOR_TURN_CUT 0x200
 
 static int actor_rot[FINE_MOST][3], actor_pos[FINE_MOST][3]; /* the record's at the last seat */
+static int actor_vel[FINE_MOST][3]; /* an aircraft's velocity there, which its next step moves it by */
 static unsigned char actor_was[FINE_MOST];
 static double actor_catch[FINE_MOST][6]; /* the logic's values at the whole time less the record's */
 /* Arrivals of the actors' places and attitudes where the game's step put
@@ -493,18 +494,46 @@ static void actor_move(int i, int depth, int out[3])
         return;
     if (o->flags & 1)
     {
-        /* obj_move, first in ai_air_update */
+        /* obj_move, first in ai_air_update; and what else the step before
+           moved it by goes on (a script's: mission 27's aircraft that
+           rise with no velocity) */
         out[0] = o->m.vel.vx;
         out[1] = o->m.vel.vy;
         out[2] = o->m.vel.vz;
+        if (actor_was[i])
+        {
+            int more[3];
+
+            for (k = 0; k < 3; k++)
+                more[k] = (&o->m.pos.vx)[k] - actor_pos[i][k] - actor_vel[i][k];
+            if (abs(more[0]) <= ACTOR_CUT && abs(more[1]) <= ACTOR_CUT && abs(more[2]) <= ACTOR_CUT)
+                for (k = 0; k < 3; k++)
+                    out[k] += more[k];
+        }
         return;
     }
     if (o->parent != 0)
     {
         /* placed from the one it is attached to (its velocity is the
            offset from it) */
-        if (depth < 4 && o->parent > 0 && o->parent < 0x40 && obj_table[o->parent])
-            actor_move(o->parent, depth + 1, out);
+        int p = o->parent;
+
+        if (depth < 4 && p > 0 && p < 0x40 && obj_table[p])
+        {
+            actor_move(p, depth + 1, out);
+            /* and its own move from it in the step before goes on (a
+               part that rises from its parent: mission 27's) */
+            if (actor_was[i] && actor_was[p])
+            {
+                int rel[3];
+
+                for (k = 0; k < 3; k++)
+                    rel[k] = ((&o->m.pos.vx)[k] - actor_pos[i][k]) - ((&obj_table[p]->m.pos.vx)[k] - actor_pos[p][k]);
+                if (abs(rel[0]) <= ACTOR_CUT && abs(rel[1]) <= ACTOR_CUT && abs(rel[2]) <= ACTOR_CUT)
+                    for (k = 0; k < 3; k++)
+                        out[k] += rel[k];
+            }
+        }
         return;
     }
     /* what the step before moved it by goes on (its script's moves, a
@@ -575,6 +604,7 @@ static void actors_seat(void)
         {
             actor_rot[i][k] = rot[k];
             actor_pos[i][k] = (&o->m.pos.vx)[k];
+            actor_vel[i][k] = (&o->m.vel.vx)[k];
         }
         fine_seat(FINE_ACTORS, i, same, o->model, 6, v);
         actor_was[i] = 1;
