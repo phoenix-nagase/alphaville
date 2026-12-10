@@ -238,6 +238,7 @@ Replaced now:
 | `hud_msg_draw_box`, `hud_banner_draw` in the game program's `hud_msg.c` | the radio's messages and the banners stay on the screen while the view is turned ([Input](#input)) |
 | `hud_draw_gauges` in the game program's `2CF84.c` | behind the aircraft, the speed and the altitude stay on the screen while the view is turned ([Input](#input)) |
 | `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit`, `mdl_draw_gt` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)); with `model=replay`, the aircraft behind it from its whole model |
+| `map_draw`, `map_draw_rows`, `map_draw_rows_high` and `map_draw_objs` in the game program's `flt_main.c` | the ground and the map's objects placed without the game's rounding of the camera's place, and given to the GPU as meshes, uncut ([Resolution](#resolution)) |
 | the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
@@ -615,7 +616,12 @@ mesh of one polygon, for what the game sorts polygon by polygon.
   `PsyX_Mesh_SetNear` says otherwise), not dropped; its texture and
   colours are interpolated in perspective. Nothing is culled by its facing
   or sorted by depth: the game still leaves out what faces away and
-  chooses the table's entries.
+  chooses the table's entries, and a mesh covers whatever was drawn before
+  it. (The render target has a depth buffer, PGXP's, and the fork's GL
+  tested it for every opaque polygon; the console's are all at one depth,
+  so only meshes, whose vertices have theirs for the clipping, ever failed
+  it, wherever a polygon had been drawn before: the test is now PGXP's
+  alone.)
 - **The drawing environment is the packet's**: the drawing area's offset
   and clip as they are when the packet is drawn, the display's two
   buffers, an anchor or a moved set the packet is in, a
@@ -626,7 +632,11 @@ mesh of one polygon, for what the game sorts polygon by polygon.
   stand for, in perspective, each corner where its vertex falls on the
   screen and with its vertex's id: the object named when the mesh was
   begun (`PsyX_Trace_Object`) and the number the vertex carries, so
-  `tools/motion.py` follows them as before.
+  `tools/motion.py` follows them as before. A corner behind the camera is
+  written where its line through the camera meets the screen's plane, with
+  its depth, negative: a place on the polygon is still its corners'
+  weighed by their depths, which is how the tool finds where the part
+  before the near plane is drawn.
 
 Given the same vertices, a mesh and the coprocessor's polygons are drawn
 at the same places: within the hundredth of a pixel the trace is written
@@ -635,9 +645,69 @@ resolution differs (the `mesh` and `mesh-gpu` tests,
 [testing](testing.md)). A frame of 4000 quads takes the host a quarter of
 a millisecond to build and parse as meshes, where projecting them and
 finding their vertices again takes a millisecond and a half (an Apple M1).
-In the game only a development build's `--mesh-demo` draws anything so
-yet: the aircraft's faces the port draws from the back
-([releases](release.md)).
+
+**The ground as meshes** (`vertices=native`, the default;
+[settings](settings.md), the [plan](native-3d.md)). The port's
+`map_draw_rows`, `map_draw_rows_high` and `map_draw_objs` keep the game's
+loops over the cells and the map's objects (the buildings and the like)
+and its tests of their distance, and give each model's faces to the fork
+as meshes instead of projecting them
+(`src/game/replace/dat00/flt_main_ground.inc`):
+
+- **The places** are worked out in floating point from the camera's place
+  without the game's roundings (to half a unit, then to two; the height to
+  two), as the sub-pixel table's are: a cell's vertex bent by the earth's
+  curve at its own place, an object placed and bent as a whole and turned
+  by its own rotation. The vertices are the model's near list, in quarter
+  units, at every distance (the far list is the same points rounded to
+  units), and go to the fork in units.
+- **The faces are the game's**, by its own rules worked out on the floats:
+  a face is drawn when the camera is on the side of its plane its first
+  three corners run clockwise from (the game's test of their pixels, which
+  also holds for a face that reaches behind the camera); its entry in the
+  ordering table is its farthest corner's depth over 16, none at entry 0
+  nor, for a far cell, from 0x880; past entry 0x780 a far face has the
+  neutral colour and its palette's faded copy, a step every 16 entries,
+  and a far quad of level 4 is fanned in four, each piece faded by its own
+  depth; a far face with the flag for it has its second, half-size set of
+  texture places. Each face is a mesh of its own, linked at its entry in
+  the order the game adds its polygons, so what covers what is unchanged.
+- **Nothing is cut.** The game cuts a near face in four, up to four times
+  as it comes closer, each cut's texture places halved and rounded down;
+  here it is drawn whole with its own. The cuts do one more thing: each
+  puts the quad's middle half-way between its corners 0 and 3, in place
+  and in the texture, so a quad cut again and again comes to the two
+  triangles 0 1 3 and 0 3 2, where the GPU draws an uncut quad as 0 1 2
+  and 1 2 3. For a flat quad whose texture lies evenly that is the same;
+  for the others (in mission 12 one quad in eight drawn has its fourth
+  corner more than four units off the plane of the first three, in the
+  demo's mission some by 90, and some have its texture place 36 texels
+  from where the first three put it) the game's ground changes shape and
+  texture where the cuts begin. Here a quad the
+  game cuts when near (its level above 0) is drawn as the two triangles of
+  its cuts at every distance, and one it never cuts as the GPU's.
+- **What the view leaves out** is found by its four planes through the
+  camera, for a cell, an object and a face: before the camera that is the
+  game's test of the pixels the vertices land on. The game's test also
+  dropped what the coprocessor projected wrongly from behind the camera,
+  a cell under the aircraft when low; those are now drawn, and the GPU
+  clips them.
+
+With `vertices=precise` or `console`, or `textures=console` (a mesh is
+always in perspective), the game's own functions draw the ground as
+before. In the test's low flight the game's polygons shift their textures
+by up to 2.4 pixels where they are cut, and in a hilly mission by up to
+11.5; as meshes no place in a texture jumps (the `texels` tests,
+[testing](testing.md)). It is also less work: over the 30 seconds of that
+flight, on an Apple M1 at 1280x960, the ground and the buildings take 0.05
+ms a frame to give as meshes, where projecting and cutting them takes 0.7,
+and the fork parses the frame's tables in 0.07 ms, where finding the
+vertices again takes it 0.17; over the demo's city, 0.1 ms a frame for 2.2.
+(The whole frame, with the game's update and the GPU's drawing, takes 5 to
+7 ms there either way.)
+
+In a development build `--mesh-demo` also draws the aircraft's faces the
+port draws from the back as meshes ([releases](release.md)).
 
 ## Widescreen
 

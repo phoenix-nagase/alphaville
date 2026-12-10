@@ -1,7 +1,9 @@
 /* --- The ground as meshes (docs/native-3d.md; a part of flt_main.c)
 
    With vertices=native (docs/settings.md) the ground's cells, low
-   (map_draw_rows) and high (map_draw_rows_high), are not projected by the
+   (map_draw_rows) and high (map_draw_rows_high), and the map's objects
+   (map_draw_objs: the buildings and the like, whose models are of the
+   cells' kind and drawn by the same functions) are not projected by the
    GTE into the console's flat polygons: each face is given to PsyCross as
    a mesh of its own (PsyX_Mesh_*, docs/architecture.md), its corners in
    the camera's space in floating point, linked into the order table where
@@ -14,7 +16,10 @@
    vertices=precise does for the GTE's table (cell_vertex), so that cells
    meet at the corners they share. The vertices are always the model's
    near list, in quarter units: the far list is the same points rounded to
-   units. They are given to PsyCross in units, near and far alike.
+   units. They are given to PsyCross in units, near and far alike. A map
+   object is placed as a whole, from its place without the game's rounding
+   to two units, bent by the curve at that place as the game bends it, its
+   vertices turned by the camera's rotation and its own.
 
    What is drawn is what the game draws, face by face:
    - the cells the game's loops find, less those past its distance; a cell
@@ -50,9 +55,9 @@
      it faces the camera, as the game tests each piece; elsewhere the
      game's test of the first three corners decides for both.
 
-   The motion trace has each face's corners as its cell's vertices, by
-   their numbers in the model; a fan's middle is 0x100 and the quad's
-   number. */
+   The motion trace has each face's corners as its cell's or its object's
+   vertices, by their numbers in the model; a fan's middle is 0x100 and
+   the quad's number. */
 
 extern int alphaville_vertices_native; /* src/settings.c */
 
@@ -67,8 +72,9 @@ extern int alphaville_vertices_native; /* src/settings.c */
 static DR_PSYX_MESH ground_packets[2][GROUND_MAX];
 static int ground_count;
 
-/* The ground's faces given as meshes since the start, and those left out
-   for want of a packet (a development build says them when it quits). */
+/* The ground's and the map objects' faces given as meshes since the
+   start, and those left out for want of a packet (a development build
+   says them when it quits). */
 unsigned int alphaville_ground_faces, alphaville_ground_full;
 
 /* While map_draw draws the ground as meshes: 1 the low map, 2 the high;
@@ -104,6 +110,26 @@ static void ground_begin(int high)
         ground_h = -(double)pos[1] / 8192.0;
 }
 
+/* Whether the vertex k of ground_at is past each side of the view, into
+   the masks: beyond the side's plane through the camera, which for a
+   vertex before the camera is the game's test of its pixel (DISP_CLIP_*). */
+static void ground_sides(int k)
+{
+    const float left = (float)DISP_CLIP_LEFT - GROUND_MID_X, right = (float)DISP_CLIP_RIGHT - GROUND_MID_X;
+    const float top = (float)DISP_CLIP_TOP - GROUND_MID_Y, bottom = (float)DISP_CLIP_BOTTOM - GROUND_MID_Y;
+    const float *o = ground_at[k];
+    const float hx = o[0] * GROUND_SCREEN, hy = o[1] * GROUND_SCREEN;
+
+    if (hx < left * o[2])
+        ground_left |= 1ULL << k;
+    if (hx >= right * o[2])
+        ground_right |= 1ULL << k;
+    if (hy < top * o[2])
+        ground_above |= 1ULL << k;
+    if (hy >= bottom * o[2])
+        ground_below |= 1ULL << k;
+}
+
 /* The vertices of the model m of the cell at column i, row y of the
    game's loops, into ground_at, and the sides' masks. The cell's middle
    less the camera's place, in two-unit steps, as map_draw_rows and
@@ -112,12 +138,10 @@ static void ground_begin(int high)
 static void ground_vertices(const Scratch3F24 *w, const MapModel *m, int i, int y)
 {
     const MATRIX *r = &w->s.map.cell_m;
-    const short *s = (const short *)((const unsigned char *)m + 0x10 + m->nvert * 8);
+    const short *s = (const short *)((const SVECTOR *)(m + 1) + m->nvert); /* the near list, after the far one */
     const double x0 = (ground_cx - (double)((0x80 - i) << 12) + 0x800) / 4.0;
     const double z0 = (ground_cz - (double)((y - 0x81) << 12) - 0x800) / 4.0;
     const int flat = ground_native == 1 && (flt_mission_flags & 0x400);
-    const float left = (float)DISP_CLIP_LEFT - GROUND_MID_X, right = (float)DISP_CLIP_RIGHT - GROUND_MID_X;
-    const float top = (float)DISP_CLIP_TOP - GROUND_MID_Y, bottom = (float)DISP_CLIP_BOTTOM - GROUND_MID_Y;
     int k, j;
 
     ground_left = ground_right = ground_above = ground_below = 0;
@@ -125,7 +149,6 @@ static void ground_vertices(const Scratch3F24 *w, const MapModel *m, int i, int 
     {
         double p[3], c[3];
         float *o = ground_at[k];
-        float hx, hy;
 
         p[0] = x0 + s[0] / 8.0;
         p[1] = ground_h + s[1] / 8.0;
@@ -148,19 +171,42 @@ static void ground_vertices(const Scratch3F24 *w, const MapModel *m, int i, int 
             cell_curve(p, c);
         for (j = 0; j < 3; j++)
             o[j] = (float)(2.0 * (r->m[j][0] * c[0] + r->m[j][1] * c[1] + r->m[j][2] * c[2]) / 4096.0);
-        /* past a side of the view: beyond its plane through the camera,
-           which for a vertex before the camera is the game's test of its
-           pixel (DISP_CLIP_*) */
-        hx = o[0] * GROUND_SCREEN;
-        hy = o[1] * GROUND_SCREEN;
-        if (hx < left * o[2])
-            ground_left |= 1ULL << k;
-        if (hx >= right * o[2])
-            ground_right |= 1ULL << k;
-        if (hy < top * o[2])
-            ground_above |= 1ULL << k;
-        if (hy >= bottom * o[2])
-            ground_below |= 1ULL << k;
+        ground_sides(k);
+    }
+}
+
+/* The vertices of a map object's model m (map_draw_objs: the object r,
+   pos the camera's place), into ground_at, and the sides' masks. The
+   object's place less the camera's, each without the game's rounding to
+   two units, bent by the earth's curve as a whole, as the game bends it
+   (obj_precise); its vertices turned by the GTE's rotation as
+   map_draw_objs has set it, the camera's, times the object's own when it
+   has one. */
+static void ground_object_vertices(const Scratch3F24 *w, const MapModel *m, const MapObj *r, const int *pos)
+{
+    const MATRIX *cam = &w->s.map.cell_m;
+    const short *s = (const short *)((const SVECTOR *)(m + 1) + m->nvert); /* the near list, after the far one */
+    const double x = ((double)r->x - pos[0]) / 8192.0, y = ((double)r->y - pos[1]) / 8192.0,
+                 z = ((double)r->z - pos[2]) / 8192.0;
+    double c[3], t[3];
+    MATRIX turn;
+    int k, j;
+
+    c[0] = x - x / 128.0;
+    c[1] = y;
+    if (r->flags & 0x1000000)
+        c[1] += sqrt(x * x + y * y + z * z) / 128.0;
+    c[2] = z - z / 128.0;
+    for (j = 0; j < 3; j++)
+        t[j] = 2.0 * (cam->m[j][0] * c[0] + cam->m[j][1] * c[1] + cam->m[j][2] * c[2]) / 4096.0;
+    gte_ReadRotMatrix(&turn);
+    ground_left = ground_right = ground_above = ground_below = 0;
+    for (k = 0; k < m->nvert && k < 64; k++, s += 4)
+    {
+        for (j = 0; j < 3; j++)
+            ground_at[k][j] = (float)(t[j] + (turn.m[j][0] * s[0] + turn.m[j][1] * s[1] + turn.m[j][2] * s[2]) /
+                                                 (4.0 * 4096.0));
+        ground_sides(k);
     }
 }
 
@@ -280,7 +326,8 @@ static int ground_fan_step(float z0, float z1, int mean)
    middle is half-way between a and d, in place and in the texture (the
    game's sum of the halves), as the cuts' middle is, so that the fan is
    the quad's two triangles a b d and a d c, each in two: the game's is
-   half-way between b and c on the screen, with that place in the texture. */
+   half-way between b and c on the screen, with the same place in the
+   texture. */
 static void ground_fan(Scratch3F24 *w, int entry, const MapFaceQ *a, const int *idx, int number)
 {
     static const int piece[4][3] = { { 0, 1, 4 }, { 4, 1, 3 }, { 4, 3, 2 }, { 4, 2, 0 } };
@@ -421,6 +468,16 @@ static void ground_cell(Scratch3F24 *w, const MapModel *m, int i, int y)
 
     ground_vertices(w, m, i, y);
     if (ground_outside(all))
+        return;
+    ground_faces(w, m, w->dist <= 0x1000);
+}
+
+/* A map object's model m, as meshes (map_draw_objs, which has set the
+   GTE's rotation for it). */
+static void ground_object(Scratch3F24 *w, const MapModel *m, const MapObj *r, const int *pos)
+{
+    ground_object_vertices(w, m, r, pos);
+    if (ground_outside((1ULL << m->nvert) - 1))
         return;
     ground_faces(w, m, w->dist <= 0x1000);
 }

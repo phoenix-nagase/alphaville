@@ -65,7 +65,8 @@ work starts. Enhancements are settings, sorted [by kind](#enhancement-kinds).
   the ground, the buildings and the models handed to the GPU in 3D, with
   its clipping and textures in perspective, in the game's own order. No
   more textures that readjust as the ground comes closer (the game's cuts
-  of near cells), no polygons lost near the camera.
+  of near cells), no polygons lost near the camera. Done for the ground
+  and the buildings (`vertices=native`, the default); the models next.
 - The demo and the replays drawn between their recorded poses.
 
 What else in the drawing is there for the console's sake, to be done

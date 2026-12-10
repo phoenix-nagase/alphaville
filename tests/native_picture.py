@@ -26,7 +26,7 @@ import os
 import struct
 import sys
 
-FAR_LIMIT = 0.005   # 0.0002 at most, before 12 seconds
+FAR_LIMIT = 0.005   # 0.0003 at most, before 12 seconds
 NEAR_LIMIT = 0.15   # 0.08 at most, after
 FAR_UNTIL = 12000   # the game's milliseconds
 SHADE = 48          # the sum of the three colours' differences

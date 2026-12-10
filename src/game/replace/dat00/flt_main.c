@@ -1393,6 +1393,7 @@ static double cells_dx, cells_dz, cells_h;
 
 static void ground_begin(int high);
 static void ground_cell(Scratch3F24 *w, const MapModel *m, int i, int y);
+static void ground_object(Scratch3F24 *w, const MapModel *m, const MapObj *r, const int *pos);
 static int ground_native; /* the ground as meshes (flt_main_ground.inc) */
 
 void map_draw(int arg0)
@@ -1581,6 +1582,10 @@ int map_draw_objs(int *pos, Scratch3F24 *w)
         }
         if (m->nvert >= 0x20) {
             dbg_error |= 1;
+            continue;
+        }
+        if (ground_native) {
+            ground_object(w, m, r, pos); /* Alphaville: the object as meshes (vertices=native) */
             continue;
         }
         w->top.mask = 0;
