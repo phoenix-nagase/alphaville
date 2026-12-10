@@ -156,6 +156,14 @@ int alphaville_far_smooth;
    their depths (PsyX_Mesh_Depth; flt_main_ground.inc's ground_depth_mode);
    off: in the game's order alone. */
 int alphaville_depth_on;
+/* shading=pixel (the default): with vertices=native, what the game shades
+   at a polygon's corners is worked out at each pixel: the sun's light on
+   the player's aircraft seen from behind (flt_main_models.inc) and the
+   ground's fade into the fog (flt_main_ground.inc), where PsyCross can
+   (PsyX_Mesh_ShadingAvailable, asked when a frame is drawn); console: at
+   the corners and by the palettes, as the game's. Read anew for every
+   face given, so it may change at any frame. */
+int alphaville_shading_pixel;
 
 void alphaville_settings_apply(void)
 {
@@ -174,6 +182,7 @@ void alphaville_settings_apply(void)
     const char *edges = alphaville_setting("edges");
     const char *dither = alphaville_setting("dither");
     const char *lines = alphaville_setting("lines");
+    const char *shading = alphaville_setting("shading");
 
     /* vertices=console: polygons at the whole pixels the game gives, as the
        console draws them; anything else, where they were projected. */
@@ -184,6 +193,7 @@ void alphaville_settings_apply(void)
     alphaville_far_smooth = alphaville_vertices_native && !(far_textures && strcmp(far_textures, "console") == 0);
     PsyX_Mesh_SetAverage(alphaville_far_smooth);
     alphaville_depth_on = alphaville_vertices_native && !(depth && strcmp(depth, "off") == 0);
+    alphaville_shading_pixel = alphaville_vertices_native && !(shading && strcmp(shading, "console") == 0);
     /* textures=console: textures drawn across the screen, as the console
        draws them; anything else, in perspective (with precise vertices). */
     PsyX_Subpixel_Perspective(!(textures && strcmp(textures, "console") == 0));

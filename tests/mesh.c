@@ -1445,6 +1445,192 @@ static int test_gpu(void)
         CHECK(others == 0);
     }
 
+    /* Shading per pixel (PsyX_Mesh_Normals, PsyX_Mesh_Fog), the dither
+       still off. A quad lit by the coprocessor's light, a normal a corner:
+       with the corners' colours alone (what NCS makes of each normal) the
+       colours run evenly between the corners; with the normals, a pixel at
+       a corner is that corner's colour still, and the middle, half-way
+       between two normals a right angle apart, is what the light makes of
+       the normal between them, brighter than the two colours' mean.
+       (An untextured polygon's colour is drawn times PsyCross's white, a
+       texel of 31 of the console's 32 shades: 248 of 255.) */
+    if (PsyX_Mesh_ShadingAvailable())
+    {
+        static const SVECTOR normal[4] = {
+            { 4096, 0, 0, 0 }, { 0, -4096, 0, 0 }, { 0, 0, 4096, 0 }, { -2365, 2365, -2365, 0 }
+        };
+        MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+        MATRIX light = { { { 4096, -4096, 4096 }, { 0, -4096, 0 }, { 0, 4096, 0 } }, { 0, 0, 0 } };
+        MATRIX colour = { { { 0x44C, 0x300, 0 }, { 0x44C, 0x300, 0 }, { 0x44C, 0, 0 } }, { 0, 0, 0 } };
+        const int x0 = 40, y0 = 20, x1 = 280, y1 = 220;
+        const int at[5][2] = { { x0 + 1, y0 + 1 }, { x1 - 2, y0 + 1 }, { x0 + 1, y1 - 2 }, { x1 - 2, y1 - 2 },
+                               { (x0 + x1) / 2, (y0 + y1) / 2 } };
+        CVECTOR gte[4];
+        short n[4][3];
+        double middle[3], mean[3];
+        int pass, worst[2] = { 0, 0 }, k, c, mid[2][3];
+
+        SetRotMatrix(&id);
+        SetTransMatrix(&id);
+        SetLightMatrix(&light);
+        SetColorMatrix(&colour);
+        SetBackColor(0x40, 0x40, 0x40);
+        for (k = 0; k < 4; k++)
+        {
+            NormalColor((SVECTOR *)&normal[k], &gte[k]);
+            n[k][0] = normal[k].vx;
+            n[k][1] = normal[k].vy;
+            n[k][2] = normal[k].vz;
+        }
+        /* the middle is on the edge the quad's two triangles share, from
+           corner 1 to corner 2: the normal between theirs, 4096 long, by
+           the test's own arithmetic */
+        {
+            double m[3], len, ir[3];
+
+            for (k = 0; k < 3; k++)
+                m[k] = (n[1][k] + n[2][k]) / 2.0;
+            len = sqrt(m[0] * m[0] + m[1] * m[1] + m[2] * m[2]);
+            for (k = 0; k < 3; k++)
+            {
+                ir[k] = (light.m[k][0] * m[0] + light.m[k][1] * m[1] + light.m[k][2] * m[2]) / len;
+                ir[k] = ir[k] < 0 ? 0 : ir[k];
+            }
+            for (c = 0; c < 3; c++)
+            {
+                middle[c] = (0x400 + (colour.m[c][0] * ir[0] + colour.m[c][1] * ir[1] + colour.m[c][2] * ir[2]) / 4096.0) / 16.0;
+                middle[c] = middle[c] > 255 ? 255 : middle[c];
+            }
+            mean[0] = (gte[1].r + gte[2].r) / 2.0 * 248 / 255;
+            mean[1] = (gte[1].g + gte[2].g) / 2.0 * 248 / 255;
+            mean[2] = (gte[1].b + gte[2].b) / 2.0 * 248 / 255;
+            for (c = 0; c < 3; c++)
+                middle[c] = middle[c] * 248 / 255;
+        }
+        for (pass = 0; pass < 2; pass++)
+        {
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            facing_quad(v, x0, y0, x1, y1, 0, 0, 0, 0);
+            for (k = 0; k < 4; k++)
+            {
+                v[k].r = gte[k].r;
+                v[k].g = gte[k].g;
+                v[k].b = gte[k].b;
+            }
+            PsyX_Mesh_Begin(&arena.mesh[0]);
+            if (pass)
+                PsyX_Mesh_Normals(&n[0][0]);
+            PsyX_Mesh_Add(0x38, 0, 0, v);
+            PsyX_Mesh_End();
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            for (k = 0; k < 5; k++)
+            {
+                const unsigned char *q = a + ((size_t)(h - 1 - (at[k][1] * 4 + 2)) * w + at[k][0] * 4 + 2) * 4;
+
+                for (c = 0; c < 3; c++)
+                {
+                    if (k < 4)
+                    {
+                        const int want = (c == 0 ? gte[k].r : c == 1 ? gte[k].g : gte[k].b) * 248 / 255;
+
+                        if (worst[pass] < abs(q[c] - want))
+                            worst[pass] = abs(q[c] - want);
+                    }
+                    else
+                        mid[pass][c] = q[c];
+                }
+            }
+            free(a);
+        }
+        printf("mesh: gpu: a lit quad's corners are %d,%d,%d %d,%d,%d %d,%d,%d %d,%d,%d by the coprocessor; "
+               "drawn, a corner is within %d of its own with the corners' colours and within %d lit per pixel; "
+               "the middle is %d,%d,%d (the two corners' mean %.1f,%.1f,%.1f) and %d,%d,%d (the light on the "
+               "normal between, %.1f,%.1f,%.1f)\n",
+               gte[0].r, gte[0].g, gte[0].b, gte[1].r, gte[1].g, gte[1].b, gte[2].r, gte[2].g, gte[2].b,
+               gte[3].r, gte[3].g, gte[3].b, worst[0], worst[1], mid[0][0], mid[0][1], mid[0][2], mean[0], mean[1],
+               mean[2], mid[1][0], mid[1][1], mid[1][2], middle[0], middle[1], middle[2]);
+        CHECK(worst[0] <= 3 && worst[1] <= 3);
+        for (c = 0; c < 3; c++)
+        {
+            CHECK(fabs(mid[0][c] - mean[c]) <= 2.0);
+            CHECK(fabs(mid[1][c] - middle[c]) <= 2.0);
+        }
+        CHECK(middle[0] > mean[0] + 10.0);
+
+        /* The fog: a white floor from depth 600 to 1400, fading from 500 to
+           1500 into a blue, fast at first (k (2 - k)): a pixel is the
+           colour between white and the blue that its own depth gives, row
+           by row; then the fog's end at 1000, with the cut: nothing is
+           drawn past the row where the floor is 1000 away. */
+        {
+            static const float fog[3] = { 0.2f, 0.4f, 0.8f };
+            const float fy = 150.0f;
+            long past = 0, before = 0;
+            int worst_fog = 0, rows = 0, edge;
+
+            for (pass = 0; pass < 2; pass++)
+            {
+                ClearOTag(arena.ot[1], OT_SLOTS);
+                memset(v, 0, sizeof v);
+                for (k = 0; k < 4; k++)
+                {
+                    v[k].x = (k & 1) ? 300.0f : -300.0f;
+                    v[k].y = fy;
+                    v[k].z = k < 2 ? 1400.0f : 600.0f;
+                    v[k].r = v[k].g = v[k].b = 255;
+                }
+                PsyX_Mesh_Fog(fog, 500.0f, pass ? 1000.0f : 1500.0f, 1.0f, pass);
+                PsyX_Mesh_Polygon(&arena.mesh[0], 0x28, 0, 0, v);
+                PsyX_Mesh_Fog(NULL, 0, 0, 0, 0);
+                addPrim(arena.ot[1], &arena.mesh[0]);
+                frame(arena.ot[1]);
+                a = picture(&w, &h);
+                PsyX_EndScene();
+                /* the floor's rows on the screen: 120 + 150 * 160 / depth,
+                   from 137.1 (1400 away) to 160 (600) */
+                for (y = 138 * 4; y < 160 * 4; y++)
+                {
+                    const unsigned char *q = a + ((size_t)(h - 1 - y) * w + w / 2) * 4;
+                    const double depth = fy * GEOM_H / ((y + 0.5) / 4.0 - SCREEN_H / 2);
+                    double part = (depth - 500.0) / ((pass ? 1000.0 : 1500.0) - 500.0);
+
+                    if (pass)
+                    {
+                        /* (a row and more from the edge) */
+                        if (part > 1.02)
+                            past += (q[0] | q[1] | q[2]) != 0;
+                        else if (part < 0.98)
+                            before += (q[0] | q[1] | q[2]) == 0;
+                        continue;
+                    }
+                    part = part * (2.0 - part);
+                    rows++;
+                    for (c = 0; c < 3; c++)
+                    {
+                        const int want = (int)(248.0 + (255.0 * fog[c] - 248.0) * part + 0.5);
+
+                        if (worst_fog < abs(q[c] - want))
+                            worst_fog = abs(q[c] - want);
+                    }
+                }
+                free(a);
+            }
+            edge = (int)(SCREEN_H / 2 + fy * GEOM_H / 1000.0);
+            printf("mesh: gpu: a floor in the fog: over %d rows a pixel is within %d of the colour its depth "
+                   "gives; with the fog's end at 1000 and the cut, %ld pixels drawn past row %d and %ld missing "
+                   "before it\n",
+                   rows, worst_fog, past, edge, before);
+            CHECK(rows > 80 && worst_fog <= 2);
+            CHECK(past == 0 && before == 0);
+        }
+        SetBackColor(0, 0, 0);
+    }
+    else
+        printf("mesh: gpu: no shading per pixel here\n");
+
     /* Smooth edges (PsyX_SetScreenSamples): a white triangle on black, as
        the window shows it. With a sample a pixel every pixel is white or
        black; with four, the pixels along its edges are between, the rest

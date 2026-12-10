@@ -422,6 +422,8 @@ extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
+extern unsigned int alphaville_shading_lit;                         /* the lit model lit per pixel */
+extern double alphaville_shading_off;
 extern unsigned int alphaville_effect_shapes[6], alphaville_effect_full; /* its flt_main_effects.inc */
 extern unsigned int alphaville_replayed_between, alphaville_replayed_newest;
 extern unsigned int alphaville_camera_made[5], alphaville_camera_far, alphaville_camera_shifted; /* its camera in floating point */
@@ -583,6 +585,9 @@ void alphaville_develop_vsync(void)
                    alphaville_ground_whole);
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
+            printf("alphaville: develop: shading per pixel: %u corners of the lit model, a corner's colour "
+                   "%.2f at most from the coprocessor's\n",
+                   alphaville_shading_lit, alphaville_shading_off);
             printf("alphaville: develop: effects given as meshes: %u rounds, %u sprites, %u exhausts' triangles, "
                    "%u debris, %u of the rain, %u stars; %u without a packet\n",
                    alphaville_effect_shapes[0], alphaville_effect_shapes[1], alphaville_effect_shapes[2],
