@@ -44,12 +44,20 @@ int alphaville_frame_between(int first, int *share);
 /* The logic at the display's rate (logic=display, docs/architecture.md,
    "The clock"): the length of the logic step for the frame the display
    shows next, in game steps (30ths of a second) as *num / *den, by the
-   time since the last call; *den is 64 times the display's rate. A frame
-   of the display's is 30/rate exactly; a
-   step is never longer than the game's, so a display slower than 30 a
-   second slows the game, as the console's frames did when they took too
-   long. Called once a frame drawn, with alphaville_frame_paced on. */
-void alphaville_frame_step(int *num, int *den);
+   time since the last call (alphaville_clock_frame, src/game/clock.h:
+   *den is 64 times the display's rate, a frame of the display's on time
+   is 30/rate exactly, a step is never longer than the game's, so a
+   display slower than 30 a second slows the game, as the console's
+   frames did when they took too long, and never shorter than a 32nd of
+   it). A frame that took less than 2 ms (the swap did not wait: vertical
+   sync off, the window hidden) is held to 2 ms first, and counted so.
+   Called once a logic step, at the end of the one before (its frame
+   shown), with alphaville_frame_paced on. A development build's
+   --logic-dt display:... gives the times instead (develop.h). Returns
+   what the frame was taken as (ALPHAVILLE_FRAME_ON_TIME, ...), and counts
+   each kind in alphaville_frame_kinds. */
+int alphaville_frame_step(int *num, int *den);
+extern unsigned int alphaville_frame_kinds[];
 
 #ifdef __cplusplus
 }

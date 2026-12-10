@@ -198,6 +198,128 @@ int alphaville_develop_log;
 int alphaville_develop_dt_num, alphaville_develop_dt_den;
 extern unsigned int alphaville_logic_steps; /* src/game/replace/dat00/flt_main.c */
 
+/* --logic-dt display:...: the display's frames (develop.h). */
+int alphaville_develop_dt_display;
+#define FRAME_RATES 8
+static int frame_rates[FRAME_RATES], frame_rate_count;
+static int frame_jitter;
+static double *frame_file;
+static int frame_file_count, frame_file_next;
+static double frame_clock;      /* the frames' time so far, in seconds */
+static unsigned int frame_seed = 0x2545F491u;
+static int frame_burst;         /* frames left of a run that take no time */
+
+/* The next of a fixed sequence of numbers, from 0 to 1. */
+static double frame_random(void)
+{
+    frame_seed ^= frame_seed << 13;
+    frame_seed ^= frame_seed >> 17;
+    frame_seed ^= frame_seed << 5;
+    return (frame_seed >> 8) / 16777216.0;
+}
+
+/* A frame of a display of `period` seconds, as a host's display takes
+   them now and then: mostly on time, give or take the swap's own; some
+   late or early by more (a display whose rate varies, a busy host);
+   frames dropped, two or three periods; a hitch longer than a game step
+   (a file loaded, the host busy); a wait of half a second (the window
+   moved); and runs of frames that took no time (vertical sync off). */
+static double frame_jittered(double period)
+{
+    double u = frame_random();
+
+    if (frame_burst > 0)
+    {
+        frame_burst--;
+        return 0.0002;
+    }
+    if (u < 1.0 / 900)
+        return 0.5;
+    if (u < 1.0 / 300)
+        return 0.045 + 0.06 * frame_random();
+    if (u < 1.0 / 300 + 1.0 / 150)
+    {
+        frame_burst = 2 + (int)(frame_random() * 8);
+        return 0.0002;
+    }
+    if (u < 0.05)
+        return period * (2 + (frame_random() < 0.7 ? 0 : 1)) * (0.97 + 0.06 * frame_random());
+    if (u < 0.17)
+        return period * (0.5 + 1.1 * frame_random());
+    return period * (0.95 + 0.1 * frame_random());
+}
+
+int alphaville_develop_frame_time(double *seconds, int *rate)
+{
+    int r;
+
+    if (!alphaville_develop_dt_display)
+        return 0;
+    r = frame_rates[(int)(frame_clock / 10) % frame_rate_count];
+    if (frame_file_count)
+        *seconds = frame_file[frame_file_next++ % frame_file_count] / 1000;
+    else if (frame_jitter)
+        *seconds = frame_jittered(1.0 / r);
+    else
+        *seconds = 1.0 / r;
+    *rate = r;
+    frame_clock += *seconds;
+    return 1;
+}
+
+/* The display's part of --logic-dt: "display:R[,R2...][:jitter|:FILE]". */
+static int frame_times_parse(const char *value)
+{
+    const char *p = value + strlen("display:");
+    char *end;
+
+    frame_rate_count = 0;
+    do
+    {
+        long r = strtol(p, &end, 10);
+
+        if (end == p || r < 20 || r > 1000 || frame_rate_count == FRAME_RATES)
+            return 0;
+        frame_rates[frame_rate_count++] = (int)r;
+        p = end;
+    } while (*p == ',' && *++p);
+    if (*p == ':')
+    {
+        p++;
+        if (strcmp(p, "jitter") == 0)
+            frame_jitter = 1;
+        else
+        {
+            FILE *f = fopen(p, "r");
+            char line[256];
+            int room = 0;
+
+            if (!f)
+                return 0;
+            while (fgets(line, sizeof line, f))
+            {
+                double ms = strtod(line, &end);
+
+                if (end == line || line[0] == '#')
+                    continue;
+                if (frame_file_count == room)
+                {
+                    room = room ? 2 * room : 256;
+                    frame_file = realloc(frame_file, room * sizeof *frame_file);
+                }
+                frame_file[frame_file_count++] = ms;
+            }
+            fclose(f);
+            if (!frame_file_count)
+                return 0;
+        }
+    }
+    else if (*p)
+        return 0;
+    alphaville_develop_dt_display = 1;
+    return 1;
+}
+
 void alphaville_develop_clock(const char *name, int set, int value, double time)
 {
     int num, den;
@@ -420,7 +542,7 @@ static void develop_gpudump(void)
 int alphaville_develop_draws;
 /* The flight's frames drawn and its updates (src/game/replace/dat00/flt_main.c). */
 extern unsigned int alphaville_flight_frames, alphaville_flight_updates;
-extern unsigned int alphaville_flight_spread[16];
+extern unsigned int alphaville_flight_spread[32];
 extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
@@ -547,7 +669,7 @@ void alphaville_develop_vsync(void)
         printf("alphaville: develop: %u drawings off screen past VRAM's edges\n", exact);
         printf("alphaville: develop: %u frames drawn for %u of the flight's;", alphaville_flight_frames,
                alphaville_flight_updates);
-        for (int i = 0; i < 16; i++)
+        for (int i = 0; i < 32; i++)
             if (alphaville_flight_spread[i])
                 printf(" %u in %d", alphaville_flight_spread[i], i + 1);
         printf("\n");
@@ -1294,7 +1416,17 @@ int alphaville_develop_args(int argc, char **argv)
     }
 
     value = develop_option(argc, argv, "logic-dt");
-    if (value)
+    if (value && strncmp(value, "display:", 8) == 0)
+    {
+        if (!frame_times_parse(value))
+        {
+            alphaville_error("--logic-dt display: takes the display's rate (20 to 1000 a second; several, "
+                             "comma-separated, for a change every 10 seconds), then :jitter or :FILE, a "
+                             "file of frame times in ms");
+            return 0;
+        }
+    }
+    else if (value)
     {
         char *end;
         long num = strtol(value, &end, 10), den = 1;
@@ -1307,10 +1439,10 @@ int alphaville_develop_args(int argc, char **argv)
             if (end == d)
                 den = 0;
         }
-        if (end == value || *end || num < 1 || den < 1 || num > 4 * den || den > 16 * num)
+        if (end == value || *end || num < 1 || den < 1 || num > 4 * den || den > 32 * num)
         {
             alphaville_error("--logic-dt takes the logic step's length in the game's steps, "
-                             "N or N/D, from 1/16 to 4");
+                             "N or N/D, from 1/32 to 4, or display:...");
             return 0;
         }
         alphaville_develop_dt_num = (int)num;

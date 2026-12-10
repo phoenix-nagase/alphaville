@@ -72,7 +72,8 @@ static void player_step_past(double h);
 static void player_seat(void);
 static int player_shown(void);
 static void player_unplaced(void);
-static int player_fine; /* the logic's steps are shorter than the game's */
+static int player_fine; /* the logic's steps are shorter than the game's, or the display's */
+extern int alphaville_logic_short; /* flt_main.c */
 /* The other actors' arrivals, counted apart: the place and the attitude. */
 static void actor_landed(int i, const AlphavilleFine *q, const int *values);
 
@@ -622,7 +623,7 @@ void alphaville_fine_logic(int whole)
     int num, den;
 
     alphaville_clock_dt(&num, &den);
-    player_fine = num < den;
+    player_fine = alphaville_logic_short;
     fine_owed = whole;
     alphaville_clock_past(&fine_past_num, &fine_past_den);
     if (whole || fine_stood || sys_paused || fine_arrived)

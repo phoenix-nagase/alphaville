@@ -25,7 +25,10 @@ extern "C" {
 
 /* A logic step of num/den game steps begins. Returns how many game steps
    it completes: the whole times in (t, t + dt], 0 or 1 for a step no
-   longer than the game's. */
+   longer than the game's. When den is not the last step's (the display's
+   rate changed), the fraction the clock is at is put in the new parts,
+   rounded up, but never to the next whole time: the clock never goes
+   back, so no time is crossed twice, and none is passed over. */
 int alphaville_clock_begin(int num, int den);
 
 /* The logic step ends: the clock is at t + dt. */
@@ -69,6 +72,43 @@ double alphaville_clock_time_end(void);
    its number (the offset). */
 int alphaville_clock_crossed(int count, int n);
 int alphaville_clock_every(int count, int period, int offset);
+
+/* A frame of the display's took `seconds`, at its refresh rate of `rate`
+   a second: the logic step it makes, num/den game steps, den = rate * 64
+   so that whole frames of the display's add up to game steps exactly.
+   What it was taken as:
+
+   - ALPHAVILLE_FRAME_ON_TIME: within a tenth of the display's period, which
+     the swap's wait comes back a little early or late from: exactly one
+     frame of the display's (30/rate), so that the steps keep the display's
+     count rather than drifting by a frame now and then;
+   - ALPHAVILLE_FRAME_MEASURED: its time, to the 64th of a frame of the
+     display's (frames dropped, vertical sync off, a display that varies);
+   - ALPHAVILLE_FRAME_WAIT: longer than four game steps (the window moved
+     or dragged, the program stopped, the first frame): one frame of the
+     display's, the time let go;
+   - ALPHAVILLE_FRAME_CAPPED: longer than a game step and up to four: one
+     game step, the most a frame of the display's steps, the rest let go:
+     the game slows, as the console's did when its frames were late, and
+     never runs several game steps for one frame to catch up;
+   - ALPHAVILLE_FRAME_SHORTEST: shorter than ALPHAVILLE_FRAME_SHORTEST of a
+     game step (a frame that took no time): that, the shortest step, so
+     that a game step has at most that many logic steps.
+
+   No time of the host's here: src/game/frame.c measures, and a
+   development build's --logic-dt display:... gives it frame times of its
+   own (docs/release.md). */
+#define ALPHAVILLE_FRAME_SHORTEST 32
+enum
+{
+    ALPHAVILLE_FRAME_ON_TIME,
+    ALPHAVILLE_FRAME_MEASURED,
+    ALPHAVILLE_FRAME_WAIT,
+    ALPHAVILLE_FRAME_CAPPED,
+    ALPHAVILLE_FRAME_SHORTEST_KIND,
+    ALPHAVILLE_FRAME_KINDS
+};
+int alphaville_clock_frame(double seconds, int rate, int *num, int *den);
 
 /* The clock back at 0, with steps of 1 (the unit test's). */
 void alphaville_clock_reset(void);
