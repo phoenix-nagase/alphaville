@@ -41,7 +41,8 @@
 #endif
 
 /* The keys the game does not read as the controller's: F9 (trace=on,
-   trace.c) and, in a development build, F7 and F8. */
+   trace.c) and, in a development build, F7 and F8. The settings' keys and
+   the menu's are the overlay's (overlay.cpp), which sees them first. */
 static void keys(int key, char down)
 {
     alphaville_trace_key(key, down);
