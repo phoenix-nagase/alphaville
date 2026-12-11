@@ -159,7 +159,7 @@ if(Python3_FOUND)
     # and the game's state the same as without the changes; the settings'
     # keys and the menu by the keyboard, the game given nothing while it is
     # open (tests/settings.py).
-    set(_settings "--mission;1;--fly;--window;1280x720;--log;state,settings;--quit;27;--script")
+    set(_settings "--mission;1;--fly;--window;1280x720;--log;state,settings;--quit;28;--script")
     add_test(NAME settings COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings
         "-DARGS=${_settings};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings.txt"
@@ -167,6 +167,42 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The draw distance (distance=far, farther; tests/distance.py): missions
+    # 1 (the sea and its islands), 16 (the canyon) and 8 (buildings and
+    # ground units), shooting (tests/scripts/combat.txt), with the setting
+    # and without: the game's state the same, ground, map objects and
+    # models drawn past the console's distances with it and none without,
+    # no mesh left out. Mission 16 is flown by tests/scripts/turn.txt, up
+    # out of its canyon. Mission 1 again with the console's shading and
+    # order (the fog by the palettes' copies, the order table alone).
+    foreach(test 1:farther:models 16:far:ground 8:farther:objects,models palettes:far:models)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 _name)
+        list(GET parts 1 _value)
+        list(GET parts 2 _wants)
+        string(REPLACE "," ";" _wants "${_wants}")
+        set(_mission ${_name})
+        set(_with "distance=${_value}")
+        set(_script combat.txt)
+        if(_name STREQUAL "16")
+            set(_script turn.txt)
+        endif()
+        unset(_without)
+        if(_name STREQUAL "palettes")
+            set(_mission 1)
+            set(_with "distance=${_value};shading=console;depth=off")
+            set(_without "-DBASELINE_SETTINGS=shading=console;depth=off")
+        endif()
+        set(_distance "--mission;${_mission};--fly;--quit;20;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/${_script};--log;state,settings")
+        add_test(NAME distance-${_name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/distance-${_name}
+            "-DARGS=${_distance}"
+            "-DBASELINE=${_distance}"
+            "-DSETTINGS=${_with}" ${_without}
+            "-DEXPECT=mission ${_mission} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/distance.py;${_wants}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
     set(_menu "--mission;1;--fly;--log;state;--quit;13;--script")
     add_test(NAME settings-menu COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings-menu
