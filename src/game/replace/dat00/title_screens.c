@@ -316,10 +316,16 @@ void title_screen_update(void)
 {
     int mode_before = viewer_mode, model_before = viewer_model;
     int yaw_before = viewer_rot[1], pitch_before = viewer_rot_x, distance_before = cam_view.eye.vz;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    int arrived;
+#endif
 
     /* The title again after a start that left the save as it was. */
     if (extras_trial)
         extras_trial_end();
+#ifdef ALPHAVILLE_DEVELOPMENT
+    arrived = title_screen == 0 && title_screen_new == 1;
+#endif
     if (extras_viewer)
         extras_viewer_frame();
 
@@ -384,6 +390,13 @@ void title_screen_update(void)
     }
 #ifdef ALPHAVILLE_DEVELOPMENT
     alphaville_develop_title = 0;
+    /* --save-title */
+    if (arrived && alphaville_develop_save_title)
+    {
+        int status = save_merge_write(1);
+
+        alphaville_develop_saved(status, extras_digest((unsigned char *)&game_state->file, sizeof(SaveFile)));
+    }
 #endif
     alphaville_extras_at_title();
 }

@@ -25,6 +25,12 @@ extern int alphaville_develop_expert; /* --expert: the flight started with the e
    without the boot program's screens and the intro movie, for the Extras'
    tests (src/game/extras.h). Cleared there. */
 extern int alphaville_develop_title;
+/* --save-title: each time the title's top menu is reached, the save
+   written as the FREE MISSION list's Save writes it (save_merge_write),
+   for the level select's test of a save left as it was; and said: the
+   card's status (0 written) and a digest of the file written. */
+extern int alphaville_develop_save_title;
+void alphaville_develop_saved(int status, unsigned int digest);
 
 /* --window WxH: the window's size at the start, in the screen's points
    (640x480 without it), for a test of what each size draws; 0 for none. */
