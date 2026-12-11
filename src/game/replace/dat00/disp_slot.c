@@ -1,8 +1,8 @@
-/* For the motion trace (src/trace.h, PsyCross): the display list each
+/* For the motion trace (src/platform/trace.h, PsyCross): the display list each
    display slot draws, by the slot. */
 REPLACES(disp_slot_draw)
 
-#include "../../../trace.h"
+#include "../../../platform/trace.h"
 
 void PsyX_Trace_List(int list); /* PsyCross */
 

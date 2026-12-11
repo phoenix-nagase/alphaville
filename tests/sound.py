@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the sound's resampling with the disc (src/settings.c's resample;
+"""Checks the sound's resampling with the disc (src/platform/settings.c's resample;
 PsyCross's PsyX_SPUSDL.cpp), by numbers, not by ear.
 
 The sound-linear and sound-sinc tests: mission 9's flight, shooting

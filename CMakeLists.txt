@@ -69,7 +69,7 @@ if(ALPHAVILLE_UBSAN)
     add_link_options(-fsanitize=undefined)
 endif()
 # A release build's debug information, for a crash's stack in the log
-# (src/log.c): MSVC's in a .pdb beside the program.
+# (src/platform/log.c): MSVC's in a .pdb beside the program.
 if(MSVC)
     add_compile_options($<$<CONFIG:Release>:/Zi>)
 endif()
@@ -101,7 +101,7 @@ include(cmake/Game.cmake)
 
 # main.c starts PsyCross and the game's programs (src/game/programs.c);
 # bios.c has the BIOS calls PsyCross cannot give the game under their own
-# names (src/bios.h); disc.c finds and opens the player's disc image;
+# names (src/platform/bios.h); disc.c finds and opens the player's disc image;
 # prefs.c has the player's folder, settings.c its settings (alphaville.cfg),
 # input.c the controls and card.c the saves, which the game's replaced pad
 # and card code calls; overlay.cpp draws the settings menu and notes over
@@ -121,9 +121,9 @@ function(alphaville_fixed_address target)
     endif()
 endfunction()
 
-add_executable(alphaville src/main.c src/log.c src/bios.c src/disc.c src/prefs.c src/settings.c src/input.c src/card.c src/trace.c
-    src/overlay.cpp)
-target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
+add_executable(alphaville src/platform/main.c src/platform/log.c src/platform/bios.c src/platform/disc.c src/platform/prefs.c src/platform/settings.c src/platform/input.c src/platform/card.c src/platform/trace.c
+    src/platform/overlay.cpp)
+target_include_directories(alphaville PRIVATE src/platform src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE psycross imgui)
 alphaville_fixed_address(alphaville)
 
@@ -133,7 +133,7 @@ if(MSVC)
     # messages and --version.
     set_target_properties(alphaville PROPERTIES WIN32_EXECUTABLE ON)
     target_link_options(alphaville PRIVATE /ENTRY:mainCRTStartup)
-    # A crash's stack in the log, by function (src/log.c): DbgHelp walks it,
+    # A crash's stack in the log, by function (src/platform/log.c): DbgHelp walks it,
     # with the program's .pdb, which a release build writes too (the code
     # is the same; /OPT:REF and /OPT:ICF as without /DEBUG) and the package
     # has beside the program.
@@ -170,7 +170,7 @@ endif()
 
 if(EMSCRIPTEN)
     set_target_properties(alphaville PROPERTIES SUFFIX ".html")
-    # IDBFS: the player's folder kept in the browser's IndexedDB (src/prefs.c).
+    # IDBFS: the player's folder kept in the browser's IndexedDB (src/platform/prefs.c).
     target_link_options(alphaville PRIVATE -lidbfs.js)
 endif()
 

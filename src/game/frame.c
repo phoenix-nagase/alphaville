@@ -40,7 +40,7 @@ static void sound_log(int vblanks)
 #include "extras.h"
 #include "frame.h"
 #include "view.h"
-#include "../settings.h"
+#include "../platform/settings.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
@@ -217,7 +217,7 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
     alphaville_develop_frame();
 #endif
     /* Between two frames: the settings changed during play that take
-       effect so (src/settings.h). */
+       effect so (src/platform/settings.h). */
     alphaville_settings_frame();
     shown = PutDispEnv(env);
     /* Whether the next frame is wide, for its culling and its drawing. */

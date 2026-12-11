@@ -22,10 +22,10 @@
 #include "clock.h"
 #include "develop.h"
 #include "memory.h"
-#include "../input.h"
-#include "../log.h"
-#include "../settings.h"
-#include "../trace.h"
+#include "../platform/input.h"
+#include "../platform/log.h"
+#include "../platform/settings.h"
+#include "../platform/trace.h"
 #include "view.h"
 
 int alphaville_develop_mission;
@@ -1024,7 +1024,7 @@ unsigned int alphaville_develop_pressed(void)
 
    A script's "pad" lines move a game controller of its own, which SDL
    makes (a virtual one: every button and axis of SDL's game controller)
-   and the input takes in the place of any other (src/input.c): what a
+   and the input takes in the place of any other (src/platform/input.c): what a
    player's controller does goes through controls.cfg as it would. */
 
 static int script_pad;         /* the script has "pad" lines */

@@ -5,13 +5,13 @@
 # The port's own code, without the game or a disc: the player's folder, the
 # memory card's files, the console's addresses, controls.cfg, the logic's
 # clock and the times it opens.
-add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
-    ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
+add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
+    ${PROJECT_SOURCE_DIR}/src/platform/prefs.c ${PROJECT_SOURCE_DIR}/src/platform/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
     ${PROJECT_SOURCE_DIR}/src/game/clock.c
     ${PROJECT_SOURCE_DIR}/src/game/timed.c
     ${PROJECT_SOURCE_DIR}/src/game/fine.c
     ${PROJECT_SOURCE_DIR}/src/game/turn.c)
-target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game
+target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src/platform ${PROJECT_SOURCE_DIR}/src/game
     ${PROJECT_BINARY_DIR})
 if(MSVC)
     target_link_libraries(alphaville_unit PRIVATE dbghelp)

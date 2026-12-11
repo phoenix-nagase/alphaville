@@ -1,5 +1,5 @@
 /* The BIOS calls of bios.h. The memory card's file calls are not used: the
-   game's card code is replaced, and its saves are files (src/card.h). */
+   game's card code is replaced, and its saves are files (src/platform/card.h). */
 #define ALPHAVILLE_BIOS_C
 
 /* PsyCross's headers first: its types.h defines NBBY as the C library's
@@ -12,7 +12,7 @@
 #include "bios.h"
 
 /* The card's file calls: the game's card code that made them is replaced
-   (src/card.h), and its saves are files; these are left to the units' own
+   (src/platform/card.h), and its saves are files; these are left to the units' own
    copies of that code, which no longer run, and fail as the BIOS did with
    no card. */
 int bios_open(char *name, unsigned int mode)

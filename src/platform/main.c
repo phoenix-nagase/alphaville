@@ -1,5 +1,5 @@
-/* Alphaville: opens the player's disc image (src/disc.c), starts PsyCross's
-   window, reads the controls (src/input.c), then starts the game's boot
+/* Alphaville: opens the player's disc image (src/platform/disc.c), starts PsyCross's
+   window, reads the controls (src/platform/input.c), then starts the game's boot
    program, which starts the others (src/game/programs.c).
 
    --disc IMAGE names the disc image (a .cue, .bin, .iso or .chd), which is

@@ -1,7 +1,7 @@
 /* The Extras (docs/extras.md): the level select, which starts any mission
    in any of the player's aircraft from the title, and the game's own model
    viewer (its MODEL DISPLAY), both from the settings menu's Extras
-   (src/overlay.cpp). extras.c is the host's side: the request the menu
+   (src/platform/overlay.cpp). extras.c is the host's side: the request the menu
    makes, what the game says of it, the viewer's turns by the mouse and
    the look. The game's side, which starts them from the title's
    menu and tells the menu the missions, the aircraft and what the save

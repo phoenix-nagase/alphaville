@@ -1,4 +1,4 @@
-/* The port's overlay (src/overlay.cpp): what it draws over the game's
+/* The port's overlay (src/platform/overlay.cpp): what it draws over the game's
    picture, at the window's resolution, with Dear ImGui. A note of a setting
    changed by its key, for two seconds, and the settings menu, which the
    menu's key (controls.cfg's key.menu and pad.menu) opens and closes

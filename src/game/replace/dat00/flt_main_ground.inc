@@ -74,7 +74,7 @@
    vertices, by their numbers in the model; a fan's middle is 0x100 and
    the quad's number. */
 
-extern int alphaville_vertices_native; /* src/settings.c */
+extern int alphaville_vertices_native; /* src/platform/settings.c */
 extern int alphaville_far_smooth, alphaville_depth_on;
 extern int alphaville_shading_pixel;
 

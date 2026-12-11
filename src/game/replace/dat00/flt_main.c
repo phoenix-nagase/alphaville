@@ -56,18 +56,18 @@ REPLACES(map_draw_rows)
 REPLACES(map_draw_rows_high)
 REPLACES(map_draw_objs)
 
-extern int alphaville_model_replay; /* src/settings.c: model=replay */
+extern int alphaville_model_replay; /* src/platform/settings.c: model=replay */
 
-/* The motion trace (src/trace.h, PsyCross): what the GTE's projections
+/* The motion trace (src/platform/trace.h, PsyCross): what the GTE's projections
    that follow belong to, for each group by its object. */
-#include "../../../trace.h"
+#include "../../../platform/trace.h"
 void PsyX_Trace_Object(int group, int object); /* PsyCross */
 #define TRACE_NONE (-1) /* an object not numbered */
 
 /* --- Draw distance (docs/draw-distance.md; flt_main_distance.inc)
 
    The scale of the scene being drawn: 1, the console's distances, or
-   distance=far's 2 or farther's 4 (src/settings.c), read when map_draw
+   distance=far's 2 or farther's 4 (src/platform/settings.c), read when map_draw
    begins a scene, so that a change of the setting falls between two.
 
    The scene's order table (display slot 3's) has 0x880 entries of 16
@@ -76,7 +76,7 @@ void PsyX_Trace_Object(int group, int object); /* PsyCross */
    the scale, linked in at the game's last entry when the scene begins:
    drawn after what the game adds at that entry later (the stars, behind
    everything) and before the rest of it. */
-extern int alphaville_distance_scale; /* src/settings.c */
+extern int alphaville_distance_scale; /* src/platform/settings.c */
 
 #define DISTANCE_ENTRIES 0x880 /* the game's table's */
 #define DISTANCE_MOST 4        /* the largest scale */
@@ -820,9 +820,9 @@ unsigned int alphaville_flight_spread[BETWEEN_MAX + 1];
 /* The share of the frame being drawn (a development build logs it). */
 int alphaville_drawn_share = 4096;
 
-extern int alphaville_framerate_display; /* src/settings.c */
-extern int alphaville_logic_display;     /* src/settings.c */
-/* src/settings.h: changes of framerate and logic during play, put in
+extern int alphaville_framerate_display; /* src/platform/settings.c */
+extern int alphaville_logic_display;     /* src/platform/settings.c */
+/* src/platform/settings.h: changes of framerate and logic during play, put in
    effect at a call of the game's frame that begins at a whole step of the
    game's (frames_run). */
 extern int alphaville_settings_step_waits(void);
@@ -2279,7 +2279,7 @@ static int camera_fixed;
 static double camera_fix_m[3][3], camera_fix_t[3];
 static MATRIX camera_fix_of;
 
-extern int alphaville_vertices_native; /* src/settings.c */
+extern int alphaville_vertices_native; /* src/platform/settings.c */
 #ifdef ALPHAVILLE_DEVELOPMENT
 /* --camera-game (docs/release.md): the meshes drawn by the game's camera,
    its matrix in 4096ths, for the tests that compare the two. */

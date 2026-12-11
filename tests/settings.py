@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the settings changed during play (src/settings.c, src/overlay.cpp).
+"""Checks the settings changed during play (src/platform/settings.c, src/platform/overlay.cpp).
 
 The settings test: a flight in which tests/scripts/settings.txt changes
 every setting each way (its "set" lines, as a setting's key or the menu

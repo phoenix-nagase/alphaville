@@ -21,7 +21,7 @@ REPLACES(cam_follow)
 
 #include "dat00/tgt.h"
 #include "fine.h"
-#include "../../../input.h"
+#include "../../../platform/input.h"
 
 extern int alphaville_target_view; /* 47220.c */
 /* flt_main.c (flt_draw): the camera already moved for this frame, or held

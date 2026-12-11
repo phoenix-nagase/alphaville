@@ -4,7 +4,7 @@
    ExitCriticalSection. PsyCross leaves out the memory card's other file
    calls with them (firstfile, nextfile, erase, format). bios.c has them all
    as bios_*. The memory card's are left only to the game's own card code,
-   which the port replaces (saves are files, src/card.h): they fail, as with
+   which the port replaces (saves are files, src/platform/card.h): they fail, as with
    no card.
 
    The game's C is compiled with this header included after the SDK's, so a

@@ -78,7 +78,7 @@ static InputButton input_buttons[] = {
     { "lookright", INPUT_LOOK_RIGHT, "", "", "the port's: look right while held" },
     { "lookup", INPUT_LOOK_UP, "", "", "the port's: look up while held" },
     { "lookdown", INPUT_LOOK_DOWN, "", "", "the port's: look down while held" },
-    /* The port's settings menu (src/overlay.cpp): opened and closed by a
+    /* The port's settings menu (src/platform/overlay.cpp): opened and closed by a
        press, never the game's. */
     { "menu", INPUT_MENU, "F1", "guide, misc1", "the port's: the settings menu, opened and closed" },
 };
@@ -131,7 +131,7 @@ static InputAxis *const input_axes[] = { &input_throttle, &input_yaw, &input_loo
 #define INPUT_AXIS_SETTINGS ((int)(sizeof(input_axes) / sizeof(input_axes[0])))
 
 /* The settings' keys (key.SETTING): each press cycles the setting's
-   values (src/settings.h). */
+   values (src/platform/settings.h). */
 typedef struct
 {
     const char *setting;

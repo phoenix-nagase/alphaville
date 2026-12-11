@@ -1,11 +1,11 @@
-/* The memory card's calls as files (src/card.h), for the replacements of
+/* The memory card's calls as files (src/platform/card.h), for the replacements of
    the units with the card code (boot/save_card.c, dat00/62720.c). The
    game's calls above them (the save's header, its checksums, the retries
    and the statuses the menus show) are kept; what they called was the card
    driver's, through BIOS calls and the card's events, which the port no
    longer imitates. card_dir is the program's table of the card's files,
    which card_dir_has_file and card_free_blocks read. */
-#include "../../card.h"
+#include "../../platform/card.h"
 
 /* card_dir's length: the files a card holds at most. */
 #define CARD_DIR_MAX 15

@@ -124,7 +124,7 @@ for the game's units) and replaces each kind:
   most of them; a few are stubs that do nothing yet. Those whose names the
   host has (`open`, `read`, `write`, `close`; Windows' `EnterCriticalSection`
   and `ExitCriticalSection`) and the card's other file calls are in
-  `src/bios.c`; `src/bios.h`, included in the game's units, renames the
+  `src/platform/bios.c`; `src/platform/bios.h`, included in the game's units, renames the
   calls to them. The memory card's calls fail there: the game's card code
   that made them is replaced ([Saves](#saves)).
 - **The SDK's own code** (Bellissima's `lib*.c` units: libgpu, libgte, libcd,
@@ -1289,7 +1289,7 @@ turns it off ([settings](settings.md)).
 each polygon, line and sprite of the display's lists, its texture, whether
 it is in perspective, and its corners where they are drawn, each with the
 vertex it was drawn at (the thing's kind, the thing, and the vertex's
-number in it). The port names the kinds and the lists (`src/trace.c`) and
+number in it). The port names the kinds and the lists (`src/platform/trace.c`) and
 notes each frame's place between the game's. `--trace-motion` writes it
 to a file as it goes ([releases](release.md)); `trace=on` keeps the last
 600 frames for F9 to write ([settings](settings.md)). `tools/motion.py`
@@ -1572,7 +1572,7 @@ the target boxes (below) are placed by the same fix. A development build's
 What it showed is in the [plan](native-3d.md#the-camera-done).
 
 **Filtering, smooth edges and dithering** are the fork's, each a call the
-settings make (`src/settings.c`). `PsyX_Mesh_SetFilter(1)`
+settings make (`src/platform/settings.c`). `PsyX_Mesh_SetFilter(1)`
 (`filtering=smooth`) filters the meshes' textures in the fragment shader:
 the four texels about a pixel, each fetched from VRAM and looked up in its
 palette, then weighed by nearness (bilinear); a texel the console does not
@@ -1708,7 +1708,7 @@ colour, a jump of the whole face's shade where it begins to fade), is
 not fanned in four, and is drawn, up to the fog's end, when its farthest
 corner is past it. The setting is read for every cell and model given, so
 it changes between two frames, as a row of the settings' table: its
-apply function (`apply_geometry`, `src/settings.c`) sets
+apply function (`apply_geometry`, `src/platform/settings.c`) sets
 `alphaville_shading_pixel` and nothing else.
 
 **The target boxes between pixels.** The HUD's boxes are sprites at the
@@ -1818,7 +1818,7 @@ larger than the console's 1 KB ([64-bit hosts](#64-bit-hosts)).
 
 ## The disc
 
-`src/disc.c` finds the player's image and opens it as the console's CD
+`src/platform/disc.c` finds the player's image and opens it as the console's CD
 drive before the game starts: the image `--disc` names, which it remembers
 in `alphaville.cfg` in SDL's folder for the user's settings
 (`SDL_GetPrefPath`), else the one remembered; on the web, the files the
@@ -1894,7 +1894,7 @@ controller's kind, its buttons, its sticks) and turns the first port's
 into actions through the controls the player chose in the game's
 KEY CONFIG, a table for each kind of controller (digital pad, analog pad,
 analog joystick, neGcon). The port replaces the decoding, in the game
-program and the movie player: `src/input.c` gives it what a controller in
+program and the movie player: `src/platform/input.c` gives it what a controller in
 the first port would have sent, made from the host's keyboard and its
 first game controller (SDL's GameController, so any controller SDL has a
 mapping for, the browser's on the web), and the other ports are empty. The
@@ -1984,7 +1984,7 @@ game no longer reads.
 
 ## Settings during play
 
-`src/settings.c` has one table of the settings: each one's values (the
+`src/platform/settings.c` has one table of the settings: each one's values (the
 first its default), its enhancement kind, when a change takes effect, an
 apply function that puts the values in effect into the port and PsyCross,
 and its help for the menu. At the start every apply function runs once.
@@ -2024,14 +2024,14 @@ saved and shown so in the menu; none is now. The `settings` test changes
 every setting both ways during a flight and finds the game's state, step
 for step, as without the changes ([testing](testing.md)).
 
-The keys and the menu are `src/overlay.cpp`, on Dear ImGui. PsyCross
+The keys and the menu are `src/platform/overlay.cpp`, on Dear ImGui. PsyCross
 gives the game two hooks: each SDL event as it reads it, before it handles
 it (`g_cfg_eventHook`), and a call after the frame is drawn to the
 window's framebuffer and before it is shown (`g_cfg_overlay`). The event
 hook opens and closes the menu on its key (`controls.cfg`'s `key.menu` and
 `pad.menu`), changes a setting on its key while the menu is closed, and
 while it is open gives ImGui the keys, the mouse and text, which go no
-further, and has `src/input.c` give the game nothing (what is held as the
+further, and has `src/platform/input.c` give the game nothing (what is held as the
 menu closes stays from the game until it is let go). The overlay draws the
 note of a setting changed by its key and the menu at the window's
 resolution, ImGui's style scaled to the window's height; ImGui's OpenGL
@@ -2110,14 +2110,14 @@ answering through events, and the BIOS's file calls on `bu00:`. The port
 replaces that code at its lowest level, the `card_*` calls of each
 program, and keeps all above it: the file's header, its checksums, the
 retries, the statuses the menus show. The calls (`src/game/replace/card.inc`)
-work on `src/card.c`: a card is a folder of the player's folder (`card1`,
+work on `src/platform/card.c`: a card is a folder of the player's folder (`card1`,
 `card2`), always there and formatted, and each of its files a file of that
 folder under its name, holding the bytes the game wrote, so a save is the
 card's file as it would be on the console. A write goes to a new file
 first, which then replaces the old.
 
 The player's folder is SDL's for the user's settings (`SDL_GetPrefPath`,
-`src/prefs.c`). On the web it is in Emscripten's memory file system, which
+`src/platform/prefs.c`). On the web it is in Emscripten's memory file system, which
 a page loses when it closes: IDBFS is mounted on it when the page starts,
 which reads back what was kept in the browser's IndexedDB, and each save
 is kept there when it is written.

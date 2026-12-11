@@ -1,9 +1,9 @@
 /* The movie player's pad reading, which Start passes the movie with: the
-   host's keyboard and game controllers (src/input.h), as in the game
+   host's keyboard and game controllers (src/platform/input.h), as in the game
    program (../dat00/46CA4.c). */
 REPLACES(pad_decode_all)
 
-#include "../../../input.h"
+#include "../../../platform/input.h"
 
 void pad_decode_all(void)
 {

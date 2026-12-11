@@ -15,7 +15,7 @@
 #include <string.h>
 
 /* The parser is static: the test reads input.c's own variables. */
-#include "../src/input.c"
+#include "../src/platform/input.c"
 
 #include "card.h"
 #include "clock.h"

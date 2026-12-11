@@ -50,7 +50,7 @@ STATE = re.compile(r"^alphaville: state: frame (\d+): ([0-9a-f]+)$", re.M)
 SAVED = re.compile(r"the save written at the title: status (-?\d+), digest ([0-9a-f]+)")
 RESTORED = re.compile(r"extras: the save's progress put back \((\d+) bytes changed\), digest ([0-9a-f]+)")
 
-# The card's save file (src/card.h), and how much of it the game writes:
+# The card's save file (src/platform/card.h), and how much of it the game writes:
 # its SaveFile, the card header, the shared record, eight slots and the
 # copies (Bellissima's include/structs.h).
 SAVE_FILE = os.path.join("prefs", "card1", "BASLUS-00404ACECMBT2")
