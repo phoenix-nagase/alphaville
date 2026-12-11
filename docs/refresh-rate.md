@@ -275,6 +275,13 @@ frames a second, plays the game slower, as `logic=console` does. The
 shortest step is a 32nd of a game step: on a display faster than 960 a
 second the game would run fast.
 
+On the web the browser shows a frame when the page gives it back: each
+frame waits for the browser's next animation frame, and the display's
+rate, which the browser does not tell, is taken as 60, each frame's time
+measured. The `displays` tests and `tools/displays.py` play these
+displays under `--fast` against the console's logic
+([testing](testing.md#every-display)).
+
 ## Tests
 
 By logs and rules, as the rest ([testing](testing.md)):
