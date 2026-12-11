@@ -112,6 +112,30 @@ static int shading_pixel(void)
    none for a neutral face, less the deeper in the fog. */
 unsigned int alphaville_shading_fogged; /* the cells and objects given so, since the start */
 
+/* Where the fog begins and ends, in units of depth: the game's 0x7800 and
+   0x8800, times the draw distance's scale (flt_main.c), so that the ground
+   is clear as far, by its share of the way to its far edge, as on the
+   console. */
+static float ground_fog_start(void)
+{
+    return (float)(0x7800 * distance_scale());
+}
+
+static float ground_fog_end(void)
+{
+    return (float)(0x8800 * distance_scale());
+}
+
+/* The fog's step of the whole depth d as the game's, in 256ths of the way
+   through the fog: (d / 16 - 0x780) on the console, 16 to a palette's copy;
+   0x100 and more is past its end. */
+static int ground_fog_256(int d)
+{
+    const int scale = distance_scale();
+
+    return d <= 0x7800 * scale ? 0 : ((d >> 4) - 0x780 * scale) / scale;
+}
+
 static void ground_fog(int on)
 {
     float rgb[3];
@@ -127,7 +151,7 @@ static void ground_fog(int on)
     c[2] = fog_b;
     for (i = 0; i < 3; i++)
         rgb[i] = (float)(((c[i] < 252 ? c[i] + 4 : c[i]) >> 3) << 3) / 255.0f;
-    PsyX_Mesh_Fog(rgb, (float)0x7800, (float)0x8800, 1.0f, 1);
+    PsyX_Mesh_Fog(rgb, ground_fog_start(), ground_fog_end(), 1.0f, 1);
     alphaville_shading_fogged++;
 }
 
@@ -365,16 +389,54 @@ static DR_PSYX_MESH *ground_packet(void)
     return &ground_packets[disp_buf][ground_count++];
 }
 
+/* A cell past the console's distance (distance=far, flt_main_distance.inc)
+   is one mesh, all its faces, at the entry of the farthest of them: there
+   are 4 or 16 times as many cells as the console draws, and a packet a
+   face would be as many times the packets. Between ground_cell_begin and
+   ground_cell_end the faces are added to it. */
+static DR_PSYX_MESH *ground_whole_cell;
+static int ground_whole_entry;
+
+static int ground_cell_begin(void)
+{
+    ground_whole_cell = ground_packet();
+    if (!ground_whole_cell)
+        return 0;
+    ground_whole_entry = 0;
+    PsyX_Mesh_Begin(ground_whole_cell);
+    return 1;
+}
+
+static void ground_cell_end(Scratch3F24 *w)
+{
+    DR_PSYX_MESH *p = ground_whole_cell;
+
+    ground_whole_cell = NULL;
+    PsyX_Mesh_End();
+    if (ground_whole_entry)
+        addPrim(distance_entry(w, ground_whole_entry), p);
+}
+
 /* A polygon of code (0x24 a triangle, 0x2C a quad) to the order table's
    entry. */
 static void ground_add(Scratch3F24 *w, int entry, int code, int tpage, int clut, const PsyX_MeshVertex *v)
 {
-    DR_PSYX_MESH *p = ground_packet();
+    DR_PSYX_MESH *p;
 
+    if (ground_whole_cell)
+    {
+        PsyX_Mesh_Add(code, tpage, clut, v);
+        alphaville_ground_faces++;
+        alphaville_distance_faces++;
+        if (ground_whole_entry < entry)
+            ground_whole_entry = entry;
+        return;
+    }
+    p = ground_packet();
     if (!p)
         return;
     PsyX_Mesh_Polygon(p, code, tpage, clut, v);
-    addPrim(w->ot + entry, p);
+    addPrim(distance_entry(w, entry), p);
 }
 
 /* A quad of the corners v as its triangles 0 1 3 (first) and 0 3 2
@@ -382,12 +444,20 @@ static void ground_add(Scratch3F24 *w, int entry, int code, int tpage, int clut,
 static void ground_add_halves(Scratch3F24 *w, int entry, int tpage, int clut, const PsyX_MeshVertex *v, int first,
                               int second)
 {
-    DR_PSYX_MESH *p = ground_packet();
+    DR_PSYX_MESH *p = ground_whole_cell ? ground_whole_cell : ground_packet();
     PsyX_MeshVertex t[3];
 
     if (!p)
         return;
-    PsyX_Mesh_Begin(p);
+    if (ground_whole_cell)
+    {
+        alphaville_ground_faces++;
+        alphaville_distance_faces++;
+        if (ground_whole_entry < entry)
+            ground_whole_entry = entry;
+    }
+    else
+        PsyX_Mesh_Begin(p);
     t[0] = v[0];
     if (first)
     {
@@ -401,14 +471,19 @@ static void ground_add_halves(Scratch3F24 *w, int entry, int tpage, int clut, co
         t[2] = v[2];
         PsyX_Mesh_Add(0x24, tpage, clut, t);
     }
+    if (ground_whole_cell)
+        return;
     PsyX_Mesh_End();
-    addPrim(w->ot + entry, p);
+    addPrim(distance_entry(w, entry), p);
 }
 
-/* A depth in units as the GTE has it: whole, 0 to 65535. */
+/* A depth in units as the GTE has it: whole, 0 to 65535 (times the draw
+   distance's scale). */
 static int ground_depth(float z)
 {
-    return !(z > 0) ? 0 : z >= 65535.0f ? 65535 : (int)z;
+    const int most = distance_depth();
+
+    return !(z > 0) ? 0 : z >= (float)most ? most : (int)z;
 }
 
 /* The order table's entry of a depth, as the game's: / 16. */
@@ -425,7 +500,7 @@ static int ground_fan_step(float z0, float z1, int mean)
 
     if (d < mean)
         d = mean;
-    return d <= 0x7800 ? 0 : (d >> 4) - 0x780;
+    return ground_fog_256(d);
 }
 
 /* A far quad in the fog fanned in four about its middle, as
@@ -486,6 +561,8 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
     const unsigned char *a = (const unsigned char *)m + m->faces;
     const int cells = w->dist >> 10;
     const int pixel = shading_pixel();
+    const int last = distance_entries();
+    const float fog_end = ground_fog_end();
     int f;
 
     if (pixel)
@@ -542,7 +619,7 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
         {
             if (!front)
                 continue;
-            if (entry >= 0x880)
+            if (entry >= last)
             {
                 /* past the fog's end at its farthest corner: not drawn by
                    the game. Per pixel, its part before the end is, the
@@ -550,11 +627,11 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
                 if (!pixel)
                     continue;
                 for (k = 0; k < corners; k++)
-                    if (p[k][2] < (float)0x8800)
+                    if (p[k][2] < fog_end)
                         break;
                 if (k == corners)
                     continue; /* all of it past the end */
-                entry = 0x87F;
+                entry = last - 1;
             }
             /* the game's far face with bit 30 of its flags has its second
                set of places in the texture, a half-size copy of the
@@ -566,7 +643,7 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
                 else
                     t = (const u32 *)(quad ? q->uv[1] : ((const MapFaceT *)q)->uv[1]);
             }
-            if (entry > 0x780)
+            if (ground_fog_256(ground_depth(far_z)) >= 1) /* the game's: entry > 0x780 */
             {
                 /* (per pixel a quad needs no fan to fade by its parts'
                    depths: it is drawn as the two triangles the fan is cut
@@ -579,7 +656,7 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
                 if (!pixel)
                 {
                     col = 0x808080;
-                    clut += ((entry - 0x780) >> 4) & 0xF;
+                    clut += (ground_fog_256(ground_depth(far_z)) >> 4) & 0xF;
                 }
             }
         }
@@ -636,6 +713,11 @@ void map_draw_rows_high(Scratch3F24 *w, int y, int idx, int h)
     if (!ground_native)
     {
         BELLISSIMA(map_draw_rows_high)(w, y, idx, h);
+        return;
+    }
+    if (distance_scale() > 1)
+    {
+        distance_cells(w, h, 1); /* further out (distance=far) */
         return;
     }
     for (; y <= w->s.map.area.box.z1; y++, idx++) {

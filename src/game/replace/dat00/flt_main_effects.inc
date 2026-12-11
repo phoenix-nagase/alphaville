@@ -118,7 +118,7 @@ static DR_PSYX_MESH *effect_begin(int object)
 static void effect_end(Scratch3F24 *w, int entry, DR_PSYX_MESH *p)
 {
     PsyX_Mesh_End();
-    addPrim(w->ot + entry, p);
+    addPrim(distance_entry(w, entry), p);
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, TRACE_NONE);
 }
 
@@ -154,17 +154,20 @@ static void effect_turn(const double r[3][3], double x, double y, double z, cons
 /* A thing at pos: whether the game draws it (its offset from the camera
    in whole units within the game's distance), its squared distance as the
    game's int has it, and its place in the camera's space, in units,
-   without the rounding. */
+   without the rounding. With distance=far (flt_main.c) one past the
+   game's distance and within the scale's is drawn too, as a far one. */
 static int effect_place(const int *pos, const double view[3][3], int *dist, double t[3])
 {
     const int *cam = &cam_obj.m.pos.vx;
     int x = diff_of(pos[0], cam[0]) >> 12, y = diff_of(pos[1], cam[1]) >> 12, z = diff_of(pos[2], cam[2]) >> 12;
 
-    if (abs(x) + abs(y) + abs(z) > 0xAFFF)
-        return 0;
-    *dist = dist_of(x, y, z);
-    if (*dist > 0x120F7800)
-        return 0;
+    if (abs(x) + abs(y) + abs(z) > 0xAFFF || (*dist = dist_of(x, y, z)) > DISTANCE_SQUARED)
+    {
+        if (distance_scale() == 1 || distance_past((double)x * x + (double)y * y + (double)z * z))
+            return 0;
+        *dist = 0x7FFFFFFF;
+        alphaville_distance_effects++;
+    }
     effect_turn(view, diff_of(pos[0], cam[0]) / 4096.0, diff_of(pos[1], cam[1]) / 4096.0,
                 diff_of(pos[2], cam[2]) / 4096.0, NULL, t);
     return 1;
@@ -176,6 +179,8 @@ static int effect_sz(double z, int near)
 {
     if (near)
         z *= 4.0;
+    if (!near && z >= 65535.0)
+        return z >= (double)distance_depth() ? distance_depth() : (int)z; /* distance=far */
     return !(z > 0) ? 0 : z >= 65535.0 ? 65535 : (int)z;
 }
 
@@ -217,7 +222,7 @@ static void effects_rounds(Scratch3F24 *w)
         z0 = effect_sz(t[2], near);
         z1 = effect_sz(e[2], near);
         z = (z0 < z1 ? z0 : z1) >> (near ? 6 : 4);
-        if (z == 0 || z >= 0x880)
+        if (z == 0 || z >= distance_entries())
             continue;
         p = effect_begin(EFFECT_ROUND + i);
         if (!p)
@@ -277,7 +282,7 @@ static void effects_sprites(FxSprite *a0, const MATRIX *roll, Scratch3F24 *w)
                 z = sz;
         }
         z >>= 4;
-        if ((unsigned)(z - 1) >= 0x87F)
+        if ((unsigned)(z - 1) >= (unsigned)(distance_entries() - 1))
             continue;
         entry = near ? z >> 2 : z;
         col = r->fade_step != 0 ? r->code_rgb | ((r->fade >> 8) * 0x010101) : (u32)r->code_rgb;
@@ -467,7 +472,7 @@ static void effects_debris(Scratch3F24 *w, int count)
             effect_corner(&v[k], c[k], 0, col, k);
         }
         d >>= near ? 6 : 4;
-        if (d == 0 || d >= 0x880)
+        if (d == 0 || d >= distance_entries())
             continue;
         p = effect_begin(EFFECT_DEBRIS + i);
         if (!p)

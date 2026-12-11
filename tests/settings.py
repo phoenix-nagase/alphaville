@@ -27,7 +27,8 @@ import sys
 
 FRAME = re.compile(r"settings: frame (\d+) at ([\d.]+) s: (.*?); meshes (\d+) subpixel (\d+) of (\d+) "
                    r"perspective (\d+) of (\d+) samples (\d+) whole (\d+) fogged (\d+) view (\d+)x(\d+) anchored (\d) "
-                   r"line ([\d.]+) sharp (\d+) fills (\d+) aircraft whole (\d) trace (\d+); "
+                   r"line ([\d.]+) sharp (\d+) fills (\d+) aircraft whole (\d) trace (\d+) "
+                   r"past cells (\d+) faces (\d+) objects (\d+) models (\d+) effects (\d+); "
                    r"frames (\d+) updates (\d+) logic (\d+)")
 
 failures = []
@@ -48,8 +49,9 @@ class Frame:
         (self.meshes, self.exact, self.total, self.persp, self.ptotal, self.samples, self.whole, self.fogged,
          self.width, self.height, self.anchored) = (int(x) for x in g[3:14])
         self.line = float(g[14])
-        (self.sharp, self.fills, self.aircraft, self.trace, self.frames, self.updates,
-         self.logic) = (int(x) for x in g[15:22])
+        (self.sharp, self.fills, self.aircraft, self.trace, self.past_cells, self.past_faces,
+         self.past_objects, self.past_models, self.past_effects, self.frames, self.updates,
+         self.logic) = (int(x) for x in g[15:27])
 
 
 # What a frame drawn with each value shows (f: the frame, first: the

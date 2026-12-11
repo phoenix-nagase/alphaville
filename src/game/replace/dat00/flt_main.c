@@ -38,7 +38,8 @@
    turned into the look's view in floating point, its backs meshes too;
    and so are the effects: the gun's rounds, the smoke, the explosions,
    the shadow, the exhausts, the rain, the stars and the debris
-   (flt_main_effects.inc). */
+   (flt_main_effects.inc). As meshes they can be drawn further out than
+   the console draws them (distance=far, flt_main_distance.inc). */
 REPLACES(flt_frame)
 REPLACES(flt_draw)
 REPLACES(obj_draw_all)
@@ -62,6 +63,88 @@ extern int alphaville_model_replay; /* src/settings.c: model=replay */
 #include "../../../trace.h"
 void PsyX_Trace_Object(int group, int object); /* PsyCross */
 #define TRACE_NONE (-1) /* an object not numbered */
+
+/* --- Draw distance (docs/draw-distance.md; flt_main_distance.inc)
+
+   The scale of the scene being drawn: 1, the console's distances, or
+   distance=far's 2 or farther's 4 (src/settings.c), read when map_draw
+   begins a scene, so that a change of the setting falls between two.
+
+   The scene's order table (display slot 3's) has 0x880 entries of 16
+   units, 34816 units of depth. What is drawn deeper goes to a table of the
+   port's that goes on from there, as many entries again for each step of
+   the scale, linked in at the game's last entry when the scene begins:
+   drawn after what the game adds at that entry later (the stars, behind
+   everything) and before the rest of it. */
+extern int alphaville_distance_scale; /* src/settings.c */
+
+#define DISTANCE_ENTRIES 0x880 /* the game's table's */
+#define DISTANCE_MOST 4        /* the largest scale */
+/* The game's limits of the squared distance: of the ground's cells and the
+   map's objects in their two-unit steps, of all else in units. */
+#define DISTANCE_SQUARED 0x120F7800
+
+static u32 distance_table[2][DISTANCE_ENTRIES * (DISTANCE_MOST - 1)];
+static int distance_now = 1;
+
+/* What was drawn past the console's distances since the start: the
+   ground's cells, the map's objects, the models (aircraft, ground units,
+   missiles) and the effects; and the cells given as far as the scale
+   reaches, the console's among them. */
+unsigned int alphaville_distance_cells, alphaville_distance_objects, alphaville_distance_models,
+    alphaville_distance_effects, alphaville_distance_reached;
+/* The faces of those cells and objects (each fades by the fog moved back). */
+unsigned int alphaville_distance_faces;
+
+static int distance_scale(void)
+{
+    return distance_now;
+}
+
+/* The squared distance d (a double) past the scale's limit. */
+static int distance_past(double d)
+{
+    return d > (double)DISTANCE_SQUARED * distance_now * distance_now;
+}
+
+/* The entries of the scene's table and the port's after it. */
+static int distance_entries(void)
+{
+    return DISTANCE_ENTRIES * distance_now;
+}
+
+/* The largest depth of a thing in units, whole: the GTE's 65535, times the
+   scale. */
+static int distance_depth(void)
+{
+    return 0x10000 * distance_now - 1;
+}
+
+static u32 *distance_entry(Scratch3F24 *w, int entry)
+{
+    return entry < DISTANCE_ENTRIES ? w->ot + entry : &distance_table[disp_buf][entry - DISTANCE_ENTRIES];
+}
+
+/* A scene begins (map_draw, which the flight's and the demo's frames call
+   before obj_draw_all). */
+static void distance_begin(void)
+{
+    u32 *ot = ((DispSlot *)disp_cur_slot)->ot[disp_buf];
+    int n;
+
+    distance_now = alphaville_distance_scale;
+    if (distance_now < 1 || distance_now > DISTANCE_MOST)
+        distance_now = 1;
+    if (distance_now == 1)
+        return;
+    n = DISTANCE_ENTRIES * (distance_now - 1);
+    ClearOTagR((u_long *)distance_table[disp_buf], n);
+    addPrims(ot + DISTANCE_ENTRIES - 1, &distance_table[disp_buf][n - 1], &distance_table[disp_buf][0]);
+}
+
+static void distance_cells(Scratch3F24 *w, int h, int high);
+static void distance_objects(const int *pos, Scratch3F24 *w);
+static void distance_models(void);
 
 extern int alphaville_cam_turned;                         /* 19078.c */
 extern CamObj alphaville_cam_view;                        /* 19078.c */
@@ -432,6 +515,7 @@ static void models_list(void)
 static void objects_all(void)
 {
     BELLISSIMA(obj_draw_all)();
+    distance_models(); /* those past the game's distance (distance=far) */
 }
 
 /* The game's obj_draw_all, its models listed. */
@@ -3338,6 +3422,7 @@ void map_draw(int arg0)
         cells_dz = (-(double)s2[2] / 2048.0 - 0x800) / 4.0 - ((cz - 0x800) >> 2);
         cells_h = -(double)s2[1] / 8192.0 - ((-s2[1]) >> 13);
     }
+    distance_begin();
     ground_begin(map_high);
     if (arg0 == (int)0xFC568000)
         ground_native = 0;
@@ -3452,6 +3537,10 @@ int map_draw_objs(int *pos, Scratch3F24 *w)
     unsigned char *v;
     unsigned char *a;
 
+    if (ground_native && distance_scale() > 1) {
+        distance_objects(pos, w); /* Alphaville: further out (distance=far) */
+        return 0;
+    }
     for (i = 0; i < map_obj_count; i++) {
         r = map_objs + i;
         if ((r->flags & 0x500) != 0x500)
@@ -3578,6 +3667,10 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
     unsigned char *v;
     unsigned char *a;
 
+    if (ground_native && distance_scale() > 1) {
+        distance_cells(w, h, 0); /* Alphaville: further out (distance=far) */
+        return;
+    }
     for (; y <= w->s.map.area.box.z1; y++, idx++) {
         i = w->s.map.area.box.x0;
         j = 0;
@@ -3725,3 +3818,4 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
 #include "flt_main_ground.inc"
 #include "flt_main_models.inc"
 #include "flt_main_effects.inc"
+#include "flt_main_distance.inc"
