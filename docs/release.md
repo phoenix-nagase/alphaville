@@ -330,7 +330,8 @@ drawn so far, which `--trace-motion` counts by:
   HUD's corners at the window's (`hud`) and its lines' width (`lines`),
   the 2D primitives whose textures were drawn sharp (`sprites`),
   the player's aircraft from its whole model (`model`), the frames the
-  trace keeps (`trace`); and the flight's frames, updates and logic steps
+  trace keeps (`trace`), the sound's resampling (`resample`: 0 the
+  console's, 1 linear, 2 sinc); and the flight's frames, updates and logic steps
   so far (`framerate`, `logic`). A change during play prints
   `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
   effect` when it is put in effect, before the frame it is drawn with.
@@ -560,6 +561,19 @@ primitive's kind, colours, vertices, texture coordinates, page and
 palette); `tools/gpudump.py diff A B` shows the lines that differ between
 two dumps, such as two builds' dumps of the same moment (`--fly` and
 `--fast` make it the same moment).
+
+### What the sound puts out: `--audio-out`
+
+`--audio-out FILE.wav` writes every sample the SPU puts out, from the
+start: the voices and the CD input's music and speech, after the master
+volume, 16-bit stereo at 44,100 a second, as the sound device is given
+them. With `--fast` it is the game's own time's, so two runs with
+different settings give files of the same length, sample for sample in
+step. The file's header is written after each part, so it is whole when the
+game quits. `tests/sound.py A.wav B.wav ...` prints each file's levels in
+bands of frequency, in dB of a full-scale sine; the `sound-linear` and
+`sound-sinc` tests compare `resample`'s values so
+([testing](testing.md)).
 
 ## The campaign, checked
 

@@ -1102,8 +1102,53 @@ envelope, and reads their key states back each frame to free them. PsyCross
 plays them: on the fork its SPU is software mixed into SDL's audio (in
 place of its OpenAL backend, which could not be used: OpenAL Soft is LGPL),
 24 voices of ADPCM with loops, pitch, the ADSR envelope and the key states
-libspu reports, at the SPU's 44100 Hz. Reverb, noise and the SPU's
-4-point interpolation (linear here) are not done; the game uses no reverb.
+libspu reports, at the SPU's 44100 Hz. Reverb and noise are not done; the
+game uses no reverb.
+
+**Resampling.** A voice plays its sample at its pitch: a counter steps by
+the pitch each output sample (1000h is the sample's own rate, and anything
+above 3FFFh steps by 4000h), its bits 12 and up the sample it is at, the
+rest the place between. The game's sounds play at pitches of 01F1h to
+083Ch (5,400 to 22,700 samples a second; the menus' at 0800h), none
+faster than the output. How the samples about that place
+make the output is the setting `resample` ([settings](settings.md)),
+PsyCross's `PsyX_SPU_SetResample`:
+
+- `console`, the console's SPU: its 4-point Gaussian interpolation, the
+  four latest samples weighted by a table of 512 entries at the counter's
+  bits 4 to 11, each product shifted right by 15 on its own, as the public
+  hardware documentation gives the formula and the table
+  ([psx-spx](https://psx-spx.github.io/), "SPU ADPCM Pitch"; the table
+  written from it, not from an emulator). The `unit` test works each output
+  out on its own from that description, for samples at eight pitches, and
+  finds the mixer's the same to the bit. Its output lies between the
+  second and third latest samples; it softens what is high in a sound (at
+  a quarter of the sound's rate by 3.3 dB, at a third by 5.9) and leaves
+  its copies above (images) some 20 to 46 dB down.
+- `linear`, 0.4's: between those two samples, a straight line. Less soft
+  (1.4 to 3.3 dB), but its images only 10 to 27 dB down: the harsh edge
+  of high sounds.
+- `sinc`: a windowed sinc (a Kaiser window, 32 samples wide, its cutoff at
+  0.45 of the sound's rate, wider and lower for a voice faster than the
+  output), at the same place: flat to the top of each sound, its images 80
+  to 110 dB down. Its taps come from a table of 256 places between two
+  samples; with 8 voices it takes 13 ms of a core for a second of sound
+  (an Apple M1), the Gaussian 6.
+
+Music and the movies' sound reach the SPU's CD input at 37,800 samples a
+second (XA), which the console's CD decoder takes to 44,100 by a filter of
+its own, seven tables of 29 taps, one for each of the seven samples it
+puts out for every six (the documentation's "zigzag" interpolation).
+`console` does that (its tables sum to some 7400h of 8000h, so the music is
+0.9 dB quieter than with the others; XA at 18,900, which the
+documentation does not cover and the game does not use, goes in at
+37,800, each sample twice); `linear` draws lines between samples, 3 dB
+down at 12 kHz and its images up to 13 dB down; `sinc` the same sinc.
+A change of `resample` takes effect at the next sample mixed. With the
+disc, `sound-linear` and `sound-sinc` compare a flight's sound with each
+against the console's, by its levels in bands of frequency
+([testing](testing.md)); `--audio-out FILE.wav` in a development build
+writes what the SPU puts out ([releases](release.md#what-the-sound-puts-out---audio-out)).
 
 Music and speech are XA streams: ADPCM sectors interleaved eight channels
 deep in `ACE2.STP`, which the console's drive plays by itself while the

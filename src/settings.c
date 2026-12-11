@@ -244,7 +244,7 @@ static const AlphavilleSettingInfo settings_table[] = {
     { "resample", "Sound", { "console", "sinc", "linear" }, ALPHAVILLE_SETTING_FRAME, apply_resample,
       "How the sounds are played at their pitch, and the music taken to the output's rate. "
       "console: as the console's sound chip does, its highs soft. sinc: clear to the top of "
-      "each sound, nothing added above it. linear: 0.4's, brighter, with a harsh edge "
+      "each sound, nothing added above it. linear: as before 0.5, brighter, with a harsh edge "
       "(aliasing) on high sounds." },
     { "trace", "Extras", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
       "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
