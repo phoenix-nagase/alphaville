@@ -1,6 +1,12 @@
 /* The player's settings: alphaville.cfg in the player's folder (prefs.h), a
    line "key=value" each (docs/settings.md). Lines the port does not know
-   are kept as they are. */
+   are kept as they are.
+
+   The table of the settings a player chooses is the game's rows
+   (alphaville_settings_register) and the platform's own: edges, dither,
+   sprites, resample and trace, which change only what the platform and
+   PsyCross do. The platform reads, saves and changes them, and the menu
+   (overlay.h) and the keys (input.h) list them. */
 #ifndef ALPHAVILLE_SETTINGS_H
 #define ALPHAVILLE_SETTINGS_H
 
@@ -32,12 +38,25 @@ enum
 typedef struct
 {
     const char *key;
-    const char *kind;                              /* the enhancement kind: "Graphics", ... */
+    const char *kind;                              /* the menu's kind: "Graphics", ...; NULL: the platform's row */
     const char *values[ALPHAVILLE_SETTING_VALUES]; /* the first the default; NULL after the last */
     int when;                                      /* ALPHAVILLE_SETTING_* */
     void (*apply)(void);                           /* puts the values in effect into the port */
     const char *help;                              /* what it does, for a menu */
 } AlphavilleSettingInfo;
+
+/* The game's rows, in the order the menu lists them: kept, not copied. A
+   row made by ALPHAVILLE_SETTING_PLATFORM places the platform's row of
+   that key there; the platform's rows not placed so follow the game's. A
+   game's row of a key the platform has takes the platform's place. Before
+   alphaville_settings_apply; without it, the table is the platform's rows
+   alone. */
+#define ALPHAVILLE_SETTING_PLATFORM(key) { key, NULL }
+void alphaville_settings_register(const AlphavilleSettingInfo *rows, int count);
+
+/* Whether the setting's value in effect is `value`: what an apply function
+   reads. 0 for a key the table does not have. */
+int alphaville_setting_is(const char *key, const char *value);
 
 int alphaville_settings_count(void);
 const AlphavilleSettingInfo *alphaville_settings_info(int i);
@@ -52,8 +71,9 @@ const char *alphaville_setting_applied(const AlphavilleSettingInfo *s);
    step, or the next start. */
 int alphaville_setting_waits(const AlphavilleSettingInfo *s);
 
-/* Whether a change of a STEP setting waits: the flight's logic then ends
-   its next step at a whole step of the game's (flt_main.c, logic_run). */
+/* Whether a change of a STEP setting waits: the game's logic then ends
+   its next step at a whole step of the game's (the flight's logic_run,
+   src/game/replace/dat00/flt_main.c). */
 int alphaville_settings_step_waits(void);
 
 /* A change during play: saved to alphaville.cfg, and in effect when the
@@ -65,8 +85,9 @@ int alphaville_setting_change(const char *key, const char *value);
    returns it, or NULL for a key the table does not have. */
 const char *alphaville_setting_cycle(const char *key);
 
-/* The changes that wait put in effect: between two frames (src/game/frame.c)
-   and at a step of the game's (src/game/replace/dat00/flt_main.c). */
+/* The changes that wait put in effect: between two frames and at a step of
+   the game's; the game calls them (src/game/frame.c,
+   src/game/replace/dat00/flt_main.c). */
 void alphaville_settings_frame(void);
 void alphaville_settings_step(void);
 

@@ -18,20 +18,34 @@
 #include "settings.h"
 #include "log.h"
 
-/* What the disc must be: Ace Combat 2's volume (every release's), and the
-   USA release's program, which SYSTEM.CNF names. */
-#define DISC_VOLUME "ACECOMBAT2"
-#define DISC_BOOT "SLUS_004.04"
+/* What the disc must be (alphaville_disc_expect): the game's volume, and
+   its release's program, which SYSTEM.CNF names. */
+static AlphavilleDiscInfo disc_info = { "the game", "", "", "" };
 
 #define DISC_SECTOR 2048
 #define DISC_PATH_MAX 4096
 
 
-static const char disc_usage[] =
-    "Alphaville plays Ace Combat 2 (USA) from your own disc image. Start it "
-    "with the image's .cue (beside its .bin), its .bin, .iso or .chd:\n\n"
-    "    alphaville --disc <image>\n\n"
-    "or drop the image on the program. It is remembered for the next runs.";
+void alphaville_disc_expect(const AlphavilleDiscInfo *info)
+{
+    disc_info = *info;
+}
+
+const AlphavilleDiscInfo *alphaville_disc_expected(void)
+{
+    return &disc_info;
+}
+
+/* How to start it, for the player. */
+static void disc_usage(char *text, size_t len)
+{
+    snprintf(text, len,
+             "Alphaville plays %s (%s) from your own disc image. Start it "
+             "with the image's .cue (beside its .bin), its .bin, .iso or .chd:\n\n"
+             "    alphaville --disc <image>\n\n"
+             "or drop the image on the program. It is remembered for the next runs.",
+             disc_info.title, disc_info.release);
+}
 
 /* Tells the player: on stderr, and in a message box where there is a
    desktop. */
@@ -107,7 +121,7 @@ static void disc_boot_name(const char *cnf, char *name, size_t len)
     name[n] = 0;
 }
 
-/* Opens the image and checks it is Ace Combat 2 (USA); why not, in why. */
+/* Opens the image and checks it is the game's release; why not, in why. */
 static int disc_check(const char *path, char *why, size_t len)
 {
     unsigned char sector[DISC_SECTOR];
@@ -136,10 +150,10 @@ static int disc_check(const char *path, char *why, size_t len)
     for (i = 32; i > 0 && volume[i - 1] == ' '; i--)
         ;
     volume[i] = 0;
-    if (strcmp(volume, DISC_VOLUME) != 0)
+    if (strcmp(volume, disc_info.volume) != 0)
     {
-        snprintf(why, len, "%s is not Ace Combat 2: its volume is \"%s\", not \"" DISC_VOLUME "\".",
-                 path, volume);
+        snprintf(why, len, "%s is not %s: its volume is \"%s\", not \"%s\".", path, disc_info.title, volume,
+                 disc_info.volume);
         return 0;
     }
 
@@ -151,12 +165,12 @@ static int disc_check(const char *path, char *why, size_t len)
     }
     disc_boot_name(cnf, boot, sizeof(boot));
     free(cnf);
-    if (strcmp(boot, DISC_BOOT) != 0)
+    if (strcmp(boot, disc_info.boot) != 0)
     {
         snprintf(why, len,
-                 "%s is another release of Ace Combat 2 (its program is %s). "
-                 "Alphaville plays the USA release, whose program is " DISC_BOOT ".",
-                 path, boot[0] ? boot : "not named");
+                 "%s is another release of %s (its program is %s). "
+                 "Alphaville plays the %s release, whose program is %s.",
+                 path, disc_info.title, boot[0] ? boot : "not named", disc_info.release, disc_info.boot);
         return 0;
     }
 
@@ -169,12 +183,12 @@ static int disc_check(const char *path, char *why, size_t len)
    into the browser's memory and put in Emscripten's file system under
    /disc, without a copy (canOwn); nothing leaves the browser. A .cue is
    chosen with its .bin. `why` is the reason the last choice was refused. */
-EM_ASYNC_JS(int, disc_web_choose, (const char *why, char *path, int len), {
+EM_ASYNC_JS(int, disc_web_choose, (const char *game, const char *why, char *path, int len), {
     const box = document.createElement("div");
     box.style.cssText = "position:fixed;left:0;right:0;top:0;padding:1em;z-index:1000;" +
         "background:#102030;color:#e0e8f0;font:16px sans-serif";
     const text = document.createElement("p");
-    text.textContent = "Alphaville plays Ace Combat 2 (USA) from your own disc image. " +
+    text.textContent = "Alphaville plays " + UTF8ToString(game) + " from your own disc image. " +
         "Choose its .cue and .bin together, or its .bin, .iso or .chd. " +
         "The image stays in this browser: nothing is uploaded.";
     box.appendChild(text);
@@ -220,14 +234,16 @@ int alphaville_disc_open(int argc, char **argv)
 {
     static char path[DISC_PATH_MAX];
     char why[DISC_PATH_MAX + 512] = "";
+    char game[256];
 
     (void)argc;
     (void)argv;
 
-    /* Until the player chooses Ace Combat 2 (USA). */
+    /* Until the player chooses the game's release. */
+    snprintf(game, sizeof game, "%s (%s)", disc_info.title, disc_info.release);
     for (;;)
     {
-        if (disc_web_choose(why, path, sizeof(path)) && disc_check(path, why, sizeof(why)))
+        if (disc_web_choose(game, why, path, sizeof(path)) && disc_check(path, why, sizeof(why)))
             return 1;
         alphaville_error("%s", why[0] ? why : "no image chosen");
     }
@@ -263,7 +279,8 @@ static void disc_remember(const char *path)
 int alphaville_disc_open(int argc, char **argv)
 {
     static char path[DISC_PATH_MAX];
-    char why[DISC_PATH_MAX + 512];
+    char why[DISC_PATH_MAX + 1024];
+    char usage[1024];
     int given = 0;
     int i;
 
@@ -284,9 +301,10 @@ int alphaville_disc_open(int argc, char **argv)
         given = 1;
     }
 
+    disc_usage(usage, sizeof usage);
     if (!given && !disc_remembered(path, sizeof(path)))
     {
-        disc_message(disc_usage);
+        disc_message(usage);
         return 0;
     }
 
@@ -296,7 +314,7 @@ int alphaville_disc_open(int argc, char **argv)
         {
             /* The remembered one has moved, or changed. */
             size_t n = strlen(why);
-            snprintf(why + n, sizeof(why) - n, "\n\n%s", disc_usage);
+            snprintf(why + n, sizeof(why) - n, "\n\n%s", usage);
         }
         disc_message(why);
         return 0;

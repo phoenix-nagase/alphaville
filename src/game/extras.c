@@ -6,6 +6,7 @@
 
 #include "extras.h"
 #include "../platform/input.h"
+#include "controls.h"
 
 AlphavilleExtrasRequest alphaville_extras_request;
 int alphaville_extras_viewing;

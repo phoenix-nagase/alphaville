@@ -1,6 +1,7 @@
-/* The motion trace (PsyCross's PsyX_Trace_*, tools/motion.py): what the
-   game tells it, and trace=on, which keeps the last frames drawn for F9 to
-   write to the player's folder (docs/settings.md). */
+/* The motion trace (PsyCross's PsyX_Trace_*, tools/motion.py): the names
+   of the game's groups, the note of each frame, and trace=on, which keeps
+   the last frames drawn for F9 to write to the player's folder
+   (docs/settings.md). */
 #ifndef ALPHAVILLE_TRACE_H
 #define ALPHAVILLE_TRACE_H
 
@@ -8,19 +9,18 @@
 extern "C" {
 #endif
 
-/* The groups of what the game projects (PsyX_Trace_Object), and the
-   display lists, by their display slot (PsyX_Trace_List). */
-enum
+/* A group of what the game projects (PsyX_Trace_Object) or a display
+   list (PsyX_Trace_List), by the number the game gives PsyCross, and its
+   name in the trace's file. */
+typedef struct
 {
-    ALPHAVILLE_TRACE_SKY = 1,
-    ALPHAVILLE_TRACE_GROUND,
-    ALPHAVILLE_TRACE_BUILDINGS,
-    ALPHAVILLE_TRACE_OBJECTS, /* the other aircraft, the missiles, the rounds */
-    ALPHAVILLE_TRACE_PLAYER,  /* the player's aircraft behind the camera */
-    ALPHAVILLE_TRACE_HUD,
-    ALPHAVILLE_TRACE_EFFECTS, /* as meshes: the rounds, the smoke, the exhausts, the rain, the stars, the debris */
-    ALPHAVILLE_TRACE_LIST = 0x100 /* plus the slot */
-};
+    int group;
+    const char *name;
+} AlphavilleTraceName;
+
+/* The game's groups and lists, named when the trace is first applied: the
+   table is kept, not copied. */
+void alphaville_trace_names(const AlphavilleTraceName *names, int count);
 
 /* Names the groups and the lists, and keeps the last frames drawn with
    trace=on (anything else, none). */

@@ -23,6 +23,7 @@ REPLACES(pad_read)
 
 #include "dat00/flt.h"
 #include "../../../platform/input.h"
+#include "controls.h"
 
 int alphaville_target_view; /* the view is turned to the target */
 /* This read is of a logic step that runs no game step (flt_main.c). */

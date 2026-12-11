@@ -99,13 +99,6 @@ include(cmake/ImGui.cmake)
 
 include(cmake/Game.cmake)
 
-# main.c starts PsyCross and the game's programs (src/game/programs.c);
-# bios.c has the BIOS calls PsyCross cannot give the game under their own
-# names (src/platform/bios.h); disc.c finds and opens the player's disc image;
-# prefs.c has the player's folder, settings.c its settings (alphaville.cfg),
-# input.c the controls and card.c the saves, which the game's replaced pad
-# and card code calls; overlay.cpp draws the settings menu and notes over
-# the picture with Dear ImGui.
 # The executable at a fixed address, on the hosts that would move it: the
 # game keeps some addresses in 32 bits (alphaville_ptr32, src/game/memory.c),
 # and where the loader places the executable at random above 4 GB (Linux's
@@ -121,10 +114,30 @@ function(alphaville_fixed_address target)
     endif()
 endfunction()
 
-add_executable(alphaville src/platform/main.c src/platform/log.c src/platform/bios.c src/platform/disc.c src/platform/prefs.c src/platform/settings.c src/platform/input.c src/platform/card.c src/platform/trace.c
+# The platform (src/platform/, docs/architecture.md, "The platform and the
+# game"): what is not the game's. main.c starts PsyCross and runs the game
+# (game.h, what the game gives it); bios.c has the BIOS calls PsyCross
+# cannot give the game under their own names (bios.h); disc.c finds and
+# opens the player's disc image; prefs.c has the player's folder,
+# settings.c its settings (alphaville.cfg), input.c the controls and card.c
+# the saves, which the game's replaced pad and card code calls; overlay.cpp
+# draws the settings menu and notes over the picture with Dear ImGui;
+# log.c the log, trace.c the motion trace. Built apart, with its own folder
+# alone to include from: it cannot include a header of the game's or
+# Bellissima's (tests/boundary.cmake checks that it names none).
+add_library(alphaville_platform OBJECT
+    src/platform/main.c src/platform/log.c src/platform/bios.c src/platform/disc.c src/platform/prefs.c
+    src/platform/settings.c src/platform/input.c src/platform/card.c src/platform/trace.c
     src/platform/overlay.cpp)
-target_include_directories(alphaville PRIVATE src/platform src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
-target_link_libraries(alphaville PRIVATE psycross imgui)
+target_include_directories(alphaville_platform PRIVATE src/platform ${PROJECT_BINARY_DIR})
+target_link_libraries(alphaville_platform PRIVATE psycross imgui)
+if(ALPHAVILLE_DEVELOPMENT)
+    target_compile_definitions(alphaville_platform PRIVATE ALPHAVILLE_DEVELOPMENT)
+endif()
+
+add_executable(alphaville)
+target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
+target_link_libraries(alphaville PRIVATE alphaville_platform psycross imgui)
 alphaville_fixed_address(alphaville)
 
 if(MSVC)
@@ -141,12 +154,15 @@ if(MSVC)
     target_link_options(alphaville PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
 endif()
 
-# The game (cmake/Game.cmake): memory.c has the console's memory the game
-# reaches by address, cd.c the CD calls the port adapts, frame.c what it
-# does once a frame, view.c the flight's wide view, assets.c what the game's
-# C takes from the disc, extras.c the level select's and the model viewer's
-# requests and what the game says of them.
+# The game (cmake/Game.cmake): game.c gives the platform what is the game's
+# (src/platform/game.h), config.c its settings, controls.c its controls;
+# memory.c has the console's memory the game reaches by address, cd.c the
+# CD calls the port adapts, frame.c what it does once a frame, view.c the
+# flight's wide view, assets.c what the game's C takes from the disc,
+# extras.c the level select's and the model viewer's requests and what the
+# game says of them, extras_menu.cpp their rows in the settings menu.
 target_sources(alphaville PRIVATE
+    src/game/game.c src/game/config.c src/game/controls.c src/game/extras_menu.cpp
     src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c src/game/extras.c
     src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c)
 target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)

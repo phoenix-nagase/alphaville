@@ -1572,7 +1572,7 @@ the target boxes (below) are placed by the same fix. A development build's
 What it showed is in the [plan](native-3d.md#the-camera-done).
 
 **Filtering, smooth edges and dithering** are the fork's, each a call the
-settings make (`src/platform/settings.c`). `PsyX_Mesh_SetFilter(1)`
+settings make (`src/game/config.c`, `src/platform/settings.c`). `PsyX_Mesh_SetFilter(1)`
 (`filtering=smooth`) filters the meshes' textures in the fragment shader:
 the four texels about a pixel, each fetched from VRAM and looked up in its
 palette, then weighed by nearness (bilinear); a texel the console does not
@@ -1708,7 +1708,7 @@ colour, a jump of the whole face's shade where it begins to fade), is
 not fanned in four, and is drawn, up to the fog's end, when its farthest
 corner is past it. The setting is read for every cell and model given, so
 it changes between two frames, as a row of the settings' table: its
-apply function (`apply_geometry`, `src/platform/settings.c`) sets
+apply function (`apply_geometry`, `src/game/config.c`) sets
 `alphaville_shading_pixel` and nothing else.
 
 **The target boxes between pixels.** The HUD's boxes are sprites at the

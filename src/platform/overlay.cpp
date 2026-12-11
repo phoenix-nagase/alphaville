@@ -14,7 +14,6 @@
 
 #include "PsyX/PsyX_public.h"
 
-#include "extras.h"
 #include "input.h"
 #include "overlay.h"
 #include "settings.h"
@@ -36,22 +35,48 @@ static int menu_focus = -1;
 static int menu_focus_value = -1;
 static int menu_opening; /* its first frame: the window given the focus */
 
-/* The menu's focus on the Extras' level select or model viewer, in place
-   of a setting's index. */
-enum
+/* The menu's focus on an item of a group's (alphaville_overlay_item), in
+   place of a setting's index: its help. */
+#define FOCUS_ITEM (-2)
+static const char *menu_focus_help;
+
+/* The menu's kinds (alphaville_overlay_kinds). */
+static const char *const *menu_kinds;
+static int menu_kind_count;
+
+/* The game's groups (alphaville_overlay_group). */
+#define MENU_GROUPS 8
+
+static struct
 {
-    FOCUS_LEVEL = -2,
-    FOCUS_VIEWER = -3
-};
+    const char *kind;
+    void (*draw)(void);
+} menu_groups[MENU_GROUPS];
+static int menu_group_count;
 
-/* The level select's choices: the mission, the level (0 EASY, 1 NORMAL,
-   2 HARD) and the aircraft (-1: the one the game's selection starts on). */
-static int extras_mission = 1;
-static int extras_level = 1;
-static int extras_aircraft = -1;
+/* The game's hook for events while the menu is closed. */
+static int (*overlay_hook)(const void *event);
 
-/* The enhancement kinds, in the roadmap's order (docs/roadmap.md). */
-static const char *const menu_kinds[] = { "Graphics", "Sound", "Quality of life", "Fixes", "Gameplay", "Extras" };
+void alphaville_overlay_kinds(const char *const *kinds, int count)
+{
+    menu_kinds = kinds;
+    menu_kind_count = count;
+}
+
+void alphaville_overlay_group(const char *kind, void (*draw)(void))
+{
+    if (menu_group_count < MENU_GROUPS)
+    {
+        menu_groups[menu_group_count].kind = kind;
+        menu_groups[menu_group_count].draw = draw;
+        menu_group_count++;
+    }
+}
+
+void alphaville_overlay_events(int (*hook)(const void *event))
+{
+    overlay_hook = hook;
+}
 
 static void overlay_start(void)
 {
@@ -159,8 +184,8 @@ static int overlay_event(const void *event)
     }
     if (!menu_open)
     {
-        /* the mouse turns the game's model viewer */
-        if (alphaville_extras_event(e))
+        /* the game's own (the mouse turns the model viewer) */
+        if (overlay_hook && overlay_hook(e))
             return 1;
         if (e->type == SDL_KEYDOWN && !e->key.repeat)
         {
@@ -234,184 +259,60 @@ static void menu_setting(int i)
     ImGui::PopID();
 }
 
-/* An Extras' widget under the keys' focus or the pointer: its help shown,
-   and its place said for a test. */
-static void menu_extras_focus(int focus, const char *what)
+void alphaville_overlay_item(const char *name, const char *help)
 {
     static const char *said;
 
     if (ImGui::IsItemFocused())
     {
-        if (said != what)
-            printf("alphaville: menu: at extras %s\n", what);
-        said = what;
-        menu_focus = focus;
+        /* the keys' or the controller's place in the menu, for a test */
+        if (!said || strcmp(said, name) != 0)
+            printf("alphaville: menu: at %s\n", name);
+        said = name;
+        menu_focus = FOCUS_ITEM;
+        menu_focus_help = help;
     }
     else if (ImGui::IsItemHovered())
-        menu_focus = focus;
+    {
+        menu_focus = FOCUS_ITEM;
+        menu_focus_help = help;
+    }
 }
 
-/* The next mission after m, by step (1 or -1), the numbers that are not
-   missions passed. */
-static int extras_next_mission(int m, int step)
+/* The menu's kinds: the game's, or with none the settings' kinds in the
+   table's order, then the groups'. */
+static int menu_kind_list(const char **kinds, int max)
 {
-    do
+    int settings = alphaville_settings_count();
+    int n = 0;
+    int i, k;
+
+    if (menu_kinds)
     {
-        m += step;
-        if (m > ALPHAVILLE_EXTRAS_MISSIONS)
-            m = 1;
-        if (m < 1)
-            m = ALPHAVILLE_EXTRAS_MISSIONS;
-    } while (!alphaville_extras_mission_name(m));
-    return m;
+        for (i = 0; i < menu_kind_count && n < max; i++)
+            kinds[n++] = menu_kinds[i];
+        return n;
+    }
+    for (i = 0; i < settings + menu_group_count; i++)
+    {
+        const char *kind = i < settings ? alphaville_settings_info(i)->kind : menu_groups[i - settings].kind;
+
+        for (k = 0; k < n && strcmp(kinds[k], kind) != 0; k++)
+            ;
+        if (k == n && n < max)
+            kinds[n++] = kind;
+    }
+    return n;
 }
-
-static void extras_mission_label(int m, char *text, size_t size)
-{
-    snprintf(text, size, "%d: %s%s", m, alphaville_extras_mission_name(m),
-             alphaville_extras_mission_reached(m) ? "" : " (not reached)");
-}
-
-static void extras_aircraft_label(int a, char *text, size_t size)
-{
-    if (a < 0)
-        snprintf(text, size, "the selection's first");
-    else
-        snprintf(text, size, "%s%s", alphaville_extras_aircraft_name(a),
-                 alphaville_extras_aircraft_offered(a) ? "" : " (not offered)");
-}
-
-/* The Extras' level select and model viewer, after the Extras' settings. */
-static void menu_extras(void)
-{
-    static const char *const levels[] = { "easy", "normal", "hard" };
-    int at_title = alphaville_extras_title();
-    float column = ImGui::GetFontSize() * 7.0f;
-    char text[160];
-    int started = -1;
-    int m, a;
-
-    /* the mission */
-    ImGui::PushID("extras");
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("mission");
-    ImGui::SameLine(column);
-    if (ImGui::ArrowButton("mission-", ImGuiDir_Left))
-        extras_mission = extras_next_mission(extras_mission, -1);
-    menu_extras_focus(FOCUS_LEVEL, "mission-");
-    ImGui::SameLine();
-    if (ImGui::ArrowButton("mission+", ImGuiDir_Right))
-        extras_mission = extras_next_mission(extras_mission, 1);
-    menu_extras_focus(FOCUS_LEVEL, "mission+");
-    ImGui::SameLine();
-    extras_mission_label(extras_mission, text, sizeof text);
-    ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::BeginCombo("##mission", text))
-    {
-        for (m = 1; m <= ALPHAVILLE_EXTRAS_MISSIONS; m++)
-        {
-            if (!alphaville_extras_mission_name(m))
-                continue;
-            extras_mission_label(m, text, sizeof text);
-            if (ImGui::Selectable(text, m == extras_mission))
-                extras_mission = m;
-        }
-        ImGui::EndCombo();
-    }
-    menu_extras_focus(FOCUS_LEVEL, "mission");
-
-    /* the level */
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("level");
-    for (m = 0; m < 3; m++)
-    {
-        ImGui::SameLine(m == 0 ? column : 0.0f);
-        if (ImGui::RadioButton(levels[m], extras_level == m))
-            extras_level = m;
-        menu_extras_focus(FOCUS_LEVEL, levels[m]);
-    }
-
-    /* the aircraft */
-    ImGui::AlignTextToFramePadding();
-    ImGui::TextUnformatted("aircraft");
-    ImGui::SameLine(column);
-    if (ImGui::ArrowButton("aircraft-", ImGuiDir_Left))
-        extras_aircraft = extras_aircraft <= -1 ? ALPHAVILLE_EXTRAS_AIRCRAFT - 1 : extras_aircraft - 1;
-    menu_extras_focus(FOCUS_LEVEL, "aircraft-");
-    ImGui::SameLine();
-    if (ImGui::ArrowButton("aircraft+", ImGuiDir_Right))
-        extras_aircraft = extras_aircraft >= ALPHAVILLE_EXTRAS_AIRCRAFT - 1 ? -1 : extras_aircraft + 1;
-    menu_extras_focus(FOCUS_LEVEL, "aircraft+");
-    ImGui::SameLine();
-    extras_aircraft_label(extras_aircraft, text, sizeof text);
-    ImGui::SetNextItemWidth(-1.0f);
-    if (ImGui::BeginCombo("##aircraft", text))
-    {
-        for (a = -1; a < ALPHAVILLE_EXTRAS_AIRCRAFT; a++)
-        {
-            extras_aircraft_label(a, text, sizeof text);
-            if (ImGui::Selectable(text, a == extras_aircraft))
-                extras_aircraft = a;
-        }
-        ImGui::EndCombo();
-    }
-    menu_extras_focus(FOCUS_LEVEL, "aircraft");
-
-    /* the starts, from the title's menu */
-    ImGui::Dummy(ImVec2(column - ImGui::GetStyle().ItemSpacing.x, 0.0f));
-    ImGui::SameLine(column);
-    ImGui::BeginDisabled(!at_title);
-    if (ImGui::Button("Fly"))
-        started = 1;
-    menu_extras_focus(FOCUS_LEVEL, "fly");
-    ImGui::SameLine();
-    if (ImGui::Button("Briefing"))
-        started = 0;
-    menu_extras_focus(FOCUS_LEVEL, "briefing");
-    ImGui::SameLine();
-    if (ImGui::Button("Model viewer"))
-        started = 2;
-    menu_extras_focus(FOCUS_VIEWER, "viewer");
-    ImGui::EndDisabled();
-    if (!at_title)
-    {
-        ImGui::SameLine();
-        ImGui::TextDisabled("(from the title's menu)");
-    }
-    ImGui::PopID();
-
-    if (started == 2 && alphaville_extras_viewer())
-    {
-        alphaville_overlay_note("Model viewer");
-        alphaville_overlay_menu(0);
-    }
-    else if (started >= 0 && alphaville_extras_start(extras_mission, extras_level, extras_aircraft, started))
-    {
-        snprintf(text, sizeof text, "Mission %d: %s", extras_mission, alphaville_extras_mission_name(extras_mission));
-        alphaville_overlay_note(text);
-        alphaville_overlay_menu(0);
-    }
-}
-
-/* The help of the Extras' level select and model viewer. */
-static const char *const help_level =
-    "level select: any mission at any level, in any aircraft the player can fly, whether the save "
-    "has reached it or not. Fly starts the flight at once, Briefing through the mission's briefing "
-    "and aircraft selection. A mission the save has reached in an aircraft it offers is played as "
-    "FREE MISSION, its records kept; any other leaves the save's progress as it was. From the "
-    "title's menu.";
-static const char *const help_viewer =
-    "model viewer: the game's own MODEL DISPLAY, whether the save has opened it or not: its list of "
-    "models, each turned with the d-pad, the look's stick or keys or the mouse dragged, nearer with R1 "
-    "or the wheel, the next with X; triangle goes back. From the title's menu.";
 
 static void menu_draw(void)
 {
     const ImGuiViewport *view = ImGui::GetMainViewport();
     const AlphavilleSettingInfo *focus;
+    const char *kinds[32];
+    int kind_count = menu_kind_list(kinds, 32);
     bool open = true;
-    size_t k;
-    int i;
+    int i, k;
 
     ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f,
                                    view->WorkPos.y + view->WorkSize.y * 0.5f),
@@ -423,23 +324,26 @@ static void menu_draw(void)
     ImGui::Begin("Alphaville: settings", &open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
 
     ImGui::BeginChild("list", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 4.5f), ImGuiChildFlags_NavFlattened);
-    for (k = 0; k < sizeof menu_kinds / sizeof menu_kinds[0]; k++)
+    for (k = 0; k < kind_count; k++)
     {
         int shown = 0;
 
         for (i = 0; i < alphaville_settings_count(); i++)
         {
-            if (strcmp(alphaville_settings_info(i)->kind, menu_kinds[k]) != 0)
+            if (strcmp(alphaville_settings_info(i)->kind, kinds[k]) != 0)
                 continue;
             if (!shown++)
-                ImGui::SeparatorText(menu_kinds[k]);
+                ImGui::SeparatorText(kinds[k]);
             menu_setting(i);
         }
-        if (strcmp(menu_kinds[k], "Extras") == 0)
+        /* the game's groups of the kind, after its settings */
+        for (i = 0; i < menu_group_count; i++)
         {
-            if (!shown)
-                ImGui::SeparatorText(menu_kinds[k]);
-            menu_extras();
+            if (strcmp(menu_groups[i].kind, kinds[k]) != 0)
+                continue;
+            if (!shown++)
+                ImGui::SeparatorText(kinds[k]);
+            menu_groups[i].draw();
         }
     }
     ImGui::EndChild();
@@ -448,10 +352,8 @@ static void menu_draw(void)
     ImGui::Separator();
     focus = alphaville_settings_info(menu_focus);
     ImGui::BeginChild("help", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 1.2f));
-    if (menu_focus == FOCUS_LEVEL)
-        ImGui::TextWrapped("%s", help_level);
-    else if (menu_focus == FOCUS_VIEWER)
-        ImGui::TextWrapped("%s", help_viewer);
+    if (menu_focus == FOCUS_ITEM && menu_focus_help)
+        ImGui::TextWrapped("%s", menu_focus_help);
     else if (focus)
         ImGui::TextWrapped("%s: %s", focus->key, focus->help);
     else

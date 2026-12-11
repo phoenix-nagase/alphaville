@@ -1,6 +1,7 @@
-/* Alphaville: opens the player's disc image (src/platform/disc.c), starts PsyCross's
-   window, reads the controls (src/platform/input.c), then starts the game's boot
-   program, which starts the others (src/game/programs.c).
+/* Alphaville: has the game register what is its own (game.h), opens the
+   player's disc image (disc.c), starts PsyCross's window, reads the
+   settings and the controls (settings.c, input.c), starts the overlay
+   (overlay.cpp), then runs the game.
 
    --disc IMAGE names the disc image (a .cue, .bin, .iso or .chd), which is
    then remembered; on the web the player chooses it in the page.
@@ -8,8 +9,8 @@
    --frames N opens the window and clears it for N frames instead, without
    the game or a disc: the smoke test CI runs.
 
-   --version prints the version, --help the options. A development build
-   has its own (src/game/develop.h). */
+   --version prints the version, --help the options, the game's own with
+   them (alphaville_game_options). */
 
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
@@ -26,68 +27,46 @@
 #include "PsyX/PsyX_public.h"
 
 #include "disc.h"
+#include "game.h"
 #include "log.h"
 #include "input.h"
 #include "prefs.h"
 #include "settings.h"
-#include "programs.h"
-#include "memory.h"
-#include "assets.h"
 #include "alphaville_version.h"
 #include "trace.h"
 #include "overlay.h"
-#ifdef ALPHAVILLE_DEVELOPMENT
-#include "develop.h"
-#endif
 
 /* The keys the game does not read as the controller's: F9 (trace=on,
-   trace.c) and, in a development build, F7 and F8. The settings' keys and
-   the menu's are the overlay's (overlay.cpp), which sees them first. */
+   trace.c), then the game's (in a development build, F7 and F8). The
+   settings' keys and the menu's are the overlay's (overlay.cpp), which sees
+   them first. */
 static void keys(int key, char down)
 {
     alphaville_trace_key(key, down);
-#ifdef ALPHAVILLE_DEVELOPMENT
-    alphaville_develop_keys(key, down);
-#endif
+    alphaville_game_key(key, down);
 }
 
-static const char usage[] =
-    "Alphaville " ALPHAVILLE_VERSION ", a native port of Ace Combat 2 (USA) that\n"
-    "plays from your own disc image.\n"
-    "\n"
-    "  alphaville [--disc IMAGE]\n"
-    "\n"
-    "  --disc IMAGE   the disc image (.cue, .bin, .iso or .chd), remembered\n"
-    "                 for the next runs; a single argument without -- is\n"
-    "                 taken as one too (an image dropped on the program)\n"
-    "  --frames N     open the window for N frames, without the game\n"
-#ifdef ALPHAVILLE_DEVELOPMENT
-    "  --mission N    (development build) start mission N, 1 to 33 in the\n"
-    "                 order of the game's FREE MISSION list\n"
-    "  --fly          (development build) with --mission: straight into\n"
-    "                 the flight, without the briefing and the menus\n"
-    "  --finish won|lost[:S]  (development build) end every flight so once\n"
-    "                 flown S seconds (5); F7 and F8 end one now\n"
-    "  --press BUTTON:S[,...]  (development build) press the controller's\n"
-    "                 button (as controls.cfg names it) every S seconds\n"
-    "  --script FILE  (development build) press buttons at the times FILE\n"
-    "                 gives (docs/release.md)\n"
-    "  --shots DIR[:S]  (development build) write the frame shown to DIR\n"
-    "                 every S seconds (1)\n"
-    "  --window WxH   (development build) the window's size at the start\n"
-    "  --gpudump FILE[:S]  (development build) write what the game sends\n"
-    "                 the GPU to FILE, as a GPU dump, at S seconds (0)\n"
-    "  --models-polygons  (development build) with vertices=native, the\n"
-    "                 models still the game's polygons, the ground meshes\n"
-    "  --effects-polygons  (development build) with vertices=native, the\n"
-    "                 effects still the game's polygons, lines and tiles\n"
-    "  --fast         (development build) run as fast as the computer can,\n"
-    "                 hidden and silent, on the game's own time\n"
-    "  --quit S       (development build) quit once the game has run S\n"
-    "                 seconds\n"
-#endif
-    "  --version      print the version\n"
-    "  --help         print this\n";
+/* --help: the platform's options, the game's, then --version and --help. */
+static void usage(void)
+{
+    const AlphavilleDiscInfo *disc = alphaville_disc_expected();
+
+    printf("Alphaville %s, a native port of %s (%s) that\n"
+           "plays from your own disc image.\n",
+           ALPHAVILLE_VERSION, disc->title, disc->release);
+    fputs("\n"
+          "  alphaville [--disc IMAGE]\n"
+          "\n"
+          "  --disc IMAGE   the disc image (.cue, .bin, .iso or .chd), remembered\n"
+          "                 for the next runs; a single argument without -- is\n"
+          "                 taken as one too (an image dropped on the program)\n"
+          "  --frames N     open the window for N frames, without the game\n",
+          stdout);
+    fputs(alphaville_game_options(), stdout);
+    fputs("  --version      print the version\n"
+          "  --help         print this\n",
+          stdout);
+}
 
 /* The window's title, with the version. PsyCross names its window after
    the name it is given, which therefore stays the bare name. */
@@ -160,9 +139,13 @@ static void clear_frames(long frames)
 int main(int argc, char **argv)
 {
     long frames = -1;
+    int width = 640, height = 480;
     int i;
 
     attach_console();
+    /* What the game's own is: the disc, the settings, the controls, the
+       menu's kinds and groups, the trace's groups. */
+    alphaville_game_register();
 
     for (i = 1; i < argc; i++)
     {
@@ -173,7 +156,7 @@ int main(int argc, char **argv)
         }
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0)
         {
-            fputs(usage, stdout);
+            usage();
             return 0;
         }
     }
@@ -187,23 +170,17 @@ int main(int argc, char **argv)
     /* The log first: what goes wrong from here is in it. */
     alphaville_log_open();
 
-#ifdef ALPHAVILLE_DEVELOPMENT
-    if (!alphaville_develop_args(argc, argv))
+    if (!alphaville_game_args(argc, argv))
         return 1;
-#endif
 
     /* main() is ours, not SDL_main: tell SDL so (needed on Windows). */
     SDL_SetMainReady();
 
-    if (frames < 0 && (!alphaville_disc_open(argc, argv) || !alphaville_load_assets()))
+    if (frames < 0 && (!alphaville_disc_open(argc, argv) || !alphaville_game_load()))
         return 1;
 
-#ifdef ALPHAVILLE_DEVELOPMENT
-    if (alphaville_develop_window_w)
-        PsyX_Initialise("Alphaville", alphaville_develop_window_w, alphaville_develop_window_h, 0);
-    else
-#endif
-        PsyX_Initialise("Alphaville", 640, 480, 0);
+    alphaville_game_window(&width, &height);
+    PsyX_Initialise("Alphaville", width, height, 0);
     set_window_title();
     g_dbg_gameDebugKeys = keys;
 #ifndef ALPHAVILLE_DEVELOPMENT
@@ -228,8 +205,7 @@ int main(int argc, char **argv)
         alphaville_input_init();
         /* The settings' keys and menu, over the game's picture. */
         alphaville_overlay_init();
-        alphaville_memory_init();
-        alphaville_run_programs();
+        alphaville_game_run();
     }
 
     PsyX_Shutdown();

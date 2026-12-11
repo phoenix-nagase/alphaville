@@ -47,7 +47,7 @@ int alphaville_box_first[3] = { -1 };
 /* The first box's corner with its part of a pixel, in 256ths (the log). */
 int alphaville_box_first_at[2];
 
-extern int alphaville_vertices_between; /* src/platform/settings.c */
+extern int alphaville_vertices_between; /* src/game/config.c */
 void PsyX_Nudge_Add(const void *packet, float dx, float dy);      /* PsyCross */
 
 #define MARKERS_MAX 14 /* hud_marker_prims' */
