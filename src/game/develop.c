@@ -31,6 +31,7 @@ int alphaville_develop_mission;
 int alphaville_develop_fly;
 int alphaville_develop_title;
 int alphaville_develop_save_title;
+int alphaville_develop_unlock;
 int alphaville_develop_window_w, alphaville_develop_window_h;
 int alphaville_develop_models_polygons;
 int alphaville_develop_effects_polygons;
@@ -1403,6 +1404,8 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_title = 1;
             if (strcmp(argv[i], "--save-title") == 0)
                 alphaville_develop_save_title = 1;
+            if (strcmp(argv[i], "--unlock") == 0)
+                alphaville_develop_unlock = 1;
         }
 #ifdef __EMSCRIPTEN__
         {

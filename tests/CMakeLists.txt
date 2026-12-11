@@ -925,6 +925,15 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/extras.py;level;${n}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # The same start with the save's progress as after the campaign won in
+    # both line-ups (--unlock): played as FREE MISSION, the records kept.
+    add_test(NAME extras-free-16 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/extras-free-16
+        "-DARGS=--title;--unlock;--save-title;--log;state;--finish;won:5;--quit;35;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/extras-level-16.txt"
+        "-DBASELINE=--mission;16;--fly;--log;state;--finish;won:5;--quit;12"
+        "-DEXPECT=mission 16 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/extras.py;free;16"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     add_test(NAME extras-viewer COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/extras-viewer
         "-DARGS=--title;--quit;17;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/extras-viewer.txt"

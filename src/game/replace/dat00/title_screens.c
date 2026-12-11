@@ -324,12 +324,37 @@ void title_screen_update(void)
     if (extras_trial)
         extras_trial_end();
 #ifdef ALPHAVILLE_DEVELOPMENT
-    arrived = title_screen == 0 && title_screen_new == 1;
+    /* --unlock */
+    if (alphaville_develop_unlock && save_sys_rec)
+    {
+        int k;
+
+        alphaville_develop_unlock = 0;
+        save_sys_rec->unlocks |= 3;
+        for (k = 1; k <= ALPHAVILLE_EXTRAS_MISSIONS; k++)
+            if (alphaville_extras_mission_name(k))
+                save_sys_rec->missions[k - 1] |= 1;
+        for (k = 0; k < ALPHAVILLE_EXTRAS_AIRCRAFT; k++)
+            if (save_sys_rec->ac_flown[k] < -1)
+                save_sys_rec->ac_flown[k] = -1;
+    }
+    /* the top menu, or the FREE MISSION list after a free mission */
+    arrived = (title_screen == 0 || (title_screen == 1 && (W->flags & 0x400))) && title_screen_new == 1;
 #endif
     if (extras_viewer)
         extras_viewer_frame();
 
     BELLISSIMA(title_screen_update)();
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+    /* --save-title */
+    if (arrived && alphaville_develop_save_title && !sys_mode_done)
+    {
+        int status = save_merge_write(1);
+
+        alphaville_develop_saved(status, extras_digest((unsigned char *)&game_state->file, sizeof(SaveFile)));
+    }
+#endif
 
     if (extras_viewer)
     {
@@ -390,13 +415,6 @@ void title_screen_update(void)
     }
 #ifdef ALPHAVILLE_DEVELOPMENT
     alphaville_develop_title = 0;
-    /* --save-title */
-    if (arrived && alphaville_develop_save_title)
-    {
-        int status = save_merge_write(1);
-
-        alphaville_develop_saved(status, extras_digest((unsigned char *)&game_state->file, sizeof(SaveFile)));
-    }
 #endif
     alphaville_extras_at_title();
 }

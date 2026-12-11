@@ -30,6 +30,11 @@ extern int alphaville_develop_title;
    for the level select's test of a save left as it was; and said: the
    card's status (0 written) and a digest of the file written. */
 extern int alphaville_develop_save_title;
+/* --unlock: at the title's first frame, the save's progress in memory as
+   after the campaign won in both line-ups: FREE MISSION offered, every
+   mission reached and every aircraft offered, for the level select's test
+   of a start played as FREE MISSION. Cleared once done. */
+extern int alphaville_develop_unlock;
 void alphaville_develop_saved(int status, unsigned int digest);
 
 /* --window WxH: the window's size at the start, in the screen's points
