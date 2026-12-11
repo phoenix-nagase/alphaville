@@ -172,8 +172,8 @@ if(Python3_FOUND)
     # ground units), shooting (tests/scripts/combat.txt), with the setting
     # and without: the game's state the same, ground, map objects and
     # models drawn past the console's distances with it and none without,
-    # no mesh left out. Mission 16 is flown by tests/scripts/turn.txt, up
-    # out of its canyon. Mission 1 again with the console's shading and
+    # no mesh left out (mission 16's flight ends in the canyon's wall ten
+    # seconds in: eight digests). Mission 1 again with the console's shading and
     # order (the fog by the palettes' copies, the order table alone).
     foreach(test 1:farther:models 16:far:ground 8:farther:objects,models palettes:far:models)
         string(REPLACE ":" ";" parts ${test})
@@ -184,9 +184,6 @@ if(Python3_FOUND)
         set(_mission ${_name})
         set(_with "distance=${_value}")
         set(_script combat.txt)
-        if(_name STREQUAL "16")
-            set(_script turn.txt)
-        endif()
         unset(_without)
         if(_name STREQUAL "palettes")
             set(_mission 1)
@@ -239,6 +236,16 @@ if(Python3_FOUND)
     add_test(NAME motion COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion
         "-DARGS=--mission;1;--fly;--quit;8.5;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--trace-motion;${_work}/motion/motion.txt:300:600"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The same with distance=farther (docs/draw-distance.md): the ground
+    # past the console's distance, a mesh a cell, moves as evenly, and the
+    # trace has its cells and vertices.
+    add_test(NAME motion-distance COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion-distance
+        "-DARGS=--mission;1;--fly;--quit;8.5;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--trace-motion;${_work}/motion-distance/motion.txt:300:600"
+        "-DSETTINGS=distance=farther"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)

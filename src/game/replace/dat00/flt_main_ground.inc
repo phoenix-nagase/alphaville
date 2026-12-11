@@ -113,17 +113,28 @@ static int shading_pixel(void)
 unsigned int alphaville_shading_fogged; /* the cells and objects given so, since the start */
 
 /* Where the fog begins and ends, in units of depth: the game's 0x7800 and
-   0x8800, times the draw distance's scale (flt_main.c), so that the ground
-   is clear as far, by its share of the way to its far edge, as on the
-   console. */
-static float ground_fog_start(void)
-{
-    return (float)(0x7800 * distance_scale());
-}
-
+   0x8800. With the draw distance's scale (flt_main.c) the end is as many
+   times as far, with the ground's far edge, and the start where the fog's
+   band stays as tall on the screen as the console's: over level ground a
+   depth's place under the horizon goes by its reciprocal, so the
+   reciprocals of start and end are as far apart as the console's. Twice
+   as far the fog begins at 54962 units of 69632, four times as far at
+   90817 of 139264: the last fifth and the last third of the way, where the
+   console's is the last eighth. (By the same share of the way as the
+   console's, the band would be a half and a quarter as tall, a hard edge
+   on the horizon.) */
 static float ground_fog_end(void)
 {
     return (float)(0x8800 * distance_scale());
+}
+
+static float ground_fog_start(void)
+{
+    const double band = 1.0 / 0x7800 - 1.0 / 0x8800;
+
+    if (distance_scale() == 1)
+        return (float)0x7800;
+    return (float)floor(1.0 / (1.0 / ground_fog_end() + band));
 }
 
 /* The fog's step of the whole depth d as the game's, in 256ths of the way
@@ -131,9 +142,11 @@ static float ground_fog_end(void)
    0x100 and more is past its end. */
 static int ground_fog_256(int d)
 {
-    const int scale = distance_scale();
+    const int start = (int)ground_fog_start(), end = (int)ground_fog_end();
 
-    return d <= 0x7800 * scale ? 0 : ((d >> 4) - 0x780 * scale) / scale;
+    if (distance_scale() == 1)
+        return d <= 0x7800 ? 0 : (d >> 4) - 0x780;
+    return d <= start ? 0 : (int)((long long)(d - start) * 256 / (end - start));
 }
 
 static void ground_fog(int on)
