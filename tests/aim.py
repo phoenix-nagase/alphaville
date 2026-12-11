@@ -18,17 +18,20 @@ frames draw them (--trace-fine with --log placed).
   point turned by the step's turn moves on an arc, not the chord). A step
   in which the round's flight to the target changes by a game step is left
   out: the game reads another entry of its ring and the mark jumps; so is a
-  step in which a hit kicks the player's aircraft (its rates, at once in
-  the game's step, as on the console: the mark turns with it), and one
-  whose mark is off the screen at either end (not seen; far off it, where
-  the point ahead nears the camera's plane, the projection curves most). A mark
+  step the player's aircraft was left to the game's step in (a hit's kick
+  on its rates, the controls handed to the player at the flight's start:
+  it turns at once in the game's step, as on the console, and the mark
+  and the boxes with it), and one whose mark is off the screen at either
+  end (not seen; far off it, where the point ahead nears the camera's
+  plane, the projection curves most). A mark
   that ran on with the frames drawn (the game keeps a point of its ring
   each frame drawn) was off by most of its move in a step.
 - The first target box: at a whole time the console's to BOX_WHOLE pixels
   (its corner with its part of a pixel) but in BOX_ENTERING whole times
   after it comes on the screen; between two whole times where the
   console's two frames place it within BOX_SLACK pixels and BOX_SHARE of
-  its move over the step. The slack is the curve of the projection over
+  its move over the step, but in a step the player's aircraft was left to
+  the game's step in (above). The slack is the curve of the projection over
   a step and the parts of a pixel the frames are drawn at (a box at the
   game's whole pixel, its part lost where the game's projection from the
   camera's whole angles was more than a pixel and a half from the
@@ -60,7 +63,7 @@ import re
 import sys
 from fractions import Fraction
 
-KICKED = re.compile(r"aim: step (\d+): the player's aircraft kicked by a hit")
+LEFT = re.compile(r"aim: step (\d+): the player's aircraft (kicked by a hit|left to the game's step)")
 LINE = re.compile(r"aim: frame (\d+) logic ([\d.]+) shows ([-\d.]+) lead (\d) (-?\d+) (-?\d+) steps (-?\d+) "
                   r"box (-?\d+) ([-\d.]+) ([-\d.]+)")
 STATE = re.compile(r"alphaville: state: frame (\d+): ([0-9a-f]+)")
@@ -176,8 +179,8 @@ def check(dt, work):
     same = sum(states[0][k] == v for k, v in states[1].items() if k in states[0])
     if same < len(states[1]) or same < 20:
         failures.append(f"{same} of {len(states[1])} game steps the console's logic's")
-    kicked = {int(k) for k in KICKED.findall(text)}
-    off_screen = kicks = 0
+    left = {int(k): why for k, why in LEFT.findall(text)}
+    off_screen = kicks = lefts = boxes_left = 0
     whole = between = moving = jumps = box_whole = box_between = entering = 0
     lead_whole = lead_share = box_most = box_share = 0.0
     lead_off = box_off = box_whole_off = 0
@@ -204,23 +207,27 @@ def check(dt, work):
             continue
         if not b:
             continue
+        lead = False
         if aimed and b["steps"] >= 0:
             if min(a["steps"], LEAD_FRAMES + 1) != min(b["steps"], LEAD_FRAMES + 1):
                 jumps += 1
-                continue
-            if n in kicked:
-                kicks += 1
-                continue
-            if not all(abs(m[0]) <= SCREEN[0] and abs(m[1]) <= SCREEN[1] for m in (a["lead"], b["lead"])):
+            elif n in left:
+                kicks += left[n].startswith("kicked")
+                lefts += not left[n].startswith("kicked")
+            elif not all(abs(m[0]) <= SCREEN[0] and abs(m[1]) <= SCREEN[1] for m in (a["lead"], b["lead"])):
                 off_screen += 1
-                continue
+            else:
+                lead = True
+        if lead:
             move = math.dist(a["lead"], b["lead"])
             between += 1
             moving += move > 0
             d = math.dist(e["lead"], [x + (y - x) * f for x, y in zip(a["lead"], b["lead"])])
             lead_share = max(lead_share, max(0.0, d - LEAD_SLACK) / move if move else 0.0)
             lead_off += d > LEAD_SLACK + LEAD_SHARE * move
-        if e["box"] == a["box"] == b["box"] >= 0:
+        if e["box"] == a["box"] == b["box"] >= 0 and n in left:
+            boxes_left += 1
+        elif e["box"] == a["box"] == b["box"] >= 0:
             box_between += 1
             move = math.dist(a["corner"], b["corner"])
             d = math.dist(e["corner"], [x + (y - x) * f for x, y in zip(a["corner"], b["corner"])])
@@ -241,9 +248,9 @@ def check(dt, work):
         failures.append(f"between the whole times {box_off} boxes further from where the console's frames place "
                         f"them than {BOX_SLACK} pixels and {BOX_SHARE} of their move")
     print(f"aim: the lead mark at {whole} whole times the console's (within {lead_whole:.0f} pixels), in "
-          f"{between} frames between ({moving} moving, {jumps} more jumping, {kicks} kicked by a hit, {off_screen} off the screen) where the console's frames place it within {LEAD_SLACK} "
+          f"{between} frames between ({moving} moving, {jumps} more jumping, {kicks} kicked by a hit, {lefts} more left to the game's step, {off_screen} off the screen) where the console's frames place it within {LEAD_SLACK} "
           f"pixels and {lead_share:.3f} of its move; the box at {box_whole} whole times the console's "
-          f"({entering} more coming on the screen), in {box_between} frames between within {box_most:.2f} "
+          f"({entering} more coming on the screen), in {box_between} frames between ({boxes_left} more left to the game's step) within {box_most:.2f} "
           f"pixels, {BOX_SLACK} and {box_share:.3f} of its move")
     fine = read("fine.txt")
     if fine is not None:
@@ -267,7 +274,7 @@ def check(dt, work):
 
 def main():
     failures = check(Fraction(sys.argv[1]), sys.argv[-1])
-    if "--kicked" in sys.argv and "kicked by a hit" not in open(os.path.join(sys.argv[-1], "output.txt")).read():
+    if "--kicked" in sys.argv and "aircraft kicked by a hit" not in open(os.path.join(sys.argv[-1], "output.txt")).read():
         failures.append("no hit kicked the player's aircraft (--kicked)")
     for f in failures:
         print("aim: " + f)
