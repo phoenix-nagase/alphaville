@@ -1967,6 +1967,67 @@ backend keeps the GL's state as it found it. Until a note or the menu is
 first shown ImGui is not started, and a frame with neither draws nothing,
 so the pictures the tests take are the game's.
 
+## The Extras
+
+The level select and the model viewer ([extras](extras.md)) are asked
+for by the menu and done by the game at the title, the one place the game
+switches modes from without anything of a flight or the menus to undo.
+`src/game/extras.c` is the host's side: the request
+(`alphaville_extras_request`), the log's lines, and the viewer's turns
+from the mouse (the overlay's event hook passes it the mouse's events
+while the viewer shows a model and the menu is closed) and the right
+stick (`alphaville_input_look`). The game's side replaces the title's
+`title_screen_update` (`src/game/replace/dat00/title_screens.c`): after
+the game's own frame of the title, at the top menu and not closing it
+(`title_screen` 0, no wipe closing, the mode not ending), it takes a
+waiting request, and otherwise says it is there
+(`alphaville_extras_at_title`), which `alphaville_PutDispEnv` clears once
+the frame, the menu drawn over it, is shown: the menu's buttons are
+enabled only in the frames that said so.
+
+A mission is started as the FREE MISSION list's states 1, 2 and 4 start
+it: the game state's mission, stage, route, level and line-up, the free
+mission's slot record (`title_free_slot`, which the menus then take for
+the campaign's) and its flag (0x400), `save_slot_new_free_mission`, then
+the title's mode ends for the menus (3) or, flown at once, for the flight
+(4) with what the aircraft selection sets. The development build's
+`--mission N` is the same start.
+
+The save's progress. The shared record (`save_sys_rec`, the 0x360 bytes
+saved once per card file) holds the progress over all games in its first
+0x202 bytes (the missions reached and cleared, the best times, the
+totals, the best rank, the aircraft's flights, the aircraft earned and the
+unlocks) and the options after them. A free mission's flight and its
+debriefing write the first: the mission cleared and its best time
+(`debrief_commit_records`), the time played and the losses
+(`debrief_add_time`), the aircraft's flights (the aircraft selection,
+`menu_init_result_state`). The
+card is written only by a player's choice: the campaign's SAVE
+(`save_write_slot`) and the title's prompts (`save_merge_write`), both of
+the record in memory. So a start the save has not reached copies those
+bytes aside, and the title's first frame after it (`title_init_state`
+has run; the mode comes back to the title only through it, the ending
+included) puts them back before the game's frame and opens the top menu
+in place of the FREE MISSION list (`title_screen` 0, and the title's
+music as `title_init_state` starts it there). Everything between is the
+game's own.
+
+The viewer is opened as the OPTIONS list opens its MODEL DISPLAY: the
+title's screen 3 (`opt_enter`, then options screen 4 with its first
+frame to come, which allocates the viewer's buffer). Leaving its list
+ends at options screen 0; the replacement then goes to the title's top
+menu instead. Its turns are added to the game's angles (`viewer_rot`,
+`viewer_rot_x`, the camera's distance) before the game's frame, which
+adds the d-pad's. The viewer's load (`viewer_load`, 62720.c) is replaced:
+Bellissima's waits for the load's callback in an empty loop, which on the
+console the vertical blank's interrupt ends; PsyCross runs that interrupt
+on a thread in real time, but under virtual time (`--fast`) and on the
+web only when the game waits for a vertical blank, so the port's waits
+with `VSync(0)`. With `vertices=native` its model is drawn as meshes:
+`viewer_draw_model` (62720.c) marks the drawing, and the menus' models
+with a colour a corner (`mmdl_draw_gt`, 70DCC.c) are given then as the
+flight's are ([resolution](#resolution)).
+
 ## Saves
 
 The game keeps its progress in one file on the memory card in the first

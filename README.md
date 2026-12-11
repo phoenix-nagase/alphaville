@@ -56,6 +56,8 @@ In it, `alphaville.cfg` holds the disc image's path and the settings
 controller inputs, and `card1` the memory card, with the game's save in it.
 The settings can be changed during play too: F1 opens a settings menu, and
 the number row changes one each ([docs/settings.md](docs/settings.md#changed-during-play)).
+The menu's Extras start any mission from the title, and open the game's
+model viewer ([docs/extras.md](docs/extras.md)).
 
 Alphaville writes what goes wrong to `Alphaville.log` in the same folder,
 and where it was if it crashes. Attach that file to an
@@ -81,6 +83,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Building](docs/building.md): each platform, step by step.
 - [Controls](docs/controls.md): the keys and buttons, and `controls.cfg`.
 - [Settings](docs/settings.md): `alphaville.cfg`.
+- [Extras](docs/extras.md): the level select and the model viewer.
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
 - [Releases and development builds](docs/release.md): the packages, and
   the development build's switches for testing.

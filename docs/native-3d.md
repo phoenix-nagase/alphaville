@@ -222,6 +222,11 @@ What it showed:
   meshes, where projecting it takes 0.035 to 0.05 (an Apple M1; the
   flights of the tests).
 
+The menus' model viewer (the game's MODEL DISPLAY, which the
+[Extras](extras.md) open) draws its model as meshes too, the same way
+(`mmdl_draw_gt`, 70DCC.c): one model large, turned at leisure, where the
+roundings show most. The A-4 seen from the side is 123 faces.
+
 ## The effects, done
 
 With `vertices=native` nothing of the flight's scene is projected by the

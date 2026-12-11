@@ -957,6 +957,41 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;${dt}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+
+    # The Extras (docs/extras.md). The level select by the settings menu's
+    # keys from the title's menu (--title), missions 1, 16 and 33 flown at
+    # once, won, and the title again: the game's state the same as with
+    # --mission N --fly; the save, written at the title before and after
+    # (--save-title), the same file, the missions not being reached. And
+    # the model viewer opened, a model turned by the script's controller,
+    # and closed to the title (tests/extras.py).
+    foreach(test 1:30 16:35 33:70)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 n)
+        list(GET parts 1 quit)
+        add_test(NAME extras-level-${n} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/extras-level-${n}
+            "-DARGS=--title;--save-title;--log;state;--finish;won:5;--quit;${quit};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/extras-level-${n}.txt"
+            "-DBASELINE=--mission;${n};--fly;--log;state;--finish;won:5;--quit;12"
+            "-DEXPECT=mission ${n} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/extras.py;level;${n}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # The same start with the save's progress as after the campaign won in
+    # both line-ups (--unlock): played as FREE MISSION, the records kept.
+    add_test(NAME extras-free-16 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/extras-free-16
+        "-DARGS=--title;--unlock;--save-title;--log;state;--finish;won:5;--quit;35;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/extras-level-16.txt"
+        "-DBASELINE=--mission;16;--fly;--log;state;--finish;won:5;--quit;12"
+        "-DEXPECT=mission 16 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/extras.py;free;16"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME extras-viewer COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/extras-viewer
+        "-DARGS=--title;--quit;17;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/extras-viewer.txt"
+        "-DEXPECT=extras: viewer closed"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/extras.py;viewer"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)
