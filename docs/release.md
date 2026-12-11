@@ -117,9 +117,11 @@ selection, and flies it. N is 1 to 33 in the FREE MISSION list's order
 (the game's mission number plus one); 14, 18 and 20 are not missions. The
 mission's name is printed when it starts.
 
-It is the game's own path to a mission, with the free mission flag set:
-a failed mission goes back to the title's FREE MISSION screen, as from the
-list.
+It is the level select's start ([extras](extras.md)), the game's own path
+to a mission with the free mission flag set: a mission the save has
+reached goes back after its flight to the title's FREE MISSION screen, as
+from the list; any other leaves the save's progress as it was, and the
+title opens at its top menu.
 
 With `--fly` too (`?mission=7&fly` on the web), the game goes from the
 title straight to the flight, as the aircraft selection does when an
@@ -137,6 +139,22 @@ nobody flying): all 30 missions start, show their briefing, take-off menu
 flight, which draws its terrain, sky, targets and instruments; left
 unflown, some crash into the ground or sea (MISSION FAILED), as on the
 console. Their ends: [the campaign, checked](#the-campaign-checked).
+
+### The Extras' tests: `--title`, `--save-title` and `--unlock`
+
+`--title` reaches the title's top menu as `--mission` reaches the mission,
+without the boot program's screens and the intro movie, for a script to
+use the settings menu's Extras there ([extras](extras.md)).
+`--save-title` writes the save each time the title's top menu (or the
+FREE MISSION list after a free mission) is reached, as the FREE MISSION
+list's Save writes it, and prints the card's status and a digest of the
+file written (`the save written at the title`). `--unlock` gives the
+save's progress in memory, at the title's first frame, as after the
+campaign won in both line-ups: FREE MISSION offered, every mission
+reached and every aircraft offered. The level select's tests use them to
+find the save's file the same after a mission the save has not reached,
+and the mission's records kept in it after one it has
+([testing](testing.md)).
 
 ### Ending a mission: F7, F8 and `--finish`
 

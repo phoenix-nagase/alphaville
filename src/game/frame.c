@@ -37,6 +37,7 @@ static void sound_log(int vblanks)
 #endif
 
 #include "clock.h"
+#include "extras.h"
 #include "frame.h"
 #include "view.h"
 #include "../settings.h"
@@ -205,6 +206,9 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
     DISPENV *shown;
 
     PsyX_EndScene();
+    /* The settings menu, drawn over it, has seen whether the title is at
+       its top menu, where the Extras start (extras.h). */
+    alphaville_extras_frame();
 #ifdef __EMSCRIPTEN__
     if (paced)
         frame_web_shown();

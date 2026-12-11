@@ -29,6 +29,9 @@
 
 int alphaville_develop_mission;
 int alphaville_develop_fly;
+int alphaville_develop_title;
+int alphaville_develop_save_title;
+int alphaville_develop_unlock;
 int alphaville_develop_window_w, alphaville_develop_window_h;
 int alphaville_develop_models_polygons;
 int alphaville_develop_effects_polygons;
@@ -164,6 +167,12 @@ void alphaville_develop_started(int n, const char *name)
 {
     printf("alphaville: develop: %.1f s: mission %d (%s)\n", develop_ms() / 1000.0, n,
            name ? name : "?");
+}
+
+void alphaville_develop_saved(int status, unsigned int digest)
+{
+    printf("alphaville: develop: %.1f s: the save written at the title: status %d, digest %08x\n",
+           develop_ms() / 1000.0, status, digest);
 }
 
 void alphaville_develop_flies(int n)
@@ -1575,6 +1584,12 @@ int alphaville_develop_args(int argc, char **argv)
         {
             if (strcmp(argv[i], "--fly") == 0)
                 alphaville_develop_fly = 1;
+            if (strcmp(argv[i], "--title") == 0)
+                alphaville_develop_title = 1;
+            if (strcmp(argv[i], "--save-title") == 0)
+                alphaville_develop_save_title = 1;
+            if (strcmp(argv[i], "--unlock") == 0)
+                alphaville_develop_unlock = 1;
         }
 #ifdef __EMSCRIPTEN__
         {

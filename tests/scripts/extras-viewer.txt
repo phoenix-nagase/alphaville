@@ -1,0 +1,20 @@
+# The model viewer (the extras-viewer test, tests/extras.py): from the
+# title's menu (--title), the settings menu opened, Model viewer chosen by
+# the keys; in the game's list the first model (the A-4) shown with ✕,
+# turned by the script's controller: its right stick to the right for a
+# second, then the d-pad down for half a second; ✕ for the file's next
+# model, △ back to the list, △ out of it: the title's menu again.
+1 pad a 0               # the script's controller
+2 key F1
+2.5 key End             # to Fly
+3 key Right             # Briefing
+3.5 key Right           # Model viewer
+4 key Space
+6 cross                 # the A-4
+9 pad rightx 1          # turned by the right stick
+10 pad rightx 0
+11 pad dpdown 1         # and by the d-pad
+11.5 pad dpdown 0
+12 cross                # the next model
+13 triangle             # the list
+14 triangle             # the title

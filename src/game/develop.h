@@ -21,6 +21,21 @@ extern int alphaville_develop_mission;
    screens too (replace/boot/boot.c). */
 extern int alphaville_develop_fly;
 extern int alphaville_develop_expert; /* --expert: the flight started with the expert controls */
+/* --title: the title's top menu reached as --mission reaches the mission,
+   without the boot program's screens and the intro movie, for the Extras'
+   tests (src/game/extras.h). Cleared there. */
+extern int alphaville_develop_title;
+/* --save-title: each time the title's top menu is reached, the save
+   written as the FREE MISSION list's Save writes it (save_merge_write),
+   for the level select's test of a save left as it was; and said: the
+   card's status (0 written) and a digest of the file written. */
+extern int alphaville_develop_save_title;
+/* --unlock: at the title's first frame, the save's progress in memory as
+   after the campaign won in both line-ups: FREE MISSION offered, every
+   mission reached and every aircraft offered, for the level select's test
+   of a start played as FREE MISSION. Cleared once done. */
+extern int alphaville_develop_unlock;
+void alphaville_develop_saved(int status, unsigned int digest);
 
 /* --window WxH: the window's size at the start, in the screen's points
    (640x480 without it), for a test of what each size draws; 0 for none. */
