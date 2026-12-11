@@ -282,6 +282,35 @@ measured. The `displays` tests and `tools/displays.py` play these
 displays under `--fast` against the console's logic
 ([testing](testing.md#every-display)).
 
+### What differs from the console's logic
+
+By design: a change of the controls within a game step is taken for the
+time it was held, so the game's state is its own from there (the aircraft
+within the `player` tests' bounds); the replay records that game. What
+stays on the game's steps (the other actors' decisions, periods and
+countdowns, collisions, a hit's kick on the player's aircraft, the HUD's
+text and numbers) is drawn at the logic's time but changes 30 times a
+second.
+
+The settings: `model=replay` draws the player's aircraft from the logic
+too, as the other views do; a change of `logic` or `framerate` from the
+menu waits for a whole game step (at most a 30th of a second); the
+settings menu and the pause leave the steps going.
+
+Slow computers: below 30 frames a second the game slows, as with the
+console's logic; the shortest step is a 32nd of a game step (960 a
+second).
+
+### Known gaps
+
+With steps of 5/24 a target box in a game step's frame drawn past its
+whole time can be up to 0.4 pixels behind where the console's frames place
+it, a fifth of its move in the step (mission 3 near the screen's top
+corner, as if from the frame before's camera); for a target passing within
+two game steps of the gun's rounds (missions 13 and 28) the box sweeps
+along the projection's curve, up to 17 pixels from the line between the
+console's two frames, which the `aim` tests' bounds do not allow for.
+
 ## Tests
 
 By logs and rules, as the rest ([testing](testing.md)):

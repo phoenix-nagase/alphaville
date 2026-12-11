@@ -210,6 +210,29 @@ On an Apple M1 the suite then takes about six minutes. A report in the
 game's C is fixed in Bellissima, in a form that builds the same bytes for
 the console; one in PsyCross, in PsyCross.
 
+## The playtest before `logic=display` is the default
+
+Short, each with `logic=display` and `framerate=display`, then once with
+`logic=console` to compare:
+
+1. Mission 1 at the display's own rate (60, 120, 144 or 165), vertical
+   sync on: rolls, pulls, the look, the gun; the aircraft, the ground
+   and the HUD move evenly, the controls answer sooner.
+2. The same with vertical sync off, and on a display whose rate varies
+   (VRR, G-Sync, FreeSync) if there is one.
+3. The window dragged to a display of another rate, and held still
+   by its title bar for a few seconds, mid-flight: the game picks up,
+   no burst of steps.
+4. A mission with missiles at aircraft (4, 25): the lead mark, the
+   target boxes and the missiles' trails, a missile meeting its
+   target; and the player hit (the aircraft's jolt, as on the
+   console).
+5. The pause and the settings menu mid-flight, `logic` changed there,
+   and the replay after the mission with `model=replay`.
+6. The web build in a browser, mission 1 for a minute.
+7. A slow computer, or a busy one: below 30 frames a second the game
+   slows as with the console's logic.
+
 ## Checks in CI
 
 CI has no disc, so it runs what needs none, in a development build on Linux
