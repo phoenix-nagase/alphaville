@@ -316,8 +316,13 @@ for each step whatever `framerate` says):
   scaler), and the movies scaled smoothly, rather than shown as the
   console's pixels made larger. (Their texels are already even at every
   window size: `sprites=sharp`, 0.5.)
-- **Sound resampled** as the console's SPU does (its 4-point
-  interpolation), or better, in place of the linear interpolation now.
+- **Sound resampled as the console's sound chip does** (Sound): a sound's
+  samples played at its pitch by the console's 4-point Gaussian
+  interpolation and the music by its CD decoder's filter, from the
+  hardware's public documentation, where 0.5 drew straight lines between
+  samples; or better, a windowed sinc. Done: `resample=console`, the
+  default, `sinc`, and `linear` for 0.5's ([settings](settings.md),
+  [architecture](architecture.md#sound)).
 - **Wingman orders in flight** (Gameplay).
 - **Level select** and **model viewer** (Extras). Done
   ([extras](extras.md)): from the settings menu at the title's menu, any
@@ -346,6 +351,7 @@ away.
 | Kind | What | Starts |
 |---|---|---|
 | Graphics | how the game is drawn, not what the player faces | on |
+| Sound | how the game sounds, not what the player faces | on |
 | Quality of life | controls and conveniences that leave what the player faces as it was | on |
 | Fixes | the original game's own bugs, fixed (the port's own are simply fixed) | off |
 | Gameplay | what the player faces or can do: anything that changes the balance | off |

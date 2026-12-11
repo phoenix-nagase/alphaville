@@ -27,6 +27,12 @@
 
 #include <libgte.h>
 #include <libgpu.h>
+#include <psx/libspu.h>
+#include <PsyX/PsyX_audio.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
 
 static int failed;
 
@@ -896,6 +902,414 @@ static void test_draw_env(void)
     CHECK(packet.code[5] == 0xE6000000u);
 }
 
+/* --- The SPU's resampling (PsyCross's PsyX_SPUSDL.cpp) ----------------------
+
+   A voice played through the mixer, as the game's would be, with no device:
+   its samples decoded from blocks of filter 0 (a nibble shifted, so the test
+   knows each), at a known pitch. */
+
+#define SPU_TEST_ADDR 0x2000
+
+static unsigned char spu_blocks[16 * 8];
+static short spu_seq[28 * 8];
+static int spu_seq_len, spu_seq_loops;
+
+/* A sample of `blocks` blocks of filter 0 into sound memory, its nibbles
+   from `nibble` (index, seed), shifts from `shift`; looped to its start, or
+   ended (an end without a loop) when loops is 0. */
+static void spu_sample(int blocks, int loops, int (*nibble)(int, unsigned *), int (*shift)(int, unsigned *),
+                       unsigned seed)
+{
+    int b, i;
+
+    memset(spu_blocks, 0, sizeof spu_blocks);
+    for (b = 0; b < blocks; b++)
+    {
+        unsigned char *p = spu_blocks + b * 16;
+        int sh = shift(b, &seed);
+
+        p[0] = (unsigned char)sh; /* filter 0 */
+        p[1] = (unsigned char)((b == 0 && loops ? 4 : 0) | (b == blocks - 1 ? (loops ? 3 : 1) : 0));
+        for (i = 0; i < 28; i++)
+        {
+            int n = nibble(b * 28 + i, &seed) & 15;
+
+            p[2 + i / 2] |= (unsigned char)(n << ((i & 1) * 4));
+            spu_seq[b * 28 + i] = (short)((short)(n << 12) >> sh);
+        }
+    }
+    spu_seq_len = blocks * 28;
+    spu_seq_loops = loops;
+    SpuSetTransferStartAddr(SPU_TEST_ADDR);
+    SpuWrite(spu_blocks, (unsigned)(blocks * 16));
+}
+
+/* the decoded sample at j: none before the start, nor past an end */
+static int spu_at(long j)
+{
+    if (j < 0 || (!spu_seq_loops && j >= spu_seq_len))
+        return 0;
+    return spu_seq[j % spu_seq_len];
+}
+
+/* voice 0 keyed on at `pitch`: left at a gain of 1, right silent; the
+   envelope's attack the fastest (three samples) and then held at 7FFFh */
+static void spu_key_on(unsigned short pitch)
+{
+    SpuVoiceAttr attr;
+    SpuCommonAttr common;
+
+    memset(&common, 0, sizeof common);
+    common.mask = SPU_COMMON_MVOLL | SPU_COMMON_MVOLR;
+    common.mvol.left = common.mvol.right = 0x4000;
+    SpuSetCommonAttr(&common);
+
+    memset(&attr, 0, sizeof attr);
+    attr.voice = SPU_VOICECH(0);
+    attr.mask = SPU_VOICE_VOLL | SPU_VOICE_VOLR | SPU_VOICE_PITCH | SPU_VOICE_WDSA | SPU_VOICE_ADSR_ADSR1 |
+                SPU_VOICE_ADSR_ADSR2;
+    attr.volume.left = 0x4000;
+    attr.volume.right = 0;
+    attr.pitch = pitch;
+    attr.addr = SPU_TEST_ADDR;
+    attr.adsr1 = 0x00FF; /* attack 0, linear; decay 15; sustain level 15 */
+    attr.adsr2 = 0x1FC0; /* sustain rate 7Fh, linear, rising: held */
+    SpuSetVoiceAttr(&attr);
+    SpuSetKey(SPU_ON, SPU_VOICECH(0));
+}
+
+static int spu_env(int t)
+{
+    return t == 0 ? 14336 : t == 1 ? 28672 : 0x7FFF;
+}
+
+/* What the voice puts out, worked out here from psx-spx's description of
+   the console's SPU ("SPU ADPCM Pitch"): the counter's step the pitch, 4000h
+   for anything above 3FFFh; bits 12 and up the sample the voice is at
+   (new), bits 4 to 11 the Gaussian's index i; each output from the four
+   latest samples, each product shifted right by 15 on its own; then the
+   counter steps. Linear: between older and old by the counter's 12 bits. */
+static void spu_expect(unsigned short pitch, int linear, int *out, int frames)
+{
+    const short *g = PsyX_SPU_GaussTable();
+    const unsigned step = pitch > 0x3FFF ? 0x4000 : pitch;
+    unsigned long counter = 0;
+    int t;
+
+    for (t = 0; t < frames; t++)
+    {
+        const long n = (long)(counter >> 12);
+        const int i = (int)((counter >> 4) & 0xFF);
+        int s;
+
+        if (!spu_seq_loops && n >= spu_seq_len)
+        {
+            out[t] = 0;
+        }
+        else
+        {
+            if (linear)
+                s = spu_at(n - 2) + (((spu_at(n - 1) - spu_at(n - 2)) * (int)(counter & 0xFFF)) >> 12);
+            else
+                s = ((g[0x0FF - i] * spu_at(n - 3)) >> 15) + ((g[0x1FF - i] * spu_at(n - 2)) >> 15) +
+                    ((g[0x100 + i] * spu_at(n - 1)) >> 15) + ((g[i] * spu_at(n)) >> 15);
+            out[t] = (s * spu_env(t)) >> 15;
+        }
+        counter += step;
+    }
+}
+
+static int spu_nibble_random(int i, unsigned *seed)
+{
+    (void)i;
+    *seed = *seed * 1103515245u + 12345u;
+    return (int)(*seed >> 16);
+}
+
+static int spu_shift_random(int b, unsigned *seed)
+{
+    (void)b;
+    *seed = *seed * 1103515245u + 12345u;
+    return (int)((*seed >> 16) % 13);
+}
+
+static int spu_shift_one(int b, unsigned *seed)
+{
+    (void)b;
+    (void)seed;
+    return 1;
+}
+
+/* tones a period of 3, 4 or 6 samples long, pure sinusoids at the voice's
+   rate: 0, A, -A; 0, A, 0, -A; 0, A, A, 0, -A, -A (7 and -7 as nibbles) */
+static int spu_period;
+
+static int spu_nibble_tone(int i, unsigned *seed)
+{
+    static const int p3[3] = { 0, 7, 9 }, p4[4] = { 0, 7, 0, 9 }, p6[6] = { 0, 7, 7, 0, 9, 9 };
+
+    (void)seed;
+    return spu_period == 3 ? p3[i % 3] : spu_period == 4 ? p4[i % 4] : p6[i % 6];
+}
+
+#define SPU_FRAMES 8192
+
+/* The power at f Hz of a 44100 Hz signal, through a Blackman-Harris window
+   (its sidelobes at -92 dB) */
+static double spu_power(const short *x, double f)
+{
+    double re = 0, im = 0;
+    int n;
+
+    for (n = 0; n < SPU_FRAMES; n++)
+    {
+        const double a = 2 * M_PI * n / (SPU_FRAMES - 1);
+        const double w = 0.35875 - 0.48829 * cos(a) + 0.14128 * cos(2 * a) - 0.01168 * cos(3 * a);
+
+        re += w * x[n * 2] * cos(2 * M_PI * f * n / 44100);
+        im -= w * x[n * 2] * sin(2 * M_PI * f * n / 44100);
+    }
+    return re * re + im * im;
+}
+
+/* The power of the tone itself, as a sinusoid at f Hz: its samples' A (14336,
+   7 shifted by one) at 90 degrees, or at 120 and 60 degrees for periods 3
+   and 6. */
+static double spu_power_ideal_amp(double f, double amp)
+{
+    static short ideal[SPU_FRAMES * 2];
+    int n;
+
+    for (n = 0; n < SPU_FRAMES; n++)
+        ideal[n * 2] = (short)lrint(amp * sin(2 * M_PI * f * n / 44100));
+    return spu_power(ideal, f);
+}
+
+static double spu_power_ideal(double f, int period)
+{
+    return spu_power_ideal_amp(f, 14336 / (period == 4 ? 1 : sin(M_PI / 3)));
+}
+
+/* f folded into 0 to 22050 Hz, as a 44100 Hz output has it */
+static double spu_fold(double f)
+{
+    f = fmod(fabs(f), 44100);
+    return f > 22050 ? 44100 - f : f;
+}
+
+/* A tone of `period` samples at `pitch`, played with each resampling: its
+   level, and the level of its images (k times the voice's rate, plus and
+   minus the tone, k from 1 to 8, folded into the output) against it, in
+   dB. */
+static void spu_tone(unsigned short pitch, int period, double tone_db[3], double image_db[3])
+{
+    static short out[(SPU_FRAMES + 1024) * 2];
+    const double rate = 44100.0 * pitch / 4096, f0 = rate / period;
+    int kind;
+
+    spu_period = period;
+    spu_sample(period == 4 ? 1 : 3, 1, spu_nibble_tone, spu_shift_one, 0);
+    for (kind = 0; kind < 3; kind++)
+    {
+        double tone, images = 0, seen[16];
+        int k, sign, n = 0, j;
+
+        PsyX_SPU_SetResample(kind);
+        spu_key_on(pitch);
+        PsyX_SPU_Mix(out, SPU_FRAMES + 1024);
+        tone = spu_power(out + 1024 * 2, f0);
+        for (k = 1; k <= 8; k++)
+            for (sign = -1; sign <= 1; sign += 2)
+            {
+                const double f = spu_fold(k * rate + sign * f0);
+
+                /* each once, and none on the tone */
+                for (j = 0; j < n && fabs(seen[j] - f) > 50; j++)
+                    ;
+                if (j < n || fabs(f - f0) <= 50)
+                    continue;
+                seen[n++] = f;
+                images += spu_power(out + 1024 * 2, f);
+            }
+        tone_db[kind] = 10 * log10(tone / spu_power_ideal(f0, period));
+        image_db[kind] = 10 * log10(images / tone + 1e-30);
+    }
+}
+
+/* The CD input's XA sound, a tone at 37800 Hz written as the game's music
+   is: its level and its images (k times 37800, plus and minus the tone,
+   folded into the output) with each resampling, in dB; and the frames
+   queued for 6000 written, 7000 with the console's (seven for each six). */
+static void spu_cd_tone(double f0, double tone_db[3], double image_db[3], int queued_ms[3])
+{
+    static short in[37800 / 2 * 2], out[(SPU_FRAMES + 1024) * 2];
+    SpuCommonAttr common;
+    int kind, n;
+
+    memset(&common, 0, sizeof common);
+    common.mask = SPU_COMMON_MVOLL | SPU_COMMON_MVOLR | SPU_COMMON_CDVOLL | SPU_COMMON_CDVOLR | SPU_COMMON_CDMIX;
+    common.mvol.left = common.mvol.right = 0x4000;
+    common.cd.volume.left = common.cd.volume.right = 0x7FFF;
+    common.cd.mix = SPU_ON;
+    SpuSetCommonAttr(&common);
+
+    for (n = 0; n < 37800 / 2; n++)
+        in[n * 2] = in[n * 2 + 1] = (short)lrint(16000 * sin(2 * M_PI * f0 * n / 37800));
+
+    for (kind = 0; kind < 3; kind++)
+    {
+        double tone, images = 0, seen[16];
+        int k, sign, j, m = 0;
+
+        PsyX_SPU_SetResample(kind);
+        PsyX_SPU_CDAudioClear();
+        PsyX_SPU_CDAudioWrite(in, 6000, 37800, 1);
+        queued_ms[kind] = PsyX_SPU_CDAudioQueued();
+        PsyX_SPU_CDAudioClear();
+        PsyX_SPU_CDAudioWrite(in, 37800 / 2, 37800, 1);
+        PsyX_SPU_Mix(out, SPU_FRAMES + 1024);
+        tone = spu_power(out + 1024 * 2, f0);
+        for (k = 1; k <= 4; k++)
+            for (sign = -1; sign <= 1; sign += 2)
+            {
+                const double f = spu_fold(k * 37800.0 + sign * f0);
+
+                for (j = 0; j < m && fabs(seen[j] - f) > 50; j++)
+                    ;
+                if (j < m || fabs(f - f0) <= 50)
+                    continue;
+                seen[m++] = f;
+                images += spu_power(out + 1024 * 2, f);
+            }
+        tone_db[kind] = 10 * log10(tone / spu_power_ideal_amp(f0, 16000 * 0x7FFF / 32768.0));
+        image_db[kind] = 10 * log10(images / tone + 1e-30);
+    }
+    PsyX_SPU_CDAudioClear();
+}
+
+static void test_spu(void)
+{
+    static const unsigned short pitches[] = { 0x1000, 0x0800, 0x0C35, 0x0123, 0x1F00, 0x3FFF, 0x4000, 0x7000 };
+    static short out[3000 * 2];
+    static int expect[3000];
+    const short *g = PsyX_SPU_GaussTable();
+    unsigned p;
+    int i, t, linear;
+
+    /* the table as psx-spx gives it: a few of its entries, rising from the
+       17th, and each four together (i, FFh-i, 100h+i, 1FFh-i) 7F7Fh to 7F81h */
+    CHECK(g[0x000] == -1 && g[0x00F] == -1 && g[0x010] == 0 && g[0x017] == 1);
+    CHECK(g[0x07F] == 0x019C && g[0x080] == 0x01A8 && g[0x0FF] == 0x12C7);
+    CHECK(g[0x100] == 0x1307 && g[0x17F] == 0x3DEF && g[0x180] == 0x3E4C && g[0x1FF] == 0x59B3);
+    for (i = 0x11; i < 0x200; i++)
+        CHECK(g[i] >= g[i - 1]);
+    for (i = 0; i < 0x100; i++)
+    {
+        const int sum = g[i] + g[0xFF - i] + g[0x100 + i] + g[0x1FF - i];
+
+        CHECK(sum >= 0x7F7F && sum <= 0x7F81);
+    }
+
+    /* a looped sample of random nibbles and shifts at each pitch: every
+       output what the formula gives, the console's and the linear, from the
+       key on, the right side silent */
+    spu_sample(6, 1, spu_nibble_random, spu_shift_random, 2024);
+    for (linear = 0; linear <= 1; linear++)
+    {
+        PsyX_SPU_SetResample(linear ? PSYX_SPU_RESAMPLE_LINEAR : PSYX_SPU_RESAMPLE_CONSOLE);
+        for (p = 0; p < sizeof pitches / sizeof pitches[0]; p++)
+        {
+            int wrong = 0, silent = 1;
+
+            spu_key_on(pitches[p]);
+            PsyX_SPU_Mix(out, 3000);
+            spu_expect(pitches[p], linear, expect, 3000);
+            for (t = 0; t < 3000; t++)
+            {
+                wrong += out[t * 2] != expect[t];
+                silent &= out[t * 2 + 1] == 0;
+            }
+            if (wrong)
+                printf("spu: %s at pitch %04X: %d of 3000 outputs not the formula's\n",
+                       linear ? "linear" : "console", pitches[p], wrong);
+            CHECK(wrong == 0 && silent);
+        }
+    }
+
+    /* a sample that ends without a loop: the formula's to its last sample,
+       then silent, still keyed on */
+    PsyX_SPU_SetResample(PSYX_SPU_RESAMPLE_CONSOLE);
+    spu_sample(2, 0, spu_nibble_random, spu_shift_random, 7);
+    spu_key_on(0x0C00);
+    PsyX_SPU_Mix(out, 200);
+    spu_expect(0x0C00, 0, expect, 200);
+    for (t = 0; t < 200; t++)
+        CHECK(out[t * 2] == expect[t]);
+    CHECK(expect[70] != 0 || expect[73] != 0);
+    CHECK(SpuGetKeyStatus(SPU_VOICECH(0)) == SPU_ON_ENV_OFF);
+
+    /* tones at the voice's rates the game's samples have and higher: the
+       images, which no interpolation gives back whole, lower with the
+       console's than the linear, and lowest with the sinc */
+    {
+        static const struct
+        {
+            unsigned short pitch;
+            int period;
+        } tones[] = { { 0x0400, 4 }, { 0x0800, 4 }, { 0x0800, 3 }, { 0x0C35, 3 }, { 0x1234, 6 }, { 0x1800, 4 } };
+        static const char *const names[3] = { "console", "linear", "sinc" };
+
+        for (p = 0; p < sizeof tones / sizeof tones[0]; p++)
+        {
+            double tone[3], image[3];
+            int k;
+
+            spu_tone(tones[p].pitch, tones[p].period, tone, image);
+            printf("spu: pitch %04X, a tone of %d samples (%.0f Hz):", tones[p].pitch, tones[p].period,
+                   44100.0 * tones[p].pitch / 4096 / tones[p].period);
+            for (k = 0; k < 3; k++)
+                printf(" %s %.1f dB, images %.1f dB;", names[k], tone[k], image[k]);
+            printf("\n");
+            CHECK(image[PSYX_SPU_RESAMPLE_CONSOLE] < image[PSYX_SPU_RESAMPLE_LINEAR]);
+            CHECK(image[PSYX_SPU_RESAMPLE_SINC] < image[PSYX_SPU_RESAMPLE_CONSOLE]);
+        }
+    }
+
+    /* the voice let go: silent after its release */
+    SpuSetKey(SPU_OFF, SPU_VOICECH(0));
+    PsyX_SPU_Mix(out, 100);
+    CHECK(out[99 * 2] == 0 && SpuGetKeyStatus(SPU_VOICECH(0)) == SPU_OFF);
+
+    /* the XA sound: the console's images 50 dB down at least (the linear's
+       come up to 13 dB under a high tone), the sinc's lowest; the console's
+       level its tables' (their sums some 7400h of 8000h), the others' 1 at a
+       low tone; seven frames for each six */
+    {
+        static const double tones[] = { 1000, 5000, 12000 };
+        static const char *const names[3] = { "console", "linear", "sinc" };
+
+        for (p = 0; p < sizeof tones / sizeof tones[0]; p++)
+        {
+            double tone[3], image[3];
+            int queued[3], k;
+
+            spu_cd_tone(tones[p], tone, image, queued);
+            printf("spu: CD input, a tone of %.0f Hz at 37800:", tones[p]);
+            for (k = 0; k < 3; k++)
+                printf(" %s %.1f dB, images %.1f dB;", names[k], tone[k], image[k]);
+            printf("\n");
+            CHECK(image[PSYX_SPU_RESAMPLE_CONSOLE] < -50);
+            CHECK(image[PSYX_SPU_RESAMPLE_SINC] < image[PSYX_SPU_RESAMPLE_CONSOLE]);
+            CHECK(fabs(tone[PSYX_SPU_RESAMPLE_CONSOLE] + 0.9) < 0.1 && fabs(tone[PSYX_SPU_RESAMPLE_SINC]) < 0.1);
+            /* 7000 frames are 158 ms; the linear's and the sinc's within a few */
+            CHECK(queued[PSYX_SPU_RESAMPLE_CONSOLE] == 7000 * 1000 / 44100);
+            CHECK(abs(queued[PSYX_SPU_RESAMPLE_LINEAR] - 158) <= 1 && abs(queued[PSYX_SPU_RESAMPLE_SINC] - 158) <= 1);
+        }
+    }
+
+    PsyX_SPU_SetResample(PSYX_SPU_RESAMPLE_CONSOLE);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2)
@@ -919,6 +1333,7 @@ int main(int argc, char **argv)
     test_fine();
     test_turn();
     test_draw_env();
+    test_spu();
 
     if (failed)
         printf("%d check(s) failed\n", failed);

@@ -981,6 +981,22 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/rates.py;${dt}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # The sound's resampling (resample=linear and sinc, each against the
+    # console's): mission 9's flight, shooting, its sound written by
+    # --audio-out; the game the same, and the levels in bands of frequency
+    # as each resampling gives them (tests/sound.py).
+    set(_sound "--mission;9;--fly;--quit;25;--log;state;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    foreach(kind linear sinc)
+        add_test(NAME sound-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/sound-${kind}
+            "-DARGS=${_sound};--audio-out;${_work}/sound-${kind}/sound.wav"
+            "-DSETTINGS=resample=${kind}"
+            "-DBASELINE=${_sound};--audio-out;${_work}/sound-${kind}/baseline.wav"
+            "-DEXPECT=mission 9 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/sound.py;${kind}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
     # The aim at the logic's time (docs/refresh-rate.md, "The aim";
     # tests/aim.py): mission 9's first 41 seconds, shooting, with logic
     # steps of a half and 5/24: the gun's lead mark and the first target

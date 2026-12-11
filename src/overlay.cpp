@@ -51,7 +51,7 @@ static int extras_level = 1;
 static int extras_aircraft = -1;
 
 /* The enhancement kinds, in the roadmap's order (docs/roadmap.md). */
-static const char *const menu_kinds[] = { "Graphics", "Quality of life", "Fixes", "Gameplay", "Extras" };
+static const char *const menu_kinds[] = { "Graphics", "Sound", "Quality of life", "Fixes", "Gameplay", "Extras" };
 
 static void overlay_start(void)
 {

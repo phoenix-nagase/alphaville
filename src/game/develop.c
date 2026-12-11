@@ -14,6 +14,7 @@
 #include <libgpu.h>
 
 #include "PsyX/PsyX_public.h"
+#include "PsyX/PsyX_audio.h"
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 #include "PsyX/common/glad.h"
 #endif
@@ -891,6 +892,63 @@ void alphaville_develop_vsync(void)
     }
 }
 
+/* --- The sound's output ------------------------------------------------ */
+
+/* --audio-out FILE.wav: every frame the SPU puts out (the voices, the CD
+   input, the master volume), 16-bit stereo at 44100 Hz, from the start; with
+   --fast the game's own time's, the same for each run. The header's sizes
+   are written after each part, so the file is whole whenever the game
+   quits. */
+static FILE *audio_file;
+static unsigned int audio_frames;
+
+static void audio_put32(unsigned char *p, unsigned int v)
+{
+    p[0] = (unsigned char)v;
+    p[1] = (unsigned char)(v >> 8);
+    p[2] = (unsigned char)(v >> 16);
+    p[3] = (unsigned char)(v >> 24);
+}
+
+static void audio_header(void)
+{
+    static const unsigned char head[44] = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ',
+                                            16, 0, 0, 0, 1, 0, 2, 0, 0x44, 0xAC, 0, 0, 0x10, 0xB1, 2, 0,
+                                            4, 0, 16, 0, 'd', 'a', 't', 'a', 0, 0, 0, 0 };
+    unsigned char h[44];
+
+    memcpy(h, head, sizeof h);
+    audio_put32(h + 4, 36 + audio_frames * 4);
+    audio_put32(h + 40, audio_frames * 4);
+    fseek(audio_file, 0, SEEK_SET);
+    fwrite(h, 1, sizeof h, audio_file);
+    fseek(audio_file, 0, SEEK_END);
+}
+
+static void audio_tap(const short *frames, int count, void *user)
+{
+    unsigned char buf[1024 * 4];
+    int i, n;
+
+    (void)user;
+    while (count > 0)
+    {
+        n = count > 1024 ? 1024 : count;
+        /* little-endian, whatever the host */
+        for (i = 0; i < n * 2; i++)
+        {
+            buf[i * 2] = (unsigned char)frames[i];
+            buf[i * 2 + 1] = (unsigned char)((unsigned short)frames[i] >> 8);
+        }
+        fwrite(buf, 4, (size_t)n, audio_file);
+        audio_frames += (unsigned int)n;
+        frames += n * 2;
+        count -= n;
+    }
+    audio_header();
+    fflush(audio_file);
+}
+
 /* --- Pressing buttons -------------------------------------------------- */
 
 #define PRESS_MAX 8
@@ -1469,10 +1527,12 @@ static void develop_window_lines(void)
    the view's size, the HUD's corners at the window's and its lines' width,
    the 2D primitives whose textures were drawn sharp (PsyX_Sharp2DCount),
    the drawing environment's background fills (PsyX_EnvFillCount), the
-   player's aircraft from its whole model; what distance=far drew past the
-   console's distances (the ground's cells, their and the map objects'
-   faces, the map's objects, the models, the effects); and the flight's
-   frames, its updates and its logic steps so far. */
+   player's aircraft from its whole model, the sound's resampling
+   (PsyX_SPU_GetResample: 0 the console's, 1 linear, 2 sinc); what
+   distance=far drew past the console's distances (the ground's cells,
+   their and the map objects' faces, the map's objects, the models, the
+   effects); and the flight's frames, its updates and its logic steps so
+   far. */
 static void develop_settings_frame(void)
 {
     static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0, sharp0, fills0;
@@ -1497,12 +1557,13 @@ static void develop_settings_frame(void)
         printf(" %s=%s", info->key, alphaville_setting_applied(info));
     }
     printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u fogged %u view %dx%d "
-           "anchored %d line %.2f sharp %u fills %u aircraft whole %d trace %d "
+           "anchored %d line %.2f sharp %u fills %u aircraft whole %d trace %d resample %d "
            "past cells %u faces %u objects %u models %u effects %u; frames %u updates %u logic %u\n",
            meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
            PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, alphaville_shading_fogged - fogged0,
            width, height, anchored, line, sharp - sharp0, fills - fills0,
-           alphaville_aircraft_whole, alphaville_trace_kept(), alphaville_distance_cells - cells0,
+           alphaville_aircraft_whole, alphaville_trace_kept(), PsyX_SPU_GetResample(),
+           alphaville_distance_cells - cells0,
            alphaville_distance_faces - faces0, alphaville_distance_objects - objects0,
            alphaville_distance_models - models0, alphaville_distance_effects - effects0,
            alphaville_flight_frames,
@@ -1837,6 +1898,19 @@ int alphaville_develop_args(int argc, char **argv)
                              "and :SECONDS");
             return 0;
         }
+    }
+
+    value = develop_option(argc, argv, "audio-out");
+    if (value)
+    {
+        audio_file = fopen(value, "wb");
+        if (!audio_file)
+        {
+            alphaville_error("--audio-out: could not write %s", value);
+            return 0;
+        }
+        audio_header();
+        PsyX_SPU_SetTap(audio_tap, NULL);
     }
 
     value = develop_option(argc, argv, "quit");

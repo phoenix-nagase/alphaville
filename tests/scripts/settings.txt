@@ -3,6 +3,9 @@
 # the next frame, and the game's state is the one of
 # tests/scripts/settings-baseline.txt, which only presses select.
 4.5 select              # the view from behind the aircraft (model)
+5 set resample sinc
+5.3 set resample linear
+5.6 set resample console
 6 set vertices precise
 6.5 set vertices console
 7 set vertices native

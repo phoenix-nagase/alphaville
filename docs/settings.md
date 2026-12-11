@@ -8,8 +8,8 @@ game writes it over when a setting changes). A line the port does not know
 is kept as it is.
 
 Each setting but `disc` is an enhancement of one kind (the
-[roadmap](roadmap.md#enhancement-kinds)): graphics and quality of life
-start on, fixes and gameplay changes off.
+[roadmap](roadmap.md#enhancement-kinds)): graphics, sound and quality of
+life start on, fixes and gameplay changes off.
 
 | Key | Kind | Values | What |
 |---|---|---|---|
@@ -30,6 +30,7 @@ start on, fixes and gameplay changes off.
 | `depth` | graphics | `on` (the default), `off` | with `vertices=native`, what is drawn in 3D is drawn by its depth: of two things at one place on the screen the nearer shows. The console has no depths, and the game draws far to near by a table of some two thousand places, where a part of an aircraft could show through another (a nozzle through the wing) and a far hillside over a near one. Smoke, explosions and exhausts are drawn after the rest, behind what is before them. `off`: the game's order alone |
 | `shading` | graphics | `pixel` (the default), `console` | what the game shades at a polygon's corners, with `vertices=native`. `pixel` works the same formulas out at every pixel: the sun's light on the player's aircraft seen from behind (`model=original`), from the model's own normals, so a curved panel is lit across its curve and not in flat steps from corner to corner; and the ground's and the buildings' fade into the haze at the horizon, which follows each pixel's distance in one smooth band, where the game fades a whole face at a time, in 16 steps, and the far ground ends in a zigzag of faces. At a corner the light is the game's colour to within a shade of 255, and at the distances of the game's 16 steps the haze is the game's ([native 3D](native-3d.md#shading-per-pixel-done)). `console` shades at the corners and by the face, as the console does. Where the graphics driver is OpenGL ES 2 (the web), it is always the console's |
 | `distance` | gameplay | `console` (the default), `far`, `farther` | how far out the flight's world is drawn, with `vertices=native`. `console`: as the console draws it, the ground and what stands on it to 17 cells of the map (34,814 of the game's units), aircraft, ground units, missiles and effects to half that. `far`: all of it twice as far, the haze at the horizon moved back with it; `farther`: four times as far. Targets are seen sooner, which changes the game's balance, so it starts as the console's; the game itself plays the same, state for state. `farther` draws some two thousand more cells of ground a frame and takes the GPU a few milliseconds more ([draw distance](draw-distance.md)) |
+| `resample` | sound | `console` (the default), `sinc`, `linear` | how the sounds are played at their pitch and the music taken to the output's 44,100 samples a second. The game's sounds are recorded at 5,000 to 22,000 samples a second and played faster or slower for each note; between two of their samples something must be made up. `console` does it as the console's sound chip does, by its 4-point Gaussian interpolation, which softens the highs (a tone at a quarter of a sound's rate 3 dB down, at a third 6) and leaves little above them; the music, at 37,800, by the console's CD decoder's filter, flat to its top and 0.9 dB quieter. `sinc` keeps each sound clear to its own top and adds nothing above it (a windowed sinc, 32 samples wide): brighter than the console's, none of linear's edge. `linear` draws a straight line between two samples, as releases up to 0.5 did: brighter than the console's, but it adds copies of the highs above them (aliasing), a harsh edge on high sounds, up to 4 dB more above 16 kHz in a flight. It starts as the console's, which the game's sounds were made for. The sound comes from your computer's sound device at 44,100 a second, as the console's did ([architecture](architecture.md#sound)) |
 | `trace` | extras | `off` (the default), `on` | `on` keeps a record of the last frames drawn for F9 to write, to find what moves unevenly (below) |
 
 `trace=on` keeps PsyCross's record of the last 600 frames of the flight
@@ -72,13 +73,13 @@ seconds; the keys are in `controls.cfg` (`key.SETTING`, [controls](controls.md#s
 | 5 | `filtering` | - | `hud` |
 | 6 | `far` | = | `model` |
 
-`sprites`, `depth`, `shading`, `distance` and `trace` have none until one is
+`sprites`, `depth`, `shading`, `distance`, `resample` and `trace` have none until one is
 given them.
 
 **The menu.** F1, or a game controller's guide button (or its share or
 capture button, where it has one), opens the settings menu over the game,
 and closes it again. It lists the settings by their kind (Graphics,
-Gameplay, Extras), each with its values, the one chosen marked; the help of the
+Sound, Gameplay, Extras), each with its values, the one chosen marked; the help of the
 setting under the pointer, the keys' or the controller's focus is below
 the list. Under Extras are also the level select and the game's model
 viewer, which start from the title's menu ([extras](extras.md)). The arrow keys or the controller's directional pad move about
