@@ -17,22 +17,24 @@
 
 static int trace_kept;
 
+static const AlphavilleTraceName *trace_names;
+static int trace_name_count;
+
+void alphaville_trace_names(const AlphavilleTraceName *names, int count)
+{
+    trace_names = names;
+    trace_name_count = count;
+}
+
 void alphaville_trace_apply(int on)
 {
     static int named;
+    int i;
 
     if (!named)
     {
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_SKY, "sky");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_GROUND, "ground");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_BUILDINGS, "buildings");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_OBJECTS, "objects");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_PLAYER, "player");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_HUD, "hud");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_EFFECTS, "effects");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_LIST + 1, "sky");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_LIST + 2, "text");
-        PsyX_Trace_Name(ALPHAVILLE_TRACE_LIST + 3, "world");
+        for (i = 0; i < trace_name_count; i++)
+            PsyX_Trace_Name(trace_names[i].group, trace_names[i].name);
         named = 1;
     }
 #ifdef __EMSCRIPTEN__

@@ -5,13 +5,15 @@
 # The port's own code, without the game or a disc: the player's folder, the
 # memory card's files, the console's addresses, controls.cfg, the logic's
 # clock and the times it opens.
-add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/card.c
-    ${PROJECT_SOURCE_DIR}/src/prefs.c ${PROJECT_SOURCE_DIR}/src/log.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
+add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
+    ${PROJECT_SOURCE_DIR}/src/platform/prefs.c ${PROJECT_SOURCE_DIR}/src/platform/log.c
+    ${PROJECT_SOURCE_DIR}/src/platform/settings.c ${PROJECT_SOURCE_DIR}/src/platform/trace.c
+    ${PROJECT_SOURCE_DIR}/src/game/controls.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
     ${PROJECT_SOURCE_DIR}/src/game/clock.c
     ${PROJECT_SOURCE_DIR}/src/game/timed.c
     ${PROJECT_SOURCE_DIR}/src/game/fine.c
     ${PROJECT_SOURCE_DIR}/src/game/turn.c)
-target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src ${PROJECT_SOURCE_DIR}/src/game
+target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src/platform ${PROJECT_SOURCE_DIR}/src/game
     ${PROJECT_BINARY_DIR})
 if(MSVC)
     target_link_libraries(alphaville_unit PRIVATE dbghelp)
@@ -22,6 +24,10 @@ add_test(NAME unit-clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINA
 add_test(NAME unit COMMAND alphaville_unit ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
 set_tests_properties(unit-clean PROPERTIES FIXTURES_SETUP unit-work)
 set_tests_properties(unit PROPERTIES FIXTURES_REQUIRED unit-work)
+
+# The boundary between the platform and the game (tests/boundary.cmake):
+# nothing in src/platform/ includes a header of the game's or Bellissima's.
+add_test(NAME boundary COMMAND ${CMAKE_COMMAND} -DSOURCE=${PROJECT_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/boundary.cmake)
 
 # PsyCross's meshes, without the game or a disc (tests/mesh.c): polygons
 # given in the camera's space land where the same polygons fall projected

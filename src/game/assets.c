@@ -5,9 +5,9 @@
 #include <string.h>
 
 #include "assets.h"
-#include "../disc.h"
+#include "../platform/disc.h"
 #include "game_assets.h"
-#include "../log.h"
+#include "../platform/log.h"
 
 /* boot.c's table of its two title images, which its main shows from: here
    it points at the empty boot_image0 and boot_image1 (assets/). */

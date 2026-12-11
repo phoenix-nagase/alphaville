@@ -127,7 +127,7 @@ typedef struct DIRENTRY DIRENTRY;
 
 /* The BIOS calls whose names the host has, and the program switch, renamed
    to the port's; the CD calls the port adapts, the frame's end. */
-#include "../bios.h"
+#include "../platform/bios.h"
 #include "programs.h"
 #include "cd.h"
 #include "music.h"

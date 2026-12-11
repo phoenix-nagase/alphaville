@@ -44,6 +44,6 @@ typedef struct DIRENTRY DIRENTRY;
 #define INCLUDE_RODATA(FOLDER, NAME)
 
 /* The BIOS calls whose names the host has, renamed to Alphaville's. */
-#include "../../src/bios.h"
+#include "../../src/platform/bios.h"
 
 #endif

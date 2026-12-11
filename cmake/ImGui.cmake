@@ -1,6 +1,6 @@
 # Dear ImGui (MIT), a submodule pinned to a release, for the port's overlay:
 # the settings menu and the notes of settings changed by their keys
-# (src/overlay.cpp). Its core and two of its backends: SDL2 for the
+# (src/platform/overlay.cpp). Its core and two of its backends: SDL2 for the
 # window's events and the controller, OpenGL 3 for drawing, which draws
 # with OpenGL ES 2 (WebGL 1) on the web, as PsyCross does there.
 

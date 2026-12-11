@@ -1,9 +1,9 @@
 /* The Extras (docs/extras.md): the level select, which starts any mission
    in any of the player's aircraft from the title, and the game's own model
-   viewer (its MODEL DISPLAY), both from the settings menu's Extras
-   (src/overlay.cpp). extras.c is the host's side: the request the menu
-   makes, what the game says of it, the viewer's turns by the mouse and
-   the look. The game's side, which starts them from the title's
+   viewer (its MODEL DISPLAY), both from the settings menu's Extras, a
+   group of the menu's (src/platform/overlay.h) that extras_menu.cpp draws.
+   extras.c is the host's side: the request the menu makes, what the game
+   says of it, the viewer's turns by the mouse and the look. The game's side, which starts them from the title's
    menu and tells the menu the missions, the aircraft and what the save
    has reached, is src/game/replace/dat00/title_screens.c. */
 #ifndef ALPHAVILLE_EXTRAS_H
@@ -89,6 +89,10 @@ extern int alphaville_extras_viewing;
 /* An SDL event (an SDL_Event*) the overlay does not take: the mouse's,
    while the viewer shows a model. 1 when taken. */
 int alphaville_extras_event(const void *event);
+
+/* The Extras' rows in the settings menu, and the event hook above,
+   registered with the overlay (extras_menu.cpp). */
+void alphaville_extras_menu_register(void);
 
 #ifdef __cplusplus
 }

@@ -1,12 +1,12 @@
 /* The game program's pad reading: the host's keyboard and game controllers
-   (src/input.h) are the controller in the first port, decoded as the pad
+   (src/platform/input.h) are the controller in the first port, decoded as the pad
    driver's buffer was; the other ports, and a multitap's, are empty. The
    vibration the game sends the first port's controller rumbles the game
    controller. */
 REPLACES(pad_decode_all)
 REPLACES(pad_set_act)
 
-#include "../../../input.h"
+#include "../../../platform/input.h"
 
 void pad_decode_all(void)
 {

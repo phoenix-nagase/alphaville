@@ -40,7 +40,7 @@ typedef struct
 void PsyX_Mesh_Polygon(void *packet, int code, int tpage, int clut, const PsyX_MeshVertex *v);
 void PsyX_Mesh_Depth(int mode, float nearer);
 
-extern int alphaville_vertices_native; /* src/settings.c */
+extern int alphaville_vertices_native; /* src/game/config.c */
 extern int alphaville_depth_on;
 
 #define MMDL_DEPTH_NONE 0

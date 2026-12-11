@@ -15,7 +15,15 @@
 #include <string.h>
 
 /* The parser is static: the test reads input.c's own variables. */
-#include "../src/input.c"
+#include "../src/platform/input.c"
+
+/* The game's controls registered with it (src/game/controls.c): its
+   analog inputs, read by their names. */
+#include "controls.h"
+#define input_throttle (*input_axis_setting("throttle"))
+#define input_yaw (*input_axis_setting("yaw"))
+#define input_lookx (*input_axis_setting("lookx"))
+#define input_looky (*input_axis_setting("looky"))
 
 #include "card.h"
 #include "clock.h"
@@ -149,8 +157,10 @@ static void test_memory(void)
 static void test_controls(const char *work)
 {
     InputButton *cross, *l2;
-    InputButton defaults[INPUT_BUTTONS];
+    InputButton defaults[INPUT_BUTTONS_MAX];
     int i;
+
+    alphaville_controls_register();
 
     write_file(work, "controls.cfg",
                "# a player's\n"
@@ -250,7 +260,8 @@ static void test_controls(const char *work)
         alphaville_input_look_range(&side, &updown);
         CHECK(side == 0x800 && updown == 0x400);
     }
-    CHECK(alphaville_input_bit("lookback") == INPUT_LOOK_BACK);
+    CHECK(alphaville_input_bit("lookback") == ALPHAVILLE_LOOK_BACK);
+    CHECK(alphaville_input_bit("menu") == ALPHAVILLE_INPUT_MENU);
     {
         char path[1024], text[16384];
         FILE *f;

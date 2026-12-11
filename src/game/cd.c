@@ -7,7 +7,7 @@
 
 #include "cd.h"
 #include "memory.h"
-#include "../log.h"
+#include "../platform/log.h"
 
 int alphaville_cd_load(CdlLOC *pos, int sectors, unsigned int dest)
 {

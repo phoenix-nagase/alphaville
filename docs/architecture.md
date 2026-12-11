@@ -35,18 +35,68 @@ which sit beside Bellissima's and not in it.
         │  with Psy-Q-compatible headers and a web build
         ▼
   Alphaville: what PsyCross does not cover, or what this game needs
+   the platform (src/platform/):
     disc      → the player's disc image (.bin/.cue, .iso, .chd); files
                 read at once
     input     → the keyboard and game controllers as the console's pad
     settings  → alphaville.cfg, changed during play by keys and a menu
                 drawn over the picture (Dear ImGui)
     saves     → the memory card's files as files of the player's folder
+   the game's (src/game/):
     replace   → the port's own versions of game functions and units
     programs  → the three programs linked as one, switched where the game
                 called the BIOS
     memory    → the absolute addresses the game uses, mapped to host memory
     sound     → streamed music and the movies, read from the image
 ```
+
+## The platform and the game
+
+The port's own code is in two folders. `src/platform/` is what does not
+depend on the game: `main.c` (the arguments, the log, PsyCross's window,
+the order of the start), `disc.c` (the image, checked to be the game's
+release), `input.c` (`controls.cfg`, the controller's record, the rumble),
+`settings.c` (`alphaville.cfg` and changes during play), `overlay.cpp`
+(the notes and the settings menu), `card.c` (the saves as files),
+`prefs.c` (the player's folder), `log.c`, `trace.c` (the motion trace and
+F9) and `bios.c` (the BIOS calls PsyCross cannot name). `src/game/` is
+Ace Combat 2's: the replaced units, the memory map, the programs, the
+clock, the wide view, the sound and the movies, and what it gives the
+platform.
+
+The rule: nothing in `src/platform/` includes a header of `src/game/` or
+of Bellissima. The platform is compiled apart (the `alphaville_platform`
+object library), with its own folder alone to include from, and the
+`boundary` test (`tests/boundary.cmake`) names any include that crosses.
+The game includes the platform's headers by their path
+(`../platform/settings.h`).
+
+The platform calls the game through `src/platform/game.h`, functions the
+game defines (`src/game/game.c`): `alphaville_game_register` first of all,
+then its options, its window, what it loads from the disc, its keys and
+its run. Registering, the game gives the platform what is its own, and
+the platform keeps the mechanism:
+
+| The game registers | With | The platform keeps |
+|---|---|---|
+| the release it plays: title, region, volume, program | `alphaville_disc_expect` | finding, opening and checking the image; the messages |
+| its settings' rows, in the menu's order (`src/game/config.c`) | `alphaville_settings_register` | reading, saving and changing them; its own rows `edges`, `dither`, `sprites`, `resample` and `trace`, placed among the game's by `ALPHAVILLE_SETTING_PLATFORM` |
+| its buttons, analog inputs, numbers, presets, the settings' keys and `controls.cfg`'s comments on them (`src/game/controls.c`) | `alphaville_input_register` | parsing and writing `controls.cfg`, `mode` and `rumble`, the record, the menu's button |
+| the menu's kinds, and its groups of rows (the Extras, `src/game/extras_menu.cpp`) and an event hook | `alphaville_overlay_kinds`, `alphaville_overlay_group`, `alphaville_overlay_events` | the menu, the notes, the settings' keys |
+| the motion trace's groups and lists by name | `alphaville_trace_names` | `trace=on`, F9, the file |
+| a development build's scripted buttons and controller | `alphaville_input_scripted` | asking them at each read |
+
+What stays the game's: the settings whose apply sets what the game's
+replaced code reads (`vertices` and the other drawing settings,
+`framerate`, `logic`, `distance`, `widescreen`, `hud`, `lines`, `model`,
+`filtering`, whose meshes are drawn only with `vertices=native`), the look,
+the throttle and the target view, which the game's replaced code asks for
+by name (`alphaville_input_axis`, `alphaville_input_held`,
+`alphaville_input_number`), and the development build's options
+(`src/game/develop.c`), which act on the game's code. Without a game's
+registration the platform has its own settings, the menu's button and
+its kinds in the table's order, so that its parts run alone (the unit
+test).
 
 ## Open-source parts, and how they are used
 
@@ -124,7 +174,7 @@ for the game's units) and replaces each kind:
   most of them; a few are stubs that do nothing yet. Those whose names the
   host has (`open`, `read`, `write`, `close`; Windows' `EnterCriticalSection`
   and `ExitCriticalSection`) and the card's other file calls are in
-  `src/bios.c`; `src/bios.h`, included in the game's units, renames the
+  `src/platform/bios.c`; `src/platform/bios.h`, included in the game's units, renames the
   calls to them. The memory card's calls fail there: the game's card code
   that made them is replaced ([Saves](#saves)).
 - **The SDK's own code** (Bellissima's `lib*.c` units: libgpu, libgte, libcd,
@@ -1289,8 +1339,9 @@ turns it off ([settings](settings.md)).
 each polygon, line and sprite of the display's lists, its texture, whether
 it is in perspective, and its corners where they are drawn, each with the
 vertex it was drawn at (the thing's kind, the thing, and the vertex's
-number in it). The port names the kinds and the lists (`src/trace.c`) and
-notes each frame's place between the game's. `--trace-motion` writes it
+number in it). The port names the kinds and the lists (`src/game/game.c`,
+by `src/platform/trace.c`) and notes each frame's place between the
+game's. `--trace-motion` writes it
 to a file as it goes ([releases](release.md)); `trace=on` keeps the last
 600 frames for F9 to write ([settings](settings.md)). `tools/motion.py`
 follows each polygon from frame to frame by its vertices, and lists the
@@ -1572,7 +1623,7 @@ the target boxes (below) are placed by the same fix. A development build's
 What it showed is in the [plan](native-3d.md#the-camera-done).
 
 **Filtering, smooth edges and dithering** are the fork's, each a call the
-settings make (`src/settings.c`). `PsyX_Mesh_SetFilter(1)`
+settings make (`src/game/config.c`, `src/platform/settings.c`). `PsyX_Mesh_SetFilter(1)`
 (`filtering=smooth`) filters the meshes' textures in the fragment shader:
 the four texels about a pixel, each fetched from VRAM and looked up in its
 palette, then weighed by nearness (bilinear); a texel the console does not
@@ -1708,7 +1759,7 @@ colour, a jump of the whole face's shade where it begins to fade), is
 not fanned in four, and is drawn, up to the fog's end, when its farthest
 corner is past it. The setting is read for every cell and model given, so
 it changes between two frames, as a row of the settings' table: its
-apply function (`apply_geometry`, `src/settings.c`) sets
+apply function (`apply_geometry`, `src/game/config.c`) sets
 `alphaville_shading_pixel` and nothing else.
 
 **The target boxes between pixels.** The HUD's boxes are sprites at the
@@ -1818,7 +1869,7 @@ larger than the console's 1 KB ([64-bit hosts](#64-bit-hosts)).
 
 ## The disc
 
-`src/disc.c` finds the player's image and opens it as the console's CD
+`src/platform/disc.c` finds the player's image and opens it as the console's CD
 drive before the game starts: the image `--disc` names, which it remembers
 in `alphaville.cfg` in SDL's folder for the user's settings
 (`SDL_GetPrefPath`), else the one remembered; on the web, the files the
@@ -1894,11 +1945,13 @@ controller's kind, its buttons, its sticks) and turns the first port's
 into actions through the controls the player chose in the game's
 KEY CONFIG, a table for each kind of controller (digital pad, analog pad,
 analog joystick, neGcon). The port replaces the decoding, in the game
-program and the movie player: `src/input.c` gives it what a controller in
-the first port would have sent, made from the host's keyboard and its
-first game controller (SDL's GameController, so any controller SDL has a
-mapping for, the browser's on the web), and the other ports are empty. The
-game's own controls and options stay as they were.
+program and the movie player: `src/platform/input.c` gives it what a
+controller in the first port would have sent (its buttons, presets and
+the port's own inputs registered by `src/game/controls.c`), made from the
+host's keyboard and its first game controller (SDL's GameController, so
+any controller SDL has a mapping for, the browser's on the web), and the
+other ports are empty. The game's own controls and options stay as they
+were.
 
 The controller is analog while the game controller is the one played
 with (a button pressed, or a stick or trigger moved past half way, last
@@ -1984,11 +2037,13 @@ game no longer reads.
 
 ## Settings during play
 
-`src/settings.c` has one table of the settings: each one's values (the
-first its default), its enhancement kind, when a change takes effect, an
-apply function that puts the values in effect into the port and PsyCross,
-and its help for the menu. At the start every apply function runs once.
-A change during play (a key, the menu, a script's `set` line) is written
+`src/platform/settings.c` has one table of the settings, the game's rows
+(`src/game/config.c`) with the platform's own among them
+([the platform and the game](#the-platform-and-the-game)): each one's
+values (the first its default), its enhancement kind, when a change takes
+effect, an apply function that puts the values in effect into the port and
+PsyCross, and its help for the menu. At the start every apply function
+runs once. A change during play (a key, the menu, a script's `set` line) is written
 to `alphaville.cfg` and waits; the table keeps the value in effect apart
 from the one saved, and puts a change in effect at a safe point of its
 kind:
@@ -2024,14 +2079,16 @@ saved and shown so in the menu; none is now. The `settings` test changes
 every setting both ways during a flight and finds the game's state, step
 for step, as without the changes ([testing](testing.md)).
 
-The keys and the menu are `src/overlay.cpp`, on Dear ImGui. PsyCross
+The keys and the menu are `src/platform/overlay.cpp`, on Dear ImGui; the
+menu's kinds and the Extras' rows are the game's (`src/game/game.c`,
+`src/game/extras_menu.cpp`). PsyCross
 gives the game two hooks: each SDL event as it reads it, before it handles
 it (`g_cfg_eventHook`), and a call after the frame is drawn to the
 window's framebuffer and before it is shown (`g_cfg_overlay`). The event
 hook opens and closes the menu on its key (`controls.cfg`'s `key.menu` and
 `pad.menu`), changes a setting on its key while the menu is closed, and
 while it is open gives ImGui the keys, the mouse and text, which go no
-further, and has `src/input.c` give the game nothing (what is held as the
+further, and has `src/platform/input.c` give the game nothing (what is held as the
 menu closes stays from the game until it is let go). The overlay draws the
 note of a setting changed by its key and the menu at the window's
 resolution, ImGui's style scaled to the window's height; ImGui's OpenGL
@@ -2110,14 +2167,14 @@ answering through events, and the BIOS's file calls on `bu00:`. The port
 replaces that code at its lowest level, the `card_*` calls of each
 program, and keeps all above it: the file's header, its checksums, the
 retries, the statuses the menus show. The calls (`src/game/replace/card.inc`)
-work on `src/card.c`: a card is a folder of the player's folder (`card1`,
+work on `src/platform/card.c`: a card is a folder of the player's folder (`card1`,
 `card2`), always there and formatted, and each of its files a file of that
 folder under its name, holding the bytes the game wrote, so a save is the
 card's file as it would be on the console. A write goes to a new file
 first, which then replaces the old.
 
 The player's folder is SDL's for the user's settings (`SDL_GetPrefPath`,
-`src/prefs.c`). On the web it is in Emscripten's memory file system, which
+`src/platform/prefs.c`). On the web it is in Emscripten's memory file system, which
 a page loses when it closes: IDBFS is mounted on it when the page starts,
 which reads back what was kept in the browser's IndexedDB, and each save
 is kept there when it is written.

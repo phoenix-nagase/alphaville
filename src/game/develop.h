@@ -1,7 +1,7 @@
 /* A development build's options (ALPHAVILLE_DEVELOPMENT; docs/release.md,
    "Development builds"), read by develop.c and acted on by the port's
    development versions of game code (develop/<program>/), its input
-   (src/input.c) and its frame (frame.c). */
+   (src/platform/input.c) and its frame (frame.c). */
 #ifndef ALPHAVILLE_DEVELOP_H
 #define ALPHAVILLE_DEVELOP_H
 
@@ -290,11 +290,11 @@ void alphaville_develop_boxes(int frame, int listed, int shown, int added);
 
 /* --script's game controller (SDL's virtual one), with what the script
    sets on it by now: its instance ID, which the input takes in the place
-   of any other controller (src/input.c); -1 without one. */
+   of any other controller (src/platform/input.c); -1 without one. */
 int alphaville_develop_pad(void);
 
 /* --press BUTTON:SECONDS[,...]: the controller's buttons (their bits in
-   the pad record, src/input.h) that the clock holds now, each pressed for a
+   the pad record, src/platform/input.h) that the clock holds now, each pressed for a
    moment every so many seconds. */
 unsigned int alphaville_develop_pressed(void);
 
@@ -312,11 +312,11 @@ void alphaville_develop_vsync(void);
 int alphaville_develop_args(int argc, char **argv);
 
 /* --trace-motion PATH[:FROM:COUNT]: PsyCross's motion trace written to
-   PATH (src/trace.h, tools/motion.py), for the flight's frames drawn FROM
+   PATH (src/platform/trace.h, tools/motion.py), for the flight's frames drawn FROM
    (counted from 0) for COUNT, or all of them; called as each is drawn. */
 void alphaville_develop_motion_frame(void);
 
-/* F7 and F8, in the flight (src/main.c passes the keys on). */
+/* F7 and F8, in the flight (src/platform/main.c passes the keys on). */
 void alphaville_develop_keys(int key, char down);
 
 

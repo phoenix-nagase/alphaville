@@ -1,6 +1,6 @@
 /* The console's memory that the game reaches by address (memory.h). */
 #include "memory.h"
-#include "../log.h"
+#include "../platform/log.h"
 
 #include <libgte.h>
 #include <libgpu.h>

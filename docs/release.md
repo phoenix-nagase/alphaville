@@ -44,7 +44,7 @@ and the archives are named with it.
 ## The log
 
 Every build writes `Alphaville.log` in the player's folder (the
-[README](../README.md) lists it for each system; `src/log.c`): the version
+[README](../README.md) lists it for each system; `src/platform/log.c`): the version
 and the system at its top, the graphics card and PsyCross's messages, the
 port's own (each on the standard error too, `alphaville_error`), and a
 crash. It costs nothing while the game plays: a line when something goes

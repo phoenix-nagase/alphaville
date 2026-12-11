@@ -2,7 +2,7 @@
    reads them (pad_axes[0] and pad_axes[3], flagged in pad_axis_mask) only
    from an analog joystick, which few have now; the analog pad gives it the
    left stick alone. After the game's own reading, the controller's
-   throttle and yaw (src/input.h, controls.cfg) are put there while they
+   throttle and yaw (src/platform/input.h, controls.cfg) are put there while they
    are moved, so the buttons for both still work at rest.
 
    And the target view (controls.cfg's targethold): while the player
@@ -22,7 +22,8 @@
 REPLACES(pad_read)
 
 #include "dat00/flt.h"
-#include "../../../input.h"
+#include "../../../platform/input.h"
+#include "controls.h"
 
 int alphaville_target_view; /* the view is turned to the target */
 /* This read is of a logic step that runs no game step (flt_main.c). */
@@ -90,7 +91,7 @@ void pad_read(void)
     {
         /* the game's counts of reads stand: the vibration's pattern (a
            bit a step), the raw buttons and their auto-repeat (the pause
-           menu's), and the rumble's count of frames (src/input.c) */
+           menu's), and the rumble's count of frames (src/platform/input.c) */
         int pattern = pad_vib_pattern, tick = pad_vib_tick;
         int raw = pad_raw, raw_pressed = pad_raw_pressed, raw_repeat = pad_raw_repeat;
         int timer = pad_repeat_timer;

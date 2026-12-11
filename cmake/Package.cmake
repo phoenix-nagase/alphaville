@@ -43,7 +43,7 @@ else()
     install(TARGETS alphaville RUNTIME DESTINATION .)
 endif()
 # Its .pdb on Windows, from which a crash's stack in the log names the
-# functions (src/log.c).
+# functions (src/platform/log.c).
 if(MSVC)
     install(FILES $<TARGET_PDB_FILE:alphaville> DESTINATION . OPTIONAL)
 endif()
@@ -126,7 +126,7 @@ else()
     set(CPACK_GENERATOR TGZ)
 endif()
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
-# Not stripped: a crash's stack in the log (src/log.c) gives addresses,
+# Not stripped: a crash's stack in the log (src/platform/log.c) gives addresses,
 # which the program's symbols turn into functions (addr2line).
 set(CPACK_STRIP_FILES OFF)
 include(CPack)
