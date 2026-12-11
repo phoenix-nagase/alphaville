@@ -10,7 +10,8 @@ drawn, the vertices between the console's pixels, the polygons in
 perspective, the cells faded by the pixel, the render target's samples, the view's size, the HUD's
 corners and lines, the 2D primitives drawn sharp, the background's fills, the aircraft's whole model, the trace kept, the frames
 for each update and the logic's steps. The game's state, by --log state,
-is the one of the baseline's run, without the changes.
+is the one of the baseline's run, without the changes, and PsyCross's log
+repeats no line (as it would if it said something of every frame).
 
 The settings-menu test: tests/scripts/settings-menu.txt presses dither's
 key twice, opens the menu with F1, moves down to filtering and chooses its
@@ -79,6 +80,18 @@ EFFECTS = {
 }
 
 
+def log_repeats(out):
+    """PsyCross's log says what it starts with, not something every frame:
+    no line of its, its numbers aside, more than twice in the run."""
+    said = {}
+    for line in out.splitlines():
+        if line.startswith("[Psy-X]"):
+            key = re.sub(r"[0-9a-fA-F]{4,}|\d+", "#", line)
+            said[key] = said.get(key, 0) + 1
+    most = max(said.items(), key=lambda kv: kv[1], default=("", 0))
+    check(most[1] <= 2, f"PsyCross's log repeats no line ({most[1]} times: {most[0][:60]})")
+
+
 def states(text):
     return re.findall(r"state: frame \d+: \w+", text)
 
@@ -137,6 +150,7 @@ def settings_test(work, out):
             steps_per = (b.logic - a.logic) / max(1, b.updates - a.updates)
             check(steps_per > 1.5 if value == "display" else steps_per == 1,
                   f"{what}: {steps_per:.2f} logic steps for each update")
+    log_repeats(out)
     cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()
     check(all(f"{k}={v}\n" in cfg for k, v in (("vertices", "native"), ("framerate", "console"),
                                                  ("logic", "console"), ("trace", "off"))),
@@ -150,6 +164,7 @@ def menu_test(work, out):
             "menu: at filtering console", "menu: at filtering smooth", "setting: filtering=smooth",
             "menu: closed", "menu: opened", "menu: at vertices native", "menu: closed"]
     check(seq == want, "the keys and the menu: " + "; ".join(seq))
+    log_repeats(out)
     cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()
     check("filtering=smooth\n" in cfg and "dither=console\n" in cfg, "alphaville.cfg has the menu's change")
 
