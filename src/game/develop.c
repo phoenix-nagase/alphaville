@@ -587,7 +587,8 @@ extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
 /* distance=far (its flt_main.c): what was drawn past the console's distances. */
 extern unsigned int alphaville_distance_cells, alphaville_distance_objects, alphaville_distance_models,
-    alphaville_distance_effects, alphaville_distance_reached, alphaville_distance_faces;
+    alphaville_distance_effects, alphaville_distance_reached, alphaville_distance_faces,
+    alphaville_distance_high;
 extern unsigned int alphaville_shading_lit;                         /* the lit model lit per pixel */
 extern unsigned int alphaville_shading_fogged;                      /* cells and map objects faded per pixel */
 extern double alphaville_shading_off;
@@ -767,9 +768,10 @@ void alphaville_develop_vsync(void)
                    alphaville_ground_whole);
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
-            printf("alphaville: develop: past the console's distances: %u cells of the ground, %u faces, "
-                   "%u map objects, %u models, %u effects; %u cells within the setting's\n",
-                   alphaville_distance_cells, alphaville_distance_faces, alphaville_distance_objects,
+            printf("alphaville: develop: past the console's distances: %u cells of the ground (%u the high "
+                   "ground's), %u faces, %u map objects, %u models, %u effects; %u cells within the setting's\n",
+                   alphaville_distance_cells, alphaville_distance_high, alphaville_distance_faces,
+                   alphaville_distance_objects,
                    alphaville_distance_models, alphaville_distance_effects, alphaville_distance_reached);
             printf("alphaville: develop: shading per pixel: %u corners of the lit model, a corner's colour "
                    "%.2f at most from the coprocessor's; %u cells and map objects in the fog by the pixel\n",

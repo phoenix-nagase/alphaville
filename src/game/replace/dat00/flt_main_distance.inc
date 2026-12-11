@@ -122,16 +122,14 @@ static void distance_cells(Scratch3F24 *w, int h, int high)
             p[0] = x;
             p[1] = h;
             p[2] = dz;
-            if (flat)
-                ;
-            else if (high)
+            if (high)
             {
                 p[2] = (double)t / 4.0;
                 p[2] -= p[2] / 64.0;
                 p[1] += sqrt((double)x * x + (double)h * h + p[2] * p[2]) / 128.0;
                 p[0] -= p[0] / 128.0;
             }
-            else
+            else if (!flat)
             {
                 double b[3];
 
@@ -205,6 +203,8 @@ static void distance_cells(Scratch3F24 *w, int h, int high)
             ground_cell(w, m, i, y);
             ground_cell_end(w);
             alphaville_distance_cells++;
+            if (high)
+                alphaville_distance_high++;
         }
     }
 }

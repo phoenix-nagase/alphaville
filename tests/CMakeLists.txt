@@ -168,14 +168,16 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The draw distance (distance=far, farther; tests/distance.py): missions
-    # 1 (the sea and its islands), 16 (the canyon) and 8 (buildings and
-    # ground units), shooting (tests/scripts/combat.txt), with the setting
+    # 1 (an interception over the sea), 16 (the canyon) and 8 (the attack
+    # on a mine: buildings and ground units), shooting (tests/scripts/combat.txt), with the setting
     # and without: the game's state the same, ground, map objects and
     # models drawn past the console's distances with it and none without,
     # no mesh left out (mission 16's flight ends in the canyon's wall ten
     # seconds in: eight digests). Mission 1 again with the console's shading and
-    # order (the fog by the palettes' copies, the order table alone).
-    foreach(test 1:farther:models 16:far:ground 8:farther:objects,models palettes:far:models)
+    # order (the fog by the palettes' copies, the order table alone), and
+    # flown up to the game's ceiling (tests/scripts/ceiling.txt), for the
+    # high ground's pattern past the console's distance.
+    foreach(test 1:farther:models 16:far:ground 8:farther:objects,models palettes:far:models high:farther:high)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 _name)
         list(GET parts 1 _value)
@@ -184,6 +186,12 @@ if(Python3_FOUND)
         set(_mission ${_name})
         set(_with "distance=${_value}")
         set(_script combat.txt)
+        if(_name STREQUAL "high")
+            # up to the game's ceiling and level again: the high ground's
+            # pattern past the console's distance
+            set(_mission 1)
+            set(_script ceiling.txt)
+        endif()
         unset(_without)
         if(_name STREQUAL "palettes")
             set(_mission 1)

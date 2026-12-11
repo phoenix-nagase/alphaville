@@ -5,11 +5,11 @@ A flight flown twice by one script, with the setting and without (the
 baseline), both with --log state,settings. The setting only draws: the
 game's state, by its digests, is the baseline's. With it, the flight's
 frames have ground past the console's distance (cells, each one mesh, and
-their faces), and over the flight the map's objects and the models named
-on the command line; without it, none. No mesh is left out for want of a
+their faces), and over the flight the map's objects, the models and the
+high ground's cells named on the command line; without it, none. No mesh is left out for want of a
 packet in either.
 
-    tests/distance.py [objects] [models] WORK
+    tests/distance.py [objects] [models] [high] WORK
 """
 
 import os
@@ -19,8 +19,8 @@ import sys
 
 FRAME = re.compile(r"settings: frame (\d+) at [\d.]+ s: .*?; meshes (\d+) .*? fogged (\d+) .*? "
                    r"past cells (\d+) faces (\d+) objects (\d+) models (\d+) effects (\d+);")
-TOTAL = re.compile(r"past the console's distances: (\d+) cells of the ground, (\d+) faces, (\d+) map objects, "
-                   r"(\d+) models, (\d+) effects; (\d+) cells within")
+TOTAL = re.compile(r"past the console's distances: (\d+) cells of the ground \((\d+) the high ground's\), "
+                   r"(\d+) faces, (\d+) map objects, (\d+) models, (\d+) effects; (\d+) cells within")
 
 failures = []
 
@@ -66,7 +66,8 @@ def main():
     cells = [f[3] for f in far["flight"]]
     faces = [f[4] for f in far["flight"]]
     with_cells = sum(c > 0 for c in cells)
-    check(with_cells >= 0.9 * len(cells),
+    # (the flight up to the ceiling looks at the sky for seconds)
+    check(with_cells >= (0.3 if "high" in want else 0.9) * len(cells),
           f"ground past the console's distance in {with_cells} of {len(cells)} frames "
           f"(a median of {statistics.median(cells):.0f} cells, {statistics.median(faces):.0f} faces)")
     check(all(f > 0 for c, f in zip(cells, faces) if c > 0) or statistics.median(faces) > 0,
@@ -79,13 +80,15 @@ def main():
     meshes_base = statistics.median(f[1] for f in base["flight"])
     print(f"meshes a frame: {meshes:.0f}, {meshes_base:.0f} without the setting")
     total = far["total"]
-    print(f"over the flight: {total[0]} cells, {total[1]} faces, {total[2]} map objects, {total[3]} models, "
-          f"{total[4]} effects past the console's distances")
+    print(f"over the flight: {total[0]} cells ({total[1]} the high ground's), {total[2]} faces, {total[3]} map "
+          f"objects, {total[4]} models, {total[5]} effects past the console's distances")
     if "objects" in want:
-        check(total[2] > 0, f"map objects past the console's distance ({total[2]})")
+        check(total[3] > 0, f"map objects past the console's distance ({total[3]})")
     if "models" in want:
-        check(total[3] > 0, f"aircraft and ground units past the console's distance ({total[3]})")
-    check(all(f[3:] == (0, 0, 0, 0, 0) for f in base["flight"]) and base["total"][:5] == (0, 0, 0, 0, 0),
+        check(total[4] > 0, f"aircraft and ground units past the console's distance ({total[4]})")
+    if "high" in want:
+        check(total[1] > 0, f"cells of the high ground's pattern past the console's distance ({total[1]})")
+    check(all(f[3:] == (0, 0, 0, 0, 0) for f in base["flight"]) and base["total"][:6] == (0, 0, 0, 0, 0, 0),
           "nothing past the console's distances without the setting")
 
     if failures:

@@ -93,8 +93,9 @@ static int distance_now = 1;
    reaches, the console's among them. */
 unsigned int alphaville_distance_cells, alphaville_distance_objects, alphaville_distance_models,
     alphaville_distance_effects, alphaville_distance_reached;
-/* The faces of those cells and objects (each fades by the fog moved back). */
-unsigned int alphaville_distance_faces;
+/* The faces of those cells and objects (each fades by the fog moved back),
+   and those of the cells that are the high ground's pattern's. */
+unsigned int alphaville_distance_faces, alphaville_distance_high;
 
 static int distance_scale(void)
 {

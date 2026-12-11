@@ -26,7 +26,7 @@ cells by 256.
 | Aircraft, ground units, missiles, smoke and explosions, the gun's rounds, debris | within 17,407 units, half as far: the same number, in units | `obj_draw_all` and what it calls |
 | The cells looked at | those of the view's outline on the ground, five points, the far ones 35,840 units out, marked in a grid of 23 rows of 32 cells; widened for the wide view by `MAP_VIEW_*` | `map_find_rows`, `map_find_rows_high` |
 | The coprocessor's numbers | an offset from the camera is 16 bits (in two-unit steps for the ground: 65,534 units), a depth 16 bits (65,535 units), a place on the screen 11 | the GTE |
-| The order table | `0x880` entries of 16 units: 34,816 units of depth; a face is not drawn from entry `0x880` | display slot 3's, `flt_init_slots` |
+| The order table | `0x880` entries of 16 units: 34,816 units of depth; a face is not drawn from entry `0x880` | display slot 3's, `flt_init` |
 | The fog | begins at a depth of 30,720 units (`0x7800`) and ends at 34,816, with the table: 16 copies of each of the ground's palettes, each a step nearer the mission's fog colour; only the ground and the map's objects fade | `flt_init_fog_cluts`, `map_draw_tris` |
 | The sky's haze | a band of the fog's colour from the horizon down, as deep as the ground's far edge falls below it from the camera's height (`SKY_FOG_DEPTH`) | `sky_draw` |
 | The packet buffers | for each of the two display buffers: 1,536 textured triangles and 1,536 textured quads, 768 and 512 shaded ones, 128 and 128 flat ones | `flt_init_gfx` |
@@ -102,9 +102,9 @@ median:
 
 | Mission | Setting | Cells past the console's distance | their faces | Meshes a frame (without) |
 |---|---|---|---|---|
-| 1, the sea and its islands | `farther` | 1,893 | 2,782 | 2,321 (257) |
+| 1, an interception over the sea and its islands | `farther` | 1,893 | 2,782 | 2,321 (257) |
 | 1, with `shading=console` and `depth=off` | `far` | 403 | 578 | 820 (255) |
-| 8, hills with buildings | `farther` | 1,893 | 10,098 | 2,406 (691) |
+| 8, the attack on a mine in the hills | `farther` | 1,893 | 10,098 | 2,406 (691) |
 | 16, the canyon | `far` | 52 | 504 | 386 (338) |
 
 Over mission 1's flight 4,922 map objects and 4,043 models (aircraft,
@@ -136,10 +136,11 @@ their spheres and giving two thousand of them.
   distance is the console's.
 - The far models are the game's own; an aircraft past the console's
   distance has the few faces its far model has.
-- The high ground's pattern is drawn by the same code, but no test has
-  the horizon in view from up there.
+- A far cell's faces are in one mesh at one place in the game's order,
+  so with `depth=off` two far cells' faces are not sorted among each
+  other.
 
 ## Tests
 
-`distance-1`, `-16`, `-8`, `-palettes`, `motion-distance` and the
-`settings` test's switches ([testing](testing.md)).
+`distance-1`, `-16`, `-8`, `-palettes`, `-high`, `motion-distance` and
+the `settings` test's switches ([testing](testing.md)).
