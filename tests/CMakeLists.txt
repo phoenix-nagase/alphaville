@@ -670,6 +670,42 @@ if(Python3_FOUND)
         "-DEXPECT=mission 4 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;display"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The displays a player may have (logic=display, here a development
+    # build's frame times; tests/displays.py): mission 4's combat flown
+    # once with the console's logic (displays-console) and then on a
+    # display of 60, 75, 120, 144, 165 and 240 a second, every frame on
+    # time; a display whose rate varies (48 to 144 a second); vertical sync
+    # off (frames of 0.2 to 8 ms and more); the window dragged from a 144
+    # display to a 60 one and back; a computer that draws 20 to 29 frames
+    # a second; and stalls of a tenth of a second to 5; the scripts' lines
+    # at the game's steps, each against the console's run: the logic
+    # tests' rules (the same game, the clocks, the steps adding up), every
+    # frame at the logic's time, moving by its share, each frame's time
+    # the last's plus its step. tools/displays.py runs these and more.
+    set(_displays "--mission;4;--fly;--quit;45;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log")
+    add_test(NAME displays-console COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/displays-console
+        "-DARGS=${_displays};state,camera,clock,others"
+        "-DEXPECT=mission 4 flies"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    set_tests_properties(displays-console PROPERTIES FIXTURES_SETUP displays-console)
+    foreach(test steady-60:60:steady steady-75:75:steady steady-120:120:steady steady-144:144:steady
+            steady-165:165:steady steady-240:240:steady vrr:144|vrr:vrr free:144|free:free
+            switch:144,60,144:switch slow:60|slow:slow stall:144|stall:stall)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 name)
+        list(GET parts 1 frames)
+        list(GET parts 2 kind)
+        string(REPLACE "|" ":" frames ${frames})
+        add_test(NAME displays-${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/displays-${name}
+            "-DARGS=${_displays};state,camera,clock,others,display;--logic-dt;display:${frames};--pad-steps"
+            "-DSETTINGS=logic=display"
+            "-DEXPECT=mission 4 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/displays.py;${kind};${_work}/displays-console/output.txt"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        set_tests_properties(displays-${name} PROPERTIES FIXTURES_REQUIRED displays-console)
+    endforeach()
     # Other steps: the game's own step runs once for each game step the
     # clock completes, and the clock's times are within a game step of its
     # own. With shorter steps the player's aircraft takes the controls in

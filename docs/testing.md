@@ -53,6 +53,7 @@ touched; the game's output is kept there as `output.txt`.
 | `logic-N` | mission N's flight, the gun held and missiles fired (`tests/scripts/combat.txt`), with `logic=display` and logic steps of 1 (`--logic-dt 1`), and again with the console's logic (`--log state,clock`) | the game's state the same in both runs, and the game's step counts at the same multiples of 30 and set by the game to the same values at the same times on the logic's clock ([architecture](architecture.md#the-clock)); a logic step and a frame for each of the game's steps (`tests/logic.py`) |
 | `campaign-logic`, `-half`, `-144`, `-display` | the campaign as `campaign` plays it, with `logic=display` and logic steps of 1, a half, 5/24 and a jittered display's 144 a second (`--logic-dt display:144:jitter`) | the same missions in the same order, to the ending and a new campaign, and the same results of each as the `campaign` test's run with the console's logic: the stage, the mission's time, the hit points at its end, the events, whether it went well, the rank, the debriefing's log (the places of the player's track in it within a cell of the debriefing's map: the port logs the track in the logic step that holds its time, the console in the game's step after, a step's move later, and in mission 22 that move crossed a cell), the campaign's record (money, points, play time, kills and times by stage) and the shared record (play time, best times), said as each flight ends and as the next begins; the logic's clock at the game's steps, no call of the game's frame without a game step (`tests/campaign.py`). Its flights are won by the development build with the player at rest after 150 game steps flown (`--finish` counts game steps: when it counted milliseconds, the ending's flight ended a game step later with half steps, and the shared record's play and best times differed by it), so nothing may differ |
 | `logic-display-144`, `logic-display-rates` | mission 1's flight with a display's own steps, a jittered 144 a second (`--logic-dt display:144:jitter`: most frames on time, some late or early, frames dropped, hitches longer than a game step, frames that took no time, the window moved), shooting, the pause and the settings menu (`tests/scripts/display.txt`); and mission 4's combat for 45 seconds with the display changed every 10 seconds between 60, 165, 120 and 144 a second, jittered; the scripts' lines at the game's steps, and again with the console's logic (`--log state,camera,clock`) | the display's steps ([architecture](architecture.md#the-displays-own-steps)): from a 32nd of a game step to one; the same game as the console's logic at every game step, its camera within 64 of each number, the clock's times within a game step; the logic's clock at the game's steps when the steps are added up, a frame drawn for each, each game step in a call of the game's frame of its own, at most 32 logic steps to one (`tests/logic.py display`) |
+| `displays-console`; `displays-steady-60`, `-75`, `-120`, `-144`, `-165`, `-240`, `displays-vrr`, `-free`, `-switch`, `-slow`, `-stall` | mission 4's combat for 45 seconds (`tests/scripts/combat.txt`) once with the console's logic (`displays-console`, `--log state,camera,clock,others`), and then with `logic=display` on the displays a player may have, a development build's frame times (`--logic-dt display:R[:KIND]`, [releases](release.md#the-logics-steps---logic-dt)): 60, 75, 120, 144, 165 and 240 a second with every frame on time; a display whose rate varies (`144:vrr`, frames from 48 a second to 144, drifting); vertical sync off (`144:free`, frames of 0.2 to 8 ms, a third under one, now and then 10 to 25); the window dragged from a 144 display to a 60 one and back (`144,60,144`); a computer that draws 20 to 29 frames a second (`60:slow`); stalls of a tenth of a second to 5 (`144:stall`); the scripts' lines at the game's steps | each against `displays-console`'s run (`tests/displays.py`): the `logic-display` tests' rules (the same game at every game step, the clocks within a game step, the steps adding up, each game step in a call of its own, steps from a 32nd of a game step to one); every frame at the logic's time, each thing drawn moving from a frame to the next by no more than about its share of a game step's move, the share each frame's own, and none standing and catching up (`tests/others.py`'s rules); each frame's logic time the last's plus the step its frame time made (`--log display`), so the clock never goes back and no time is skipped; and the frames taken as that display's (on time, measured, the shortest, capped, waits). `tools/displays.py` flies these and more (`vrr` at 240, `free` at 60, `jitter` at 60 and 144) and measures the motion by Stagecoach's `dtcheck.py smooth` ([below](#every-display)) |
 | `logic-half`, `logic-144`, `logic-slow` | mission 1's flight with logic steps of a half (60 a second; the `look` test's flight), 5/24 (144 a second) and 3/2 (20 a second; the `hfr-combat` test's flight), the scripts' lines applied at the game's steps (`--pad-steps`), and again with the console's logic | the game's state and its camera the same in both runs: the game's own step runs once for each game step the clock completes, and the player's step, shared among the logic steps, is the game's own while the controls do not change within a game step ([architecture](architecture.md#the-player-on-the-clock)); the camera's lines to within 64 of each number with the shorter steps, the look's turn being eased by the logic step; the step counts at the same multiples of 30 and set to the same values, in the same order, each within a game step (a 30th of a second; a logic step if longer) of the console's time; the logic steps add up to the game's; with half steps, a frame drawn for each, the update's at share 0 and the one between at a half, the camera half the way further each frame unless the view cut. (A run whose controls did change within a game step says the first such step at its quit: the test then holds the states up to it, and the player's aircraft to the `player` tests' bounds after) |
 | `logic-replay`, `logic-demo` | mission 1's flight won four and a half seconds in and its replay, and the title's demo, with `logic=display` alone, which steps by halves under `--fast` | the same, through the flight's end, the replay's loops and the demo |
 | `events-144`, `events-half`, `events-draws` | mission 1's combat flight with logic steps of 5/24, mission 4's (where the warning tone sounds) with steps of a half (both with `--pad-steps`), and mission 4's with three frames drawn for each of the game's steps (`--draws 3`), each again with the console's logic (`--log events`) | what the game does at a time ([architecture](architecture.md#what-the-clock-runs)) is the same in both runs and in the same order: the player's track logged, the radio's messages and banners, the ends of their holds, an alarm's second sound; each within one logic step of its time with the console's logic (at the same time with `--draws`); the track logged by the clock, not by the game's step; nothing done by a frame between (`tests/events.py`) |
@@ -139,6 +140,40 @@ and the sprites arrive where the game's step puts them, every one.
 | 31 | 1.00, 1.00, 1.00 | 0 of 15715 (0), 0 of 3150 (0), 0 of 15715 (0) | 6033 (0) |
 | 32 | 0.00, 0.00, 0.00 | 0 of 898 (0), 0 of 180 (0), 0 of 898 (0) | 6028 (0) |
 | 33 | 1.00, 1.00, 1.00 | 0 of 11225 (0), 0 of 2250 (0), 0 of 11225 (0) | 8197 (0) |
+
+## Every display
+
+`tools/displays.py` flies mission 4's combat for 45 seconds once with the
+console's logic and then with `logic=display` on each display a
+development build's frame times make (`--logic-dt display:R[:KIND]`),
+checks each by `tests/displays.py` (the `displays` tests fly eleven of
+them) and, given Stagecoach's `dtcheck.py`, measures how evenly the camera
+and the player's aircraft move from frame to frame by its `smooth` check:
+
+```
+tools/displays.py build-dev/alphaville "Ace Combat 2 (USA).cue" --dtcheck path/to/dtcheck.py
+```
+
+All 15 pass: the same game as the console's logic at each of the 1320
+game steps, every frame at the logic's time, each frame's time the
+last's plus its step. Of the logic step's share of what a game step moved
+them, the camera and the player's aircraft move at most 1.00 from a frame
+to the next on every display (`dtcheck.py smooth`: at most 1.00, the 99th
+percentile 1.00, nothing standing and catching up, from the flight's
+fourth game step, after the aircraft's start from rest); an actor at most
+2.00, as in the table above. A turn's most share is larger with the
+shortest steps (32 with vertical sync off, a turn of one angle unit in a
+32nd of a game step), within the checks' slack of 3 angle units.
+
+| Display | Frames taken as | Frames for each game step | Whole times reached |
+|---|---|---|---|
+| 60, 75, 120, 144, 165, 240 a second | all on time | 2, 2 or 3, 4, 4 or 5, 5 or 6, 8 | 1319, 659, 1319, 263, 659, 1319 |
+| `vrr` up to 144, 240 (48 a second and up) | 1404 on time and 3112 measured; 1385 and 5065 | 1 to 5; 1 to 8 | 21; 5 |
+| `free` at 60, 144 (vertical sync off) | 8083 measured, 3927 the shortest, 37 on time; 6507, 3931, 1613 | 2 to 19 | 3; 1 |
+| `switch` (144, 60, 144) | all on time | 2 to 5 | 299 |
+| `slow` (20 to 29 a second) | all capped at a game step: the game 20 to 29 game steps a second | 1 | 1319 |
+| `stall` (a tenth of a second to 5) | on time but 4 waits and 2 capped | 1 to 5 | 264 |
+| `jitter` at 144, 60 | 5101 on time, 797 measured, 144 the shortest, 5 waits, 14 capped; 2171, 269, 66, 2, 71 | 1 to 14; 1 to 12 | 1; 2 |
 
 ## With the sanitizers
 

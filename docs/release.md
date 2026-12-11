@@ -365,7 +365,16 @@ time give or take 5%, one in eight off by more (a display whose rate
 varies), one in twenty-two or three frames long (frames dropped), one in
 three hundred a hitch of 45 to 105 ms (longer than a game step), runs of
 frames that took no time (vertical sync off) and now and then a wait of
-half a second (the window moved); `display:R:FILE` takes the times from a
+half a second (the window moved); `display:R:vrr` is a display whose
+rate varies (variable refresh), up to `R`: each frame as long as the
+game took to have it ready, from 48 a second to `R`, the rate drifting
+toward another every half second to two seconds; `display:R:free` is
+vertical sync off with no frame limiter, frames from a fifth of a
+millisecond to 8 (a third under one), now and then 10 to 25;
+`display:R:slow` is a computer that draws 20 to 29 frames a second, each
+longer than a game step; `display:R:stall` is frames on time and every 8
+seconds a stall of 3 seconds, a tenth, 5 and 0.6 in turn (the window
+dragged, the program stopped); `display:R:FILE` takes the times from a
 file, a frame's in ms on each line, again and again (a frame log of a
 real display, say). Several rates, `display:60,165,120,144:jitter`, change
 the display to the next every 10 seconds of the frames' time (the window
