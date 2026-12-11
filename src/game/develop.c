@@ -809,6 +809,15 @@ void alphaville_develop_vsync(void)
                map_box_columns, map_box_rows);
         PsyX_VRAM_ClippedCount(&exact);
         printf("alphaville: develop: %u drawings off screen past VRAM's edges\n", exact);
+        {
+            unsigned int cut, widened, projected;
+
+            PsyX_WideKeep2DCounts(&cut, &widened, &projected);
+            printf("alphaville: develop: the menus in a wide view: %u frames; their 2D cut at the display's "
+                   "edges %u, widened to the margins %u; their 3D drawn past the display %u; lines past "
+                   "the console's screen %u\n",
+                   alphaville_view_menu_frames, cut, widened, projected, alphaville_view_margin_lines);
+        }
         printf("alphaville: develop: %u frames drawn for %u of the flight's;", alphaville_flight_frames,
                alphaville_flight_updates);
         for (int i = 0; i < 32; i++)

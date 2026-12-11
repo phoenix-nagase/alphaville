@@ -66,6 +66,13 @@ void alphaville_view_frame(void);
 void alphaville_view_shown(int w, int h, int *left, int *right, int *top, int *bottom);
 void alphaville_view_margin_packets(int slot, const void *start, const void *end);
 
+/* A test's counts: the frames of the menus drawn in a wide view, and the
+   lines past the console's screen the margins showed (alphaville_view_margin_line
+   counts one). */
+extern unsigned int alphaville_view_menu_frames;
+extern unsigned int alphaville_view_margin_lines;
+void alphaville_view_margin_line(void);
+
 /* What the frame being drawn is drawn with: the view's width and height in
    the console's pixels (320x240 at 4:3), whether the HUD's corners are at
    the window's (hud=edges), and the HUD's lines' width in them. */

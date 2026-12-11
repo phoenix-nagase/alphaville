@@ -54,6 +54,9 @@ void menu_line_update(char *arg)
     /* The lines' packets go on into the margins (two buffers, two slots). */
     alphaville_view_margin_packets(disp_buf, menu_line_prims[disp_buf], menu_line_prims[disp_buf] + 128);
 
+    if ((u16)p->y0 >= 0x1E1 || (u16)p->y1 >= 0x1E1 || (u16)p->x0 >= 0x141 || (u16)p->x1 >= 0x141)
+        alphaville_view_margin_line();
+
     prim->x0 = p->x0;
     prim->y0 = p->y0;
     prim->x1 = p->x1;

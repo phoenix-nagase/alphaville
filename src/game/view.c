@@ -3,6 +3,7 @@
 #include <PsyX/PsyX_public.h>
 
 #include <math.h>
+#include <stdio.h>
 
 #include "programs.h"
 #include "view.h"
@@ -172,6 +173,8 @@ void alphaville_view_frame(void)
             PsyX_SetMarginPackets(slot, 0, 0);
     }
     view_menus = view_wide && menus;
+    if (view_menus)
+        alphaville_view_menu_frames++;
     /* lines=thin: the HUD's lines half a console's pixel wide, at the
        window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
     view_line = view_thin_lines && flight ? 0.5f : 1.0f;
@@ -181,6 +184,31 @@ void alphaville_view_frame(void)
     view_anchored = view_hud_edges && flight && (margin > 0 || rows > 0);
     PsyX_Anchor_Enable(view_anchored);
 
+#ifdef ALPHAVILLE_DEVELOPMENT
+    /* What each screen is shown with, said when it changes: the program,
+       the game's mode, the display's size, the wide view's margins and
+       rows, and whether its 2D keeps to the display (the menus). */
+    {
+        static int said = -1, said_mode, said_w, said_h, said_margin, said_rows, said_menus;
+        DISPENV disp;
+        int program = alphaville_program_running();
+
+        GetDispEnv(&disp);
+        if (program != said || (game && sys_mode != said_mode) || disp.disp.w != said_w || disp.disp.h != said_h ||
+            margin != said_margin || rows != said_rows || view_menus != said_menus)
+        {
+            printf("alphaville: view: program %d mode %d display %dx%d margins %d rows %d menus %d\n", program,
+                   game ? sys_mode : -1, disp.disp.w, disp.disp.h, margin, rows, view_menus);
+            said = program;
+            said_mode = sys_mode;
+            said_w = disp.disp.w;
+            said_h = disp.disp.h;
+            said_margin = margin;
+            said_rows = rows;
+            said_menus = view_menus;
+        }
+    }
+#endif
     alphaville_view_left = -margin;
     alphaville_view_right = VIEW_WIDTH + margin;
     alphaville_view_top = -rows;
@@ -207,6 +235,14 @@ void alphaville_view_shown(int w, int h, int *left, int *right, int *top, int *b
 void alphaville_view_margin_packets(int slot, const void *start, const void *end)
 {
     PsyX_SetMarginPackets(slot, start, end);
+}
+
+unsigned int alphaville_view_menu_frames;
+unsigned int alphaville_view_margin_lines;
+
+void alphaville_view_margin_line(void)
+{
+    alphaville_view_margin_lines++;
 }
 
 /* Bellissima's HUD_ANCHOR sides (its dat00/hud.h) as PsyCross's. */
