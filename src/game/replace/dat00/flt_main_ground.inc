@@ -118,8 +118,8 @@ unsigned int alphaville_shading_fogged; /* the cells and objects given so, since
    band stays as tall on the screen as the console's: over level ground a
    depth's place under the horizon goes by its reciprocal, so the
    reciprocals of start and end are as far apart as the console's. Twice
-   as far the fog begins at 54962 units of 69632, four times as far at
-   90817 of 139264: the last fifth and the last third of the way, where the
+   as far the fog begins at 54972 units of 69632, four times as far at
+   90824 of 139264: the last fifth and the last third of the way, where the
    console's is the last eighth. (By the same share of the way as the
    console's, the band would be a half and a quarter as tall, a hard edge
    on the horizon.) */

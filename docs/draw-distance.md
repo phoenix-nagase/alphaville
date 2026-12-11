@@ -1,0 +1,145 @@
+# Draw distance
+
+`distance=far` and `distance=farther` ([settings](settings.md)) draw the
+flight's world two and four times as far out as the console draws it: the
+ground, the buildings and the other things that stand on the map, the
+aircraft and ground units, the missiles and the effects, with the haze at
+the horizon moved back with them. It is a Gameplay setting, off by default
+(`distance=console`): targets are seen sooner, which changes the game's
+balance ([enhancement kinds](roadmap.md#enhancement-kinds)). It needs
+`vertices=native`, the default: what the GPU is given in 3D can be drawn
+at any distance, what the console's coprocessor projects cannot (below).
+
+It only draws. The game's logic is the console's with it, state for state
+(the `distance` tests): what an enemy does, what the radar shows and what
+a missile locks on to go by distances of their own.
+
+## What holds the console's distance
+
+Measured in the game's code (Bellissima's `src/dat00/flt_main.c`), in the
+game's units; a cell of the map is 2048 units across, and the map is 256
+cells by 256.
+
+| What | The console's | Where |
+|---|---|---|
+| The ground's cells and the map's objects | drawn within 34,814 units of the camera, 17 cells: a squared distance of `0x120F7800` in their two-unit steps | `map_draw_rows`, `map_draw_rows_high`, `map_draw_objs` |
+| Aircraft, ground units, missiles, smoke and explosions, the gun's rounds, debris | within 17,407 units, half as far: the same number, in units | `obj_draw_all` and what it calls |
+| The cells looked at | those of the view's outline on the ground, five points, the far ones 35,840 units out, marked in a grid of 23 rows of 32 cells; widened for the wide view by `MAP_VIEW_*` | `map_find_rows`, `map_find_rows_high` |
+| The coprocessor's numbers | an offset from the camera is 16 bits (in two-unit steps for the ground: 65,534 units), a depth 16 bits (65,535 units), a place on the screen 11 | the GTE |
+| The order table | `0x880` entries of 16 units: 34,816 units of depth; a face is not drawn from entry `0x880` | display slot 3's, `flt_init_slots` |
+| The fog | begins at a depth of 30,720 units (`0x7800`) and ends at 34,816, with the table: 16 copies of each of the ground's palettes, each a step nearer the mission's fog colour; only the ground and the map's objects fade | `flt_init_fog_cluts`, `map_draw_tris` |
+| The sky's haze | a band of the fog's colour from the horizon down, as deep as the ground's far edge falls below it from the camera's height (`SKY_FOG_DEPTH`) | `sky_draw` |
+| The packet buffers | for each of the two display buffers: 1,536 textured triangles and 1,536 textured quads, 768 and 512 shaded ones, 128 and 128 flat ones | `flt_init_gfx` |
+| The game's tables | 64 actors, 16 missiles, 32 sprites, 64 rounds, the mission's debris and map objects | `flt_init_objects` |
+
+What follows from them:
+
+- **Nothing of it is in the logic.** The limits are tests in the drawing
+  functions; an actor past them flies on undrawn. The setting changes
+  those functions' reach and nothing else.
+- **The tables hold what exists, not what is seen.** The actors, the
+  missiles, the sprites and the debris are the same 64, 16 and 32 whatever
+  the distance; drawing further needs none of them larger. The packet
+  buffers would have been too small, but with `vertices=native` the
+  ground and the models are not in them: each face is a mesh PsyCross
+  keeps ([native 3D](native-3d.md)).
+- **The coprocessor ends at 65,535 units**, under twice the ground's
+  distance, and its offsets a little before. The game's own polygons
+  (`vertices=precise`, `console`) therefore stay at the console's
+  distance: the setting does nothing with them.
+- **Aircraft are drawn half as far as the ground**, and keep that share
+  with the setting.
+- **The earth's curve is a cone**: the game lowers a cell or a thing by a
+  128th of its distance, whatever the distance, so it goes on as it is.
+
+## What the setting does
+
+In the port's versions of the drawing functions
+(`src/game/replace/dat00/flt_main.c` and its `flt_main_distance.inc`); the
+scale is 2 for `far` and 4 for `farther`.
+
+- **The ground.** The game's outline and its grid are passed by: the
+  cells about the camera within the scale's distance (69,628 or 139,256
+  units, 34 or 68 cells) are tried one by one, each by a sphere about it
+  against the view's four sides and then by its vertices, as the console's
+  cells are. The low ground and the high ground's pattern alike.
+- **The map's objects**, the same way, all of the mission's rather than
+  those in the outline's box.
+- **Aircraft, ground units and missiles** the game leaves out for their
+  distance are drawn after its own, to 34,814 or 69,628 units, from their
+  far models. The smoke, the explosions, the rounds and the debris are
+  drawn as far.
+- **The order table** goes on in a table of the port's, as many entries
+  again for each step of the scale, linked in at the game's last entry.
+  With `depth=on` the meshes are drawn by their depths anyway; with
+  `depth=off` this keeps the game's order, far to near, past the console's
+  distance too.
+- **The fog** ends at the ground's new far edge, 69,632 or 139,264 units.
+  It begins where its band stays as tall on the screen as the console's:
+  at 54,972 and at 90,824 units, the last fifth and the last third of the
+  way, where the console's is the last eighth. By the same share of the way
+  the band would be a half and a quarter as tall, a hard edge on the
+  horizon. With `shading=console` the 16 palette copies are spread over
+  the same depths.
+- **The sky's haze** is left as it is: the ground's far edge is nearer the
+  horizon than the console's, so the band lies under the ground.
+- **The meshes' depths** in PsyCross are the logarithm of 1 to 262,144
+  units (they were 1 to 65,536), still under a millionth of the depth a
+  step of the buffer.
+
+Within the console's distances everything is given as without the
+setting, a mesh a face. Past them a cell or a map object is one mesh of
+all its faces, at the order table's entry of the farthest: there are four
+or sixteen times as many cells, and a packet a face would be as many
+times the packets.
+
+A change takes effect at once, at the next scene drawn.
+
+## What it draws and costs
+
+The `distance` tests' flights (20 seconds each, shooting), a frame's
+median:
+
+| Mission | Setting | Cells past the console's distance | their faces | Meshes a frame (without) |
+|---|---|---|---|---|
+| 1, the sea and its islands | `farther` | 1,893 | 2,782 | 2,321 (257) |
+| 1, with `shading=console` and `depth=off` | `far` | 403 | 578 | 820 (255) |
+| 8, hills with buildings | `farther` | 1,893 | 10,098 | 2,406 (691) |
+| 16, the canyon | `far` | 52 | 504 | 386 (338) |
+
+Over mission 1's flight 4,922 map objects and 4,043 models (aircraft,
+ground units and missiles) were drawn past the console's distances, over mission
+8's 3,839 and 1,956. No mesh was left out for want of a packet.
+
+A frame's time by `tools/frametime.py --scenes city,canyon,sea --settings
+default,distance=far,distance=farther`, the medians in milliseconds on an
+Apple M1 that other work shared (two runs of one setting differ by a
+millisecond or two there; the city's rows more):
+
+| scene | window | `console`: frame | cpu | gpu | `far`: frame | cpu | gpu | `farther`: frame | cpu | gpu |
+|---|---|---|---|---|---|---|---|---|---|---|
+| city | 1280x960 | 7.68 | 1.68 | 6.64 | 5.88 | 1.56 | 5.00 | 14.74 | 2.90 | 12.85 |
+| city | 2560x1440 | 23.48 | 2.36 | 22.03 | 21.55 | 2.45 | 19.99 | 27.49 | 2.00 | 26.35 |
+| canyon | 1280x960 | 8.12 | 2.32 | 6.74 | 8.88 | 2.59 | 7.81 | 10.70 | 2.88 | 9.38 |
+| canyon | 2560x1440 | 13.18 | 2.50 | 12.24 | 16.22 | 2.96 | 15.56 | 22.13 | 3.56 | 21.41 |
+| sea | 1280x960 | 6.68 | 2.67 | 5.66 | 8.17 | 2.61 | 6.88 | 11.33 | 3.09 | 9.58 |
+| sea | 2560x1440 | 12.54 | 2.30 | 12.38 | 18.24 | 3.72 | 17.81 | 23.09 | 5.42 | 20.81 |
+
+`far` costs a millisecond or two of the GPU's at 1280x960 and three to
+five at 2560x1440; `farther` three to six and four to nine. The CPU's part
+is about a millisecond more with `farther`: trying 20 thousand cells by
+their spheres and giving two thousand of them.
+
+## Not done
+
+- With the game's own polygons (`vertices=precise`, `console`) the
+  distance is the console's.
+- The far models are the game's own; an aircraft past the console's
+  distance has the few faces its far model has.
+- The high ground's pattern is drawn by the same code, but no test has
+  the horizon in view from up there.
+
+## Tests
+
+`distance-1`, `-16`, `-8`, `-palettes`, `motion-distance` and the
+`settings` test's switches ([testing](testing.md)).

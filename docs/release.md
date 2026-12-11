@@ -330,8 +330,11 @@ drawn so far, which `--trace-motion` counts by:
   HUD's corners at the window's (`hud`) and its lines' width (`lines`),
   the 2D primitives whose textures were drawn sharp (`sprites`),
   the player's aircraft from its whole model (`model`), the frames the
-  trace keeps (`trace`); and the flight's frames, updates and logic steps
-  so far (`framerate`, `logic`). A change during play prints
+  trace keeps (`trace`), what was drawn past the console's distances
+  (`distance`: `past cells N faces N objects N models N effects N`, the
+  ground's cells and their faces, the map's objects, the aircraft, ground
+  units and missiles, and the effects); and the flight's frames, updates
+  and logic steps so far (`framerate`, `logic`). A change during play prints
   `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
   effect` when it is put in effect, before the frame it is drawn with.
 
