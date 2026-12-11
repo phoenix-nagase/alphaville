@@ -245,13 +245,36 @@ between the updates to 0.12.
 6. **The demo and replays**, which play recorded poses: placed between them
    the same way. Done (above).
 
-Outside the flight the frames are the game's. The title's and the
-briefings' screens update and draw 60 times a second (Bellissima's
-`sys_vsync_mode` 0, a wait of one vertical blank), so a display of 60 a
-second shows each once and a faster one shows each more than once; their
+The title's and the briefings' screens update and draw 60 times a second
+(Bellissima's `sys_vsync_mode` 0, a wait of one vertical blank); their
 pictures are wide with `widescreen` ([architecture](architecture.md#widescreen)).
-Drawing between their frames (the hangar's model, the cursors, the panels
-that slide, the fades, the briefing map's scroll and markers) is to come.
+With `framerate=console` a display of 60 a second shows each frame once and
+a faster one shows each more than once. With `framerate=display` the frames
+between theirs are drawn too: the hangar's model and its camera, the
+briefing map's scroll and markers, the cursors, the panels that slide, the
+fades and the title's sky move at the display's rate, while the game's
+logic keeps its 60 steps.
+
+The menus are dozens of screens, and each builds its packets as it
+updates, with no drawing of its own to run again at another time; so
+rather than a replacement for each, PsyCross draws each of their frames
+again from its primitives (`PsyX_Between_*`). Each scene is kept as drawn,
+and each primitive is found in the scene before by what it is: its kind,
+its texture and its place among those of its kind in its display list,
+the nearest when some come or go, and not further than 96 pixels. The
+scene is drawn again from what the screen held as it began, each primitive
+found placed between where it was and where it is, its colour too; one
+not found (a new one, a text changed) is drawn where it is, and a scene
+with fewer than a quarter of its primitives found (a change of screen) is
+a cut, drawn as it is. The update's own frame is drawn at the scene
+before's places and the frames between follow, as in the flight; the
+frame the game reads back is the one it drew. In the campaign's start, 99
+in 100 of the menus' primitives are found. A development build's
+`menus-rate` tests check it ([testing](testing.md)): the same screens and
+results as `framerate=console`, every scene drawn again, and in the
+hangar the corners drawn between bend by under a hundredth of a pixel,
+the updates' by half the console's.
+
 The movies play at their own rate.
 
 ## The setting

@@ -21,7 +21,8 @@ turned away) is not followed. Its kind is the group most of its corners'
 vertices belong to (as the trace names them), or "flat LIST" for none.
 Printed for
 each kind, at the scenes of each sort (their notes without the numbers:
-"frame update share" and "frame between share" in Alphaville):
+"frame update share" and "frame between share" in Alphaville, "menu ..." in
+its menus):
 
   - bend: how far its corners are from halfway between the frames before
     and after (0 for a polygon moving evenly, half a step for one that

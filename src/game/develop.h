@@ -315,6 +315,10 @@ int alphaville_develop_args(int argc, char **argv);
    PATH (src/platform/trace.h, tools/motion.py), for the flight's frames drawn FROM
    (counted from 0) for COUNT, or all of them; called as each is drawn. */
 void alphaville_develop_motion_frame(void);
+/* --trace-menus: the trace's FROM and COUNT are the menus' frames shown
+   (frame.h, alphaville_frame_menus) instead; called with each's number as
+   it is drawn. */
+void alphaville_develop_motion_menus(unsigned int frame);
 
 /* F7 and F8, in the flight (src/platform/main.c passes the keys on). */
 void alphaville_develop_keys(int key, char down);

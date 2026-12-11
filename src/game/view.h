@@ -57,6 +57,12 @@ void alphaville_hud_anchor(int slot, const void *start, const void *end, int sid
 /* At each frame's end: whether the next is drawn wide, and its sides. */
 void alphaville_view_frame(void);
 
+/* Whether the menus are drawn at the display's rate now: framerate=display,
+   in the title's and the briefings' screens (frame.h, alphaville_frame_menus). */
+int alphaville_view_menus_now(void);
+/* Whether the game is in the title's and the briefings' screens. */
+int alphaville_view_in_menus(void);
+
 /* The menus in a wide view (widescreen=on, docs/architecture.md,
    "Widescreen"): the edges of what is shown of a display w by h, the
    console's 0, w, 0 and h, or past them by the wide view's margins; and a

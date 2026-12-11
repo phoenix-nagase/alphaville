@@ -463,8 +463,21 @@ for the display (its vertical sync), and `frame.c` keeps the clock: an
 update is due each 30th of a second, and a frame is drawn between while
 one is not. A swap's wait close to the display's period counts as exactly
 one, so that the count of frames for each update holds steady (four at 120
-Hz) rather than drifting by a frame now and then. The menus keep the
-game's own pace.
+Hz) rather than drifting by a frame now and then.
+
+The menus (the title's and the briefings' screens, `sys_mode` 2 and 3)
+update 60 times a second. With `framerate=display` the port has PsyCross
+keep each of their scenes and draw it again between the last two
+(`PsyX_Between_*`, [refresh rate](refresh-rate.md)): the update's frame at
+the scene before's places when it is shown, and the frames between in the
+game's wait for the next update (`VSync`), which then does not wait, the
+window's swap waiting for the display, an update due each 60th of a second
+by the same clock. The title and the menus show their frames at
+`ResetGraph(1)`, which they call before `PutDispEnv` and which ends
+PsyCross's scene, so `frame.c` takes that call as a frame's end too. Under
+`--fast` the frames are those of a display of 120 a second, or
+`--menus-rate`'s. A scene that cannot be drawn again (the first, a mesh's)
+is shown as drawn, and its wait is the console's.
 
 A development build's `--fast` ([testing](testing.md)) turns on the fork's
 virtual time instead: no blank follows the clock, and a wait makes the
@@ -1815,7 +1828,10 @@ display's edges, with no projected corner, is cut at them as the console
 cuts it, so text and pictures laid out to slide in from off the screen
 still enter at its edge. A flat line or shape the game draws to an edge
 of the display (the debriefing's rules, a panel's backdrop, a fade) is
-widened to the margin's edge, as in the flight. The game's own culls at
+widened to the margin's edge, as in the flight, along a side it spans 8
+pixels or more: a thin bar at the display's edge (ADJUST SCREEN's column
+at x 319) stays a bar. A quad textured from a single texel is a plain
+fill, widened as one (the title's bottom strip). The game's own culls at
 the console's screen are widened where they would leave the margins
 empty (`src/game/replace/dat00/6991C.c`, `title_main.c`):
 
@@ -1823,14 +1839,17 @@ empty (`src/game/replace/dat00/6991C.c`, `title_main.c`):
 |---|---|---|
 | The boot program's logos, NOW LOADING | 2D on black | 4:3, black bars |
 | The movies (the opening, the ending) | 4:3 pictures on black | 4:3, black bars |
-| The title's first screen, LOAD, OPTION, KEY CONFIG, ANALOG ADJUST | 2D (and the controller's model) on black | the margins black, the 2D in the middle |
-| The title's menu | the logo and the menu over a sky of projected tiles | the sky to the window's edges: the game culls a tile past 0 to 320 across, the port past the margins (`title_project_tile`) |
+| The title's first screen, LOAD, OPTION, GAME CONFIG, KEY CONFIG, ANALOG ADJUST, the save screens | 2D (and the controller's model) on black | the margins black, the 2D in the middle |
+| ADJUST SCREEN | a green frame, a grid of thin bars and colour bars | the frame's fill widened to the edges, the bars in the middle; in a tall window the rows above the frame's top (2 rows down) black |
+| The title's menu | the logo and the menu over a sky of projected tiles, the clouds in 2D strips at the top, a plain strip at the bottom | the sky to the window's edges: the game culls a tile past 0 to 320 across, the port past the margins (`title_project_tile`); the bottom strip widened; the clouds' strips 4:3 wide |
+| FREE MISSION, the model viewer | the list or the aircraft over black | the margins black, the 3D projected into them |
 | The briefing room | the room in 3D, the text over it | the room to the window's edges |
-| The mission select and the briefing's map | the map in 3D, a grid of lines over it | the map to the edges; the grid's lines past the console's screen kept for the margins (`menu_line_update`: the game culls them with unsigned compares at 320 by 480, the port at the margins; its 17 lines a way reach 80 past each side of the console's screen, enough for 16:9, not past it) |
+| The mission select and the briefing's map, the Arsenal, Data and System tabs | the map in 3D, a grid of lines over it | the map to the edges; the grid's lines past the console's screen kept for the margins (`menu_line_update`: the game culls them with unsigned compares at 320 by 480, the port at the margins); past the grid's outer lines, which reach 80 past each side of the console's screen, the port draws more at the grid's spacing from packets of its own, to the margins' edges (21:9 and wider) |
 | The briefing's terrain | the ground's cells in 3D, green wire lines | the terrain to the edges, as far as its own cells reach; the lines are projected and kept |
 | The hangar, the aircraft select | the hangar and the aircraft in 3D, the panels and bars in 2D | the hangar to the edges; the panels' rules widened |
 | The debriefing, the rank, a new aircraft | 2D on black, rules across the screen | the rules widened to the edges, the rest in the middle |
 | The loading screen | 2D on black | the margins black |
+| A mission failed | the flight's view (`sys_mode` 4) | the flight's wide view |
 | The ending: MISSION ACCOMPLISHED over the clouds | the last flight's view (`sys_mode` 4) | the flight's wide view |
 | The ending: the staff roll | 2D on black (`sys_mode` 3, 320 by 240) | the margins black, the text in the middle |
 

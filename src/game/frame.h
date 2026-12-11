@@ -10,7 +10,10 @@
      console's GPU shows whatever part of its memory the display
      environment names; PsyCross draws to the window and shows it when its
      scene ends (PsyX_EndScene), which a game built for it calls itself.
-     The port ends the scene here, once for each frame the game shows. */
+     The port ends the scene here, once for each frame the game shows.
+   - ResetGraph(1): the title and the menus cancel what is left to draw
+     before PutDispEnv, which in PsyCross ends the scene: there their
+     frames are shown. */
 #ifndef ALPHAVILLE_FRAME_H
 #define ALPHAVILLE_FRAME_H
 
@@ -20,6 +23,7 @@ extern "C" {
 
 int alphaville_VSync(int mode);
 DISPENV *alphaville_PutDispEnv(DISPENV *env);
+int alphaville_ResetGraph(int mode);
 
 /* The flight at the display's rate (framerate=display, docs/refresh-rate.md):
    the game's frames, its updates, stay 30 a second, and the port draws
@@ -59,6 +63,21 @@ int alphaville_frame_between(int first, int *share);
 int alphaville_frame_step(int *num, int *den);
 extern unsigned int alphaville_frame_kinds[];
 
+/* The menus at the display's rate (framerate=display, docs/refresh-rate.md):
+   alphaville_frame_menus(1) for the menus' frames, which PsyCross then keeps
+   and draws again, each shown at its time between the last two of the
+   game's (PsyX_Between_*), the frames between drawn in the game's wait for
+   the next (VSync); 0 for the rest. Under virtual time (--fast) the frames
+   are those of a display of alphaville_menus_rate frames a second (120;
+   a development build's --menus-rate). The counts, since the start: the
+   menus' updates, their frames shown, of them those between, and the
+   waits that drew none (a scene that could not be drawn again). */
+void alphaville_frame_menus(int on);
+int alphaville_frame_menus_on(void);
+extern int alphaville_menus_rate;
+extern unsigned int alphaville_menus_updates, alphaville_menus_frames, alphaville_menus_between,
+    alphaville_menus_waited;
+
 #ifdef __cplusplus
 }
 #endif
@@ -66,6 +85,7 @@ extern unsigned int alphaville_frame_kinds[];
 #ifndef ALPHAVILLE_FRAME_C
 #define VSync(mode) alphaville_VSync(mode)
 #define PutDispEnv(env) alphaville_PutDispEnv(env)
+#define ResetGraph(mode) alphaville_ResetGraph(mode)
 #endif
 
 #endif /* ALPHAVILLE_FRAME_H */
