@@ -1796,10 +1796,49 @@ drawing environment's `isbg`), is widened to the margin's edge. The instruments 
 around the console's 320 columns in the middle.
 
 The wide view is on in the flight and in the demo after the title, which
-flies a mission (Bellissima's `sys_mode` 4 and 5); the menus, briefings and
-movies, laid out for 320 columns, keep 4:3. `widescreen=off` in the settings
-keeps the flight at 4:3 too ([settings](settings.md)), with black bars at
-the sides of a wide window and above and below a tall one.
+flies a mission (Bellissima's `sys_mode` 4 and 5), and in the title's and
+the briefings' screens (`sys_mode` 2 and 3, below). The boot program's
+logos and the movies keep 4:3, with black bars, as their pictures are
+4:3 and their backgrounds black. `widescreen=off` in the settings keeps
+every screen at 4:3 ([settings](settings.md)), with black bars at the
+sides of a wide window and above and below a tall one: the same drawing as
+before the menus had a wide view (the `menus-wide-*` tests).
+
+**The menus.** The title's and the briefings' screens are laid out for the
+console's 320 columns and 480 rows, interlaced. Their 3D (the briefing
+room, the hangar, the aircraft, the maps, the title's sky) is projected
+with its centre at the display's, as the flight's, so it fills the margins
+the same way. Their 2D stays at the console's place and proportions in
+the middle: with `PsyX_SetWideKeep2D` the fork fills the margins with the
+background colour each frame, and a 2D primitive that reaches past the
+display's edges, with no projected corner, is cut at them as the console
+cuts it, so text and pictures laid out to slide in from off the screen
+still enter at its edge. A flat line or shape the game draws to an edge
+of the display (the debriefing's rules, a panel's backdrop, a fade) is
+widened to the margin's edge, as in the flight. The game's own culls at
+the console's screen are widened where they would leave the margins
+empty (`src/game/replace/dat00/6991C.c`, `title_main.c`):
+
+| Screen | What it has | In a wide view |
+|---|---|---|
+| The boot program's logos, NOW LOADING | 2D on black | 4:3, black bars |
+| The movies (the opening, the ending) | 4:3 pictures on black | 4:3, black bars |
+| The title's first screen, LOAD, OPTION, KEY CONFIG, ANALOG ADJUST | 2D (and the controller's model) on black | the margins black, the 2D in the middle |
+| The title's menu | the logo and the menu over a sky of projected tiles | the sky to the window's edges: the game culls a tile past 0 to 320 across, the port past the margins (`title_project_tile`) |
+| The briefing room | the room in 3D, the text over it | the room to the window's edges |
+| The mission select and the briefing's map | the map in 3D, a grid of lines over it | the map to the edges; the grid's lines past the console's screen kept for the margins (`menu_line_update`: the game culls them with unsigned compares at 320 by 480, the port at the margins; its 17 lines a way reach 80 past each side of the console's screen, enough for 16:9, not past it) |
+| The briefing's terrain | the ground's cells in 3D, green wire lines | the terrain to the edges, as far as its own cells reach; the lines are projected and kept |
+| The hangar, the aircraft select | the hangar and the aircraft in 3D, the panels and bars in 2D | the hangar to the edges; the panels' rules widened |
+| The debriefing, the rank, a new aircraft | 2D on black, rules across the screen | the rules widened to the edges, the rest in the middle |
+| The loading screen | 2D on black | the margins black |
+| The ending: MISSION ACCOMPLISHED over the clouds | the last flight's view (`sys_mode` 4) | the flight's wide view |
+| The ending: the staff roll | 2D on black (`sys_mode` 3, 320 by 240) | the margins black, the text in the middle |
+
+A tall window has the rows above and below in the same way. A development
+build says, when the screen changes, the program, the game's mode, the
+display's size and the margins (`view:`), and at `--quit` how many frames
+the menus drew in a wide view and what was cut, widened and drawn past the
+display (the `menus-wide-*` tests).
 
 The two buffers the game draws in turn lie one above the other in video
 memory, so a tall view's rows below the first would overlap the second's
