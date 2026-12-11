@@ -85,13 +85,13 @@ void alphaville_extras_restored(int changed, unsigned int digest)
 }
 
 void alphaville_extras_viewer_said(const char *what, int entry, const char *name, int model, int count, int yaw,
-                                   int pitch, int distance)
+                                   int pitch, int distance, int meshes)
 {
     if (count <= 0)
         printf("alphaville: extras: viewer %s\n", what);
     else
-        printf("alphaville: extras: viewer %s: entry %d (%s), model %d of %d, turned %d %d, distance %d\n", what,
-               entry, name ? name : "?", model, count, yaw, pitch, distance);
+        printf("alphaville: extras: viewer %s: entry %d (%s), model %d of %d, turned %d %d, distance %d, "
+               "meshes %d\n", what, entry, name ? name : "?", model, count, yaw, pitch, distance, meshes);
 }
 
 void alphaville_extras_viewer_turns(int *yaw, int *pitch, int *closer)

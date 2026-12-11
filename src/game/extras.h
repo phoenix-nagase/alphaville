@@ -67,13 +67,14 @@ int alphaville_extras_free_mission(void);
    again); the progress put back, and how many of its bytes the flight had
    changed, and its digest; the viewer's states (what: "opened", "model",
    "turned", "closed"), its list's entry and its name, the model shown of
-   how many, its turns (in the game's angles, 4096 a turn) and its
-   distance. */
+   how many, its turns (in the game's angles, 4096 a turn), its distance,
+   and the faces its last frame drew as meshes (vertices=native: 70DCC.c,
+   mmdl_draw_gt). */
 void alphaville_extras_started(int mission, const char *name, int level, int aircraft, const char *aircraft_name,
                                int fly, int trial);
 void alphaville_extras_restored(int changed, unsigned int digest);
 void alphaville_extras_viewer_said(const char *what, int entry, const char *name, int model, int count, int yaw,
-                                   int pitch, int distance);
+                                   int pitch, int distance, int meshes);
 
 /* The viewer's turns since the last call, from the mouse dragged over the
    window (the menu closed) and the look (controls.cfg's lookx and looky),

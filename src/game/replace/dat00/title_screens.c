@@ -81,6 +81,8 @@ extern int viewer_model_count;
 extern int viewer_sel;
 extern int viewer_obj_ids[47];
 extern int title_phase;
+/* 70DCC.c's: the faces the viewer's last frame drew as meshes. */
+extern int alphaville_mmdl_faces;
 
 /* The shared record's progress: everything before last_slot, and the
    unlocks after it. */
@@ -272,7 +274,7 @@ static void extras_viewer_say(const char *what)
     extras_viewer_said[3] = viewer_model;
     alphaville_extras_viewer_said(what, viewer_sel, menu_obj_name_tbl[viewer_obj_ids[viewer_sel]],
                                   viewer_model + 1, viewer_model_count, viewer_rot[1], viewer_rot_x,
-                                  -cam_view.eye.vz);
+                                  -cam_view.eye.vz, alphaville_mmdl_faces);
 }
 
 /* The viewer, a frame of it: the port's turns given to the model shown,

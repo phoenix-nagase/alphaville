@@ -1,6 +1,6 @@
 /* The game program's card code: saves are files (../card.inc says how).
    Its card_init and card_stop are in 616E4.c. And the model viewer's load
-   (below). */
+   and its model's drawing (below). */
 REPLACES(card_check)
 REPLACES(card_load_dir)
 REPLACES(card_dir_count)
@@ -41,4 +41,18 @@ void viewer_load(int arg)
         viewer_models[i] = (int *)(viewer_buf + p->models[i]);
     viewer_model = 0;
     viewer_show_model(0);
+}
+
+/* The viewer's model drawn as meshes with vertices=native (70DCC.c,
+   mmdl_draw_gt): the game's drawing, told so about it. */
+REPLACES(viewer_draw_model)
+
+extern void alphaville_mmdl_begin(void);
+extern void alphaville_mmdl_end(void);
+
+void viewer_draw_model(void)
+{
+    alphaville_mmdl_begin();
+    BELLISSIMA(viewer_draw_model)();
+    alphaville_mmdl_end();
 }

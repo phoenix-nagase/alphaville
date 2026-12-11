@@ -2009,7 +2009,10 @@ Bellissima's waits for the load's callback in an empty loop, which on the
 console the vertical blank's interrupt ends; PsyCross runs that interrupt
 on a thread in real time, but under virtual time (`--fast`) and on the
 web only when the game waits for a vertical blank, so the port's waits
-with `VSync(0)`.
+with `VSync(0)`. With `vertices=native` its model is drawn as meshes:
+`viewer_draw_model` (62720.c) marks the drawing, and the menus' models
+with a colour a corner (`mmdl_draw_gt`, 70DCC.c) are given then as the
+flight's are ([resolution](#resolution)).
 
 ## Saves
 

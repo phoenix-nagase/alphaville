@@ -61,9 +61,12 @@ right stick in the modern and original+camera presets, the numeric
 keypad's 4, 6, 8 and 2 in all: `controls.cfg`'s `lookx` and `looky`,
 [controls](controls.md)) to turn it, and the wheel to bring it nearer.
 
-It is drawn as the game draws it, by the geometry coprocessor's
-projection (with `vertices=native` or `precise` between the console's
-pixels, as the menus' models are), not yet as meshes.
+With `vertices=native` (the default) the model is drawn as meshes, as the
+flight's models are ([native 3D](native-3d.md#the-models-done)): its
+corners where they belong without the console's rounding to whole pixels,
+its textures in perspective, and every face that faces the camera,
+however thin it looks; with `depth=on` by depth. With `precise` or
+`console` it is the game's drawing.
 
 ## How
 

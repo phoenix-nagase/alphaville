@@ -288,7 +288,7 @@ for each step whatever `framerate` says):
   the look's stick or keys too. (The game's debug menu has no level select: its
   entries start the title, the briefing, the flight or the demo, and
   nothing in the retail program sets the buttons of its cursor, so it
-  never opens.) Still to do: the viewer's models drawn as meshes
+  never opens.) The viewer's model is drawn as meshes
   (`vertices=native`), as the flight's are.
 - **Android**, then other platforms.
 - **The other releases** (Europe, France, Germany, Japan), which Bellissima

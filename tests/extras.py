@@ -19,8 +19,9 @@ mission 16 cleared, its best time at the normal level.
 
 The extras-viewer test: the settings menu's Model viewer opens the game's
 MODEL DISPLAY, the script's controller shows a model, turns it with the
-right stick and then the d-pad, shows the file's next model, and goes back
-to the list and out of it: the title's menu again.
+right stick and then the d-pad (drawn as meshes, vertices=native), shows
+the file's next model, and goes back to the list and out of it: the
+title's menu again.
 
     tests/extras.py level N WORK
     tests/extras.py free N WORK
@@ -128,7 +129,7 @@ def level(n, work, free=False):
 
 
 VIEWER = re.compile(r"extras: viewer (\w+)(?:: entry (\d+) \(([^)]*)\), model (\d+) of (\d+), turned (\d+) (\d+), "
-                    r"distance (\d+))?")
+                    r"distance (\d+), meshes (\d+))?")
 
 
 def viewer(work):
@@ -156,6 +157,10 @@ def viewer(work):
         down = (pitch1 - pitch2) % 4096
         check(yaw2 == yaw1 and 0 < down <= 32 * 30 + 32, "the d-pad turned it about its width (%d)" % down)
         check(models[1].group(4) == "2", "the next model shown")
+        # vertices=native, the default: its faces given as meshes (none
+        # yet when a model is said loaded, before its first frame)
+        check(int(turns[0].group(9)) > 0 and int(turns[1].group(9)) > 0,
+              "its faces drawn as meshes (%s, %s)" % (turns[0].group(9), turns[1].group(9)))
     check(whats[-1:] == ["closed"], "the viewer closed")
     after = out[out.rfind("extras: viewer closed"):]
     check("extras: at the title's menu" in after, "the title's menu again")
