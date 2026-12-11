@@ -47,7 +47,8 @@
    then the model turned with the d-pad, nearer with R1 or R2 and further
    with L1 or L2, the next of the file's models with × or START, back to
    the list with △; the port turns it with the mouse dragged over the
-   window and the right stick too, and the wheel moves it nearer. △ from
+   window and the look too (controls.cfg's lookx and looky), and the
+   wheel moves it nearer. △ from
    the list, the title's top menu again (the game's own way out is to the
    OPTIONS list).
 

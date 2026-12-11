@@ -3,7 +3,7 @@
    viewer (its MODEL DISPLAY), both from the settings menu's Extras
    (src/overlay.cpp). extras.c is the host's side: the request the menu
    makes, what the game says of it, the viewer's turns by the mouse and
-   the right stick. The game's side, which starts them from the title's
+   the look. The game's side, which starts them from the title's
    menu and tells the menu the missions, the aircraft and what the save
    has reached, is src/game/replace/dat00/title_screens.c. */
 #ifndef ALPHAVILLE_EXTRAS_H
@@ -76,7 +76,8 @@ void alphaville_extras_viewer_said(const char *what, int entry, const char *name
                                    int pitch, int distance);
 
 /* The viewer's turns since the last call, from the mouse dragged over the
-   window (the menu closed) and the right stick, in the game's angles; and
+   window (the menu closed) and the look (controls.cfg's lookx and looky),
+   in the game's angles; and
    the wheel's steps toward the model. Once a frame of the viewer. */
 void alphaville_extras_viewer_turns(int *yaw, int *pitch, int *closer);
 

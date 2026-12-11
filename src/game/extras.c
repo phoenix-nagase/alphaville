@@ -98,8 +98,9 @@ void alphaville_extras_viewer_turns(int *yaw, int *pitch, int *closer)
 {
     int x, y, back;
 
-    /* The right stick (controls.cfg's lookx and looky): all the way, twice
-       the d-pad's 32 a frame. */
+    /* The look (controls.cfg's lookx and looky: the right stick in the
+       modern preset, the keypad's keys): all the way, twice the d-pad's
+       32 a frame. */
     alphaville_input_look(&x, &y, &back);
     *yaw = drag_yaw + x * 64 / 4096;
     *pitch = drag_pitch + y * 64 / 4096;

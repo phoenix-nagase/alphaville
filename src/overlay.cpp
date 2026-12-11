@@ -402,8 +402,8 @@ static const char *const help_level =
     "title's menu.";
 static const char *const help_viewer =
     "model viewer: the game's own MODEL DISPLAY, whether the save has opened it or not: its list of "
-    "models, each turned with the d-pad, the right stick or the mouse dragged, nearer with R1 or the "
-    "wheel, the next with X; triangle goes back. From the title's menu.";
+    "models, each turned with the d-pad, the look's stick or keys or the mouse dragged, nearer with R1 "
+    "or the wheel, the next with X; triangle goes back. From the title's menu.";
 
 static void menu_draw(void)
 {
