@@ -1,8 +1,8 @@
 /* The port's own code, without the game or a disc (tests/CMakeLists.txt):
    the player's folder, the memory card's files, the console's addresses,
    controls.cfg, the logic's clock, the times it opens (timed), the finer
-   state of what it steps (fine) and the turns it shares among its steps
-   (turn).
+   state of what it steps (fine), the turns it shares among its steps
+   (turn) and PsyCross's drawing environment packet (draw_env).
 
        alphaville_unit WORK
 
@@ -24,6 +24,9 @@
 #include "turn.h"
 #include "memory.h"
 #include "prefs.h"
+
+#include <libgte.h>
+#include <libgpu.h>
 
 static int failed;
 
@@ -860,6 +863,39 @@ static void test_turn(void)
     CHECK(fabs(alphaville_fine_eased(2.0 / 3, 0.5) * alphaville_fine_eased(2.0 / 3, 0.5) - 2.0 / 3) < 1e-12);
 }
 
+/* SetDrawEnv's packet as the console's libgpu builds it (Bellissima's
+   libgpu.c, and a GPU dump of the console's flight): the clip area, the
+   offset, the drawing mode, the texture window, the mask, and with isbg a
+   TILE of the background colour over the clip area, relative to the
+   offset. The flight's lower buffer with mission 16's colour. */
+static void test_draw_env(void)
+{
+    DRAWENV env;
+    DR_ENV packet;
+
+    SetDefDrawEnv(&env, 0, 240, 320, 240);
+    env.isbg = 1;
+    env.r0 = 0x16;
+    env.g0 = 0x27;
+    env.b0 = 0x28;
+    SetDrawEnv(&packet, &env);
+    CHECK(getlen(&packet) == 9);
+    CHECK(packet.code[0] == 0xE303C000u);  /* clip from 0,240 */
+    CHECK(packet.code[1] == 0xE4077D3Fu);  /* clip to 319,479 */
+    CHECK(packet.code[2] == 0xE5078000u);  /* offset 0,240 */
+    CHECK((packet.code[3] >> 24) == 0xE1 && (packet.code[3] & 0x1FF) == 10);
+    CHECK(packet.code[4] == 0xE2000000u);  /* no texture window */
+    CHECK(packet.code[5] == 0xE6000000u);  /* mask: neither set nor checked */
+    CHECK(packet.code[6] == 0x60282716u);  /* TILE #162728 */
+    CHECK(packet.code[7] == 0);             /* at 0,0 from the offset */
+    CHECK(packet.code[8] == (320u | (240u << 16)));
+
+    env.isbg = 0;
+    SetDrawEnv(&packet, &env);
+    CHECK(getlen(&packet) == 6);
+    CHECK(packet.code[5] == 0xE6000000u);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2)
@@ -882,6 +918,7 @@ int main(int argc, char **argv)
     test_timed();
     test_fine();
     test_turn();
+    test_draw_env();
 
     if (failed)
         printf("%d check(s) failed\n", failed);

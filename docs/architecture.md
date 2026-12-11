@@ -1668,7 +1668,8 @@ those edges as `DISP_CLIP_LEFT`, `DISP_CLIP_RIGHT`, `DISP_CLIP_TOP` and
 `DISP_CLIP_BOTTOM` (its `docs/port.md`), and the prelude maps them to the
 wide view's, past them by the margins (`src/game/view.c`). A flat shape the
 game draws to an edge of the display and that has no projected corner, as
-a backdrop or a fade, is widened to the margin's edge. The instruments are drawn where the game puts them,
+a backdrop, a fade or the frame's fill with the background colour (a
+drawing environment's `isbg`), is widened to the margin's edge. The instruments are drawn where the game puts them,
 around the console's 320 columns in the middle.
 
 The wide view is on in the flight and in the demo after the title, which
