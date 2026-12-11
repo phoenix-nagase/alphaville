@@ -415,6 +415,11 @@ static void player_whole(PS *p, int kind, const PlayerState *from)
     if (!player_equal(from, &player_base) || kind != player_kind || player_mixed || player_kicked)
     {
         alphaville_player_left++;
+        /* A hit's kick (plr_update_attitude) turns the aircraft in the
+           game's step at once, as on the console: the aim it carries (the
+           gun's lead mark) jumps with it (tests/aim.py). */
+        if (player_kicked && (alphaville_develop_log & ALPHAVILLE_LOG_AIM))
+            printf("alphaville: aim: step %d: the player's aircraft kicked by a hit\n", sys_frame_count);
         return;
     }
     if (player_alike && player_equal(&e, &player_first))

@@ -999,7 +999,15 @@ within 2 pixels and 0.12 of its move in the step (it is within the 2);
 the first target box to the console's within 0.05 of a pixel at the
 whole times and within a quarter of a pixel between (below); and each missile, as the frames
 draw it and its target, no further from the target than at the game's
-steps around ([testing](testing.md)).
+steps around, nor nearer than the two come on their steps' lines
+([testing](testing.md)). A hit's kick turns the player's aircraft at
+once in the game's step (`plr_update_attitude`, actor flag 0x1000), as
+on the console, and the mark jumps with it: mission 4's combat at 5/24
+had the mark half its step's move from the console's frames for the
+step before such a kick, which the frames between could not know of.
+The step is left to the game's (`player_whole`, the port's
+`plr_flight_player.inc`, which logs it with `--log aim`) and the tests
+leave it out, as they leave out a mark off the screen.
 
 A target box is drawn at the game's whole pixel plus the part of a pixel
 by which the scene's projection of its target differs

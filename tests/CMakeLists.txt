@@ -947,6 +947,17 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;${dt}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # Mission 4's first minute, shooting, with steps of 5/24: at 55.6
+    # seconds a hit kicks the player's aircraft, which turns at once in
+    # the game's step, as on the console; the gun's lead mark with it.
+    set(_aim "--mission;4;--fly;--quit;60;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    add_test(NAME aim-kick COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/aim-kick
+        "-DARGS=${_aim};--log;aim,state;--logic-dt;5/24;--pad-steps"
+        "-DBASELINE=${_aim};--log;aim,state"
+        "-DEXPECT=mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;5/24;--kicked"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)
