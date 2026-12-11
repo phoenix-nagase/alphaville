@@ -223,13 +223,18 @@ extern int alphaville_develop_draws;
    steps a second; 5/24: 144), whatever the logic setting; 0/0 when not
    given (src/game/replace/dat00/flt_main.c, logic_run). */
 extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
-/* --logic-dt display:R[,R2...][:jitter|:FILE]: the logic stepped as
+/* --logic-dt display:R[,R2...][:KIND|:FILE]: the logic stepped as
    logic=display steps it, by the length of each frame of the display's,
    but those lengths given here rather than measured (src/game/frame.c,
    alphaville_frame_step, takes them through alphaville_clock_frame as the
    measured ones): frames of a display of R a second on time; with jitter,
    frames late and early, dropped, long hitches, frames that took no time
-   and the window moved, drawn from a fixed sequence of numbers; or the
+   and the window moved; vrr, a display whose rate varies, the frames
+   from 48 a second to R, drifting; free, vertical sync off, frames from
+   0.2 to 8 ms and now and then longer; slow, a computer that draws 20 to
+   29 frames a second; stall, frames on time and every 8 seconds a stall
+   of a tenth of a second to 5; each drawn from a fixed sequence of
+   numbers (docs/release.md); or the
    times, in ms, of a file's lines, again and again. With two rates or
    more, the display changes to the next every 10 seconds of the frames'
    time (the window dragged to another display). Whether given; and the

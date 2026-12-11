@@ -1,0 +1,7 @@
+# Flying at the mission's targets, for tools/steer.py (docs/release.md,
+# --script): the gun held from four seconds in, and from then the left
+# stick turned toward the target and a missile fired when locked on, by a
+# development build with the console's logic. tools/steer.py writes the
+# hits-N.txt scripts from this one.
+4 pad a 1
+4 steer on

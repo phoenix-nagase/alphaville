@@ -31,6 +31,8 @@
 REPLACES(map_find_rows)
 REPLACES(map_find_rows_high)
 
+#include <math.h>
+
 #include "dat00/tgt.h"
 #include "develop.h"
 
@@ -563,4 +565,78 @@ static void develop_drawn(void)
                                  alphaville_aircraft_turned, actor,
                                  actor ? &obj_table[actor]->m.pos.vx : NULL, alphaville_box_first_at);
     }
+}
+
+/* A script's "steer" lines (develop.c, alphaville_develop_pad): the left
+   stick that turns the player's aircraft toward its target, the one its
+   missiles lock on (plr_actor->target), or the HUD's (hud_targets.c), or
+   else the nearest the HUD can take: rolled so that the target is above
+   the nose, and pulled toward it, each in proportion to the angle, the
+   whole stick from STEER_ROLL and STEER_PULL radians on. stick[0] is the roll (right positive), stick[1]
+   the pull (the stick's y, back positive), from -1 to 1; at[] the
+   target's place in the aircraft's axes (right, down, ahead). 0 when
+   there is no target or the player does not fly. */
+
+#define STEER_ROLL 0.6
+#define STEER_PULL 0.25
+
+int alphaville_hud_target(void); /* hud_targets.c */
+
+int alphaville_develop_steer(double stick[2], double at[3], int *target)
+{
+    int t, i, k;
+    double d[3], n, roll, pull;
+
+    if (!plr_actor || flt_phase != 1)
+        return 0;
+    t = plr_actor->target;
+    if (t <= 0 || t >= ACTORS || !obj_table[t])
+        t = alphaville_hud_target();
+    if (t <= 0 || t >= ACTORS || !obj_table[t])
+    {
+        /* none: the nearest the HUD can take (its test, hud_targets.c) */
+        double best = 0;
+
+        t = -1;
+        for (k = 1; k < ACTORS; k++)
+        {
+            Actor *a = obj_table[k];
+            double e;
+
+            if (!a || (a->flags & 0x1D0) != 0x1D0 || !(a->flags & 0x60000) || a->hp <= 0)
+                continue;
+            e = fabs((double)obj_table[k]->m.pos.vx - plr_actor->m.pos.vx) +
+                fabs((double)obj_table[k]->m.pos.vy - plr_actor->m.pos.vy) +
+                fabs((double)obj_table[k]->m.pos.vz - plr_actor->m.pos.vz);
+            if (t < 0 || e < best)
+                t = k, best = e;
+        }
+    }
+    if (t <= 0 || t >= ACTORS || !obj_table[t])
+        return 0;
+    d[0] = (double)obj_table[t]->m.pos.vx - plr_actor->m.pos.vx;
+    d[1] = (double)obj_table[t]->m.pos.vy - plr_actor->m.pos.vy;
+    d[2] = (double)obj_table[t]->m.pos.vz - plr_actor->m.pos.vz;
+    for (k = 0; k < 3; k++)
+    {
+        at[k] = 0;
+        for (i = 0; i < 3; i++)
+            at[k] += plr_actor->mat.m[i][k] * d[i] / 4096.0;
+    }
+    n = sqrt(at[0] * at[0] + at[1] * at[1] + at[2] * at[2]);
+    if (n <= 0)
+        return 0;
+    /* the roll that puts the target above the nose (up is -y), and the
+       pull toward it in the plane the roll makes */
+    roll = atan2(at[0], -at[1]);
+    pull = atan2(sqrt(at[0] * at[0] + at[1] * at[1]), at[2]);
+    if (fabs(roll) > M_PI / 2)
+        pull = 0; /* below: roll first */
+    stick[0] = fmax(-1, fmin(1, roll / STEER_ROLL));
+    stick[1] = fmax(-1, fmin(1, pull / STEER_PULL));
+    /* nearly ahead: the roll's angle means little, take its share */
+    if (pull < 0.05)
+        stick[0] *= pull / 0.05;
+    *target = t;
+    return 1;
 }

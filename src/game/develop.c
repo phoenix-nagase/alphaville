@@ -239,7 +239,18 @@ extern unsigned int alphaville_logic_steps, alphaville_logic_idle; /* src/game/r
 int alphaville_develop_dt_display;
 #define FRAME_RATES 8
 static int frame_rates[FRAME_RATES], frame_rate_count;
-static int frame_jitter;
+/* what the display does besides its rate (develop.h) */
+enum
+{
+    FRAMES_STEADY,
+    FRAMES_JITTER,
+    FRAMES_VRR,
+    FRAMES_FREE,
+    FRAMES_SLOW,
+    FRAMES_STALL
+};
+static const char *const frame_kinds[] = { "", "jitter", "vrr", "free", "slow", "stall" };
+static int frame_kind;
 static double *frame_file;
 static int frame_file_count, frame_file_next;
 static double frame_clock;      /* the frames' time so far, in seconds */
@@ -286,6 +297,71 @@ static double frame_jittered(double period)
     return period * (0.95 + 0.1 * frame_random());
 }
 
+/* A frame of a display whose rate varies (variable refresh: G-Sync,
+   FreeSync), up to `top` a second, the rate SDL reports: the frames come
+   as the game has them ready, from 48 a second to the top, the rate
+   drifting toward another every half second to two seconds (a scene that
+   costs more or less), give or take 1% a frame. */
+static double frame_vrr(int top)
+{
+    static double hz, toward, until;
+
+    if (hz == 0)
+        hz = toward = top;
+    if (frame_clock >= until)
+    {
+        toward = 48 + (top - 48) * frame_random();
+        until = frame_clock + 0.5 + 1.5 * frame_random();
+    }
+    hz += (toward - hz) * 0.05;
+    return 1.0 / hz * (0.99 + 0.02 * frame_random());
+}
+
+/* A frame with vertical sync off and no frame limiter: as long as it took
+   to draw, from a fifth of a millisecond (a third of them under one) to
+   eight, now and then 10 to 25 (the host busy). */
+static double frame_free(void)
+{
+    double u = frame_random();
+
+    if (u < 0.33)
+        return 0.0002 + 0.0008 * frame_random();
+    if (u < 0.98)
+        return 0.001 + 0.007 * frame_random();
+    return 0.010 + 0.015 * frame_random();
+}
+
+/* A frame of a computer too slow for the game: 20 to 29 frames a second,
+   drifting, each longer than a game step. */
+static double frame_slow(void)
+{
+    static double fps = 25;
+
+    fps += (frame_random() - 0.5) * 1.5;
+    if (fps < 20)
+        fps = 20;
+    if (fps > 29)
+        fps = 29;
+    return 1.0 / fps;
+}
+
+/* Frames on time, and every 8 seconds of them a stall (the window dragged
+   or moved, the program stopped, a file loaded): of 3 seconds, a tenth,
+   5 and 0.6 in turn. */
+static double frame_stall(double period)
+{
+    static const double stalls[] = { 3.0, 0.1, 5.0, 0.6 };
+    static int next;
+    static double at = 8;
+
+    if (frame_clock >= at)
+    {
+        at = frame_clock + 8;
+        return stalls[next++ % 4];
+    }
+    return period;
+}
+
 int alphaville_develop_frame_time(double *seconds, int *rate)
 {
     int r;
@@ -295,8 +371,16 @@ int alphaville_develop_frame_time(double *seconds, int *rate)
     r = frame_rates[(int)(frame_clock / 10) % frame_rate_count];
     if (frame_file_count)
         *seconds = frame_file[frame_file_next++ % frame_file_count] / 1000;
-    else if (frame_jitter)
+    else if (frame_kind == FRAMES_JITTER)
         *seconds = frame_jittered(1.0 / r);
+    else if (frame_kind == FRAMES_VRR)
+        *seconds = frame_vrr(r);
+    else if (frame_kind == FRAMES_FREE)
+        *seconds = frame_free();
+    else if (frame_kind == FRAMES_SLOW)
+        *seconds = frame_slow();
+    else if (frame_kind == FRAMES_STALL)
+        *seconds = frame_stall(1.0 / r);
     else
         *seconds = 1.0 / r;
     *rate = r;
@@ -313,7 +397,7 @@ void alphaville_develop_display(double seconds, int rate, int kind, int num, int
                kinds[kind], num, den);
 }
 
-/* The display's part of --logic-dt: "display:R[,R2...][:jitter|:FILE]". */
+/* The display's part of --logic-dt: "display:R[,R2...][:KIND|:FILE]". */
 static int frame_times_parse(const char *value)
 {
     const char *p = value + strlen("display:");
@@ -331,10 +415,13 @@ static int frame_times_parse(const char *value)
     } while (*p == ',' && *++p);
     if (*p == ':')
     {
+        int k;
+
         p++;
-        if (strcmp(p, "jitter") == 0)
-            frame_jitter = 1;
-        else
+        for (k = FRAMES_JITTER; k <= FRAMES_STALL; k++)
+            if (strcmp(p, frame_kinds[k]) == 0)
+                frame_kind = k;
+        if (frame_kind == FRAMES_STEADY)
         {
             FILE *f = fopen(p, "r");
             char line[256];
@@ -885,6 +972,7 @@ typedef struct
     int window_h;
     int key;          /* "key": SDL's scancode of the key pressed, or 0 */
     char *set;        /* "set": "KEY=VALUE", a setting changed as during play, or NULL */
+    int steer;        /* "steer": 1 on, 2 off (below) */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -933,6 +1021,73 @@ unsigned int alphaville_develop_pressed(void)
 static int script_pad;         /* the script has "pad" lines */
 static int script_pad_next;    /* the next one to apply */
 static SDL_Joystick *pad_joystick;
+
+/* A script's "steer on" and "steer off" lines: from one to the other the
+   script's left stick turns the player's aircraft toward its target
+   (src/game/develop/dat00/flt_main.c, alphaville_develop_steer), read
+   from the game's state at each of the game's steps, in eighths of the
+   stick's travel, and the script's B fires a missile when the HUD is
+   locked on (one each STEER_FIRE ms at most); each change printed as a
+   script's pad line at its time (alphaville: steer: SECONDS pad leftx
+   VALUE). With the console's logic
+   only: its state at the game's steps is the game's. The printed lines,
+   put in a script in the place of the steer lines, fly the same flight
+   with any logic (tests/scripts/hits-*.txt, tools/steer.py). */
+static int steer_on, steer_held;
+static double steer_stick[2], steer_fired = -1;
+#define STEER_FIRE 1500
+#define STEER_HOLD 200
+int alphaville_develop_steer(double stick[2], double at[3], int *target);
+int alphaville_hud_locked(void); /* replace/dat00/hud_targets.c */
+
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+static int develop_steer(double now)
+{
+    static int said;
+    double stick[2] = { 0, 0 }, at[3];
+    int target = -1, k, set = 0;
+
+    if (step_parts)
+    {
+        if (!said++)
+            alphaville_error("--script: \"steer\" lines fly with the console's logic only");
+        return 0;
+    }
+    alphaville_develop_steer(stick, at, &target);
+    for (k = 0; k < 2; k++)
+    {
+        double v = floor(stick[k] * 8 + 0.5) / 8;
+
+        if (v == steer_stick[k])
+            continue;
+        steer_stick[k] = v;
+        SDL_JoystickSetVirtualAxis(pad_joystick, k ? SDL_CONTROLLER_AXIS_LEFTY : SDL_CONTROLLER_AXIS_LEFTX,
+                                   (Sint16)(v * 32767));
+        printf("alphaville: steer: %.3f pad %s %g\n", floor(now) / 1000, k ? "lefty" : "leftx", v);
+        set = 1;
+    }
+    /* a missile when locked on, held a fifth of a second, one each
+       STEER_FIRE ms at most */
+    if (steer_fired >= 0 && now - steer_fired >= STEER_HOLD && steer_held)
+    {
+        SDL_JoystickSetVirtualButton(pad_joystick, SDL_CONTROLLER_BUTTON_B, 0);
+        printf("alphaville: steer: %.3f pad b 0\n", floor(now) / 1000);
+        steer_held = 0;
+        set = 1;
+    }
+    if (alphaville_hud_locked() > 0 && (steer_fired < 0 || now - steer_fired >= STEER_FIRE))
+    {
+        SDL_JoystickSetVirtualButton(pad_joystick, SDL_CONTROLLER_BUTTON_B, 1);
+        printf("alphaville: steer: %.3f pad b 1\n", floor(now) / 1000);
+        steer_fired = now;
+        steer_held = 1;
+        set = 1;
+    }
+    if (set && (alphaville_develop_log & ALPHAVILLE_LOG_AIM))
+        printf("alphaville: steer: target %d at %.0f %.0f %.0f\n", target, at[0], at[1], at[2]);
+    return set;
+}
+#endif
 
 int alphaville_develop_pad(void)
 {
@@ -988,6 +1143,25 @@ int alphaville_develop_pad(void)
     {
         const ScriptLine *l = &script[script_pad_next];
 
+        if (l->steer)
+        {
+            steer_on = l->steer == 1;
+            if (!steer_on)
+            {
+                steer_stick[0] = steer_stick[1] = 0;
+                SDL_JoystickSetVirtualAxis(pad_joystick, SDL_CONTROLLER_AXIS_LEFTX, 0);
+                SDL_JoystickSetVirtualAxis(pad_joystick, SDL_CONTROLLER_AXIS_LEFTY, 0);
+                printf("alphaville: steer: %.3f pad leftx 0\nalphaville: steer: %.3f pad lefty 0\n", floor(now) / 1000,
+                       floor(now) / 1000);
+                if (steer_held)
+                {
+                    SDL_JoystickSetVirtualButton(pad_joystick, SDL_CONTROLLER_BUTTON_B, 0);
+                    printf("alphaville: steer: %.3f pad b 0\n", floor(now) / 1000);
+                    steer_held = 0;
+                }
+                set = 1;
+            }
+        }
         if (!l->pad)
             continue;
         if (l->pad_axis)
@@ -996,6 +1170,8 @@ int alphaville_develop_pad(void)
             SDL_JoystickSetVirtualButton(pad_joystick, l->pad_index, (Uint8)l->pad_value);
         set = 1;
     }
+    if (steer_on)
+        set |= develop_steer(now);
     if (set && step_parts)
         SDL_JoystickUpdate();
     return (int)SDL_JoystickInstanceID(pad_joystick);
@@ -1120,6 +1296,14 @@ static int develop_script_args(const char *path)
             fclose(f);
             return 0;
 #endif
+        }
+        else if (strcmp(word, "steer") == 0)
+        {
+            if (words != 3 || (strcmp(list, "on") != 0 && strcmp(list, "off") != 0))
+                goto bad;
+            l->steer = strcmp(list, "on") == 0 ? 1 : 2;
+            script_pad = 1;
+            SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
         }
         else if (strcmp(word, "window") == 0)
         {
@@ -1559,8 +1743,8 @@ int alphaville_develop_args(int argc, char **argv)
         if (!frame_times_parse(value))
         {
             alphaville_error("--logic-dt display: takes the display's rate (20 to 1000 a second; several, "
-                             "comma-separated, for a change every 10 seconds), then :jitter or :FILE, a "
-                             "file of frame times in ms");
+                             "comma-separated, for a change every 10 seconds), then :jitter, :vrr, :free, "
+                             ":slow, :stall or :FILE, a file of frame times in ms");
             return 0;
         }
     }

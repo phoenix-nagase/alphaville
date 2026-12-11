@@ -125,15 +125,10 @@ def drawn(text, dt):
     return failures
 
 
-def main():
-    args = sys.argv[1:]
-    display = len(args) > 1 and args[0] == "display"
-    if display:
-        args.pop(0)
-    dt = Fraction(args.pop(0)) if len(args) > 1 else None
-    work = args[0]
-    text = open(os.path.join(work, "output.txt"), errors="replace").read()
-    base = open(os.path.join(work, "baseline.txt"), errors="replace").read()
+def check(text, base, dt=None, display=False):
+    """The checks of a run's output (text) against the baseline's, with
+    logic steps of dt (None: what the clock's lines say) or the display's
+    own (display): the failures, what was measured printed."""
     failures = []
 
     said = {Fraction(int(m.group(5)), int(m.group(6))) for m in CLOCK.finditer(text)}
@@ -153,7 +148,7 @@ def main():
     elif dt is None:
         if len(said) != 1:
             print(f"logic: the clock's lines give the steps {sorted(said)}, not one length (--log clock)")
-            return 1
+            return None
         dt = said.pop()
     elif said - {dt} and not display:
         failures.append(f"the clock's steps are {sorted(said)}, not {dt}")
@@ -260,6 +255,21 @@ def main():
 
     print(f"logic: {len(states)} states and {len(cameras)} camera lines as the console's logic's; "
           f"{len(events)} lines of the clock, at most {late:.3f} game steps from its times")
+    return failures
+
+
+def main():
+    args = sys.argv[1:]
+    display = len(args) > 1 and args[0] == "display"
+    if display:
+        args.pop(0)
+    dt = Fraction(args.pop(0)) if len(args) > 1 else None
+    work = args[0]
+    text = open(os.path.join(work, "output.txt"), errors="replace").read()
+    base = open(os.path.join(work, "baseline.txt"), errors="replace").read()
+    failures = check(text, base, dt, display)
+    if failures is None:
+        return 1
     for f in failures:
         print("logic: " + f)
     return 1 if failures else 0

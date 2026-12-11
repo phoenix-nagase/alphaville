@@ -223,6 +223,19 @@ as a player's controller would, in analog mode:
 10 pad y 0
 ```
 
+In a development build, `SECONDS steer on` (to `SECONDS steer off`) moves
+the script's left stick by itself: at each of the game's steps it rolls
+the player's aircraft to put its target (the one its missiles lock on, or
+the HUD's, or else the nearest it can take) above the nose and pulls
+toward it, in eighths of the stick's travel, fires a missile (B) when
+locked on, one each one and a half seconds at most, and prints each
+change as a pad line at its time
+(`alphaville: steer: 14.366 pad leftx 0.5`). With the console's logic
+only, whose state at the game's steps is the game's. Those lines in the
+place of the steer lines fly the same flight with any logic:
+`tools/steer.py ALPHAVILLE DISC N SCRIPT OUT` writes such a script, as
+`tests/scripts/hits-*.txt` were.
+
 A line `SECONDS window WxH` resizes the window, as a player dragging its
 corner does (`6 window 600x1000`), `SECONDS key NAME` presses a key
 and lets it go (`6 key F9`; SDL's names), and `SECONDS set KEY VALUE`
@@ -384,7 +397,16 @@ time give or take 5%, one in eight off by more (a display whose rate
 varies), one in twenty-two or three frames long (frames dropped), one in
 three hundred a hitch of 45 to 105 ms (longer than a game step), runs of
 frames that took no time (vertical sync off) and now and then a wait of
-half a second (the window moved); `display:R:FILE` takes the times from a
+half a second (the window moved); `display:R:vrr` is a display whose
+rate varies (variable refresh), up to `R`: each frame as long as the
+game took to have it ready, from 48 a second to `R`, the rate drifting
+toward another every half second to two seconds; `display:R:free` is
+vertical sync off with no frame limiter, frames from a fifth of a
+millisecond to 8 (a third under one), now and then 10 to 25;
+`display:R:slow` is a computer that draws 20 to 29 frames a second, each
+longer than a game step; `display:R:stall` is frames on time and every 8
+seconds a stall of 3 seconds, a tenth, 5 and 0.6 in turn (the window
+dragged, the program stopped); `display:R:FILE` takes the times from a
 file, a frame's in ms on each line, again and again (a frame log of a
 real display, say). Several rates, `display:60,165,120,144:jitter`, change
 the display to the next every 10 seconds of the frames' time (the window

@@ -390,6 +390,19 @@ static void player_step_past(double h)
         player_past_axes[k] = pad_axes[k];
 }
 
+/* A step left to the game's turns the aircraft in the game's step at
+   once, as on the console (a hit's kick, plr_update_attitude; the controls
+   handed to the player at the flight's start): the aim it carries, the
+   gun's lead mark and the target boxes, jumps with it (tests/aim.py). */
+static void player_left_logged(void)
+{
+#ifdef ALPHAVILLE_DEVELOPMENT
+    if (alphaville_develop_log & ALPHAVILLE_LOG_AIM)
+        printf("alphaville: aim: step %d: the player's aircraft %s\n", sys_frame_count,
+               player_kicked ? "kicked by a hit" : "left to the game's step");
+#endif
+}
+
 static void player_other(void)
 {
     if (alphaville_player_first < 0)
@@ -415,6 +428,7 @@ static void player_whole(PS *p, int kind, const PlayerState *from)
     if (!player_equal(from, &player_base) || kind != player_kind || player_mixed || player_kicked)
     {
         alphaville_player_left++;
+        player_left_logged();
         return;
     }
     if (player_alike && player_equal(&e, &player_first))
@@ -426,6 +440,7 @@ static void player_whole(PS *p, int kind, const PlayerState *from)
     if (player_mixed || (player_angled && player_flipped))
     {
         alphaville_player_left++;
+        player_left_logged();
         player_other();
         return;
     }

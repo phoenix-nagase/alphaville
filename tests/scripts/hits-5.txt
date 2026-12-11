@@ -1,0 +1,61 @@
+# Flying at the mission's targets, for tools/steer.py (docs/release.md,
+# --script): the gun held from four seconds in, and from then the left
+# stick turned toward the target and a missile fired when locked on, by a
+# development build with the console's logic. tools/steer.py writes the
+# hits-N.txt scripts from this one.
+# made by tools/steer.py from steer.txt on mission 5: its steer lines flown with the console's logic
+4 pad a 1
+4.000 pad leftx -0.375
+4.000 pad lefty 0.125
+4.166 pad leftx -0.25
+4.166 pad lefty 0
+4.233 pad leftx -0.125
+6.033 pad leftx 1
+6.033 pad lefty 0.25
+6.200 pad leftx 0.875
+6.200 pad lefty 0.125
+6.300 pad leftx 0.75
+6.366 pad leftx 0.625
+6.400 pad leftx 0.5
+6.466 pad leftx 0.375
+6.500 pad leftx 0.25
+6.500 pad lefty 0
+6.533 pad leftx 0.125
+6.566 pad leftx 0
+6.800 pad leftx -0.25
+7.466 pad leftx -0.125
+8.933 pad leftx 0
+9.700 pad leftx 0.125
+10.166 pad leftx 0.25
+10.500 pad leftx 0.375
+10.500 pad lefty 0.125
+10.600 pad b 1
+10.733 pad leftx 0.25
+10.733 pad lefty 0
+10.800 pad b 0
+11.000 pad leftx 0.375
+11.000 pad lefty 0.125
+11.200 pad leftx 0.5
+11.233 pad leftx 0.375
+11.600 pad leftx 0.5
+11.700 pad leftx 0.625
+11.766 pad leftx 0.75
+11.800 pad leftx 0.875
+11.833 pad leftx 1
+11.833 pad lefty 0.25
+11.933 pad lefty 0.375
+11.966 pad lefty 0.625
+12.000 pad lefty 0.875
+12.033 pad lefty 1
+17.866 pad leftx 0
+17.866 pad lefty 0
+21.533 pad leftx -1
+21.533 pad lefty 1
+23.100 pad leftx -0.875
+23.200 pad leftx -0.75
+23.300 pad leftx -0.625
+23.400 pad leftx -0.5
+23.533 pad leftx -0.375
+23.733 pad leftx -0.25
+23.800 pad leftx 0
+23.800 pad lefty 0
