@@ -29,6 +29,10 @@ enum
    one returns from its main. */
 void alphaville_run_programs(void);
 
+/* The program running now: ALPHAVILLE_BOOT, ALPHAVILLE_DAT00 or
+   ALPHAVILLE_DAT01. */
+int alphaville_program_running(void);
+
 /* The BIOS's Exec: starts the program whose entry point exec->pc0 is.
    Does not return when that is one of the three. */
 int alphaville_Exec(struct EXEC *exec, int argc, char **argv);

@@ -4,12 +4,16 @@
 
 #include <math.h>
 
+#include "programs.h"
 #include "view.h"
 
-/* The game program's mode (Bellissima's sys.h): 4 the flight, 5 the demo
+/* The game program's mode (Bellissima's sys.h): 2 the title and its menus,
+   3 the briefings, the hangar and the debriefing, 4 the flight, 5 the demo
    after the title, which flies a mission too. */
 extern int sys_mode;
 
+#define VIEW_TITLE 2
+#define VIEW_MENU 3
 #define VIEW_FLIGHT 4
 #define VIEW_DEMO 5
 #define VIEW_WIDTH 320
@@ -106,6 +110,7 @@ int alphaville_sky_fog_depth(int depth)
 }
 
 static int view_wide;
+static int view_menus; /* the menus in a wide view */
 static int view_hud_edges;
 static int view_thin_lines;
 /* What the frame is drawn with (alphaville_view_drawn). */
@@ -138,8 +143,16 @@ void alphaville_view_frame(void)
 {
     int margin = 0;
     int rows = 0;
+    const int game = alphaville_program_running() == ALPHAVILLE_DAT00;
+    const int flight = game && (sys_mode == VIEW_FLIGHT || sys_mode == VIEW_DEMO);
+    const int menus = game && (sys_mode == VIEW_TITLE || sys_mode == VIEW_MENU);
 
-    if (view_wide && (sys_mode == VIEW_FLIGHT || sys_mode == VIEW_DEMO))
+    /* The flight's and the demo's world for the window's shape; the menus'
+       2D at the console's proportions in the middle, what extends filling
+       the margins about it, and their 3D as wide as the flight's
+       (docs/architecture.md, "Widescreen"). The boot program's screens and
+       the movies keep 4:3. */
+    if (view_wide && (flight || menus))
     {
         PsyX_SetWideView(1);
         margin = PsyX_GetWideMargin();
@@ -149,13 +162,23 @@ void alphaville_view_frame(void)
     {
         PsyX_SetWideView(0);
     }
+    PsyX_SetWideKeep2D(view_wide && menus);
+    if (view_menus && !(view_wide && menus))
+    {
+        int slot;
+
+        /* Out of the menus: the game's packets there hold other things. */
+        for (slot = 0; slot < 4; slot++)
+            PsyX_SetMarginPackets(slot, 0, 0);
+    }
+    view_menus = view_wide && menus;
     /* lines=thin: the HUD's lines half a console's pixel wide, at the
        window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
-    view_line = view_thin_lines && (sys_mode == VIEW_FLIGHT || sys_mode == VIEW_DEMO) ? 0.5f : 1.0f;
+    view_line = view_thin_lines && flight ? 0.5f : 1.0f;
     PsyX_SetLineWidth(view_line);
     /* The HUD's ranges are the flight's: in other screens the memory holds
        other things. */
-    view_anchored = view_hud_edges && (margin > 0 || rows > 0);
+    view_anchored = view_hud_edges && flight && (margin > 0 || rows > 0);
     PsyX_Anchor_Enable(view_anchored);
 
     alphaville_view_left = -margin;
@@ -163,6 +186,27 @@ void alphaville_view_frame(void)
     alphaville_view_top = -rows;
     alphaville_view_bottom = VIEW_HEIGHT + rows;
     view_world(margin, rows);
+}
+
+void alphaville_view_shown(int w, int h, int *left, int *right, int *top, int *bottom)
+{
+    int margin = 0;
+    int rows = 0;
+
+    if (view_menus)
+    {
+        margin = PsyX_GetWideMargin();
+        rows = PsyX_GetTallMargin();
+    }
+    *left = -margin;
+    *right = w + margin;
+    *top = -rows;
+    *bottom = h + rows;
+}
+
+void alphaville_view_margin_packets(int slot, const void *start, const void *end)
+{
+    PsyX_SetMarginPackets(slot, start, end);
 }
 
 /* Bellissima's HUD_ANCHOR sides (its dat00/hud.h) as PsyCross's. */

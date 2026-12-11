@@ -43,6 +43,12 @@ static const struct
    stack does not grow with each switch. */
 static jmp_buf program_switch;
 static int program_switch_set;
+static int program_running = ALPHAVILLE_BOOT;
+
+int alphaville_program_running(void)
+{
+    return program_running;
+}
 
 void alphaville_run_programs(void)
 {
@@ -54,6 +60,7 @@ void alphaville_run_programs(void)
     program_switch_set = 1;
     if (next)
         program = next - 1;
+    program_running = program;
 
     /* TODO: what loading the program did on the console, restore its
        initialised data and clear its cleared data. Until then a program
