@@ -11,7 +11,8 @@
      to the same number in units, 17407, half as far (obj_draw_all);
    - the cells looked at are those of the view's outline on the ground
      (map_find_rows), five points whose far ones are at a squared 0x13237401
-     two-unit steps (35840 units), marked in a grid of 23 rows of 32 bits;
+     two-unit steps (17919 of them, 35838 units), marked in a grid of 23
+     rows of 32 bits;
    - a cell's or a thing's offset from the camera goes through the GTE as
      16-bit numbers (two-unit steps, so 65534 units), a depth is 16 bits
      (65535 units) and a pixel 11;
@@ -19,9 +20,9 @@
    - the fog begins at a depth of 0x7800 units (30720) and ends at 0x8800,
      with the table (flt_main_ground.inc).
 
-   None of these is in the logic: the game's own tests of what the player
-   or an enemy sees and locks are by distances of their own (the radar's,
-   the missiles', tgt.c's), and what obj_draw_all leaves out still flies.
+   None of these is in the logic: they are tests in the drawing functions,
+   and what obj_draw_all leaves out still flies (the game's state with the
+   setting is the console's: the distance tests).
 
    Here the outline, the grid and the GTE are passed by, as the meshes
    pass the GTE by: the cells about the camera within the scale's distance

@@ -247,13 +247,14 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # The same with distance=farther (docs/draw-distance.md): the ground
-    # past the console's distance, a mesh a cell, moves as evenly, and the
-    # trace has its cells and vertices.
+    # The same with distance=far (docs/draw-distance.md): the ground past
+    # the console's distance, a mesh a cell, moves as evenly, and the trace
+    # has its cells and vertices (half the frames traced: with three times
+    # the meshes the trace is as many times the size).
     add_test(NAME motion-distance COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion-distance
-        "-DARGS=--mission;1;--fly;--quit;8.5;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--trace-motion;${_work}/motion-distance/motion.txt:300:600"
-        "-DSETTINGS=distance=farther"
+        "-DARGS=--mission;1;--fly;--quit;8.5;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--trace-motion;${_work}/motion-distance/motion.txt:300:300"
+        "-DSETTINGS=distance=far"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
