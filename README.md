@@ -90,7 +90,8 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Testing](docs/testing.md): the tests, with your disc and without.
 - [Roadmap](docs/roadmap.md): what is done and what comes next; the plans
   for [high refresh rate](docs/refresh-rate.md) and
-  [native 3D](docs/native-3d.md).
+  [native 3D](docs/native-3d.md), and how the
+  [draw distance](docs/draw-distance.md) is made longer.
 
 ## License
 

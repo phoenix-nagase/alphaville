@@ -13,7 +13,8 @@ commands. Prints a table of the medians (and the GPU's 90th percentile), in
 milliseconds.
 
 The scenes: city, the title's demo low through its city; canyon, mission 16's
-river canyon at its start. Each setting is a line of alphaville.cfg
+river canyon at its start; sea, mission 1's start, high over the open sea
+(not among the default scenes: --scenes city,canyon,sea). Each setting is a line of alphaville.cfg
 (docs/settings.md), "default" for none; each run starts from the defaults
 with that line alone. DISC is the player's disc image; nothing of it is kept.
 """
@@ -29,9 +30,13 @@ SCENES = {
     "city": ["--quit", "111", "--frame-times", "103:7"],
     # mission 16's flight starts low in its canyon, over the river
     "canyon": ["--mission", "16", "--fly", "--quit", "9", "--frame-times", "3:5"],
+    # mission 1's flight starts high over the open sea, islands ahead: the
+    # most ground in view, for the draw distance (distance=far)
+    "sea": ["--mission", "1", "--fly", "--quit", "9", "--frame-times", "3:5"],
 }
 DEFAULT_SETTINGS = ["default", "vertices=precise", "filtering=smooth", "edges=console", "far=console",
-                    "depth=off", "lines=console", "sprites=console", "shading=console"]
+                    "depth=off", "lines=console", "sprites=console", "shading=console", "distance=far",
+                    "distance=farther"]
 LINE = re.compile(r"frame times at (\d+)x(\d+), (\d+) frames: (.*)")
 PART = re.compile(r"(frame|cpu|gpu) median ([\d.]+) 90% ([\d.]+) mean ([\d.]+)")
 

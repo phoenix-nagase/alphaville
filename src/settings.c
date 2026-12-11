@@ -164,6 +164,12 @@ int alphaville_depth_on;
    the corners and by the palettes, as the game's. Read anew for every
    cell and model given, so it changes between two frames. */
 int alphaville_shading_pixel;
+/* distance=far or farther: with vertices=native, the ground, the map's
+   objects, the aircraft and the effects drawn 2 or 4 times as far out as
+   the console draws them, the fog with them
+   (src/game/replace/dat00/flt_main_distance.inc); console (the default):
+   1, the console's distances. Read once a scene drawn. */
+int alphaville_distance_scale = 1;
 
 /* --- The settings and their changes during play --------------------------
 
@@ -239,6 +245,11 @@ static const AlphavilleSettingInfo settings_table[] = {
     { "logic", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_logic,
       "In the works: the flight's logic stepped once for each frame the display shows, not 30 "
       "times a second, the controls read for every frame." },
+    { "distance", "Gameplay", { "console", "far", "farther" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+      "How far out the world is drawn, with vertices=native. console: as the console draws it, the "
+      "ground to 17 cells and aircraft to half that. far: twice as far, the haze moved back with "
+      "it. farther: four times. You see targets sooner, so it changes the game's balance; farther "
+      "takes a faster computer." },
     { "trace", "Extras", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
       "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
 };
@@ -400,6 +411,8 @@ static void apply_geometry(void)
     PsyX_Mesh_SetAverage(alphaville_far_smooth);
     alphaville_depth_on = alphaville_vertices_native && setting_is("depth", "on");
     alphaville_shading_pixel = alphaville_vertices_native && setting_is("shading", "pixel");
+    alphaville_distance_scale = !alphaville_vertices_native ? 1
+                                : setting_is("distance", "farther") ? 4 : setting_is("distance", "far") ? 2 : 1;
     /* textures=console: textures drawn across the screen, as the console
        draws them; anything else, in perspective (with precise vertices). */
     PsyX_Subpixel_Perspective(!setting_is("textures", "console"));

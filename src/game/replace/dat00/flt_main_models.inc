@@ -35,7 +35,9 @@
      edges, as in the game; PsyCross clips;
    - the order table's entry is the farthest corner's depth, whole, as the
      GTE has it: / 64 for the models in quarter units, halved and / 8 for
-     those in units; none at entry 0 or from 0x880;
+     those in units; none at entry 0 or from 0x880 (with distance=far a
+     model in units may be past it, in the port's table that goes on from
+     there: flt_main.c);
    - the colours are the face's: one, one a corner, or for the lit model
      what the GTE's light makes of each corner's normal (its NCT and NCS,
      with the light matrix obj_draw_all has set), the same values as the
@@ -98,6 +100,7 @@ static void model_vertices(const short *s, int n, const double *place, int turne
 {
     MATRIX g;
     double r[3][3], t[3];
+    const double most = scale == 1.0f ? (double)distance_depth() : 65535.0;
     int i, j, k;
 
     gte_ReadRotMatrix(&g);
@@ -136,7 +139,8 @@ static void model_vertices(const short *s, int n, const double *place, int turne
         model_at[k][0] = (float)c[0] * scale;
         model_at[k][1] = (float)c[1] * scale;
         model_at[k][2] = (float)c[2] * scale;
-        model_sz[k] = !(c[2] > 0) ? 0 : c[2] >= 65535.0 ? 65535 : (int)c[2];
+        /* (a model in units may be past the GTE's 65535 with distance=far) */
+        model_sz[k] = !(c[2] > 0) ? 0 : c[2] >= most ? (int)most : (int)c[2];
     }
 }
 
@@ -278,7 +282,7 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
         if (back ? !(det < 0) : !(det > 0))
             continue;
         m = kind == MODEL_FT ? (m >> 1) >> 3 : m >> 6;
-        if (m == 0 || m >= 0x880)
+        if (m == 0 || m >= (kind == MODEL_FT ? distance_entries() : 0x880))
             continue;
         tpage = uv[1] >> 16;
         clut = uv[0] >> 16;
@@ -320,7 +324,7 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
         /* by its depth; of faces in one plane, the later (ground_depth_mode) */
         ground_depth_mode(GROUND_DEPTH_WRITTEN, f * GROUND_DEPTH_STEP);
         PsyX_Mesh_Polygon(&model_packets[disp_buf][model_count], code, tpage, clut, v);
-        addPrim(w->ot + m, &model_packets[disp_buf][model_count]);
+        addPrim(distance_entry(w, m), &model_packets[disp_buf][model_count]);
         model_count++;
     }
 }

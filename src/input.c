@@ -156,6 +156,7 @@ static InputHotkey input_hotkeys[] = {
     { "depth", "" },
     { "shading", "" },
     { "sprites", "" },
+    { "distance", "" },
     { "trace", "" },
 };
 

@@ -681,6 +681,10 @@ extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
+/* distance=far (its flt_main.c): what was drawn past the console's distances. */
+extern unsigned int alphaville_distance_cells, alphaville_distance_objects, alphaville_distance_models,
+    alphaville_distance_effects, alphaville_distance_reached, alphaville_distance_faces,
+    alphaville_distance_high;
 extern unsigned int alphaville_shading_lit;                         /* the lit model lit per pixel */
 extern unsigned int alphaville_shading_fogged;                      /* cells and map objects faded per pixel */
 extern double alphaville_shading_off;
@@ -860,6 +864,11 @@ void alphaville_develop_vsync(void)
                    alphaville_ground_whole);
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
+            printf("alphaville: develop: past the console's distances: %u cells of the ground (%u the high "
+                   "ground's), %u faces, %u map objects, %u models, %u effects; %u cells within the setting's\n",
+                   alphaville_distance_cells, alphaville_distance_high, alphaville_distance_faces,
+                   alphaville_distance_objects,
+                   alphaville_distance_models, alphaville_distance_effects, alphaville_distance_reached);
             printf("alphaville: develop: shading per pixel: %u corners of the lit model, a corner's colour "
                    "%.2f at most from the coprocessor's; %u cells and map objects in the fog by the pixel\n",
                    alphaville_shading_lit, alphaville_shading_off, alphaville_shading_fogged);
@@ -1460,11 +1469,14 @@ static void develop_window_lines(void)
    the view's size, the HUD's corners at the window's and its lines' width,
    the 2D primitives whose textures were drawn sharp (PsyX_Sharp2DCount),
    the drawing environment's background fills (PsyX_EnvFillCount), the
-   player's aircraft from its whole model; and the flight's frames, its
-   updates and its logic steps so far. */
+   player's aircraft from its whole model; what distance=far drew past the
+   console's distances (the ground's cells, their and the map objects'
+   faces, the map's objects, the models, the effects); and the flight's
+   frames, its updates and its logic steps so far. */
 static void develop_settings_frame(void)
 {
     static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0, sharp0, fills0;
+    static unsigned int cells0, faces0, objects0, models0, effects0;
     unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp, fills;
     int width, height, anchored, i;
     float line;
@@ -1485,11 +1497,15 @@ static void develop_settings_frame(void)
         printf(" %s=%s", info->key, alphaville_setting_applied(info));
     }
     printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u fogged %u view %dx%d "
-           "anchored %d line %.2f sharp %u fills %u aircraft whole %d trace %d; frames %u updates %u logic %u\n",
+           "anchored %d line %.2f sharp %u fills %u aircraft whole %d trace %d "
+           "past cells %u faces %u objects %u models %u effects %u; frames %u updates %u logic %u\n",
            meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
            PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, alphaville_shading_fogged - fogged0,
            width, height, anchored, line, sharp - sharp0, fills - fills0,
-           alphaville_aircraft_whole, alphaville_trace_kept(), alphaville_flight_frames,
+           alphaville_aircraft_whole, alphaville_trace_kept(), alphaville_distance_cells - cells0,
+           alphaville_distance_faces - faces0, alphaville_distance_objects - objects0,
+           alphaville_distance_models - models0, alphaville_distance_effects - effects0,
+           alphaville_flight_frames,
            alphaville_flight_updates, alphaville_logic_steps);
     meshes0 = meshes;
     exact0 = exact;
@@ -1500,6 +1516,11 @@ static void develop_settings_frame(void)
     fogged0 = alphaville_shading_fogged;
     sharp0 = sharp;
     fills0 = fills;
+    cells0 = alphaville_distance_cells;
+    faces0 = alphaville_distance_faces;
+    objects0 = alphaville_distance_objects;
+    models0 = alphaville_distance_models;
+    effects0 = alphaville_distance_effects;
 }
 
 void alphaville_develop_frame(void)

@@ -29,6 +29,7 @@ start on, fixes and gameplay changes off.
 | `far` | graphics | `smooth` (the default), `console` | textures drawn smaller than they are, with `vertices=native`: the far ground, and anything seen along its surface. `smooth`: each pixel is the average of the texels it covers, so far water and far ground are even where the console's glitter; and the ground keeps one picture at every distance, where the game changes to a half-size copy of it two cells from the aircraft (in the mountains of mission 2 the ground's textures shifted there as the aircraft came closer). `console`: the nearest texel, and the game's half-size copies far, as the console draws |
 | `depth` | graphics | `on` (the default), `off` | with `vertices=native`, what is drawn in 3D is drawn by its depth: of two things at one place on the screen the nearer shows. The console has no depths, and the game draws far to near by a table of some two thousand places, where a part of an aircraft could show through another (a nozzle through the wing) and a far hillside over a near one. Smoke, explosions and exhausts are drawn after the rest, behind what is before them. `off`: the game's order alone |
 | `shading` | graphics | `pixel` (the default), `console` | what the game shades at a polygon's corners, with `vertices=native`. `pixel` works the same formulas out at every pixel: the sun's light on the player's aircraft seen from behind (`model=original`), from the model's own normals, so a curved panel is lit across its curve and not in flat steps from corner to corner; and the ground's and the buildings' fade into the haze at the horizon, which follows each pixel's distance in one smooth band, where the game fades a whole face at a time, in 16 steps, and the far ground ends in a zigzag of faces. At a corner the light is the game's colour to within a shade of 255, and at the distances of the game's 16 steps the haze is the game's ([native 3D](native-3d.md#shading-per-pixel-done)). `console` shades at the corners and by the face, as the console does. Where the graphics driver is OpenGL ES 2 (the web), it is always the console's |
+| `distance` | gameplay | `console` (the default), `far`, `farther` | how far out the flight's world is drawn, with `vertices=native`. `console`: as the console draws it, the ground and what stands on it to 17 cells of the map (34,814 of the game's units), aircraft, ground units, missiles and effects to half that. `far`: all of it twice as far, the haze at the horizon moved back with it; `farther`: four times as far. Targets are seen sooner, which changes the game's balance, so it starts as the console's; the game itself plays the same, state for state. `farther` draws some two thousand more cells of ground a frame and takes the GPU a few milliseconds more ([draw distance](draw-distance.md)) |
 | `trace` | extras | `off` (the default), `on` | `on` keeps a record of the last frames drawn for F9 to write, to find what moves unevenly (below) |
 
 `trace=on` keeps PsyCross's record of the last 600 frames of the flight
@@ -71,12 +72,13 @@ seconds; the keys are in `controls.cfg` (`key.SETTING`, [controls](controls.md#s
 | 5 | `filtering` | - | `hud` |
 | 6 | `far` | = | `model` |
 
-`sprites`, `depth`, `shading` and `trace` have none until one is given them.
+`sprites`, `depth`, `shading`, `distance` and `trace` have none until one is
+given them.
 
 **The menu.** F1, or a game controller's guide button (or its share or
 capture button, where it has one), opens the settings menu over the game,
 and closes it again. It lists the settings by their kind (Graphics,
-Extras), each with its values, the one chosen marked; the help of the
+Gameplay, Extras), each with its values, the one chosen marked; the help of the
 setting under the pointer, the keys' or the controller's focus is below
 the list. Under Extras are also the level select and the game's model
 viewer, which start from the title's menu ([extras](extras.md)). The arrow keys or the controller's directional pad move about
