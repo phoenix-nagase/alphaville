@@ -1,6 +1,6 @@
 # Roadmap
 
-Alphaville plays Ace Combat 2 as the console does by default. Every
+Alphaville plays Ace Combat 2 natively on modern systems. Every
 enhancement is a setting, sorted [by kind](#enhancement-kinds).
 
 ## 0.1: the game runs (released 2026-12-07)
@@ -35,20 +35,25 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
 ## 0.6: delta time
 
 - The game's logic at the display's rate.
+- The menus, the hangar and the briefing in widescreen and at the
+  display's rate.
 - Draw distance.
 - Sound resampled as the console's sound chip does.
 - Level select and model viewer.
+- The platform layer separate from the game's code.
 
-## 1.0
+## 0.7
 
-- The console's game by default: whatever changes how the game plays is
-  off until chosen.
-- Every release: Europe, France, Germany and Japan, as well as the USA.
 - Wingman orders in flight.
 - Sharper 2D: the HUD, the menus and the movies upscaled.
 - Remastered aircraft models.
 - Android.
-- The platform layer separate from the game's code.
+
+## 1.0
+
+- Every release: Europe, France, Germany and Japan, as well as the USA.
+- The defaults settled.
+- Fixes and new options from playtesting.
 
 ## Enhancement kinds
 
