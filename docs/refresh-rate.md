@@ -245,7 +245,14 @@ between the updates to 0.12.
 6. **The demo and replays**, which play recorded poses: placed between them
    the same way. Done (above).
 
-The menus, briefings and movies stay at the console's rate.
+Outside the flight the frames are the game's. The title's and the
+briefings' screens update and draw 60 times a second (Bellissima's
+`sys_vsync_mode` 0, a wait of one vertical blank), so a display of 60 a
+second shows each once and a faster one shows each more than once; their
+pictures are wide with `widescreen` ([architecture](architecture.md#widescreen)).
+Drawing between their frames (the hangar's model, the cursors, the panels
+that slide, the fades, the briefing map's scroll and markers) is to come.
+The movies play at their own rate.
 
 ## The setting
 

@@ -57,6 +57,22 @@ void alphaville_hud_anchor(int slot, const void *start, const void *end, int sid
 /* At each frame's end: whether the next is drawn wide, and its sides. */
 void alphaville_view_frame(void);
 
+/* The menus in a wide view (widescreen=on, docs/architecture.md,
+   "Widescreen"): the edges of what is shown of a display w by h, the
+   console's 0, w, 0 and h, or past them by the wide view's margins; and a
+   range of the game's packets, one of four slots, that it draws into the
+   margins on purpose (a pattern that goes on there), which the 2D's cut at
+   the display's edges leaves (PsyX_SetMarginPackets). */
+void alphaville_view_shown(int w, int h, int *left, int *right, int *top, int *bottom);
+void alphaville_view_margin_packets(int slot, const void *start, const void *end);
+
+/* A test's counts: the frames of the menus drawn in a wide view, and the
+   lines past the console's screen the margins showed (alphaville_view_margin_line
+   counts one). */
+extern unsigned int alphaville_view_menu_frames;
+extern unsigned int alphaville_view_margin_lines;
+void alphaville_view_margin_line(void);
+
 /* What the frame being drawn is drawn with: the view's width and height in
    the console's pixels (320x240 at 4:3), whether the HUD's corners are at
    the window's (hud=edges), and the HUD's lines' width in them. */

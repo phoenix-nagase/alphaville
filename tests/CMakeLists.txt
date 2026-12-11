@@ -113,6 +113,26 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
+    # The menus in a wide view: the campaign's start, from the boot through
+    # the title, the opening briefing, the hangar, mission 1 and its
+    # debriefing, in a window of each shape, with widescreen=on and off
+    # (tests/menus_wide.py).
+    foreach(_shape 16x9:1280x720:wide 21x9:1680x720:wide 9x16:540x960:tall 4x3:960x720:square)
+        string(REPLACE ":" ";" _shape ${_shape})
+        list(GET _shape 0 _name)
+        list(GET _shape 1 _size)
+        list(GET _shape 2 _kind)
+        set(_menus "--window;${_size};--finish;won:5;--press;cross:3,start:5;--quit;125")
+        add_test(NAME menus-wide-${_name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-wide-${_name}
+            "-DARGS=${_menus}"
+            "-DBASELINE=${_menus}"
+            "-DSETTINGS=widescreen=on" "-DBASELINE_SETTINGS=widescreen=off"
+            "-DEXPECT=mission 1 ends as won"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_wide.py;${_kind}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
     # The ground the map is drawn from stays inside the game's grid in the
     # widest view, at every heading (tests/map_grid.py).
     add_test(NAME map-grid COMMAND ${CMAKE_COMMAND}
