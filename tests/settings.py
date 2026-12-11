@@ -8,7 +8,7 @@ settings) or the next step of the game's (framerate and logic), and each
 frame drawn after it shows what it changes, by --log settings: the meshes
 drawn, the vertices between the console's pixels, the polygons in
 perspective, the cells faded by the pixel, the render target's samples, the view's size, the HUD's
-corners and lines, the 2D primitives drawn sharp, the aircraft's whole model, the trace kept, the frames
+corners and lines, the 2D primitives drawn sharp, the background's fills, the aircraft's whole model, the trace kept, the frames
 for each update and the logic's steps. The game's state, by --log state,
 is the one of the baseline's run, without the changes.
 
@@ -27,7 +27,8 @@ import sys
 
 FRAME = re.compile(r"settings: frame (\d+) at ([\d.]+) s: (.*?); meshes (\d+) subpixel (\d+) of (\d+) "
                    r"perspective (\d+) of (\d+) samples (\d+) whole (\d+) fogged (\d+) view (\d+)x(\d+) anchored (\d) "
-                   r"line ([\d.]+) sharp (\d+) aircraft whole (\d) trace (\d+); frames (\d+) updates (\d+) logic (\d+)")
+                   r"line ([\d.]+) sharp (\d+) fills (\d+) aircraft whole (\d) trace (\d+); "
+                   r"frames (\d+) updates (\d+) logic (\d+)")
 
 failures = []
 
@@ -47,7 +48,8 @@ class Frame:
         (self.meshes, self.exact, self.total, self.persp, self.ptotal, self.samples, self.whole, self.fogged,
          self.width, self.height, self.anchored) = (int(x) for x in g[3:14])
         self.line = float(g[14])
-        self.sharp, self.aircraft, self.trace, self.frames, self.updates, self.logic = (int(x) for x in g[15:21])
+        (self.sharp, self.fills, self.aircraft, self.trace, self.frames, self.updates,
+         self.logic) = (int(x) for x in g[15:22])
 
 
 # What a frame drawn with each value shows (f: the frame, first: the
@@ -100,6 +102,11 @@ def settings_test(work, out):
     check(len(frames) > 600, f"--log settings has the frames drawn ({len(frames)})")
     check(len(changes) == 37, f"every change of the script saved ({len(changes)} of 37)")
     first = next(f for f in frames if f.meshes > 0)
+    # the flight's frames each begin with the background's fill (SetDrawEnv's
+    # isbg, PsyCross's TILE after the mask setting)
+    flight = [f for f in frames if f.meshes > 0]
+    check(all(f.fills >= 1 for f in flight),
+          f"the flight's frames each filled with the background ({sum(f.fills >= 1 for f in flight)} of {len(flight)})")
     for key, value, saved, effect in changes:
         what = f"{key}={value}"
         step = key in ("framerate", "logic")

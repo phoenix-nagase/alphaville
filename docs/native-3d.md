@@ -651,6 +651,18 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   It was so with `vertices=precise` too. Averaged it is a faint even
   sheen with soft glints near the aircraft (a quarter of the bright lines,
   the `far-picture` test).
+- **Under the river, the background's colour.** Nine texels in ten of the
+  water's texture are undrawn. On the console each frame begins with a
+  fill of the screen in the mission's background colour, mission 16's a
+  dark green, which the game asks for in its drawing environment
+  (`SetDrawEnv` with `isbg`, a TILE in the packet after its mask setting);
+  the river is that green with glints and the walls' reflection. PsyCross
+  built the packet without the fill, so the water's holes kept what an
+  earlier frame had drawn there, the HUD's lines and the walls smeared as
+  the view moved. Its `SetDrawEnv` now builds the console's packet (the
+  `unit` test, against the console's GPU dump); the fill is drawn as wide
+  as a wide view, as any shape drawn to the display's edges, and counted
+  (`PsyX_EnvFillCount`; the `settings` and `far-picture` tests).
 - **The game's order is by a table of places, a face at its farthest
   corner's.** A part of an aircraft is a model of its own, and a face of
   one part can be at a nearer place than a face of another that is before
