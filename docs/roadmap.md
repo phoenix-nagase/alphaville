@@ -46,12 +46,9 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
 - Every release: Europe, France, Germany and Japan, as well as the USA.
 - Wingman orders in flight.
 - Sharper 2D: the HUD, the menus and the movies upscaled.
-- The platform layer separate from the game's code.
-
-## After 1.0
-
 - Remastered aircraft models.
-- Android, then other platforms.
+- Android.
+- The platform layer separate from the game's code.
 
 ## Enhancement kinds
 
