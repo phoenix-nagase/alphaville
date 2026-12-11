@@ -1788,6 +1788,19 @@ for one off the screen, rendered aside and copied into VRAM (the
 `map-resize` test). Anchors are on only in a flight with a wide view's margins:
 elsewhere that memory holds other things.
 
+**The draw distance.** With `distance=far` or `farther` the meshes are
+given further out than the game draws ([draw distance](draw-distance.md)):
+the port's `map_draw_rows`, `map_draw_rows_high` and `map_draw_objs` hand
+over to loops of its own (`src/game/replace/dat00/flt_main_distance.inc`)
+that try every cell and map object about the camera within the setting's
+distance against the view, and the game's `obj_draw_all` is followed by
+the actors and missiles it left out for theirs. The scene's order table
+goes on in a table of the port's, linked in at the game's last entry when
+`map_draw` begins a scene; the fog's depths, the largest depth and the
+table's length are asked of one place (`distance_*`, `ground_fog_*`), so
+at the console's distance every number is the game's. A cell or a map
+object past the console's distance is one mesh of all its faces.
+
 ## Geometry
 
 The game does its 3D with the geometry coprocessor, through the SDK's
@@ -1982,14 +1995,15 @@ kind:
 
 - between two frames (`alphaville_settings_frame`, from
   `alphaville_PutDispEnv` once the frame is shown and before the next is
-  begun): all the graphics settings and `trace`. What they set is read
+  begun): all the graphics settings, `distance` and `trace`. What they set is read
   while a frame is built or drawn (PsyCross's sub-pixel vertices, its
   meshes' filtering and averaging, its sharp 2D, its dither, the screen's render target,
   made again with the samples `edges` asks for at the next frame; the
   view's width, the HUD's anchors and lines, worked out each frame by
   `alphaville_view_frame`; the flags the game's replaced drawing reads for
-  the ground, the models and the effects as meshes, their depths and the
-  player's whole model), so a frame is drawn with one set of them.
+  the ground, the models and the effects as meshes, their depths, the
+  draw distance's scale and the player's whole model), so a frame is drawn
+  with one set of them.
 - at a step of the game's (`alphaville_settings_step`, from `frames_run`
   in `flt_main.c` at a call of the game's frame with no game step owed):
   `framerate` and `logic`, which say how a call steps and draws. The

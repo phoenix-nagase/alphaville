@@ -694,6 +694,13 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   same part of the distance near and far (under a millionth) and faces in
   one plane can be told apart by so little.
 
+## Further out
+
+As meshes the ground, the models and the effects can be drawn further out
+than the console draws them, which the coprocessor's 16-bit depths would
+not allow: `distance=far` and `farther`, a Gameplay setting, off by
+default ([draw distance](draw-distance.md), with what it costs a frame).
+
 ## Tests
 
 - Shading per pixel: the lit model's corners within a shade of the

@@ -43,3 +43,6 @@
 23 set framerate display
 24 set logic console
 25 set framerate console
+25.6 set distance far
+26.2 set distance farther
+26.8 set distance console

@@ -303,10 +303,14 @@ for each step whatever `framerate` says):
 - **Remastered aircraft models** (Graphics; a stretch goal): the player's
   aircraft complete from every side, with the moving controls and the
   sun's light of the game's model behind it, as `model=remastered`.
-- **Draw distance** (Gameplay, off by default): ground, aircraft and targets
-  further out, the fog moved back with them. The game's fixed tables of
-  objects and effects, and its packet buffers, sized for the console's
-  2 MB, made larger with it.
+- **Draw distance** (Gameplay, off by default), done as `distance=far`
+  and `farther` ([draw distance](draw-distance.md)): the ground, the
+  map's objects, aircraft, ground units and effects two and four times as
+  far out, the fog moved back with them, with `vertices=native`. The
+  game's fixed tables of objects and effects needed nothing: they hold
+  what exists, not what is drawn; and the meshes are not in its packet
+  buffers. Left: the game's own polygons (`vertices=precise`) at the
+  console's distance, and far models with more faces.
 - **Sharper 2D** (Graphics): the HUD's, the text's and the menus' textures
   scaled up when they are loaded from the player's disc (a pixel-art
   scaler), and the movies scaled smoothly, rather than shown as the
