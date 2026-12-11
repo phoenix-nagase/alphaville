@@ -35,18 +35,68 @@ which sit beside Bellissima's and not in it.
         │  with Psy-Q-compatible headers and a web build
         ▼
   Alphaville: what PsyCross does not cover, or what this game needs
+   the platform (src/platform/):
     disc      → the player's disc image (.bin/.cue, .iso, .chd); files
                 read at once
     input     → the keyboard and game controllers as the console's pad
     settings  → alphaville.cfg, changed during play by keys and a menu
                 drawn over the picture (Dear ImGui)
     saves     → the memory card's files as files of the player's folder
+   the game's (src/game/):
     replace   → the port's own versions of game functions and units
     programs  → the three programs linked as one, switched where the game
                 called the BIOS
     memory    → the absolute addresses the game uses, mapped to host memory
     sound     → streamed music and the movies, read from the image
 ```
+
+## The platform and the game
+
+The port's own code is in two folders. `src/platform/` is what does not
+depend on the game: `main.c` (the arguments, the log, PsyCross's window,
+the order of the start), `disc.c` (the image, checked to be the game's
+release), `input.c` (`controls.cfg`, the controller's record, the rumble),
+`settings.c` (`alphaville.cfg` and changes during play), `overlay.cpp`
+(the notes and the settings menu), `card.c` (the saves as files),
+`prefs.c` (the player's folder), `log.c`, `trace.c` (the motion trace and
+F9) and `bios.c` (the BIOS calls PsyCross cannot name). `src/game/` is
+Ace Combat 2's: the replaced units, the memory map, the programs, the
+clock, the wide view, the sound and the movies, and what it gives the
+platform.
+
+The rule: nothing in `src/platform/` includes a header of `src/game/` or
+of Bellissima. The platform is compiled apart (the `alphaville_platform`
+object library), with its own folder alone to include from, and the
+`boundary` test (`tests/boundary.cmake`) names any include that crosses.
+The game includes the platform's headers by their path
+(`../platform/settings.h`).
+
+The platform calls the game through `src/platform/game.h`, functions the
+game defines (`src/game/game.c`): `alphaville_game_register` first of all,
+then its options, its window, what it loads from the disc, its keys and
+its run. Registering, the game gives the platform what is its own, and
+the platform keeps the mechanism:
+
+| The game registers | With | The platform keeps |
+|---|---|---|
+| the release it plays: title, region, volume, program | `alphaville_disc_expect` | finding, opening and checking the image; the messages |
+| its settings' rows, in the menu's order (`src/game/config.c`) | `alphaville_settings_register` | reading, saving and changing them; its own rows `edges`, `dither`, `sprites`, `resample` and `trace`, placed among the game's by `ALPHAVILLE_SETTING_PLATFORM` |
+| its buttons, analog inputs, numbers, presets, the settings' keys and `controls.cfg`'s comments on them (`src/game/controls.c`) | `alphaville_input_register` | parsing and writing `controls.cfg`, `mode` and `rumble`, the record, the menu's button |
+| the menu's kinds, and its groups of rows (the Extras, `src/game/extras_menu.cpp`) and an event hook | `alphaville_overlay_kinds`, `alphaville_overlay_group`, `alphaville_overlay_events` | the menu, the notes, the settings' keys |
+| the motion trace's groups and lists by name | `alphaville_trace_names` | `trace=on`, F9, the file |
+| a development build's scripted buttons and controller | `alphaville_input_scripted` | asking them at each read |
+
+What stays the game's: the settings whose apply sets what the game's
+replaced code reads (`vertices` and the other drawing settings,
+`framerate`, `logic`, `distance`, `widescreen`, `hud`, `lines`, `model`,
+`filtering`, whose meshes are drawn only with `vertices=native`), the look,
+the throttle and the target view, which the game's replaced code asks for
+by name (`alphaville_input_axis`, `alphaville_input_held`,
+`alphaville_input_number`), and the development build's options
+(`src/game/develop.c`), which act on the game's code. Without a game's
+registration the platform has its own settings, the menu's button and
+its kinds in the table's order, so that its parts run alone (the unit
+test).
 
 ## Open-source parts, and how they are used
 
@@ -1289,8 +1339,9 @@ turns it off ([settings](settings.md)).
 each polygon, line and sprite of the display's lists, its texture, whether
 it is in perspective, and its corners where they are drawn, each with the
 vertex it was drawn at (the thing's kind, the thing, and the vertex's
-number in it). The port names the kinds and the lists (`src/platform/trace.c`) and
-notes each frame's place between the game's. `--trace-motion` writes it
+number in it). The port names the kinds and the lists (`src/game/game.c`,
+by `src/platform/trace.c`) and notes each frame's place between the
+game's. `--trace-motion` writes it
 to a file as it goes ([releases](release.md)); `trace=on` keeps the last
 600 frames for F9 to write ([settings](settings.md)). `tools/motion.py`
 follows each polygon from frame to frame by its vertices, and lists the
@@ -1894,11 +1945,13 @@ controller's kind, its buttons, its sticks) and turns the first port's
 into actions through the controls the player chose in the game's
 KEY CONFIG, a table for each kind of controller (digital pad, analog pad,
 analog joystick, neGcon). The port replaces the decoding, in the game
-program and the movie player: `src/platform/input.c` gives it what a controller in
-the first port would have sent, made from the host's keyboard and its
-first game controller (SDL's GameController, so any controller SDL has a
-mapping for, the browser's on the web), and the other ports are empty. The
-game's own controls and options stay as they were.
+program and the movie player: `src/platform/input.c` gives it what a
+controller in the first port would have sent (its buttons, presets and
+the port's own inputs registered by `src/game/controls.c`), made from the
+host's keyboard and its first game controller (SDL's GameController, so
+any controller SDL has a mapping for, the browser's on the web), and the
+other ports are empty. The game's own controls and options stay as they
+were.
 
 The controller is analog while the game controller is the one played
 with (a button pressed, or a stick or trigger moved past half way, last
@@ -1984,11 +2037,13 @@ game no longer reads.
 
 ## Settings during play
 
-`src/platform/settings.c` has one table of the settings: each one's values (the
-first its default), its enhancement kind, when a change takes effect, an
-apply function that puts the values in effect into the port and PsyCross,
-and its help for the menu. At the start every apply function runs once.
-A change during play (a key, the menu, a script's `set` line) is written
+`src/platform/settings.c` has one table of the settings, the game's rows
+(`src/game/config.c`) with the platform's own among them
+([the platform and the game](#the-platform-and-the-game)): each one's
+values (the first its default), its enhancement kind, when a change takes
+effect, an apply function that puts the values in effect into the port and
+PsyCross, and its help for the menu. At the start every apply function
+runs once. A change during play (a key, the menu, a script's `set` line) is written
 to `alphaville.cfg` and waits; the table keeps the value in effect apart
 from the one saved, and puts a change in effect at a safe point of its
 kind:
@@ -2024,7 +2079,9 @@ saved and shown so in the menu; none is now. The `settings` test changes
 every setting both ways during a flight and finds the game's state, step
 for step, as without the changes ([testing](testing.md)).
 
-The keys and the menu are `src/platform/overlay.cpp`, on Dear ImGui. PsyCross
+The keys and the menu are `src/platform/overlay.cpp`, on Dear ImGui; the
+menu's kinds and the Extras' rows are the game's (`src/game/game.c`,
+`src/game/extras_menu.cpp`). PsyCross
 gives the game two hooks: each SDL event as it reads it, before it handles
 it (`g_cfg_eventHook`), and a call after the frame is drawn to the
 window's framebuffer and before it is shown (`g_cfg_overlay`). The event
