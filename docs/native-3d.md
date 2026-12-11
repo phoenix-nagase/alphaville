@@ -94,7 +94,7 @@ earth's curve at its own place, the frames between placed from the poses
    game makes its camera of, not of the game's matrix. *Done*
    ([below](#the-camera-done)).
 
-Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d)),
+Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d-released-2026-12-11)),
 done as [settings](settings.md): shading per pixel (`shading=pixel`, the
 default, [below](#shading-per-pixel-done)), far textures averaged (`far=smooth`) and the
 meshes drawn by their depths (`depth=on`), both the default

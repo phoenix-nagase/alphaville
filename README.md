@@ -88,10 +88,9 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Releases and development builds](docs/release.md): the packages, and
   the development build's switches for testing.
 - [Testing](docs/testing.md): the tests, with your disc and without.
-- [Roadmap](docs/roadmap.md): what is done and what comes next; the plans
-  for [high refresh rate](docs/refresh-rate.md) and
-  [native 3D](docs/native-3d.md), and how the
-  [draw distance](docs/draw-distance.md) is made longer.
+- [Roadmap](docs/roadmap.md): what each release holds.
+- [High refresh rate](docs/refresh-rate.md), [native 3D](docs/native-3d.md)
+  and [draw distance](docs/draw-distance.md): how each works.
 
 ## License
 
