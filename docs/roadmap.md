@@ -230,34 +230,70 @@ target for the rest of the step.
 a playtest; `framerate=display` with it, as `logic=display` draws a frame
 for each step whatever `framerate` says):
 
-- A playtest at 60, 120, 144 and 165 a second, with vertical sync and
-  without, a display whose rate varies, and the window dragged between
-  two displays; a development build's `--log display` records each
-  frame's time as taken, which `--logic-dt display:R:FILE` plays back
-  under `--fast` against the console's logic.
+- What the machine checked (development build, `--fast`, against the
+  console's logic; [testing](testing.md#every-display)): displays of
+  60, 75, 120, 144, 165 and 240 a second, one whose rate varies from 48
+  up to 144 and to 240, vertical sync off at 60 and 144, a rate changed
+  from 144 to 60 and back, a computer drawing 20 to 29 frames a second,
+  stalls of a tenth of a second to five seconds, and the jittered
+  displays: the same game at every game step, no step run twice or
+  skipped, the clock never back, the camera and the player's aircraft
+  moving by their step's share from one frame to the next (the
+  `displays` tests, `tools/displays.py`); the player's aircraft within
+  bounds of the console's logic's with a display whose rate varies and
+  with vertical sync off (`player-display-vrr`, `player-display-free`);
+  the gun's lead mark, the target box and the missiles where the
+  console's frames place them, with a hit's kick on the aircraft
+  (`aim-kick`) and with missiles locked on and hitting in missions 5,
+  30 and 31 (`aim-hits-N`, flown by `tools/steer.py`'s scripts; 25 and
+  28 hit too with `tests/scripts/combat.txt`).
+- The web build runs `logic=display`: each frame waits for the browser's
+  next animation frame (before, a paced frame never gave the page back
+  and the browser stopped drawing), the display's rate taken as 60 and
+  each frame's time measured: in a browser's window frames of 8 to 17
+  ms, the page answering. A headless browser draws no animation frames
+  to a paced page, so the web build is in the playtest.
+- **The playtest**, short, each with `logic=display` and
+  `framerate=display`, then once with `logic=console` to compare:
+  1. Mission 1 at the display's own rate (60, 120, 144 or 165), vertical
+     sync on: rolls, pulls, the look, the gun; the aircraft, the ground
+     and the HUD move evenly, the controls answer sooner.
+  2. The same with vertical sync off, and on a display whose rate varies
+     (VRR, G-Sync, FreeSync) if there is one.
+  3. The window dragged to a display of another rate, and held still
+     by its title bar for a few seconds, mid-flight: the game picks up,
+     no burst of steps.
+  4. A mission with missiles at aircraft (4, 25): the lead mark, the
+     target boxes and the missiles' trails, a missile meeting its
+     target; and the player hit (the aircraft's jolt, as on the
+     console).
+  5. The pause and the settings menu mid-flight, `logic` changed there,
+     and the replay after the mission with `model=replay`.
+  6. The web build in a browser, mission 1 for a minute.
+  7. A slow computer, or a busy one: below 30 frames a second the game
+     slows as with the console's logic.
 - What differs from the console's logic, by design: a change of the
   controls within a game step is taken for the time it was held, so the
   game's state is its own from there (the aircraft within the `player`
   tests' bounds); the replay records that game. What stays on the game's
   steps (the other actors' decisions, periods and countdowns, collisions,
-  the HUD's text and numbers) is drawn at the logic's time but changes
-  30 times a second.
+  a hit's kick on the player's aircraft, the HUD's text and numbers) is
+  drawn at the logic's time but changes 30 times a second.
 - The settings: `model=replay` draws the player's aircraft from the
-  logic too, as the other views do, and wants a look in the playtest;
-  a change of `logic` or `framerate` from the menu waits for a whole
-  game step (at most a 30th of a second); the settings menu and the
-  pause leave the steps going.
+  logic too, as the other views do; a change of `logic` or `framerate`
+  from the menu waits for a whole game step (at most a 30th of a
+  second); the settings menu and the pause leave the steps going.
 - Slow computers: below 30 frames a second the game slows, as with the
   console's logic; the shortest step is a 32nd of a game step (960 a
   second).
-- The web build: not tried. Where SDL does not report the display's
-  rate it is taken as 60, and frames of another rate are measured each
-  rather than taken as on time.
-- Gaps known: mission 4's combat at 5/24 has two frames whose gun lead
-  mark is half its step's move from where the console's frames place it
-  (a jump of the ring the `aim` tests do not tell from one); hits are
-  measured in one flight (mission 25), as the tests' scripts seldom
-  lock on.
+- Gaps known: with steps of 5/24 a target box in a game step's frame
+  drawn past its whole time can be up to 0.4 pixels behind where the
+  console's frames place it, a fifth of its move in the step (mission 3
+  near the screen's top corner, as if from the frame before's camera);
+  for a target passing within two game steps of the gun's rounds
+  (missions 13 and 28) the box sweeps along the projection's curve, up
+  to 17 pixels from the line between the console's two frames, which the
+  `aim` tests' bounds do not allow for.
 - The docs a player needs: the `logic` row of [settings](settings.md)
   and [refresh-rate](refresh-rate.md#the-setting) say what it does and
   what it changes; the players' README would name it with `framerate`.
