@@ -1125,7 +1125,7 @@ PsyCross's `PsyX_SPU_SetResample`:
   second and third latest samples; it softens what is high in a sound (at
   a quarter of the sound's rate by 3.3 dB, at a third by 5.9) and leaves
   its copies above (images) some 20 to 46 dB down.
-- `linear`, 0.4's: between those two samples, a straight line. Less soft
+- `linear`, 0.5's and earlier: between those two samples, a straight line. Less soft
   (1.4 to 3.3 dB), but its images only 10 to 27 dB down: the harsh edge
   of high sounds.
 - `sinc`: a windowed sinc (a Kaiser window, 32 samples wide, its cutoff at
