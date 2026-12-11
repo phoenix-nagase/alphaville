@@ -119,17 +119,17 @@ has the most ground in view. The medians in milliseconds on an Apple M1
 
 | scene | window | `console`: frame | cpu | gpu | `far`: frame | cpu | gpu | `farther`: frame | cpu | gpu |
 |---|---|---|---|---|---|---|---|---|---|---|
-| canyon | 1280x960 | 8.12 | 2.32 | 6.74 | 8.88 | 2.59 | 7.81 | 10.70 | 2.88 | 9.38 |
-| canyon | 2560x1440 | 13.18 | 2.50 | 12.24 | 16.22 | 2.96 | 15.56 | 22.13 | 3.56 | 21.41 |
-| sea | 1280x960 | 6.68 | 2.67 | 5.66 | 8.17 | 2.61 | 6.88 | 11.33 | 3.09 | 9.58 |
-| sea | 2560x1440 | 12.54 | 2.30 | 12.38 | 18.24 | 3.72 | 17.81 | 23.09 | 5.42 | 20.81 |
+| canyon | 1280x960 | 9.62 | 3.07 | 8.35 | 10.86 | 3.07 | 9.30 | 12.00 | 3.88 | 9.81 |
+| canyon | 2560x1440 | 13.69 | 3.64 | 12.26 | 15.32 | 4.01 | 13.63 | 16.69 | 4.00 | 14.59 |
+| sea | 1280x960 | 6.65 | 2.55 | 5.50 | 8.80 | 3.05 | 7.34 | 13.35 | 4.42 | 10.59 |
+| sea | 2560x1440 | 11.47 | 3.31 | 10.22 | 12.62 | 3.55 | 11.13 | 16.63 | 4.86 | 13.45 |
 
-`far` costs about a millisecond of the GPU's at 1280x960 and three to
-five at 2560x1440; `farther` three to four and eight to nine. The CPU's
-part is half a millisecond to a few more with `farther`: trying 20
-thousand cells by their spheres and giving two thousand of them. At 60
-frames a second a frame has 16.7 ms: at 2560x1440 `far` is at that on
-this GPU with the other defaults and `farther` past it
+`far` costs one to two milliseconds of the GPU's; `farther` one and a half
+to five, most over the open sea, where the most ground is in view. The
+CPU's part is up to half a millisecond with `far` and up to two with
+`farther`: trying 20 thousand cells by their spheres and giving two
+thousand of them. At 60 frames a second a frame has 16.7 ms: at 2560x1440
+`farther` is at that on this GPU with the other defaults
 (`edges=console` gives some milliseconds back, [settings](settings.md)).
 
 Up at the game's ceiling, where the ground is the high pattern, the
