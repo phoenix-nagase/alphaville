@@ -133,6 +133,30 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
+    # The menus at the display's rate: the campaign's start, as above, with
+    # framerate=display on a display of 60, 120 and 144 frames a second,
+    # against framerate=console; and the motion of the menus' frames at 120
+    # against the console's over the same time (tests/menus_rate.py).
+    set(_menus "--finish;won:5;--press;cross:3,start:5;--quit;125")
+    foreach(_rate 60 120 144)
+        add_test(NAME menus-rate-${_rate} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-rate-${_rate}
+            "-DARGS=${_menus};--menus-rate;${_rate}"
+            "-DBASELINE=${_menus}"
+            "-DSETTINGS=framerate=display" "-DBASELINE_SETTINGS=framerate=console"
+            "-DEXPECT=mission 1 ends as won"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;${_rate}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    add_test(NAME menus-rate-motion COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-rate-motion
+        "-DARGS=${_menus};--menus-rate;120;--trace-menus;--trace-motion;${_work}/menus-rate-motion/motion.txt:7000:600"
+        "-DBASELINE=${_menus};--trace-menus;--trace-motion;${_work}/menus-rate-motion/baseline-motion.txt:3500:300"
+        "-DSETTINGS=framerate=display" "-DBASELINE_SETTINGS=framerate=console"
+        "-DEXPECT=mission 1 ends as won"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;motion"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The ground the map is drawn from stays inside the game's grid in the
     # widest view, at every heading (tests/map_grid.py).
     add_test(NAME map-grid COMMAND ${CMAKE_COMMAND}

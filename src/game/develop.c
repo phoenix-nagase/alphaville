@@ -21,6 +21,7 @@
 
 #include "clock.h"
 #include "develop.h"
+#include "frame.h"
 #include "memory.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
@@ -713,13 +714,20 @@ extern double alphaville_fine_off_most[5];
 
 static double trace_at;       /* --trace-draw: its game seconds, or 0 */
 static int motion_on, motion_from, motion_count = 1 << 30; /* --trace-motion's frames */
+static int motion_menus;                                    /* --trace-menus: the menus' */
 
 void alphaville_develop_motion_frame(void)
 {
     int frame = (int)alphaville_flight_frames;
 
-    if (motion_on)
+    if (motion_on && !motion_menus)
         PsyX_Trace_Pause(!(frame >= motion_from && frame - motion_from < motion_count));
+}
+
+void alphaville_develop_motion_menus(unsigned int frame)
+{
+    if (motion_on && motion_menus)
+        PsyX_Trace_Pause(!((int)frame >= motion_from && (int)frame - motion_from < motion_count));
 }
 static int trace_updates = 30; /* and how many of the game's frames */
 static int trace_done;
@@ -817,6 +825,19 @@ void alphaville_develop_vsync(void)
                    "edges %u, widened to the margins %u; their 3D drawn past the display %u; lines past "
                    "the console's screen %u\n",
                    alphaville_view_menu_frames, cut, widened, projected, alphaville_view_margin_lines);
+        }
+        {
+            unsigned int between[PSYX_BETWEEN_COUNTS];
+
+            PsyX_Between_Counts(between);
+            printf("alphaville: develop: the menus at the display's rate: %u frames shown for %u of the "
+                   "game's, %u of them between, %u waits drawing none; scenes kept %u, not drawn again %u, "
+                   "drawn again %u, cuts %u; primitives %u, found in the scene before %u; frames between "
+                   "drawn %u\n",
+                   alphaville_menus_frames, alphaville_menus_updates, alphaville_menus_between,
+                   alphaville_menus_waited, between[PSYX_BETWEEN_SCENES], between[PSYX_BETWEEN_UNDRAWABLE],
+                   between[PSYX_BETWEEN_DRAWN], between[PSYX_BETWEEN_CUTS], between[PSYX_BETWEEN_PRIMS],
+                   between[PSYX_BETWEEN_FOUND], between[PSYX_BETWEEN_BETWEEN]);
         }
         printf("alphaville: develop: %u frames drawn for %u of the flight's;", alphaville_flight_frames,
                alphaville_flight_updates);
@@ -1681,6 +1702,8 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_save_title = 1;
             if (strcmp(argv[i], "--unlock") == 0)
                 alphaville_develop_unlock = 1;
+            if (strcmp(argv[i], "--trace-menus") == 0)
+                motion_menus = 1;
         }
 #ifdef __EMSCRIPTEN__
         {
@@ -1889,6 +1912,19 @@ int alphaville_develop_args(int argc, char **argv)
         /* until the flight's frames traced */
         PsyX_Trace_Pause(1);
         motion_on = 1;
+    }
+
+    value = develop_option(argc, argv, "menus-rate");
+    if (value)
+    {
+        char *end;
+
+        alphaville_menus_rate = (int)strtol(value, &end, 10);
+        if (end == value || *end || alphaville_menus_rate < 60 || alphaville_menus_rate > 480)
+        {
+            alphaville_error("--menus-rate takes the display's frames a second, 60 to 480");
+            return 0;
+        }
     }
 
     value = develop_option(argc, argv, "frame-times");

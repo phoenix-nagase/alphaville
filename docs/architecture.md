@@ -463,8 +463,21 @@ for the display (its vertical sync), and `frame.c` keeps the clock: an
 update is due each 30th of a second, and a frame is drawn between while
 one is not. A swap's wait close to the display's period counts as exactly
 one, so that the count of frames for each update holds steady (four at 120
-Hz) rather than drifting by a frame now and then. The menus keep the
-game's own pace.
+Hz) rather than drifting by a frame now and then.
+
+The menus (the title's and the briefings' screens, `sys_mode` 2 and 3)
+update 60 times a second. With `framerate=display` the port has PsyCross
+keep each of their scenes and draw it again between the last two
+(`PsyX_Between_*`, [refresh rate](refresh-rate.md)): the update's frame at
+the scene before's places when it is shown, and the frames between in the
+game's wait for the next update (`VSync`), which then does not wait, the
+window's swap waiting for the display, an update due each 60th of a second
+by the same clock. The title and the menus show their frames at
+`ResetGraph(1)`, which they call before `PutDispEnv` and which ends
+PsyCross's scene, so `frame.c` takes that call as a frame's end too. Under
+`--fast` the frames are those of a display of 120 a second, or
+`--menus-rate`'s. A scene that cannot be drawn again (the first, a mesh's)
+is shown as drawn, and its wait is the console's.
 
 A development build's `--fast` ([testing](testing.md)) turns on the fork's
 virtual time instead: no blank follows the clock, and a wait makes the

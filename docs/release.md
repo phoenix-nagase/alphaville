@@ -465,7 +465,7 @@ reaches `SECONDS`: for a test, which has to stop.
 The environment variable `ALPHAVILLE_PREFS` names another folder for the
 settings and saves, made if it is not there, instead of the player's.
 
-### Frames between the game's: `--draws`, `--trace-draw` and `--trace-motion`
+### Frames between the game's: `--draws`, `--menus-rate`, `--trace-draw` and `--trace-motion`
 
 `--draws N` draws `N` frames of the flight (its replay and the title's
 demo too) for each of the game's updates,
@@ -479,6 +479,14 @@ they are, of them those in a recording's frames; and the same for the
 effects (the smoke, the explosions, the shadow, the debris), each drawn
 where it is at its first update.
 
+`--menus-rate R` (60 to 480; 120 when not given) is the display the menus
+are drawn for under `--fast` with `framerate=display`: its frames at each
+`R`th of a second, the game's updates at each 60th, each frame drawn at its
+share of the way between the last two ([plan](refresh-rate.md)). `--quit`
+then prints the menus' frames shown, their updates, the frames between,
+and what PsyCross kept and drew again: the scenes, the cuts, the
+primitives and those found in the scene before.
+
 `--trace-draw SECONDS[:UPDATES]` compares the game's memory before and
 after the flight's drawing (`flt_draw`), from the game's time `SECONDS`
 for `UPDATES` of its frames (30 by default), only the frames between with
@@ -491,7 +499,9 @@ tables), never what the game reads.
 
 `--trace-motion PATH[:FROM:COUNT]` writes PsyCross's motion trace to
 `PATH` for each frame of the flight drawn from the frame `FROM` for
-`COUNT` frames (all of them when not given); `trace=on` in the settings
+`COUNT` frames (all of them when not given); with `--trace-menus`, of the
+menus' frames shown instead, labelled `menu N update` and `menu N
+between` (with `framerate=console` too, each the game's own); `trace=on` in the settings
 keeps it in any build, for F9 to write ([settings](settings.md)). Each
 frame is a line `S NUMBER LABEL`, Alphaville's label `frame N update` or
 `frame N between`, and `share S` (how far between the game's frames, of

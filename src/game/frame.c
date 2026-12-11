@@ -41,6 +41,7 @@ static void sound_log(int vblanks)
 #include "frame.h"
 #include "view.h"
 #include "../platform/settings.h"
+#include <stdio.h>
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
@@ -80,7 +81,14 @@ static double owed;
 static double since; /* from the update's frame to the one to draw */
 static Uint64 last;
 
+static int frame_between_every(int first, int *share, double update_time);
+
 int alphaville_frame_between(int first, int *share)
+{
+    return frame_between_every(first, share, UPDATE_TIME);
+}
+
+static int frame_between_every(int first, int *share, double update_time)
 {
     Uint64 now = SDL_GetPerformanceCounter();
     double passed = last ? (double)(now - last) / SDL_GetPerformanceFrequency() : 0;
@@ -100,26 +108,26 @@ int alphaville_frame_between(int first, int *share)
     }
     /* A wait longer than a few updates (the flight's start, the window
        moved): the clock starts again. */
-    if (passed > 4 * UPDATE_TIME)
-        passed = UPDATE_TIME;
+    if (passed > 4 * update_time)
+        passed = update_time;
     owed += passed;
     since = first ? passed : since + passed;
     if (first)
     {
-        owed -= UPDATE_TIME;
+        owed -= update_time;
         /* Behind by more than an update (frames slower than 30 a
            second): the next update comes at once, and the rest is let go,
            the game slower, as the console's. */
-        if (owed > UPDATE_TIME)
-            owed = UPDATE_TIME;
+        if (owed > update_time)
+            owed = update_time;
     }
-    if (owed >= UPDATE_TIME - 1e-6)
+    if (owed >= update_time - 1e-6)
         return 0;
     /* Frames that took no time (the swap did not wait: vertical sync off,
        the window hidden) are held to 250 a second. */
     if (passed < 0.002)
         SDL_Delay(2);
-    *share = since >= UPDATE_TIME ? 4095 : (int)(since / UPDATE_TIME * 4096);
+    *share = since >= update_time ? 4095 : (int)(since / update_time * 4096);
     return 1;
 }
 
@@ -164,9 +172,218 @@ int alphaville_frame_step(int *num, int *den)
     return kind;
 }
 
+/* --- The menus at the display's rate -------------------------------------- */
+
+/* The menus update 60 times a second (VSync(0)). With framerate=display each
+   of their frames is drawn again by PsyCross between the last two (the
+   PsyX_Between_* calls, docs/refresh-rate.md), at the time of each frame the
+   display shows: the update's own frame at the display's next frame, then
+   as many as the display shows before the next update. */
+#define MENUS_UPDATE_TIME (1.0 / 60)
+#define MENUS_BETWEEN_MOST 16
+
+static int menus_on;
+static int menus_next, menus_share;   /* the display's: a frame between due, its share */
+static unsigned int menus_update;     /* a display of its own (--fast): the updates, */
+static long long menus_j, menus_j_end; /* and its frames between of this one */
+int alphaville_menus_rate = 120;
+unsigned int alphaville_menus_updates, alphaville_menus_frames, alphaville_menus_between,
+    alphaville_menus_waited;
+
+void alphaville_frame_menus(int on)
+{
+    if (on == menus_on)
+        return;
+    menus_on = on;
+    menus_next = 0;
+    PsyX_Between_Record(on);
+    if (!PsyX_IsVirtualTime() && !on)
+        alphaville_frame_paced(0);
+}
+
+int alphaville_frame_menus_on(void)
+{
+    return menus_on;
+}
+
+/* A display of a given rate under virtual time (--fast): its frame j is at
+   j / rate seconds, the menus' update k at k / 60, and the frame shows the
+   last two updates' frames at its share of the way between them. */
+static int menus_counted_share(long long j, unsigned int k)
+{
+    const long long rate = alphaville_menus_rate;
+
+    return (int)((j * 60 - (long long)k * rate) * 4096 / rate);
+}
+
+/* That display's first frame at or after the menus' update k. */
+static long long menus_first_frame(unsigned int k)
+{
+    const long long rate = alphaville_menus_rate;
+
+    return ((long long)k * rate + 59) / 60;
+}
+
+static void menus_label(char *label, size_t size, int between, int share)
+{
+    snprintf(label, size, "menu %u %s share %d", alphaville_menus_frames, between ? "between" : "update", share);
+}
+
+/* Before the update's frame is shown (ResetGraph, PutDispEnv): its share. */
+static void menus_shown(void)
+{
+    char label[64];
+    int share = 0;
+
+    if (PsyX_IsVirtualTime())
+        share = menus_counted_share(menus_first_frame(menus_update), menus_update);
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_develop_motion_menus(alphaville_menus_frames);
+#endif
+    menus_label(label, sizeof label, 0, share);
+    PsyX_Between_Shown(share, label);
+}
+
+/* After it was shown: the frames between until the next is due, by the
+   display's clock. */
+static void menus_after_shown(void)
+{
+    if (PsyX_IsVirtualTime())
+    {
+        menus_j = menus_first_frame(menus_update) + 1;
+        menus_j_end = menus_first_frame(menus_update + 1);
+    }
+    alphaville_menus_updates++;
+    alphaville_menus_frames++;
+    menus_update++;
+    if (!PsyX_IsVirtualTime())
+        menus_next = frame_between_every(1, &menus_share, MENUS_UPDATE_TIME);
+}
+
+/* In the game's wait for the next update (VSync): the frames between. 0 if
+   none could be drawn, for the wait to be the console's. */
+static int menus_between(void)
+{
+    char label[64];
+    int i, failed = 0;
+
+    if (PsyX_IsVirtualTime())
+    {
+        for (; menus_j < menus_j_end; menus_j++)
+        {
+            const int share = menus_counted_share(menus_j, menus_update - 1);
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+            alphaville_develop_motion_menus(alphaville_menus_frames);
+#endif
+            menus_label(label, sizeof label, 1, share);
+            if (!PsyX_Between_Draw(share, label))
+                return 1; /* the time passes all the same */
+            alphaville_menus_frames++;
+            alphaville_menus_between++;
+        }
+        return 1;
+    }
+    for (i = 0; menus_next && i < MENUS_BETWEEN_MOST; i++)
+    {
+#ifdef ALPHAVILLE_DEVELOPMENT
+        alphaville_develop_motion_menus(alphaville_menus_frames);
+#endif
+        menus_label(label, sizeof label, 1, menus_share);
+        if (!PsyX_Between_Draw(menus_share, label))
+        {
+            failed = 1;
+            break;
+        }
+        alphaville_menus_frames++;
+        alphaville_menus_between++;
+        menus_next = frame_between_every(0, &menus_share, MENUS_UPDATE_TIME);
+    }
+    menus_next = 0;
+    return !failed;
+}
+
+/* A scene ends (PutDispEnv, ResetGraph): the menus' drawn again by PsyCross
+   at its share, if still in the menus. */
+static void menus_scene_end(void (*end)(void))
+{
+    unsigned int before[PSYX_BETWEEN_COUNTS], after[PSYX_BETWEEN_COUNTS];
+
+    if (menus_on && !alphaville_view_menus_now())
+        alphaville_frame_menus(0);
+    if (!menus_on)
+    {
+        PsyX_Between_Counts(before);
+        end();
+        PsyX_Between_Counts(after);
+        /* The console's frames in the menus: counted, and in the motion
+           trace as the display's are, to be compared. */
+        if (alphaville_view_in_menus() && after[PSYX_BETWEEN_ENDED] != before[PSYX_BETWEEN_ENDED])
+        {
+            alphaville_menus_updates++;
+            alphaville_menus_frames++;
+#ifdef ALPHAVILLE_DEVELOPMENT
+            {
+                char label[64];
+
+                alphaville_develop_motion_menus(alphaville_menus_frames);
+                menus_label(label, sizeof label, 0, 0);
+                PsyX_Trace_Scene(label);
+            }
+#endif
+        }
+        return;
+    }
+    PsyX_Between_Counts(before);
+    menus_shown();
+    end();
+    PsyX_Between_Counts(after);
+    if (after[PSYX_BETWEEN_ENDED] != before[PSYX_BETWEEN_ENDED])
+        menus_after_shown();
+}
+
+static void frame_reset_end(void)
+{
+    ResetGraph(1);
+}
+
+int alphaville_ResetGraph(int mode)
+{
+    /* The title's and the menus' frames are shown here (ResetGraph(1)
+       before PutDispEnv), what was drawn being cancelled. */
+    if (mode == 1)
+    {
+        menus_scene_end(frame_reset_end);
+        return 0;
+    }
+    return ResetGraph(mode);
+}
+
 int alphaville_VSync(int mode)
 {
-    int count = mode >= 0 && !vsync_waits ? VSync(-1) : VSync(mode);
+    int count;
+
+    /* The menus at the display's rate: the frames between in the wait,
+       which the clock keeps, the game's wait not waiting; as the console's
+       when none can be drawn. */
+    if (menus_on && mode >= 0 && !PsyX_IsVirtualTime())
+    {
+        /* (the flight's last frame may have ended its pacing since) */
+        alphaville_frame_paced(1);
+        if (menus_between())
+            count = VSync(-1);
+        else
+        {
+            alphaville_menus_waited++;
+            count = VSync(mode);
+        }
+    }
+    else
+    {
+        if (menus_on && mode >= 0)
+            menus_between();
+        count = mode >= 0 && !vsync_waits ? VSync(-1) : VSync(mode);
+    }
 
 #ifdef ALPHAVILLE_SOUND_LOG
     sound_log(VSync(-1));
@@ -205,7 +422,7 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
        part of PsyCross's video memory that was being displayed. */
     DISPENV *shown;
 
-    PsyX_EndScene();
+    menus_scene_end(PsyX_EndScene);
     /* The settings menu, drawn over it, has seen whether the title is at
        its top menu, where the Extras start (extras.h). */
     alphaville_extras_frame();

@@ -5,6 +5,8 @@
 #include <math.h>
 #include <stdio.h>
 
+#include "config.h"
+#include "frame.h"
 #include "programs.h"
 #include "view.h"
 
@@ -175,6 +177,9 @@ void alphaville_view_frame(void)
     view_menus = view_wide && menus;
     if (view_menus)
         alphaville_view_menu_frames++;
+    /* framerate=display: the menus' next frame kept, and drawn between
+       (frame.h, alphaville_frame_menus). */
+    alphaville_frame_menus(alphaville_view_menus_now());
     /* lines=thin: the HUD's lines half a console's pixel wide, at the
        window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
     view_line = view_thin_lines && flight ? 0.5f : 1.0f;
@@ -214,6 +219,16 @@ void alphaville_view_frame(void)
     alphaville_view_top = -rows;
     alphaville_view_bottom = VIEW_HEIGHT + rows;
     view_world(margin, rows);
+}
+
+int alphaville_view_in_menus(void)
+{
+    return alphaville_program_running() == ALPHAVILLE_DAT00 && (sys_mode == VIEW_TITLE || sys_mode == VIEW_MENU);
+}
+
+int alphaville_view_menus_now(void)
+{
+    return alphaville_framerate_display && alphaville_view_in_menus();
 }
 
 void alphaville_view_shown(int w, int h, int *left, int *right, int *top, int *bottom)
