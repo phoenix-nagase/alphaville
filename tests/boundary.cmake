@@ -8,6 +8,7 @@
 # found; this check says which line it was, and runs without a compiler.
 #
 #     cmake -DSOURCE=<the checkout> -P tests/boundary.cmake
+cmake_minimum_required(VERSION 3.20) # in script mode too: IN_LIST needs policy CMP0057
 
 if(NOT SOURCE)
     get_filename_component(SOURCE "${CMAKE_CURRENT_LIST_DIR}/.." ABSOLUTE)
