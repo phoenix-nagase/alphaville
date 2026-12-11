@@ -958,6 +958,19 @@ if(Python3_FOUND)
         "-DEXPECT=mission 4 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;5/24;--kicked"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Missions 5, 30 and 31 flown at their targets (tests/scripts/hits-N.txt,
+    # made by tools/steer.py), with steps of 5/24: a missile locked on and
+    # hitting, drawn closing in until the step that removes it.
+    foreach(n 5 30 31)
+        set(_aim "--mission;${n};--fly;--quit;45;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hits-${n}.txt")
+        add_test(NAME aim-hits-${n} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/aim-hits-${n}
+            "-DARGS=${_aim};--log;aim,placed,state;--trace-fine;${_work}/aim-hits-${n}/fine.txt;--logic-dt;5/24;--pad-steps"
+            "-DBASELINE=${_aim};--log;aim,state"
+            "-DEXPECT=mission ${n} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;5/24;--hits"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

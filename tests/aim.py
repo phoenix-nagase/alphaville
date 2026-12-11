@@ -50,10 +50,10 @@ frames draw them (--trace-fine with --log placed).
 
 tests/CMakeLists.txt, the aim tests.
 
-    tests/aim.py N/D [--kicked] WORK
+    tests/aim.py N/D [--kicked] [--hits] WORK
 
 --kicked: a hit kicks the player's aircraft in the flight (the step left
-out above).
+out above). --hits: a missile hits.
 """
 
 import collections
@@ -264,6 +264,8 @@ def check(dt, work):
               f"farther of the game's steps around and {nearer:.2f} of the step's move nearer than the nearest on "
               f"their lines")
         hit = hits(text, fine)
+        if "--hits" in sys.argv and not hit:
+            failures.append("no missile hit (--hits)")
         if hit:
             print(f"aim: {len(hit)} missiles hit, the last frame before each drawing them "
                   + ", ".join(f"{h[1]:.2f}" for h in hit) + " of the step's closing apart (the game's step: "

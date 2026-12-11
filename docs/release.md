@@ -205,6 +205,19 @@ as a player's controller would, in analog mode:
 10 pad y 0
 ```
 
+In a development build, `SECONDS steer on` (to `SECONDS steer off`) moves
+the script's left stick by itself: at each of the game's steps it rolls
+the player's aircraft to put its target (the one its missiles lock on, or
+the HUD's, or else the nearest it can take) above the nose and pulls
+toward it, in eighths of the stick's travel, fires a missile (B) when
+locked on, one each one and a half seconds at most, and prints each
+change as a pad line at its time
+(`alphaville: steer: 14.366 pad leftx 0.5`). With the console's logic
+only, whose state at the game's steps is the game's. Those lines in the
+place of the steer lines fly the same flight with any logic:
+`tools/steer.py ALPHAVILLE DISC N SCRIPT OUT` writes such a script, as
+`tests/scripts/hits-*.txt` were.
+
 A line `SECONDS window WxH` resizes the window, as a player dragging its
 corner does (`6 window 600x1000`), `SECONDS key NAME` presses a key
 and lets it go (`6 key F9`; SDL's names), and `SECONDS set KEY VALUE`

@@ -905,6 +905,7 @@ typedef struct
     int window_h;
     int key;          /* "key": SDL's scancode of the key pressed, or 0 */
     char *set;        /* "set": "KEY=VALUE", a setting changed as during play, or NULL */
+    int steer;        /* "steer": 1 on, 2 off (below) */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -953,6 +954,73 @@ unsigned int alphaville_develop_pressed(void)
 static int script_pad;         /* the script has "pad" lines */
 static int script_pad_next;    /* the next one to apply */
 static SDL_Joystick *pad_joystick;
+
+/* A script's "steer on" and "steer off" lines: from one to the other the
+   script's left stick turns the player's aircraft toward its target
+   (src/game/develop/dat00/flt_main.c, alphaville_develop_steer), read
+   from the game's state at each of the game's steps, in eighths of the
+   stick's travel, and the script's B fires a missile when the HUD is
+   locked on (one each STEER_FIRE ms at most); each change printed as a
+   script's pad line at its time (alphaville: steer: SECONDS pad leftx
+   VALUE). With the console's logic
+   only: its state at the game's steps is the game's. The printed lines,
+   put in a script in the place of the steer lines, fly the same flight
+   with any logic (tests/scripts/hits-*.txt, tools/steer.py). */
+static int steer_on, steer_held;
+static double steer_stick[2], steer_fired = -1;
+#define STEER_FIRE 1500
+#define STEER_HOLD 200
+int alphaville_develop_steer(double stick[2], double at[3], int *target);
+int alphaville_hud_locked(void); /* replace/dat00/hud_targets.c */
+
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+static int develop_steer(double now)
+{
+    static int said;
+    double stick[2] = { 0, 0 }, at[3];
+    int target = -1, k, set = 0;
+
+    if (step_parts)
+    {
+        if (!said++)
+            alphaville_error("--script: \"steer\" lines fly with the console's logic only");
+        return 0;
+    }
+    alphaville_develop_steer(stick, at, &target);
+    for (k = 0; k < 2; k++)
+    {
+        double v = floor(stick[k] * 8 + 0.5) / 8;
+
+        if (v == steer_stick[k])
+            continue;
+        steer_stick[k] = v;
+        SDL_JoystickSetVirtualAxis(pad_joystick, k ? SDL_CONTROLLER_AXIS_LEFTY : SDL_CONTROLLER_AXIS_LEFTX,
+                                   (Sint16)(v * 32767));
+        printf("alphaville: steer: %.3f pad %s %g\n", floor(now) / 1000, k ? "lefty" : "leftx", v);
+        set = 1;
+    }
+    /* a missile when locked on, held a fifth of a second, one each
+       STEER_FIRE ms at most */
+    if (steer_fired >= 0 && now - steer_fired >= STEER_HOLD && steer_held)
+    {
+        SDL_JoystickSetVirtualButton(pad_joystick, SDL_CONTROLLER_BUTTON_B, 0);
+        printf("alphaville: steer: %.3f pad b 0\n", floor(now) / 1000);
+        steer_held = 0;
+        set = 1;
+    }
+    if (alphaville_hud_locked() > 0 && (steer_fired < 0 || now - steer_fired >= STEER_FIRE))
+    {
+        SDL_JoystickSetVirtualButton(pad_joystick, SDL_CONTROLLER_BUTTON_B, 1);
+        printf("alphaville: steer: %.3f pad b 1\n", floor(now) / 1000);
+        steer_fired = now;
+        steer_held = 1;
+        set = 1;
+    }
+    if (set && (alphaville_develop_log & ALPHAVILLE_LOG_AIM))
+        printf("alphaville: steer: target %d at %.0f %.0f %.0f\n", target, at[0], at[1], at[2]);
+    return set;
+}
+#endif
 
 int alphaville_develop_pad(void)
 {
@@ -1008,6 +1076,25 @@ int alphaville_develop_pad(void)
     {
         const ScriptLine *l = &script[script_pad_next];
 
+        if (l->steer)
+        {
+            steer_on = l->steer == 1;
+            if (!steer_on)
+            {
+                steer_stick[0] = steer_stick[1] = 0;
+                SDL_JoystickSetVirtualAxis(pad_joystick, SDL_CONTROLLER_AXIS_LEFTX, 0);
+                SDL_JoystickSetVirtualAxis(pad_joystick, SDL_CONTROLLER_AXIS_LEFTY, 0);
+                printf("alphaville: steer: %.3f pad leftx 0\nalphaville: steer: %.3f pad lefty 0\n", floor(now) / 1000,
+                       floor(now) / 1000);
+                if (steer_held)
+                {
+                    SDL_JoystickSetVirtualButton(pad_joystick, SDL_CONTROLLER_BUTTON_B, 0);
+                    printf("alphaville: steer: %.3f pad b 0\n", floor(now) / 1000);
+                    steer_held = 0;
+                }
+                set = 1;
+            }
+        }
         if (!l->pad)
             continue;
         if (l->pad_axis)
@@ -1016,6 +1103,8 @@ int alphaville_develop_pad(void)
             SDL_JoystickSetVirtualButton(pad_joystick, l->pad_index, (Uint8)l->pad_value);
         set = 1;
     }
+    if (steer_on)
+        set |= develop_steer(now);
     if (set && step_parts)
         SDL_JoystickUpdate();
     return (int)SDL_JoystickInstanceID(pad_joystick);
@@ -1140,6 +1229,14 @@ static int develop_script_args(const char *path)
             fclose(f);
             return 0;
 #endif
+        }
+        else if (strcmp(word, "steer") == 0)
+        {
+            if (words != 3 || (strcmp(list, "on") != 0 && strcmp(list, "off") != 0))
+                goto bad;
+            l->steer = strcmp(list, "on") == 0 ? 1 : 2;
+            script_pad = 1;
+            SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
         }
         else if (strcmp(word, "window") == 0)
         {
