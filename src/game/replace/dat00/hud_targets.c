@@ -388,3 +388,16 @@ void alphaville_hud_lock_keep(int put)
     if (plr_actor)
         plr_actor->target = lock_kept.player_target;
 }
+
+/* The HUD's target, the actor its arrow and box point at, or -1 (a
+   development build's script steers toward it: src/game/develop/dat00/flt_main.c). */
+int alphaville_hud_target(void)
+{
+    return hud_target;
+}
+
+/* The actor the missiles are locked on, or -1. */
+int alphaville_hud_locked(void)
+{
+    return hud_lock_target;
+}

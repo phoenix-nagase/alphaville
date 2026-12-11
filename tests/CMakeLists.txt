@@ -722,6 +722,42 @@ if(Python3_FOUND)
         "-DEXPECT=mission 4 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;display"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The displays a player may have (logic=display, here a development
+    # build's frame times; tests/displays.py): mission 4's combat flown
+    # once with the console's logic (displays-console) and then on a
+    # display of 60, 75, 120, 144, 165 and 240 a second, every frame on
+    # time; a display whose rate varies (48 to 144 a second); vertical sync
+    # off (frames of 0.2 to 8 ms and more); the window dragged from a 144
+    # display to a 60 one and back; a computer that draws 20 to 29 frames
+    # a second; and stalls of a tenth of a second to 5; the scripts' lines
+    # at the game's steps, each against the console's run: the logic
+    # tests' rules (the same game, the clocks, the steps adding up), every
+    # frame at the logic's time, moving by its share, each frame's time
+    # the last's plus its step. tools/displays.py runs these and more.
+    set(_displays "--mission;4;--fly;--quit;45;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log")
+    add_test(NAME displays-console COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/displays-console
+        "-DARGS=${_displays};state,camera,clock,others"
+        "-DEXPECT=mission 4 flies"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    set_tests_properties(displays-console PROPERTIES FIXTURES_SETUP displays-console)
+    foreach(test steady-60:60:steady steady-75:75:steady steady-120:120:steady steady-144:144:steady
+            steady-165:165:steady steady-240:240:steady vrr:144|vrr:vrr free:144|free:free
+            switch:144,60,144:switch slow:60|slow:slow stall:144|stall:stall)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 name)
+        list(GET parts 1 frames)
+        list(GET parts 2 kind)
+        string(REPLACE "|" ":" frames ${frames})
+        add_test(NAME displays-${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/displays-${name}
+            "-DARGS=${_displays};state,camera,clock,others,display;--logic-dt;display:${frames};--pad-steps"
+            "-DSETTINGS=logic=display"
+            "-DEXPECT=mission 4 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/displays.py;${kind};${_work}/displays-console/output.txt"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        set_tests_properties(displays-${name} PROPERTIES FIXTURES_REQUIRED displays-console)
+    endforeach()
     # Other steps: the game's own step runs once for each game step the
     # clock completes, and the clock's times are within a game step of its
     # own. With shorter steps the player's aircraft takes the controls in
@@ -856,15 +892,21 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;${dt};${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
-    # And with a display's own steps, a jittered 144 a second: the same
-    # bounds, the latency measured frame by frame.
-    add_test(NAME player-display COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/player-display
-        "-DARGS=${_player};--logic-dt;display:144:jitter"
-        "-DBASELINE=${_player}"
-        "-DEXPECT=mission 1 flies"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;display;${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # And with a display's own steps, a jittered 144 a second, a display
+    # whose rate varies up to 144 and vertical sync off (frames of 0.2 to
+    # 8 ms): the same bounds, the latency measured frame by frame.
+    foreach(kind display:jitter display-vrr:vrr display-free:free)
+        string(REPLACE ":" ";" parts ${kind})
+        list(GET parts 0 name)
+        list(GET parts 1 frames)
+        add_test(NAME player-${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/player-${name}
+            "-DARGS=${_player};--logic-dt;display:144:${frames}"
+            "-DBASELINE=${_player}"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;display;${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
     # The other actors, the views after a mission and a crash on the clock
     # (docs/architecture.md, "The other actors on the clock" and "The views
     # after the flight"; tests/others.py): mission 15's flight, shooting,
@@ -955,6 +997,30 @@ if(Python3_FOUND)
             "-DBASELINE=${_aim};--log;aim,state"
             "-DEXPECT=mission 9 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # Mission 4's first minute, shooting, with steps of 5/24: at 55.6
+    # seconds a hit kicks the player's aircraft, which turns at once in
+    # the game's step, as on the console; the gun's lead mark with it.
+    set(_aim "--mission;4;--fly;--quit;60;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    add_test(NAME aim-kick COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/aim-kick
+        "-DARGS=${_aim};--log;aim,state;--logic-dt;5/24;--pad-steps"
+        "-DBASELINE=${_aim};--log;aim,state"
+        "-DEXPECT=mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;5/24;--kicked"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Missions 5, 30 and 31 flown at their targets (tests/scripts/hits-N.txt,
+    # made by tools/steer.py), with steps of 5/24: a missile locked on and
+    # hitting, drawn closing in until the step that removes it.
+    foreach(n 5 30 31)
+        set(_aim "--mission;${n};--fly;--quit;45;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hits-${n}.txt")
+        add_test(NAME aim-hits-${n} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/aim-hits-${n}
+            "-DARGS=${_aim};--log;aim,placed,state;--trace-fine;${_work}/aim-hits-${n}/fine.txt;--logic-dt;5/24;--pad-steps"
+            "-DBASELINE=${_aim};--log;aim,state"
+            "-DEXPECT=mission ${n} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/aim.py;5/24;--hits"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 

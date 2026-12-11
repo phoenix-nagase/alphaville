@@ -73,6 +73,8 @@ ACTOR_TURN = 40    # tests/fine.py's
 ACTORS_OFF = 0.02  # tests/fine.py's
 ROUND = 2          # the shares of a game step's move, rounded
 NEAR = 1e-3        # of a game step
+WHOLE_NEAR = 5e-5  # of a game step, a whole time with the display's steps
+WHOLE_DISPLAY = 0  # whole times to tell by with the display's steps: a display whose rate varies seldom comes to one
 
 PLACED, CAMERA, SHOWN, AHEAD, DRAWN, PAUSED, RECORDED = 1, 2, 4, 8, 16, 32, 64
 
@@ -121,12 +123,19 @@ def moves(steps):
     return out
 
 
-def check(dt, text, base, log_kind="others", say=print):
+def check(dt, text, base, log_kind="others", say=print, display=False):
     """The checks of a run's output (text) against the baseline's, with
     logic steps of dt: the failures, and what was measured (for
-    tools/rates.py)."""
+    tools/rates.py). With display, the display's own steps
+    (tests/displays.py): each its own length, up to a game step, each
+    frame's share its own; dt is then taken as 1."""
     failures = []
     measured = {}
+    # the checks of the frames between: with steps shorter than the game's,
+    # or the display's, which are each their own length up to a game step
+    between = display or dt < 1
+    if display:
+        dt = Fraction(1)
 
     run, console = parse(text, log_kind), parse(base, log_kind)
     steps = [e for e in run if e["what"] == "step"]
@@ -162,7 +171,7 @@ def check(dt, text, base, log_kind="others", say=print):
 
     # The picture at the logic's time.
     behind, newest, ahead = [], 0, 0
-    if dt < 1:
+    if between:
         for e in frames:
             if e["how"] & PAUSED:
                 continue
@@ -193,7 +202,7 @@ def check(dt, text, base, log_kind="others", say=print):
     seen = {}  # thing: its last move (logic time, moved, turned)
     for a, b in zip(frames, frames[1:]):
         h = b["logic"] - a["logic"]
-        if dt >= 1 or h <= 0 or h > float(dt) + NEAR or (a["how"] | b["how"]) & PAUSED:
+        if not between or h <= 0 or h > float(dt) + NEAR or (a["how"] | b["how"]) & PAUSED:
             seen.clear()
             continue
         if not (a["how"] & PLACED and b["how"] & PLACED) or a["phase"] != b["phase"]:
@@ -237,16 +246,19 @@ def check(dt, text, base, log_kind="others", say=print):
             # (the game step this frame is in, or the one before, for the
             # frame before it)
             changed = any(stood(f) != stood(f - 1) for f in (frame, frame - 1))
+            # (the moves as speeds, a move for the frame's step: the
+            # display's steps are each their own length)
             if last and abs(last[0] - (b["logic"] - h)) < NEAR and not changed:
-                if moved > SPIKE * last[1] + SLACK and moved > SPIKE * h * place / SHARE + SLACK:
+                lh = last[3]
+                if moved > SPIKE * last[1] * h / lh + SLACK and moved > SPIKE * h * place / SHARE + SLACK:
                     jumps.append((b["logic"], thing, "moved past the frame before's", round(moved),
                                   round(last[1])))
-                if last[1] > SPIKE * moved + SLACK and last[1] > SPIKE * h * place / SHARE + SLACK:
+                if last[1] > SPIKE * moved * lh / h + SLACK and last[1] > SPIKE * lh * place / SHARE + SLACK:
                     jumps.append((b["logic"], thing, "moved past the frame after's", round(last[1]),
                                   round(moved)))
-            seen[thing] = (b["logic"], moved, turned)
+            seen[thing] = (b["logic"], moved, turned, h)
             checked += 1
-    if dt < 1:
+    if between:
         if checked < 1000:
             failures.append(f"{checked} moves from a frame to the next checked, too few to tell")
         if jumps:
@@ -258,12 +270,16 @@ def check(dt, text, base, log_kind="others", say=print):
             f"{worst['turn']:.2f}) and none past {SPIKE} times the frames' on either side")
 
     # Bounds at the whole times.
-    if dt < 1:
+    if between:
+        # a whole time: the display's steps come to within a part of
+        # 64 x the rate of one (a 9216th at 144 a second), the logic's
+        # time printed to 4 places
+        whole_near = WHOLE_NEAR if display else NEAR
         place_off = turn_off = 0.0
         whole = places = places_off = places_changed = 0
         given = 0.0
         for e in frames:
-            if not e["how"] & PLACED or e["how"] & PAUSED or abs(e["logic"] - round(e["logic"])) > NEAR:
+            if not e["how"] & PLACED or e["how"] & PAUSED or abs(e["logic"] - round(e["logic"])) > whole_near:
                 continue
             rec = by_step.get(int(round(e["logic"])))
             if not rec or rec["phase"] != e["phase"]:
@@ -310,7 +326,7 @@ def check(dt, text, base, log_kind="others", say=print):
                     places_changed += ROUND < math.dist(v[:3], w[:3]) <= ROUND + change
                     places_off += math.dist(v[:3], w[:3]) > ROUND + change
                     turn_off = max(turn_off, max(abs(turn(x, y)) for x, y in zip(v[3:], w[3:])))
-        if whole < 40:
+        if whole < (WHOLE_DISPLAY if display else 40):
             failures.append(f"{whole} frames at a whole time, too few to tell")
         if places_off > ACTORS_OFF * places:
             failures.append(f"{places_off} of {places} actors drawn at a whole time off the game's place, "
@@ -332,7 +348,7 @@ def check(dt, text, base, log_kind="others", say=print):
         measured.update(whole=whole, places=places, places_off=places_off, places_changed=places_changed,
                         place_off=place_off,
                         turn_off=turn_off, given=given)
-    if dt < 1:
+    if between:
         measured.update(checked=checked, jumps=len(jumps), worst=worst)
     measured.update(steps=len(steps), phases=phases)
     return failures, measured
