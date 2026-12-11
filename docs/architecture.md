@@ -1094,6 +1094,25 @@ logic (`player-display`). A development build's `--log display` prints
 each frame's time as taken, so a playtest's frames can be played back
 under `--fast` (`--logic-dt display:R:FILE`, [releases](release.md)).
 
+**On the web** a frame is shown, and the player's input taken, only when
+the program gives the browser its turn. The game's VSync gives it when
+it waits (PsyCross's wait for the vertical blank sleeps); a paced frame
+(`framerate=display`, `logic=display`) does not wait there, and a
+browser's swap does not wait for the display, so the flight ran its
+frames back to back and the page froze: in Chrome, from the moment
+either setting took effect, no frame of the page's own was drawn and no
+input or other message was answered for as long as the flight lasted
+(the game ran on, 2422 logic steps in 30 seconds, unseen). A paced frame
+shown now waits for the browser's next frame (`requestAnimationFrame`,
+`src/game/frame.c`), which comes at the display's rate: in Chrome on a
+120 Hz display the page drew 120 frames a second as before and answered
+at once, the game's frames 8 to 17 ms apart. The browser does not say
+the display's rate, so it is taken as 60 and each frame's time is
+measured (frames on time at 60 a second; at 120 each a measured step of
+about a quarter of a game step). Chrome without a window (headless) gives
+a page no frames at all while it waits so, so the web is checked in a
+window.
+
 ## Sound
 
 The game has its own sound driver over the SDK's libspu: it uploads its
