@@ -1,0 +1,9 @@
+# The level select by the keys (the extras-level-1 test, tests/extras.py):
+# from the title's menu (--title), the settings menu opened, the last item
+# (Fly, mission 1 at the start) chosen. Then the flight won (--finish), and
+# START pressed through the replay to the title.
+2 key F1
+2.5 key End             # to Fly
+3 key Space             # mission 1, normal, the selection's aircraft
+14 every start:3        # through the replay
+24 every off

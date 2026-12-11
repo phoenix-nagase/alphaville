@@ -144,9 +144,10 @@ endif()
 # The game (cmake/Game.cmake): memory.c has the console's memory the game
 # reaches by address, cd.c the CD calls the port adapts, frame.c what it
 # does once a frame, view.c the flight's wide view, assets.c what the game's
-# C takes from the disc.
+# C takes from the disc, extras.c the level select's and the model viewer's
+# requests and what the game says of them.
 target_sources(alphaville PRIVATE
-    src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c
+    src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c src/game/extras.c
     src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c)
 target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
 # develop.c reads a development build's options, which the port's

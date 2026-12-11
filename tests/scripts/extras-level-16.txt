@@ -1,0 +1,30 @@
+# The level select by the keys (the extras-level-16 test, tests/extras.py):
+# from the title's menu (--title), the settings menu opened, the mission
+# stepped from 1 to 16 by its right arrow (14 is not a mission), Fly
+# chosen. Mission 16 the save has not reached: the flight won (--finish),
+# START pressed through the replay to the title, where --save-title
+# writes the save as before the flight.
+2 key F1
+2.5 key End             # to Fly
+3 key Up                # aircraft's left arrow
+3.5 key Up              # easy
+4 key Up                # mission's left arrow
+4.5 key Right           # mission's right arrow
+5.0 key Space           # 2, 3, ... 13, 15, 16
+5.3 key Space
+5.6 key Space
+5.9 key Space
+6.2 key Space
+6.5 key Space
+6.8 key Space
+7.1 key Space
+7.4 key Space
+7.7 key Space
+8.0 key Space
+8.3 key Space
+8.6 key Space
+8.9 key Space
+9.2 key End
+9.7 key Space           # Fly
+18 every start:3        # through the replay
+28 every off
