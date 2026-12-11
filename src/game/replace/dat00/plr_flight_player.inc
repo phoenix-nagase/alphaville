@@ -396,9 +396,11 @@ static void player_step_past(double h)
    gun's lead mark and the target boxes, jumps with it (tests/aim.py). */
 static void player_left_logged(void)
 {
+#ifdef ALPHAVILLE_DEVELOPMENT
     if (alphaville_develop_log & ALPHAVILLE_LOG_AIM)
         printf("alphaville: aim: step %d: the player's aircraft %s\n", sys_frame_count,
                player_kicked ? "kicked by a hit" : "left to the game's step");
+#endif
 }
 
 static void player_other(void)
