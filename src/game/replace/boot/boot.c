@@ -14,7 +14,8 @@
    or kept whole. On a 32-bit host they are Bellissima's.
 
    In a development build, boot_frame also passes the screens on the way
-   to a mission (--mission, src/game/develop.h). */
+   to a mission or the title's menu (--mission, --title,
+   src/game/develop.h). */
 REPLACES(sys_init_files)
 REPLACES(boot_load_step)
 REPLACES(sys_load_tim_pack)
@@ -28,12 +29,13 @@ extern int save_boot_load(void);
 
 /* Bellissima's, which shows the Namco logo and the title's second screen
    while the data load: states 0 to 8 of boot_state, some five seconds. On
-   the way to a mission, a development build goes from the first frame to
-   what follows them (13), having done what they do besides showing: state
-   3's card check (save_boot_load) and the start of the loading. */
+   the way to a mission or the title's menu, a development build goes from
+   the first frame to what follows them (13), having done what they do
+   besides showing: state 3's card check (save_boot_load) and the start of
+   the loading. */
 void boot_frame(void) {
 #ifdef ALPHAVILLE_DEVELOPMENT
-    if (alphaville_develop_mission && boot_state < 13) {
+    if ((alphaville_develop_mission || alphaville_develop_title) && boot_state < 13) {
         if (boot_loading == 0) {
             save_boot_load();
             boot_loading = 1;

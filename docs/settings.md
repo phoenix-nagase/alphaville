@@ -78,7 +78,8 @@ capture button, where it has one), opens the settings menu over the game,
 and closes it again. It lists the settings by their kind (Graphics,
 Extras), each with its values, the one chosen marked; the help of the
 setting under the pointer, the keys' or the controller's focus is below
-the list. The arrow keys or the controller's directional pad move about
+the list. Under Extras are also the level select and the game's model
+viewer, which start from the title's menu ([extras](extras.md)). The arrow keys or the controller's directional pad move about
 it, Space, Enter or the controller's bottom button chooses, and Escape,
 the controller's right button or the menu's key closes it; the mouse
 works too. While it is open the game is given nothing from the keyboard or

@@ -279,8 +279,17 @@ for each step whatever `framerate` says):
 - **Sound resampled** as the console's SPU does (its 4-point
   interpolation), or better, in place of the linear interpolation now.
 - **Wingman orders in flight** (Gameplay).
-- **Level select** and **model viewer** (Extras), from the game's own debug
-  menu and aircraft viewer.
+- **Level select** and **model viewer** (Extras). Done
+  ([extras](extras.md)): from the settings menu at the title's menu, any
+  mission at any level in any of the 24 aircraft, flown at once or through
+  the briefing, played as FREE MISSION where the save has reached it and
+  otherwise leaving the save's progress as it was; and the game's own
+  MODEL DISPLAY, whatever the save has opened, turned with the mouse and
+  the look's stick or keys too. (The game's debug menu has no level select: its
+  entries start the title, the briefing, the flight or the demo, and
+  nothing in the retail program sets the buttons of its cursor, so it
+  never opens.) The viewer's model is drawn as meshes
+  (`vertices=native`), as the flight's are.
 - **Android**, then other platforms.
 - **The other releases** (Europe, France, Germany, Japan), which Bellissima
   builds from the same source.
