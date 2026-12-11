@@ -8,6 +8,10 @@
 #include "PsyX/PsyX_public.h"
 #include <SDL.h>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #ifdef ALPHAVILLE_SOUND_LOG
 #include <stdio.h>
 
@@ -180,6 +184,21 @@ int alphaville_VSync(int mode)
     return count;
 }
 
+#ifdef __EMSCRIPTEN__
+/* The web: the page shows a frame, and takes the player's input, only when
+   the program gives the browser its turn. The game's VSync does when it
+   waits (PsyCross's wait for the vertical blank sleeps); a paced frame
+   (framerate=display, logic=display) does not wait there, and the window's
+   swap does not wait for the display in a browser, so the flight ran its
+   frames back to back without a turn: the page showed few of them and
+   answered no input for seconds. A paced frame shown waits for the
+   browser's next frame (requestAnimationFrame), which is the display's:
+   the frames come at its rate, as vertical sync gives them elsewhere. */
+EM_ASYNC_JS(void, frame_web_shown, (void), {
+    await new Promise(resolve => requestAnimationFrame(() => resolve()));
+});
+#endif
+
 DISPENV *alphaville_PutDispEnv(DISPENV *env)
 {
     /* What was drawn since the last frame goes to the window, and to the
@@ -190,6 +209,10 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
     /* The settings menu, drawn over it, has seen whether the title is at
        its top menu, where the Extras start (extras.h). */
     alphaville_extras_frame();
+#ifdef __EMSCRIPTEN__
+    if (paced)
+        frame_web_shown();
+#endif
 #ifdef ALPHAVILLE_DEVELOPMENT
     alphaville_develop_frame();
 #endif

@@ -999,7 +999,15 @@ within 2 pixels and 0.12 of its move in the step (it is within the 2);
 the first target box to the console's within 0.05 of a pixel at the
 whole times and within a quarter of a pixel between (below); and each missile, as the frames
 draw it and its target, no further from the target than at the game's
-steps around ([testing](testing.md)).
+steps around, nor nearer than the two come on their steps' lines
+([testing](testing.md)). A hit's kick turns the player's aircraft at
+once in the game's step (`plr_update_attitude`, actor flag 0x1000), as
+on the console, and the mark jumps with it: mission 4's combat at 5/24
+had the mark half its step's move from the console's frames for the
+step before such a kick, which the frames between could not know of.
+The step is left to the game's (`player_whole`, the port's
+`plr_flight_player.inc`, which logs it with `--log aim`) and the tests
+leave it out, as they leave out a mark off the screen.
 
 A target box is drawn at the game's whole pixel plus the part of a pixel
 by which the scene's projection of its target differs
@@ -1093,6 +1101,25 @@ stick shows 9 ms later (1.7 to 12.9) against 54 with the console's
 logic (`player-display`). A development build's `--log display` prints
 each frame's time as taken, so a playtest's frames can be played back
 under `--fast` (`--logic-dt display:R:FILE`, [releases](release.md)).
+
+**On the web** a frame is shown, and the player's input taken, only when
+the program gives the browser its turn. The game's VSync gives it when
+it waits (PsyCross's wait for the vertical blank sleeps); a paced frame
+(`framerate=display`, `logic=display`) does not wait there, and a
+browser's swap does not wait for the display, so the flight ran its
+frames back to back and the page froze: in Chrome, from the moment
+either setting took effect, no frame of the page's own was drawn and no
+input or other message was answered for as long as the flight lasted
+(the game ran on, 2422 logic steps in 30 seconds, unseen). A paced frame
+shown now waits for the browser's next frame (`requestAnimationFrame`,
+`src/game/frame.c`), which comes at the display's rate: in Chrome on a
+120 Hz display the page drew 120 frames a second as before and answered
+at once, the game's frames 8 to 17 ms apart. The browser does not say
+the display's rate, so it is taken as 60 and each frame's time is
+measured (frames on time at 60 a second; at 120 each a measured step of
+about a quarter of a game step). Chrome without a window (headless) gives
+a page no frames at all while it waits so, so the web is checked in a
+window.
 
 ## Sound
 
