@@ -36,7 +36,7 @@ static int menu_focus_value = -1;
 static int menu_opening; /* its first frame: the window given the focus */
 
 /* The enhancement kinds, in the roadmap's order (docs/roadmap.md). */
-static const char *const menu_kinds[] = { "Graphics", "Quality of life", "Fixes", "Gameplay", "Extras" };
+static const char *const menu_kinds[] = { "Graphics", "Sound", "Quality of life", "Fixes", "Gameplay", "Extras" };
 
 static void overlay_start(void)
 {

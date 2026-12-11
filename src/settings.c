@@ -5,6 +5,7 @@
 #include <libgte.h>
 #include <libgpu.h>
 #include <PsyX/PsyX_public.h>
+#include <PsyX/PsyX_audio.h>
 
 #include "prefs.h"
 #include "settings.h"
@@ -185,6 +186,7 @@ static void apply_filtering(void);
 static void apply_edges(void);
 static void apply_dither(void);
 static void apply_trace(void);
+static void apply_resample(void);
 
 static const AlphavilleSettingInfo settings_table[] = {
     { "vertices", "Graphics", { "native", "precise", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
@@ -239,6 +241,11 @@ static const AlphavilleSettingInfo settings_table[] = {
     { "logic", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_logic,
       "In the works: the flight's logic stepped once for each frame the display shows, not 30 "
       "times a second, the controls read for every frame." },
+    { "resample", "Sound", { "console", "sinc", "linear" }, ALPHAVILLE_SETTING_FRAME, apply_resample,
+      "How the sounds are played at their pitch, and the music taken to the output's rate. "
+      "console: as the console's sound chip does, its highs soft. sinc: clear to the top of "
+      "each sound, nothing added above it. linear: 0.4's, brighter, with a harsh edge "
+      "(aliasing) on high sounds." },
     { "trace", "Extras", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
       "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
 };
@@ -470,6 +477,15 @@ static void apply_trace(void)
 {
     /* trace=on: the last frames drawn kept for F9 (trace.c). */
     alphaville_trace_apply(setting_is("trace", "on"));
+}
+
+static void apply_resample(void)
+{
+    /* resample=sinc or linear: PsyCross's windowed sinc or linear; anything
+       else, the console's Gaussian interpolation and the CD's zigzag. */
+    PsyX_SPU_SetResample(setting_is("resample", "sinc")     ? PSYX_SPU_RESAMPLE_SINC
+                         : setting_is("resample", "linear") ? PSYX_SPU_RESAMPLE_LINEAR
+                                                            : PSYX_SPU_RESAMPLE_CONSOLE);
 }
 
 void alphaville_settings_apply(void)
