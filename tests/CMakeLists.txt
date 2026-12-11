@@ -840,15 +840,21 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;${dt};${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
-    # And with a display's own steps, a jittered 144 a second: the same
-    # bounds, the latency measured frame by frame.
-    add_test(NAME player-display COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/player-display
-        "-DARGS=${_player};--logic-dt;display:144:jitter"
-        "-DBASELINE=${_player}"
-        "-DEXPECT=mission 1 flies"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;display;${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # And with a display's own steps, a jittered 144 a second, a display
+    # whose rate varies up to 144 and vertical sync off (frames of 0.2 to
+    # 8 ms): the same bounds, the latency measured frame by frame.
+    foreach(kind display:jitter display-vrr:vrr display-free:free)
+        string(REPLACE ":" ";" parts ${kind})
+        list(GET parts 0 name)
+        list(GET parts 1 frames)
+        add_test(NAME player-${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/player-${name}
+            "-DARGS=${_player};--logic-dt;display:144:${frames}"
+            "-DBASELINE=${_player}"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/player.py;display;${CMAKE_CURRENT_SOURCE_DIR}/scripts/player.txt"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
     # The other actors, the views after a mission and a crash on the clock
     # (docs/architecture.md, "The other actors on the clock" and "The views
     # after the flight"; tests/others.py): mission 15's flight, shooting,
