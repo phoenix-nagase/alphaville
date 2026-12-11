@@ -21,6 +21,10 @@ extern int alphaville_develop_mission;
    screens too (replace/boot/boot.c). */
 extern int alphaville_develop_fly;
 extern int alphaville_develop_expert; /* --expert: the flight started with the expert controls */
+/* --title: the title's top menu reached as --mission reaches the mission,
+   without the boot program's screens and the intro movie, for the Extras'
+   tests (src/game/extras.h). Cleared there. */
+extern int alphaville_develop_title;
 
 /* --window WxH: the window's size at the start, in the screen's points
    (640x480 without it), for a test of what each size draws; 0 for none. */
