@@ -1867,7 +1867,7 @@ empty (`src/game/replace/dat00/6991C.c`, `title_main.c`):
 | The briefing room | the room in 3D, the text over it | the room to the window's edges |
 | The mission select and the briefing's map, the Arsenal, Data and System tabs | the map in 3D, a grid of lines over it | the map to the edges; the grid's lines past the console's screen kept for the margins (`menu_line_update`: the game culls them with unsigned compares at 320 by 480, the port at the margins); past the grid's outer lines, which reach 80 past each side of the console's screen, the port draws more at the grid's spacing from packets of its own, to the margins' edges (21:9 and wider) |
 | The briefing's terrain | the ground's cells in 3D, green wire lines | the terrain to the edges, as far as its own cells reach; the lines are projected and kept |
-| The hangar, the aircraft select | the hangar and the aircraft in 3D, the panels and bars in 2D | the hangar to the edges; the panels' rules widened |
+| The hangar, the aircraft select | the hangar and the aircraft in 3D, the panels and bars in 2D | the hangar to the edges; the panels' rules widened; the stat bars, their frame and labels as long as the console's, at its left edge with `hud=center`, at the window's with `hud=edges` (`acsel_draw_gauges`, below) |
 | The debriefing, the rank, a new aircraft | 2D on black, rules across the screen | the rules widened to the edges, the rest in the middle |
 | The loading screen | 2D on black | the margins black |
 | A mission failed | the flight's view (`sys_mode` 4) | the flight's wide view |
@@ -1917,6 +1917,19 @@ margins take it past the display's edges, where the console would take it
 for one off the screen, rendered aside and copied into VRAM (the
 `map-resize` test). Anchors are on only in a flight with a wide view's margins:
 elsewhere that memory holds other things.
+
+The hangar's stat bars (Bellissima's `acsel_draw_gauges`, which the port
+replaces in `src/game/replace/dat00/70DCC.c`) start at the console's left
+edge, where a flat shape drawn to the display's edge would be widened to
+the margins and the bars would run on past where the console's screen
+ended them. Their quads, their frame's tiles and their labels' sprites,
+those the call queued, are put in the fork's moved set
+(`PsyX_Moved_Begin`, `src/game/view.c`) as the panel the HUD's corners
+are: moved by the margin's columns to the left (and the rows down in a
+tall window) with `hud=edges`, left at the console's place with
+`hud=center`. A packet in the moved set or an anchor's range is drawn
+where it is placed, moved or not: neither widened to the margins nor cut
+at the display's edges (the `menus-wide-*` and `menus-bars-*` tests).
 
 **The draw distance.** With `distance=far` or `farther` the meshes are
 given further out than the game draws ([draw distance](draw-distance.md)):

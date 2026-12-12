@@ -116,20 +116,37 @@ if(Python3_FOUND)
     # The menus in a wide view: the campaign's start, from the boot through
     # the title, the opening briefing, the hangar, mission 1 and its
     # debriefing, in a window of each shape, with widescreen=on and off
-    # (tests/menus_wide.py).
-    foreach(_shape 16x9:1280x720:wide 21x9:1680x720:wide 9x16:540x960:tall 4x3:960x720:square)
+    # (tests/menus_wide.py); in the wide windows the hangar's frames traced,
+    # its stat bars checked, with hud=center and (menus-bars-*) hud=edges.
+    foreach(_shape 16x9:1280x720:wide:center 21x9:1680x720:wide:center 9x16:540x960:tall:- 4x3:960x720:square:-
+                   16x9:1280x720:wide:edges 21x9:1680x720:wide:edges)
         string(REPLACE ":" ";" _shape ${_shape})
         list(GET _shape 0 _name)
         list(GET _shape 1 _size)
         list(GET _shape 2 _kind)
+        list(GET _shape 3 _hud)
         set(_menus "--window;${_size};--finish;won:5;--press;cross:3,start:5;--quit;125")
-        add_test(NAME menus-wide-${_name} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-wide-${_name}
-            "-DARGS=${_menus}"
-            "-DBASELINE=${_menus}"
-            "-DSETTINGS=widescreen=on" "-DBASELINE_SETTINGS=widescreen=off"
+        set(_test menus-wide-${_name})
+        set(_args "${_menus}")
+        set(_base "${_menus}")
+        set(_check "${_kind}")
+        if(NOT _hud STREQUAL "-")
+            if(_hud STREQUAL "edges")
+                set(_test menus-bars-${_name})
+            endif()
+            set(_args "${_menus};--trace-menus;--trace-motion;${_work}/${_test}/motion.txt:5000:400")
+            set(_base "${_menus};--trace-menus;--trace-motion;${_work}/${_test}/baseline-motion.txt:5000:400")
+            set(_check "${_kind};${_hud}")
+        else()
+            set(_hud center)
+        endif()
+        add_test(NAME ${_test} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${_test}
+            "-DARGS=${_args}"
+            "-DBASELINE=${_base}"
+            "-DSETTINGS=widescreen=on;hud=${_hud}" "-DBASELINE_SETTINGS=widescreen=off;hud=${_hud}"
             "-DEXPECT=mission 1 ends as won"
-            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_wide.py;${_kind}"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_wide.py;${_check}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
