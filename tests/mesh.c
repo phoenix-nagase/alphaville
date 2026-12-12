@@ -794,9 +794,14 @@ static int test_gpu(void)
     }
 #ifndef __EMSCRIPTEN__
     /* PsyCross's GL context (OpenGL 3, core), as it looks for one: a machine
-       with no graphics card's driver (Windows CI) has only OpenGL 1.1 */
+       with no graphics card's driver (Windows CI) has only OpenGL 1.1, and
+       there Windows gives a context of 1.1 when asked for 3: its version
+       is read, not taken from what was asked */
     {
+        typedef const unsigned char *(APIENTRY * GetString)(GLenum name);
         SDL_GLContext context = NULL;
+        GetString get_string;
+        const char *version = NULL;
         int minor;
 
         for (minor = 3; minor >= 0 && !context; minor--)
@@ -806,10 +811,16 @@ static int test_gpu(void)
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
             context = SDL_GL_CreateContext(probe);
         }
-        if (!context)
+        get_string = context ? (GetString)SDL_GL_GetProcAddress("glGetString") : NULL;
+        if (get_string)
+            version = (const char *)get_string(GL_VERSION);
+        if (!context || !version || atoi(version) < 3)
         {
+            printf("alphaville-test: skipped: no OpenGL 3 context (%s)\n",
+                   version ? version : SDL_GetError());
+            if (context)
+                SDL_GL_DeleteContext(context);
             SDL_DestroyWindow(probe);
-            printf("alphaville-test: skipped: no OpenGL 3 context (%s)\n", SDL_GetError());
             return 0;
         }
         SDL_GL_DeleteContext(context);
