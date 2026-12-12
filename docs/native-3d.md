@@ -432,6 +432,48 @@ few tenths of a millisecond, and a row within that of the default's
   2560x1920**: with them the heaviest scene is 15 ms at 2560x1920, less
   than its frame cost without them before, and within a 60 Hz frame.
 
+### The CPU waiting for the GPU
+
+PsyCross kept a copy of VRAM on the CPU and a texture of it on the GPU,
+and kept them alike the slow way: any write of the game's to VRAM, a
+16-entry palette loaded every game step in the flight, uploaded the whole
+texture again (half a million words, four megabytes as 32-bit floats; its
+bytes are 8-bit channels now, a megabyte), and every
+frame stored was copied into VRAM's texture and read back from the GPU
+twice, at the frame's store and at the game's `DrawSync`. Each made the
+CPU wait for the GPU to finish the frame before. The frame was the
+CPU's and the GPU's one after the other, not overlapping, and a faster
+GPU or a lower distance did not give much back: the playtest's 90 frames
+a second with `distance=far` and 30 with `farther` on a fast GPU.
+
+Now the texture is uploaded a rectangle at a time, as the game writes
+them, and a frame stored stays on the GPU, read back into the CPU's copy
+only where the game reads it (`StoreImage`, `MoveImage`), writes over part
+of it, or draws a texture or palette from it. The flight does none of
+these. Counted by `--log cost` in mission 4's combat at a display's 240
+frames a second, every frame: no whole upload and no read-back, where
+there were one and two; the vertices go into a buffer whose storage is
+given up first (the GL need not wait for the draws from it), and the
+display area is resolved from its multisampled target once, where it was
+twice. The drawing itself is unchanged: the same commands to the GPU
+(`--gpu-dump`), the same pictures (the picture tests).
+
+Mission 1's start over the open sea at 1280x960 on the M1, the
+console's frame rate, medians in milliseconds, other work running on the
+computer, before and after:
+
+| setting | before: frame | cpu | gpu | VRAM's uploads | read-backs | after: frame | cpu | gpu |
+|---|---|---|---|---|---|---|---|---|
+| default | 9.14 | 3.48 | 8.24 | 4.34 | 2.81 | 5.70 | 1.09 | 5.85 |
+| `distance=far` | 9.81 | 3.39 | 8.71 | 5.19 | 2.57 | 7.33 | 1.48 | 6.78 |
+| `distance=farther` | 12.38 | 4.46 | 9.88 | 6.80 | 2.09 | 10.68 | 2.48 | 9.67 |
+
+The uploads and read-backs, some seven to nine milliseconds of the main
+thread's a frame, are gone; the CPU's time is a third of what it was. What
+is left of a frame is the GPU's (the swap waits for it): the far ground's
+averaged textures most of all, which `far=console` gives back
+([draw distance](draw-distance.md#what-it-draws-and-costs)).
+
 ### The render target the window's size, and smooth edges on
 
 The screen was drawn to a render target of all of VRAM and the wide

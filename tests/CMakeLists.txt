@@ -660,6 +660,22 @@ if(Python3_FOUND)
         set_tests_properties(frame-time-${_scene} PROPERTIES RUN_SERIAL TRUE)
     endforeach()
 
+    # What a frame costs the GL, counted (tests/frame_cost.py): mission 4's
+    # combat, many targets, at a display's 240 frames a second with the
+    # display's frames and logic, with distance=farther and without, each
+    # frame's draw calls, state changes, uniforms, vertices, VRAM's uploads
+    # and read-backs within bounds (--log cost).
+    set(_cost "--mission;4;--fly;--quit;20;--logic-dt;display:240;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;cost")
+    add_test(NAME frame-cost COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-cost
+        "-DARGS=${_cost}"
+        "-DBASELINE=${_cost}"
+        "-DSETTINGS=distance=farther;framerate=display;logic=display"
+        "-DBASELINE_SETTINGS=framerate=display;logic=display"
+        "-DEXPECT=mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_cost.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).
