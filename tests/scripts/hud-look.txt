@@ -1,0 +1,17 @@
+# The HUD while the view turns (the hud-look tests, tests/hud_look.py), in
+# the modern preset: mission 1's flight, which starts at about 3.5 seconds.
+# The script's lines at the game's steps (--pad-steps), so that the game
+# is the console's logic's.
+5 pad rightx 0.3        # look right, the stick held: the view turns, and
+5 pad leftx 0.4         # slows as it comes; the aircraft rolled meanwhile
+6.5 pad leftx 0
+7 pad rightx 0.6        # further right
+8 pad rightx 0          # and back
+8.5 pad righty 0.4      # look down
+9.5 pad righty -0.3     # and up
+10.5 pad righty 0
+11 pad y 1              # triangle held: the target view, the aircraft
+11.3 pad leftx 1        # rolled meanwhile, left
+12 pad leftx -0.5       # then right
+12.7 pad leftx 0
+13.5 pad y 0
