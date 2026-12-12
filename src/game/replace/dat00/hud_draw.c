@@ -21,6 +21,165 @@ void hud_draw_radar(int mode, int tgt, int lock, int sel)
     alphaville_poses_frame(0);
 }
 
+/* The ladder and the tapes between the pixels. hud_draw_main places the
+   ladder's rungs and numbers by the pitch, turned by the roll, and scrolls
+   the heading's, the altitude's and the speed's tapes by their readouts,
+   each to the whole pixel: as the aircraft turned or climbed, a rung's end
+   or a tape went on by a pixel now and then, at the display's rate as at
+   the game's, while the world and, as the look turns the view, the HUD's
+   middle (1CEC8.c) went on evenly. With vertices=native or precise each
+   rung's corners and each number are drawn where the same rule puts them
+   without the roundings (PsyX_Nudge_Corner, PsyX_Nudge_Add): from the
+   frame's angles with their fractions and the readouts undivided
+   (hud_msg.c, alphaville_hud_fine), the turn by the roll in floating point.
+   The tapes' strips and their numbers move together, the numbers' values
+   and the readouts' digits as the game has them. */
+REPLACES(hud_draw_main)
+
+extern int alphaville_vertices_between; /* src/game/config.c */
+extern int alphaville_hud_angles[3];    /* hud_msg.c */
+extern double alphaville_hud_fine[5];
+void PsyX_Nudge_Add(const void *packet, float dx, float dy);                   /* PsyCross */
+void PsyX_Nudge_Corner(const void *packet, const void *corner, float dx, float dy);
+double cos(double);
+double sin(double);
+double fabs(double);
+
+#define MAIN_NUDGE_MOST 2.0 /* pixels: more is not the same place (a rung that went to the next) */
+
+/* A tape's strip and its rows of numbers moved by dy (or dx) */
+static void main_tape(const SPRT *strip, const SPRT *nums, int count, double dx, double dy)
+{
+    int i;
+
+    if (fabs(dx) > MAIN_NUDGE_MOST || fabs(dy) > MAIN_NUDGE_MOST || (dx == 0 && dy == 0))
+        return;
+    PsyX_Nudge_Add(strip, (float)dx, (float)dy);
+    for (i = 0; i < count; i++)
+        PsyX_Nudge_Add(&nums[i], (float)dx, (float)dy);
+}
+
+/* Where the ladder's point (x, y) from the middle, y with the pitch's
+   part f, is drawn without the roundings, less where the game drew it
+   (at, the packet's corner) */
+static int main_rung_corner(int x, int y, double f, double c, double s, const short *at, float *dx, float *dy)
+{
+    double yy = y + f;
+    double ex = hud_center_x + x * c - yy * s;
+    double ey = hud_center_y + x * s + yy * c;
+
+    *dx = (float)(ex - at[0]);
+    *dy = (float)(ey - at[1]);
+    return fabs(*dx) <= MAIN_NUDGE_MOST && fabs(*dy) <= MAIN_NUDGE_MOST;
+}
+
+static void main_ladder(HudPrims *b)
+{
+    /* the ladder's points from the middle before the turn (hud_draw_main's
+       sc[]): the numbers at either side, then each rung's corners */
+    static const short flat[4] = { -0x2C, -0xD, 0xD, 0x2C };
+    static const short slope[6] = { -0x25, -0x25, -0xD, 0xD, 0x25, 0x25 };
+    int n = hud_data->f1C, pv, t5, nn, i, k, j7 = 0, j6 = 0;
+    double pitch = alphaville_hud_fine[0] - alphaville_hud_angles[1];
+    double roll = alphaville_hud_fine[2] - alphaville_hud_angles[2];
+    double f, a, c, s;
+
+    pv = (n >= 0 ? n : n + 0x1000) * 0x132;
+    t5 = (short)(pv / 512);
+    /* the pitch's part, in the ladder's pixels */
+    f = ((n >= 0 ? n : n + 0x1000) + pitch) * 0x132 / 512.0 - t5;
+    nn = t5 / 34 % 72;
+    t5 %= 34;
+    /* the turn by the roll (rcos(-f20), rsin(-f20)) */
+    a = -(hud_data->f20 + roll) * (6.283185307179586 / 4096.0);
+    c = cos(a);
+    s = sin(a);
+    for (i = 0; i < 7; i++)
+    {
+        int yv = t5 - 0x66 + i * 34, d = (nn + 0x5D - i) % 72, v;
+        float dx, dy;
+
+        v = d < 36 ? d % 36 - 18 : 18 - d % 36;
+        /* the numbers, sprites at the point less their own offsets */
+        for (k = 0; k < 2; k++)
+        {
+            int x = k ? -0x30 : 0x30;
+            short at[2];
+
+            at[0] = (short)(hud_center_x + ((x * rcos(-hud_data->f20) - yv * rsin(-hud_data->f20)) >> 12));
+            at[1] = (short)(hud_center_y + ((x * rsin(-hud_data->f20) + yv * rcos(-hud_data->f20)) >> 12));
+            if (main_rung_corner(x, yv, f, c, s, at, &dx, &dy))
+                PsyX_Nudge_Add(&b->ladder_num[i * 2 + k], dx, dy);
+        }
+        if (v == 0 || v == 18 || v == -18)
+        {
+            /* two lines of two corners */
+            LINE_F2 *l = &b->f7AC[j7];
+
+            for (k = 0; k < 4; k++)
+            {
+                short *at = k & 1 ? &l[k / 2].x1 : &l[k / 2].x0;
+
+                if (main_rung_corner(flat[k], yv, f, c, s, at, &dx, &dy))
+                    PsyX_Nudge_Corner(&l[k / 2], at, dx, dy);
+            }
+            j7 += 2;
+        }
+        else
+        {
+            /* two lines of three, the ends bent toward the horizon */
+            LINE_F3 *l = &b->ladder[j6];
+            int end = v > 0 ? 2 : -2, side = v > 0 ? -3 : 3;
+
+            for (k = 0; k < 6; k++)
+            {
+                LINE_F3 *q = &l[k / 3];
+                short *at = k % 3 == 0 ? &q->x0 : k % 3 == 1 ? &q->x1 : &q->x2;
+                int y = yv + (k == 0 || k == 5 ? end : side);
+
+                if (main_rung_corner(slope[k], y, f, c, s, at, &dx, &dy))
+                    PsyX_Nudge_Corner(q, at, dx, dy);
+            }
+            j6 += 2;
+        }
+    }
+}
+
+void hud_draw_main(void)
+{
+    HudPrims *b = (HudPrims *)hud_prims[disp_buf];
+    int t5;
+    double f, frac;
+
+    BELLISSIMA(hud_draw_main)();
+    if (!alphaville_vertices_between)
+        return;
+
+    /* the altitude's tape (the first: hud_draw_main's own readout is the
+       altitude's), down by the readout */
+    t5 = (hud_flags < 0 ? hud_data->alt_readout * 3 / 50000 : hud_data->alt_readout * 3 / 10000) & 0x7FFF;
+    f = alphaville_hud_fine[3] * 3 / (hud_flags < 0 ? 50000.0 : 10000.0);
+    if (hud_data->alt_readout > 0)
+        main_tape(&b->spd.strip, &b->spd.num[0][0], 5 * 3, 0, f - t5);
+    /* the speed's */
+    if (hud_data->speed_readout >= 0)
+    {
+        t5 = (hud_flags < 0 ? hud_data->speed_readout * 3 / 5000 : hud_data->speed_readout * 3 / 10000) & 0x7FFF;
+        f = alphaville_hud_fine[4] * 3 / (hud_flags < 0 ? 5000.0 : 10000.0);
+        main_tape(&b->alt.strip, &b->alt.num[0][0], 5 * 4, 0, f - t5);
+    }
+    /* the heading's, left by the heading */
+    frac = alphaville_hud_fine[1] - alphaville_hud_angles[0];
+    {
+        int hdg = hud_data->f18 & 0xFFF, per = hud_flags & 0x40000000 ? 640 : 1440;
+
+        t5 = hdg * per / 4096;
+        f = (hdg + frac) * per / 4096.0;
+        main_tape(&b->hdg.strip, &b->hdg.num[0][0], 5 * 3, -(f - t5), 0);
+    }
+    main_ladder(b);
+}
+
 /* The gun's lead mark (hud_gun_lead): the game keeps the point ahead of
    the player's aircraft in a ring, an entry each frame drawn while not
    paused (sys_paused != 1), and shows the entry as old as a round's flight
