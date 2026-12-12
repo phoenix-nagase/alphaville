@@ -99,6 +99,30 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: cd build && ctest --output-on-failure
 
+  # The same development build with MSVC, whose C differs (no M_PI, long of
+  # 32 bits on 64-bit Windows), and its tests run by ctest on Windows: the
+  # unit and boundary tests; the game's runs are skipped without a disc.
+  checks-windows:
+    name: Checks (Windows)
+    if: ${{ !inputs.version }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install SDL2
+        run: vcpkg install sdl2:x64-windows
+      - name: Configure
+        run: >
+          cmake -S . -B build -A x64
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows
+          -DALPHAVILLE_DEVELOPMENT=ON
+      - name: Build
+        run: cmake --build build --config Release
+      - name: Tests
+        run: cd build; ctest -C Release --output-on-failure
+
   windows:
     name: Windows ${{ matrix.arch }}
     runs-on: windows-latest
