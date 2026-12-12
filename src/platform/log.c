@@ -281,7 +281,9 @@ static LONG WINAPI log_crashed(EXCEPTION_POINTERS *exception)
              "Alphaville crashed. What it was doing is at the end of its log:\n\n%s\n\n"
              "Attaching that file to a report says where.",
              log_path ? log_path : "(the log could not be written)");
-    MessageBoxA(NULL, text, "Alphaville", MB_OK | MB_ICONERROR);
+    /* On the game's own time (--fast, the tests) nobody is there to close it. */
+    if (!PsyX_IsVirtualTime())
+        MessageBoxA(NULL, text, "Alphaville", MB_OK | MB_ICONERROR);
     return EXCEPTION_EXECUTE_HANDLER;
 }
 

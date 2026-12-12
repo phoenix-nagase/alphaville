@@ -784,6 +784,13 @@ static int test_gpu(void)
 
     PsyX_SetVirtualTime(1); /* the window hidden, no sound */
     PsyX_Initialise("mesh", 1280, 960, 0);
+    /* PsyCross's GL context (OpenGL 3.3) may not open where a window does: a
+       machine with no graphics card's driver has only OpenGL 1.1 */
+    if (!SDL_GL_GetCurrentContext())
+    {
+        printf("alphaville-test: skipped: no OpenGL context of PsyCross's kind\n");
+        return 0;
+    }
     SetVideoMode(MODE_NTSC);
     ResetGraph(0);
     SetDispMask(1);

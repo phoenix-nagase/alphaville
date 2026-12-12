@@ -121,7 +121,7 @@ jobs:
       - name: Build
         run: cmake --build build --config Release
       - name: Tests
-        run: cd build; ctest -C Release --output-on-failure
+        run: cd build; ctest -C Release --output-on-failure --timeout 600
 
   windows:
     name: Windows ${{ matrix.arch }}
