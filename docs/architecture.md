@@ -346,7 +346,10 @@ host:
   PsyCross's: the base is 0 on the web, where that data is at the bottom
   of memory, the start of the executable on Windows, of its data on
   Linux, and of its `__DATA` segment on macOS; `alphaville_memory_init`
-  stops with a message if that data outgrows 16 MB. The game's own copies of tags
+  stops with a message if that data outgrows 16 MB. A packet outside
+  those 16 MB is lost: one before the base is taken for the one 16 MB
+  on, past the program's end (a test's own packets are therefore in one
+  block whose start is the base, `tests/mesh.c`). The game's own copies of tags
   (`setaddr(p, getaddr(ot))`, a tag masked with `0xFFFFFF`) stay right,
   and nothing depends on the size of a pointer;
 - a packet is read as the console's GPU reads it, a run of commands after
@@ -1867,7 +1870,7 @@ empty (`src/game/replace/dat00/6991C.c`, `title_main.c`):
 | The briefing room | the room in 3D, the text over it | the room to the window's edges |
 | The mission select and the briefing's map, the Arsenal, Data and System tabs | the map in 3D, a grid of lines over it | the map to the edges; the grid's lines past the console's screen kept for the margins (`menu_line_update`: the game culls them with unsigned compares at 320 by 480, the port at the margins); past the grid's outer lines, which reach 80 past each side of the console's screen, the port draws more at the grid's spacing from packets of its own, to the margins' edges (21:9 and wider) |
 | The briefing's terrain | the ground's cells in 3D, green wire lines | the terrain to the edges, as far as its own cells reach; the lines are projected and kept |
-| The hangar, the aircraft select | the hangar and the aircraft in 3D, the panels and bars in 2D | the hangar to the edges; the panels' rules widened |
+| The hangar, the aircraft select | the hangar and the aircraft in 3D, the panels and bars in 2D | the hangar to the edges; the panels' rules widened; the stat bars, their frame and labels as long as the console's, at its left edge with `hud=center`, at the window's with `hud=edges` (`acsel_draw_gauges`, below) |
 | The debriefing, the rank, a new aircraft | 2D on black, rules across the screen | the rules widened to the edges, the rest in the middle |
 | The loading screen | 2D on black | the margins black |
 | A mission failed | the flight's view (`sys_mode` 4) | the flight's wide view |
@@ -1917,6 +1920,19 @@ margins take it past the display's edges, where the console would take it
 for one off the screen, rendered aside and copied into VRAM (the
 `map-resize` test). Anchors are on only in a flight with a wide view's margins:
 elsewhere that memory holds other things.
+
+The hangar's stat bars (Bellissima's `acsel_draw_gauges`, which the port
+replaces in `src/game/replace/dat00/70DCC.c`) start at the console's left
+edge, where a flat shape drawn to the display's edge would be widened to
+the margins and the bars would run on past where the console's screen
+ended them. Their quads, their frame's tiles and their labels' sprites,
+those the call queued, are put in the fork's moved set
+(`PsyX_Moved_Begin`, `src/game/view.c`) as the panel the HUD's corners
+are: moved by the margin's columns to the left (and the rows down in a
+tall window) with `hud=edges`, left at the console's place with
+`hud=center`. A packet in the moved set or an anchor's range is drawn
+where it is placed, moved or not: neither widened to the margins nor cut
+at the display's edges (the `menus-wide-*` and `menus-bars-*` tests).
 
 **The draw distance.** With `distance=far` or `farther` the meshes are
 given further out than the game draws ([draw distance](draw-distance.md)):
@@ -2109,11 +2125,17 @@ the packets the rest of the HUD
 added to the ordering table (found by the table before and after it) are
 moved where the turned view shows the way the game's camera looks, or not
 drawn past 60 degrees, by PsyCross's `PsyX_Moved_Begin`, and the part of
-a pixel further by `PsyX_Nudge_Add`: from the turn the frame's world is
-drawn with (the game's camera's rotation and the turned view's, in
-floating point; `alphaville_camera_view_turn` in `flt_main.c`), in every
-frame, a game step's too ([refresh rate](refresh-rate.md#the-hud-and-the-look)); the ranges the
-wide view anchors, the HUD's corners, stay. The `look` test checks both by
+a pixel further, the set's drawing areas with it (the tapes' clipping):
+from the turn the frame's world is drawn with (the game's camera's
+rotation and the turned view's, in floating point;
+`alphaville_camera_view_turn` in `flt_main.c`), in every frame, a game
+step's too ([refresh rate](refresh-rate.md#the-hud-and-the-look)); the
+ranges the wide view anchors, the HUD's corners, stay at their whole
+pixels. What the HUD places by its own angles at whole pixels, the
+ladder's rungs and numbers, the tapes, the arrow toward a target, the
+ring's pointer and the gun's lead mark, is drawn where the game's rule
+puts it from the frame's angles and places in floating point, each corner
+by `PsyX_Nudge_Corner` (`hud_draw.c`, `hud_targets.c`). The `look` test checks both by
 the camera's log. The target view's button is
 the game's next target action (pad bit 0x100, and the previous target's,
 0x200), after KEY CONFIG: the replaced `pad_read` keeps it from the game
@@ -2244,7 +2266,14 @@ web only when the game waits for a vertical blank, so the port's waits
 with `VSync(0)`. With `vertices=native` its model is drawn as meshes:
 `viewer_draw_model` (62720.c) marks the drawing, and the menus' models
 with a colour a corner (`mmdl_draw_gt`, 70DCC.c) are given then as the
-flight's are ([resolution](#resolution)).
+flight's are ([resolution](#resolution)). Elsewhere the menus' models stay
+the game's packets: the hangar's aircraft, the dark ones beside it
+(`mmdl_draw_dark`) and KEY CONFIG's controller. With `depth=on` each
+packet their drawing queued is given to `PsyX_Depth_Add`, and PsyCross
+draws it by the depths the GTE projected its corners at, tested per pixel
+among the model's faces, rather than by the game's order of their middles,
+in which two overlapping faces changed places from one update to the next
+([refresh rate](refresh-rate.md)).
 
 ## Saves
 

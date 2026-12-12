@@ -1,0 +1,67 @@
+# The gunsight's lead mark, the arrow toward a target and the ring's pointer
+# (the hud-lead test, tests/hud_look.py lead): mission 5's flight toward its
+# first targets, the gun's lead shown, the look (the right stick) turned
+# meanwhile. The aircraft flown by the pad's lines hits-5.txt has
+# (tools/steer.py), at the game's steps (--pad-steps), so that the game is
+# the console's logic's; the right stick's lines added.
+4 pad a 1
+4.000 pad leftx -0.375
+4.000 pad lefty 0.125
+4.166 pad leftx -0.25
+4.166 pad lefty 0
+4.233 pad leftx -0.125
+5 pad rightx 0.12
+6.033 pad leftx 1
+6.033 pad lefty 0.25
+6.200 pad leftx 0.875
+6.200 pad lefty 0.125
+6.300 pad leftx 0.75
+6.366 pad leftx 0.625
+6.400 pad leftx 0.5
+6.466 pad leftx 0.375
+6.500 pad leftx 0.25
+6.500 pad lefty 0
+6.533 pad leftx 0.125
+6.566 pad leftx 0
+6.800 pad leftx -0.25
+7.466 pad leftx -0.125
+8.933 pad leftx 0
+9 pad rightx 0
+9.5 pad righty 0.12
+9.700 pad leftx 0.125
+10.166 pad leftx 0.25
+10.500 pad leftx 0.375
+10.500 pad lefty 0.125
+10.600 pad b 1
+10.733 pad leftx 0.25
+10.733 pad lefty 0
+10.800 pad b 0
+11.000 pad leftx 0.375
+11.000 pad lefty 0.125
+11.200 pad leftx 0.5
+11.233 pad leftx 0.375
+11.600 pad leftx 0.5
+11.700 pad leftx 0.625
+11.766 pad leftx 0.75
+11.800 pad leftx 0.875
+11.833 pad leftx 1
+11.833 pad lefty 0.25
+11.933 pad lefty 0.375
+11.966 pad lefty 0.625
+12.000 pad lefty 0.875
+12.033 pad lefty 1
+14 pad righty 0
+15 pad rightx -0.1
+17.866 pad leftx 0
+17.866 pad lefty 0
+20 pad rightx 0
+21.533 pad leftx -1
+21.533 pad lefty 1
+23.100 pad leftx -0.875
+23.200 pad leftx -0.75
+23.300 pad leftx -0.625
+23.400 pad leftx -0.5
+23.533 pad leftx -0.375
+23.733 pad leftx -0.25
+23.800 pad leftx 0
+23.800 pad lefty 0

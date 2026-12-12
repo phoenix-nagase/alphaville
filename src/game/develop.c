@@ -1927,10 +1927,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_DISPLAY;
             else if (strcmp(name, "cost") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_COST;
+            else if (strcmp(name, "hud") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_HUD;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay, aim, settings, display and cost, comma-separated");
+                                 "others, replay, aim, settings, display, cost and hud, comma-separated");
                 return 0;
             }
         }
@@ -2166,7 +2168,15 @@ int alphaville_develop_args(int argc, char **argv)
     }
 #endif
 
-    /* A test reads the messages as they come. */
+    /* A test reads the messages as they come: a line at a time. MSVC's C
+       library has no buffering by lines (_IOLBF is by blocks there) and
+       takes a size of 0 with it for an invalid parameter, which ends the
+       program at once (0xc0000409, before anything is written): there,
+       none, each printf one write. */
+#ifdef _WIN32
+    setvbuf(stdout, NULL, _IONBF, 0);
+#else
     setvbuf(stdout, NULL, _IOLBF, 0);
+#endif
     return 1;
 }
