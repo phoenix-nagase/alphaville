@@ -33,6 +33,91 @@ double floor(double);
 
 #define HUD_PROJECTION 384.0 /* the flight's distance to the screen (SetGeomScreen) */
 
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+
+void PsyX_Packet_Offset(const void *packet, float *dx, float *dy, int *hidden); /* PsyCross */
+const char *alphaville_hud_part_draw(const void *q, int *index);    /* hud_draw.c */
+const char *alphaville_hud_part_targets(const void *q, int *index); /* hud_targets.c */
+const char *alphaville_hud_part_gauges(const void *q, int *index);  /* 2CF84.c */
+
+const char *alphaville_hud_field(const void *base, const AlphavilleHudField *fields, int n, const void *q,
+                                 int *index)
+{
+    const char *p = (const char *)q, *b = (const char *)base;
+    int i;
+
+    if (!b || p < b)
+        return NULL;
+    for (i = 0; i < n; i++)
+    {
+        if (p >= b + fields[i].at && p < b + fields[i].at + fields[i].size)
+        {
+            *index = (int)((p - b - fields[i].at) / fields[i].each);
+            return fields[i].name;
+        }
+    }
+    return NULL;
+}
+
+/* --log hud: this frame's HUD packets, each where it is drawn (its first
+   corner, or a drawing area's top left, with what PsyCross moves it by;
+   src/game/develop/dat00/flt_main.c prints them) */
+AlphavilleHudPart alphaville_hud_parts[ALPHAVILLE_HUD_PARTS];
+int alphaville_hud_part_count;
+
+static void hud_parts_take(void **heads, OT_TAG *ot, int depth)
+{
+    int z, n;
+    void *q;
+
+    alphaville_hud_part_count = 0;
+    for (z = 0; z < depth; z++)
+    {
+        n = 0;
+        for (q = nextPrim(&ot[z]); q != heads[z] && n < 0x1000; q = nextPrim(q), n++)
+        {
+            AlphavilleHudPart *part;
+            const char *name;
+            int index = 0, code = getcode(q), x, y, hidden;
+            float dx, dy;
+
+            if (alphaville_hud_part_count >= ALPHAVILLE_HUD_PARTS)
+                return;
+            if (code == 0xE3)
+            {
+                /* a drawing area: its top left, in the display's rows */
+                unsigned int w = ((DR_AREA *)q)->code[0];
+
+                x = w & 0x3FF;
+                y = ((w >> 10) & 0x3FF) - (disp_buf ? 240 : 0);
+            }
+            else if (code >= 0x20 && code < 0x80)
+            {
+                x = ((LINE_F2 *)q)->x0;
+                y = ((LINE_F2 *)q)->y0;
+            }
+            else
+                continue;
+            if (!(name = alphaville_hud_part_draw(q, &index)) && !(name = alphaville_hud_part_targets(q, &index)) &&
+                !(name = alphaville_hud_part_gauges(q, &index)))
+            {
+                name = "other";
+                index = code;
+            }
+            PsyX_Packet_Offset(q, &dx, &dy, &hidden);
+            if (hidden)
+                continue;
+            part = &alphaville_hud_parts[alphaville_hud_part_count++];
+            part->name = name;
+            part->index = index;
+            part->x = x + dx;
+            part->y = y + dy;
+        }
+    }
+}
+#endif
+
 /* This frame's: whether the view was turned for the HUD, and the middle's
    shift and whether it is shown (the camera log, src/game/develop/): to
    the whole pixel, and with its fraction (the drawn log). */
@@ -112,6 +197,19 @@ static void hud_frame_drawn(int *arg)
     void *q;
 
     alphaville_hud_turned = alphaville_cam_turned;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_hud_part_count = 0;
+    if (!alphaville_cam_turned && (alphaville_develop_log & ALPHAVILLE_LOG_HUD))
+    {
+        if (depth > 0x1000)
+            depth = 0x1000;
+        for (z = 0; z < depth; z++)
+            heads[z] = nextPrim(&ot[z]);
+        BELLISSIMA(hud_frame)(arg);
+        hud_parts_take(heads, ot, depth);
+        return;
+    }
+#endif
     if (!alphaville_cam_turned)
     {
         BELLISSIMA(hud_frame)(arg);
@@ -144,21 +242,28 @@ static void hud_frame_drawn(int *arg)
     alphaville_hud_dy = dy;
     alphaville_hud_shift[0] = shown ? fx : 0;
     alphaville_hud_shift[1] = shown ? fy : 0;
-    /* moved by the whole pixels, and drawn the part of a pixel further */
-    PsyX_Moved_Begin(dx, dy, !shown);
+    /* moved by the pixels with their parts, the drawing areas too (the
+       tapes' and the ladder's ends), but the corners (PsyCross's anchors:
+       the fuel, the radar, the map, the damage), which stay where they are
+       in the screen. The part of a pixel was each packet's nudge before,
+       the corners' as well: they went on by it as the view turned and
+       back by a pixel each time the middle's shift came to the next whole
+       pixel; and the areas moved by the whole pixels alone, the ends of
+       the tapes and the ladder cut up to half a pixel off from the rest. */
+    PsyX_Moved_Begin(shown ? (float)fx : 0.0f, shown ? (float)fy : 0.0f, !shown);
     for (z = 0; z < depth; z++)
     {
         n = 0;
         for (q = nextPrim(&ot[z]); q != heads[z] && n < 0x1000; q = nextPrim(q), n++)
         {
             if (!hud_is_kept(q))
-            {
                 PsyX_Moved_Add(q);
-                if (shown && (fx != dx || fy != dy))
-                    PsyX_Nudge_Add(q, (float)(fx - dx), (float)(fy - dy));
-            }
         }
     }
+#ifdef ALPHAVILLE_DEVELOPMENT
+    if (alphaville_develop_log & ALPHAVILLE_LOG_HUD)
+        hud_parts_take(heads, ot, depth);
+#endif
     alphaville_cam_turned = 0;
 }
 

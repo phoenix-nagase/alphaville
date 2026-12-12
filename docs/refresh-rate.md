@@ -266,9 +266,56 @@ target view (△ held), as if it were drawn at a lower rate. Flown under
   The HUD's angles now follow one rule in every frame, the logic's to the
   nearest unit (`alphaville_player_hud_angles`): none.
 
-Text and numbers stay on the game's steps. The `hud-look` tests check the
-middle, the angles and the game's state ([testing](testing.md)), and
-`motion-look` the world in the target view.
+The retest after that, in a 16:9 window with `hud=center`: the middle
+steady while the view turned, the parts toward the edges still
+jiggling. A development build's `--log hud` prints each HUD packet's name
+and place in every frame drawn, with its part of a pixel; in the same
+flight at 240, of the frames the view was turned in:
+
+- **The corners went on with the middle.** The fuel, the damage, the
+  missiles, the time and the radar keep their place while the view turns
+  (their anchors, [architecture](architecture.md#widescreen)), but the
+  middle's part of a pixel was given to every packet the HUD drew: they
+  went on by it and back a pixel each time the middle's move reached the
+  next whole pixel, nine in ten 0.5 of a pixel off the line through the
+  frames before and after. Now an anchored packet keeps its whole pixels,
+  in a moved set or not (`PsyX_Moved_Begin` takes the move with its part):
+  none off them.
+- **The tapes' clipping areas moved by whole pixels**, the tapes they cut
+  by the part too: their edges half a pixel off the line in nine frames
+  in ten. A moved set's drawing areas now move with its part, the
+  clipping rectangle worked out in the window's pixels from it: 0.06.
+- **The ladder and the tapes were placed at whole pixels** by their angles
+  and readouts: the rungs by the pitch, turned by the roll a corner at a
+  time, the tapes scrolled by the heading, the altitude and the speed.
+  Their ends went on by a pixel now and then as the aircraft turned,
+  apart from the middle's even move: 0.3 to 0.6 of a pixel off the line.
+  Each corner and each number is now drawn where the game's own rule puts
+  it from the frame's angles with their fractions and the readouts
+  undivided (`PsyX_Nudge_Corner`): 0.06, and the readouts' digits and the
+  rungs' numbers as the game has them.
+- **The arrow toward a target and the ring's pointer** were turned by
+  whole angles at whole pixels, and in a game step's frame from the newest
+  poses: the arrow up to two pixels off and back at the game steps'
+  frames, the pointer one. Both are now turned in floating point from the
+  frame's poses, the arrow by the target's direction in the camera, as
+  the boxes are: nine in ten within 0.02 of a pixel of the line, the
+  pointer 0.06.
+- **The gun's lead mark** (mission 5, a target ahead) was projected from
+  the aircraft's whole place and angles, in the game's units of 2048, to
+  the whole pixel: half a pixel off the line in the frames between, a
+  pixel at the game steps' frames. It is now drawn where the same
+  projection in floating point puts it, from the aircraft's place and
+  attitude with their fractions: 0.01 between, 0.13 at the game steps'
+  frames. Where the round's flight to the target changes by a game step
+  the game reads another entry of its ring and the mark jumps, as on the
+  console; while the target draws away that is most game steps.
+
+Text and numbers stay on the game's steps; their places follow the frame.
+The `hud-look` tests check the middle, the corners, the tapes, the ladder,
+the arrow, the pointer and the gunsight, the angles and the game's state, with
+`hud=center` at 120, 144 and 240 and `hud=edges` at 240
+([testing](testing.md)), and `motion-look` the world in the target view.
 
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an
@@ -438,10 +485,12 @@ two game steps of the gun's rounds (missions 13 and 28) the box sweeps
 along the projection's curve, up to 17 pixels from the line between the
 console's two frames, which the `aim` tests' bounds do not allow for.
 
-The HUD's own lines and digits are drawn at whole pixels from its middle,
-as the game draws them: the ladder turning with the roll and the tapes
-scrolling step by a pixel. The seeker's circle goes toward its target in
-the game's steps (the lock's time is counted in them). Where the controls
+With `vertices=console` the HUD's lines and digits are drawn at whole
+pixels from its middle, as the game draws them: the ladder turning with
+the roll and the tapes scrolling step by a pixel. The radar's contacts
+step by the radar's pixels, its cells, as on the console. The seeker's
+circle goes toward its target in the game's steps (the lock's time is
+counted in them). Where the controls
 change at a game step (the tests' `--pad-steps`), the look's turn changes
 its pace at that game step's frame.
 
