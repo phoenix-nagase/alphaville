@@ -1,0 +1,17 @@
+# The title's OPTION menu at the display's rate (the menus-rate-options
+# test, tests/menus_rate.py): into it, down its entries and up again, the
+# highlight moving from one to the next; then framerate=console, which
+# takes effect at once in the menus.
+7 down
+7.5 down
+8 cross
+10 down
+11 down
+12 down
+13 down
+14 down
+15 up
+16 up
+17 up
+18 up
+19 set framerate console

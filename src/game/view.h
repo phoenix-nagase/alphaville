@@ -62,6 +62,9 @@ void alphaville_view_frame(void);
 int alphaville_view_menus_now(void);
 /* Whether the game is in the title's and the briefings' screens. */
 int alphaville_view_in_menus(void);
+/* The screen the game is in: its program and, in the game's, its mode
+   (Bellissima's sys_mode); a change of screen is a cut (frame.c). */
+int alphaville_view_screen(void);
 
 /* The menus in a wide view (widescreen=on, docs/architecture.md,
    "Widescreen"): the edges of what is shown of a display w by h, the

@@ -188,7 +188,7 @@ static unsigned int menus_update;     /* a display of its own (--fast): the upda
 static long long menus_j, menus_j_end; /* and its frames between of this one */
 int alphaville_menus_rate = 120;
 unsigned int alphaville_menus_updates, alphaville_menus_frames, alphaville_menus_between,
-    alphaville_menus_waited;
+    alphaville_menus_waited, alphaville_menus_screens;
 
 void alphaville_frame_menus(int on)
 {
@@ -279,6 +279,9 @@ static int menus_between(void)
             menus_label(label, sizeof label, 1, share);
             if (!PsyX_Between_Draw(share, label))
                 return 1; /* the time passes all the same */
+#ifdef ALPHAVILLE_DEVELOPMENT
+            alphaville_develop_shot();
+#endif
             alphaville_menus_frames++;
             alphaville_menus_between++;
         }
@@ -295,6 +298,9 @@ static int menus_between(void)
             failed = 1;
             break;
         }
+#ifdef ALPHAVILLE_DEVELOPMENT
+        alphaville_develop_shot();
+#endif
         alphaville_menus_frames++;
         alphaville_menus_between++;
         menus_next = frame_between_every(0, &menus_share, MENUS_UPDATE_TIME);
@@ -307,12 +313,15 @@ static int menus_between(void)
    at its share, if still in the menus. */
 static void menus_scene_end(void (*end)(void))
 {
+    static int menus_screen = -1;
     unsigned int before[PSYX_BETWEEN_COUNTS], after[PSYX_BETWEEN_COUNTS];
+    int screen;
 
     if (menus_on && !alphaville_view_menus_now())
         alphaville_frame_menus(0);
     if (!menus_on)
     {
+        menus_screen = -1;
         PsyX_Between_Counts(before);
         end();
         PsyX_Between_Counts(after);
@@ -334,6 +343,16 @@ static void menus_scene_end(void (*end)(void))
         }
         return;
     }
+    /* A change of screen (the title's to the opening's, a briefing's to
+       the hangar's): the scene is drawn as it is, with no frames between
+       it and the last. */
+    screen = alphaville_view_screen();
+    if (screen != menus_screen)
+    {
+        PsyX_Between_Cut();
+        alphaville_menus_screens++;
+    }
+    menus_screen = screen;
     PsyX_Between_Counts(before);
     menus_shown();
     end();
@@ -436,6 +455,10 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
     /* Between two frames: the settings changed during play that take
        effect so (src/platform/settings.h). */
     alphaville_settings_frame();
+    /* framerate and logic wait for a step of the flight's; in the title's
+       and the briefings' screens they take effect here, at once. */
+    if (alphaville_view_in_menus())
+        alphaville_settings_step();
     shown = PutDispEnv(env);
     /* Whether the next frame is wide, for its culling and its drawing. */
     alphaville_view_frame();

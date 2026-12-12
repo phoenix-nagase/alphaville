@@ -139,6 +139,17 @@ static const char *develop_option(int argc, char **argv, const char *name)
     return NULL;
 }
 
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+/* Whether the text is a number of seconds (--shots'). */
+static int develop_timed_number(const char *text)
+{
+    char *end;
+    double s = strtod(text, &end);
+
+    return end != text && !*end && s >= 0;
+}
+#endif
+
 /* "NAME[:SECONDS]": the name into name, and the seconds, above 0, after
    the last colon (fallback when there are none: a colon not followed by
    them is the name's). */
@@ -835,11 +846,13 @@ void alphaville_develop_vsync(void)
             printf("alphaville: develop: the menus at the display's rate: %u frames shown for %u of the "
                    "game's, %u of them between, %u waits drawing none; scenes kept %u, not drawn again %u, "
                    "drawn again %u, cuts %u; primitives %u, found in the scene before %u; frames between "
-                   "drawn %u\n",
+                   "drawn %u; primitives kept in place %u, partners refused %u, placed by their corners %u; "
+                   "changes of screen %u\n",
                    alphaville_menus_frames, alphaville_menus_updates, alphaville_menus_between,
                    alphaville_menus_waited, between[PSYX_BETWEEN_SCENES], between[PSYX_BETWEEN_UNDRAWABLE],
                    between[PSYX_BETWEEN_DRAWN], between[PSYX_BETWEEN_CUTS], between[PSYX_BETWEEN_PRIMS],
-                   between[PSYX_BETWEEN_FOUND], between[PSYX_BETWEEN_BETWEEN]);
+                   between[PSYX_BETWEEN_FOUND], between[PSYX_BETWEEN_BETWEEN], between[PSYX_BETWEEN_STILL],
+                   between[PSYX_BETWEEN_REFUSED], between[PSYX_BETWEEN_PLACED], alphaville_menus_screens);
         }
         printf("alphaville: develop: %u frames drawn for %u of the flight's;", alphaville_flight_frames,
                alphaville_flight_updates);
@@ -1604,6 +1617,7 @@ static void develop_frame_times(void)
 static char shots_dir[1024];
 static double shots_every = 1;
 static Uint32 shots_next;
+static Uint32 shots_from; /* DIR:SECONDS:FROM */
 static int shots_count;
 #endif
 
@@ -1728,6 +1742,15 @@ void alphaville_develop_frame(void)
 {
     develop_settings_frame();
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+    develop_window_lines();
+    develop_frame_times();
+#endif
+    alphaville_develop_shot();
+}
+
+void alphaville_develop_shot(void)
+{
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
     SDL_Window *window = SDL_GL_GetCurrentWindow();
     SDL_Surface *shot;
     unsigned char *pixels;
@@ -1735,11 +1758,11 @@ void alphaville_develop_frame(void)
     Uint32 now;
     int w, h, y;
 
-    develop_window_lines();
-    develop_frame_times();
     if (!shots_dir[0] || !window)
         return;
     now = develop_ms();
+    if (now < shots_from)
+        return;
     /* every 0 seconds: every frame drawn, those between the game's too */
     if (shots_every > 0 && now < shots_next)
         return;
@@ -2114,7 +2137,18 @@ int alphaville_develop_args(int argc, char **argv)
 
     value = develop_option(argc, argv, "shots");
     if (value)
-        develop_timed(value, shots_dir, sizeof shots_dir, &shots_every, 1);
+    {
+        char spec[1100];
+        double from = 0;
+
+        /* DIR:SECONDS:FROM: the frames from FROM seconds on */
+        develop_timed(value, spec, sizeof spec, &from, -1);
+        if (from >= 0 && strchr(spec, ':') && develop_timed_number(strrchr(spec, ':') + 1))
+            shots_from = (Uint32)(from * 1000);
+        else
+            SDL_strlcpy(spec, value, sizeof spec);
+        develop_timed(spec, shots_dir, sizeof shots_dir, &shots_every, 1);
+    }
 #endif
 
     /* A test reads the messages as they come. */

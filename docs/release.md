@@ -586,9 +586,10 @@ angles.
 ### Pictures and crashes
 
 `--shots DIR` (`DIR:SECONDS`; every second when not given, every frame
-drawn for `DIR:0`) writes the frame shown to `DIR` as a BMP every so many
-seconds, named by its number and the milliseconds since the start: to see afterwards where an unattended run
-went. Not on the web, where the page is the picture.
+drawn for `DIR:0`; `DIR:SECONDS:FROM` from FROM seconds on) writes the frame
+shown to `DIR` as a BMP every so many seconds, named by its number and the
+milliseconds since the start, the menus' frames between included: to see
+afterwards where an unattended run went. Not on the web, where the page is the picture.
 
 A crash is written to the log and the standard error, with its stack, as
 in every build ([the log](#the-log)).

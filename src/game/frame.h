@@ -70,13 +70,14 @@ extern unsigned int alphaville_frame_kinds[];
    the next (VSync); 0 for the rest. Under virtual time (--fast) the frames
    are those of a display of alphaville_menus_rate frames a second (120;
    a development build's --menus-rate). The counts, since the start: the
-   menus' updates, their frames shown, of them those between, and the
-   waits that drew none (a scene that could not be drawn again). */
+   menus' updates, their frames shown, of them those between, the waits
+   that drew none (a scene that could not be drawn again), and the changes
+   of screen, each a cut (PsyX_Between_Cut). */
 void alphaville_frame_menus(int on);
 int alphaville_frame_menus_on(void);
 extern int alphaville_menus_rate;
 extern unsigned int alphaville_menus_updates, alphaville_menus_frames, alphaville_menus_between,
-    alphaville_menus_waited;
+    alphaville_menus_waited, alphaville_menus_screens;
 
 #ifdef __cplusplus
 }

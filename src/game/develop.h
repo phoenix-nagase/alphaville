@@ -309,6 +309,9 @@ unsigned int alphaville_develop_pressed(void);
 /* Once a frame, when it has been shown (frame.c): --shots DIR[:SECONDS]
    writes the frame to DIR every so many seconds. */
 void alphaville_develop_frame(void);
+/* The same shot alone, for a frame of the menus drawn between theirs
+   (frame.c), which PsyCross shows itself. */
+void alphaville_develop_shot(void);
 
 /* At each wait for a vblank (frame.c): --quit SECONDS ends the program,
    with status 0, once the game's time reaches SECONDS. */
