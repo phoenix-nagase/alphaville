@@ -245,7 +245,7 @@ effect at the next frame or step of the game's.
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -369,6 +369,16 @@ drawn so far, which `--trace-motion` counts by:
   and logic steps so far (`framerate`, `logic`). A change during play prints
   `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
   effect` when it is put in effect, before the frame it is drawn with.
+- `cost`: every frame drawn in the flight, its replay and the demo, what it
+  cost the GL, counted by PsyCross from the scene's start to its swap
+  (`PsyX_FrameCost`): `cost: frame N draws N vertices N tables N states N
+  uniforms N uploads N writes N readbacks N`, the GL's draw calls, the
+  vertices given it, the tables drawn (an upload of vertices each), the
+  changes of its state between the draws (shader, texture, blending,
+  scissor, depth test, render target), the uniform values set, VRAM's
+  texture uploaded whole, the game's writes to VRAM (images loaded, moved,
+  cleared) and the pictures read back from the GPU. The `frame-cost` test
+  keeps them within bounds ([testing](testing.md)).
 
 ### The logic's steps: `--logic-dt`
 
@@ -592,10 +602,22 @@ mean, in milliseconds, of three times: the frame's (from the last frame to
 it, the CPU's and the GPU's work overlapping; with `--fast`, what the
 computer takes for it), the main thread's CPU time, and the GPU's, by a
 timer query around the frame's GL commands (none where the GL has no
-timer queries, as on the web). `tools/frametime.py GAME DISC` runs a
-development build so in two heavy scenes (the title's demo over its city,
-mission 16's canyon), at two window sizes and with each graphics setting
-on its own, and prints the table of [native 3D](native-3d.md#frame-cost).
+timer queries, as on the web). Two lines follow: the frame's parts, the
+same three numbers of each, in milliseconds of the main thread's time
+(`game`, the game's drawing, which builds its ordering tables and the
+meshes; `parse`, PsyCross turning the tables into vertices; `draw`, the
+vertices uploaded and the draw calls given the GL; `vram`, VRAM's texture
+uploaded; `readback`, pictures read back from the GPU; `swap`, the frame
+shown, which waits for the GPU to be done with the frame before), what is
+left being the game's logic and the rest; and the frame's counts, as
+`--log cost` has them, their medians and the most of a frame.
+`tools/frametime.py GAME DISC` runs a development build so in two heavy
+scenes (the title's demo over its city, mission 16's canyon), at two window
+sizes and with each graphics setting on its own, and prints the table of
+[native 3D](native-3d.md#frame-cost); other scenes (mission 1's open sea,
+missions 4, 25 and 7, many targets and much ground), settings together
+(`distance=far+edges=console`), the display's frames and logic at a rate
+(`--display 240`) and the parts and counts (`--parts`) are its options.
 
 ### What the game draws: `--gpudump`
 

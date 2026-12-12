@@ -496,8 +496,17 @@ that draws over part of the last one, or draws nothing, shows the rest as
 it was, and each buffer of a double-buffered display keeps its own: the
 game's two buffers are two display areas, each with its target. A new
 target starts with what video memory holds at its area (what the game
-cleared or loaded there, or its frames as they were copied back), and one
-no display has used for 300 frames is let go. The
+cleared or loaded there, or its frames as they were stored), and one
+no display has used for 300 frames is let go. A frame shown is stored at
+its display area in video memory on the GPU, scaled to the console's
+pixels; PsyCross's copy of video memory, which the game's images are
+written to and read from, has it only when the game reads there (`StoreImage`,
+`MoveImage`), writes there in part, or draws a texture or a palette from
+there: the flight does none of these. Its texture of video memory is
+updated a rectangle at a time, as the game writes them (a palette a game
+step in the flight). (Each frame used to be read back from the GPU, twice,
+and the whole of video memory uploaded again for each write, the CPU
+waiting for the GPU at each: [what a frame costs](draw-distance.md#what-it-draws-and-costs).) The
 boot program counts on it: its second screen is drawn piece by piece and
 then held for as long as the loading takes, and its fades lay a
 subtracting tile over the held picture each frame. (PsyCross drew straight
