@@ -2157,7 +2157,7 @@ int alphaville_develop_args(int argc, char **argv)
        program at once (0xc0000409, before anything is written): there,
        none, each printf one write. */
 #ifdef _WIN32
-    setvbuf(stdout, NULL, _IOLBF, 0); /* EXPERIMENT: the old call, to be reverted */
+    setvbuf(stdout, NULL, _IONBF, 0);
 #else
     setvbuf(stdout, NULL, _IOLBF, 0);
 #endif
