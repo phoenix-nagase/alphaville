@@ -2153,7 +2153,15 @@ int alphaville_develop_args(int argc, char **argv)
     }
 #endif
 
-    /* A test reads the messages as they come. */
+    /* A test reads the messages as they come: a line at a time. MSVC's C
+       library has no buffering by lines (_IOLBF is by blocks there) and
+       takes a size of 0 with it for an invalid parameter, which ends the
+       program at once (0xc0000409, before anything is written): there,
+       none, each printf one write. */
+#ifdef _WIN32
+    setvbuf(stdout, NULL, _IONBF, 0);
+#else
     setvbuf(stdout, NULL, _IOLBF, 0);
+#endif
     return 1;
 }

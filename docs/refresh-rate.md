@@ -392,6 +392,30 @@ at the same place in two updates there in the frames between, and the
 primitives meeting where the updates' do; in the title's OPTION menu the
 same as its highlight moves.
 
+The menus' models, the hangar's aircraft (and the dark ones beside it)
+and KEY CONFIG's controller, are the game's own polygons, projected by the
+GTE and sorted far to near by their faces' middles, to a sixteenth of the
+GTE's depth units. Two faces that overlap, nearly as far, change places in
+that order from one update to the next as the model turns, and the farther
+was drawn over the nearer, then under it again: the model flickered
+through itself. The console does the same; at 240 frames a second each
+order held for the four frames of its update. With `depth=on` and
+`vertices=native` each of their polygons is drawn by its depths
+(`PsyX_Depth_Add`): each corner at the depth the GTE projected it at,
+tested per pixel among the model's faces, the later of two faces in one
+plane in front, as the model viewer's meshes are. They stay the game's
+packets, so the frames between draw them too; the hangar's room and props
+keep the game's order. Counted on a grid of points over the model (a face
+on top at a point in one update, another in the next and the first again
+in the one after, all three updates covering both faces): in 169 updates
+of KEY CONFIG's controller tilting at 240, 33 such fights in the game's
+order and none by depths; in 226 of the hangar's aircraft changed and
+turning, 93 and none. At the console's rate the game's order fights as
+often (85 in 171 updates of the controller and 439 in 276 of the hangar,
+counted at every point the faces cover; none with depths). The
+`menus-models-hangar` and `menus-models-keycfg` tests check it against
+`depth=off` ([testing](testing.md)).
+
 The movies play at their own rate.
 
 ## The setting

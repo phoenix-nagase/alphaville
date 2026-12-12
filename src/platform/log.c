@@ -34,6 +34,7 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <dbghelp.h>
+#include <signal.h>
 #elif (defined(__APPLE__) || (defined(__linux__) && !defined(__ANDROID__))) && !defined(LOG_SANITIZED)
 #define LOG_SIGNALS
 #include <execinfo.h>
@@ -287,9 +288,32 @@ static LONG WINAPI log_crashed(EXCEPTION_POINTERS *exception)
     return EXCEPTION_EXECUTE_HANDLER;
 }
 
+/* The C library's own checks, a parameter it refuses (setvbuf's size, a
+   bad file) and abort(), end the program at once, past the filter above
+   (0xc0000409, with nothing said). Raised as exceptions instead, they are
+   said as a crash is, with the stack from where they were called. */
+static void log_invalid_parameter(const wchar_t *expression, const wchar_t *function, const wchar_t *file,
+                                  unsigned int line, uintptr_t reserved)
+{
+    (void)expression;
+    (void)function;
+    (void)file;
+    (void)line;
+    (void)reserved;
+    RaiseException(0xC000000DUL /* STATUS_INVALID_PARAMETER */, EXCEPTION_NONCONTINUABLE, 0, NULL);
+}
+
+static void log_abort(int sig)
+{
+    (void)sig;
+    RaiseException(0x40000015UL /* STATUS_FATAL_APP_EXIT */, EXCEPTION_NONCONTINUABLE, 0, NULL);
+}
+
 void alphaville_log_crashes(void)
 {
     SetUnhandledExceptionFilter(log_crashed);
+    _set_invalid_parameter_handler(log_invalid_parameter);
+    signal(SIGABRT, log_abort);
 }
 
 #else
