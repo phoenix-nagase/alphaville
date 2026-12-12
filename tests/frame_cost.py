@@ -50,13 +50,13 @@ MOST = {"draws": 180, "states": 150, "uniforms": 1700, "tables": 4, "vertices": 
 FRAMES = 1000
 # the most copies made in one frame (above: the first frame of a flight
 # makes them all, some 800 with farther), the most at the median (the sea's
-# palette is written at every step of the game's, and its copies made
-# again: 18 in mission 1), and the share of the averaged polygons drawn
+# palette changes at every step of the game's, and its copies are made
+# again: 18 a step in mission 1), and the share of the averaged polygons drawn
 # from them with farther (those whose rectangle in the texture is larger
 # than a copy, 64 texels, are averaged texel by texel: 1 to 2 in 100)
 FAR_MOST = MOST["farcopies"]
 FAR_MEDIAN = 40
-FAR_SHARE = 0.9
+FAR_SHARE = 0.95
 
 
 def frames(path):

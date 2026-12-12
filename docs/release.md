@@ -66,6 +66,32 @@ reached for, and the stack:
 
 Under AddressSanitizer its own report takes the handler's place.
 
+### What the frames cost, from a player: `--frame-report`
+
+`--frame-report SECONDS` (1 to 60), in every build, writes a line to the
+log (and the standard error) for every `SECONDS` of the frames drawn,
+wherever they are (the title, the menus, a flight; `src/game/frame_report.c`):
+
+```
+alphaville: frame report: 2560x1080, distance=farther far=smooth edges=smooth vertices=native filtering=console shading=pixel depth=on framerate=display logic=display widescreen=on; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.43; cpu median 1.87 90% 2.66; gpu median 5.68 90% 5.84; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2724
+```
+
+The window's drawing size in pixels; the settings that change what a frame
+costs, as they are in effect at the line's end (`alphaville.cfg`'s names); the frames, the
+frames a second and how many of them were the title's or the menus'
+screens; then the median and the 90th percentile, in milliseconds, of a
+frame's time (from the frame before to it: what a display shows), the main
+thread's CPU time, and the GPU's (a timer query about the frame's GL
+commands; none where the GL has none); the GL's draw calls and vertices a
+frame; and the far ground's averaged copies made in those seconds
+([draw distance](draw-distance.md#the-far-grounds-averaged-copies)). A player who
+finds a setting slow flies with it, looking where it is slow, for a line's
+seconds or more, changes the setting (F1) and flies again, and sends the
+log, which is written anew at each start: each line says what it was
+measured with. A development build's
+`--frame-times` takes the same timer queries: the two are not given
+together.
+
 ## Cutting a release
 
 1. Merge what goes in into `main`, with CI green.
@@ -375,13 +401,14 @@ drawn so far, which `--trace-motion` counts by:
 - `cost`: every frame drawn in the flight, its replay and the demo, what it
   cost the GL, counted by PsyCross from the scene's start to its swap
   (`PsyX_FrameCost`): `cost: frame N draws N vertices N tables N states N
-  uniforms N uploads N writes N readbacks N`, the GL's draw calls, the
-  vertices given it, the tables drawn (an upload of vertices each), the
-  changes of its state between the draws (shader, texture, blending,
-  scissor, depth test, render target), the uniform values set, VRAM's
-  texture uploaded whole, the game's writes to VRAM (images loaded, moved,
-  cleared) and the pictures read back from the GPU. The `frame-cost` test
-  keeps them within bounds ([testing](testing.md)).
+  uniforms N uploads N writes N readbacks N farcopies N`, the GL's draw
+  calls, the vertices given it, the tables drawn (an upload of vertices
+  each), the changes of its state between the draws (shader, texture,
+  blending, scissor, depth test, render target), the uniform values set,
+  VRAM's texture uploaded whole, the game's writes to VRAM (images loaded,
+  moved, cleared), the pictures read back from the GPU, and the far
+  ground's averaged copies made ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)).
+  The `frame-cost` tests keep them within bounds ([testing](testing.md)).
 
 ### The logic's steps: `--logic-dt`
 

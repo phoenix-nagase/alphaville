@@ -24,7 +24,7 @@ static unsigned int report_far, report_menus;
 static Uint64 report_start, report_before;
 static double report_cpu_before;
 
-/* the settings that change what a frame costs, as alphaville.cfg names them */
+/* the settings that change what a frame costs, as alphaville.cfg names them: their values in effect */
 static const char *const report_settings[] = {
     "distance", "far", "edges", "vertices", "filtering", "shading", "depth", "framerate", "logic", "widescreen",
 };
@@ -97,7 +97,8 @@ static void report_line(double seconds)
     at += (size_t)snprintf(line + at, sizeof line - at, "frame report: %dx%d,", w, h);
     for (i = 0; i < sizeof report_settings / sizeof report_settings[0] && at < sizeof line; i++)
     {
-        const char *value = alphaville_setting(report_settings[i]);
+        const AlphavilleSettingInfo *s = alphaville_settings_find(report_settings[i]);
+        const char *value = s ? alphaville_setting_applied(s) : NULL;
 
         at += (size_t)snprintf(line + at, sizeof line - at, " %s=%s", report_settings[i], value ? value : "?");
     }

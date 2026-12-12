@@ -158,9 +158,67 @@ frame ([native 3D](native-3d.md#the-cpu-waiting-for-the-gpu)), a frame's
 time is the GPU's: on the M1 at 1280x960, with little else running,
 mission 1's open sea took 3.1 ms a frame with the console's distance,
 4.8 with `far` and 8.3 with `farther` (some 320, 210 and 120 frames a
-second), and 3.5 with `farther` and `far=console`. What `farther` costs is
+second), and 3.5 with `farther` and `far=console`. What `farther` cost was
 the far ground's averaged textures, up to 64 texels a pixel over the
-wider ring of ground: `far=console` gives it back.
+wider ring of ground, below.
+
+### The far ground's averaged copies
+
+With `far=smooth` a pixel of the far ground is the mean of the texels it
+covers ([settings](settings.md)). PsyCross took that mean at every pixel:
+up to 64 texels, each looked up in VRAM, then in its palette, then in the
+table of colours, one after the other. Looking level at the horizon, a
+wide window has the most far ground in view, each pixel of it covering
+the most texels, and many thin far faces whose pixels the GPU shades in
+blocks of four whatever they cover: the cost grew with the distance and
+with the window's width. A playtest at 240 frames a second in a wide
+window on a fast GPU had 240 with the console's distance, 76 with `far`
+and 20 with `farther`.
+
+Now a face's part of the texture (64 texels or fewer each way; the
+ground's tiles are 32 and 64) is copied once, through its palette, into a
+layer of an array texture of 64 by 64, with its mipmaps, each level's
+texel the mean of four of the level before, and the GPU filters those
+(trilinear, anisotropic: a few lookups a pixel at any distance). Each
+texel keeps the share of its texels the console draws as its alpha, so
+undrawn texels still have no part in the colour. A copy is made on the
+CPU from its copy of VRAM and uploaded (some 0.03 ms), when a face first
+needs it and again when the words it was made from change: the sea's
+palette, changed at every step of the game's, makes 18 copies a step in
+mission 1 (none in the frames between); the first frame of a flight with `farther` some 800. 1,024
+copies are kept, 44 MB of the GPU's memory, and one drawn in the last 16
+frames is not given to another. Larger parts (1 to 2 averaged faces in
+100) are averaged texel by texel as before; OpenGL ES (the web) has no
+array textures and averages all of them so. `--log cost` counts the
+copies made a frame (`farcopies`), and `frame-cost` and
+`frame-cost-horizon` keep them within bounds ([testing](testing.md)).
+
+The look is the same: the `texels-far`, `far-picture` and `distance`
+tests pass unchanged; a checker of single texels drawn a third of a texel
+nearer changes by 22 of 255 a pixel, where the nearest texel changes by
+103 (`mesh-gpu`).
+
+`tools/frametime.py --scenes sea,hills --sizes 2560x1080,3440x1440
+--settings default,distance=far,distance=farther`: mission 1's start over
+the sea and mission 8's over hills, level toward the horizon. The GPU's
+median in milliseconds on the M1, before and after, each run beside the
+other, the lower of two. Other work was drawing on the same GPU, so every
+time is several times what it is on its own and good to some ten
+milliseconds; what counts is the rows' shape:
+
+| scene | window | `console`: before | after | `far`: before | after | `farther`: before | after |
+|---|---|---|---|---|---|---|---|
+| sea | 2560x1080 | 47.0 | 42.4 | 52.6 | 46.6 | 63.0 | 43.0 |
+| sea | 3440x1440 | 52.3 | 58.4 | 85.2 | 55.4 | 79.5 | 58.7 |
+| hills | 2560x1080 | 39.7 | 29.7 | 60.1 | 56.6 | 94.2 | 30.1 |
+| hills | 3440x1440 | 60.1 | 71.7 | 97.6 | 80.6 | 145.5 | 52.5 |
+
+Before, `farther` took the GPU 1.3 to 2.4 times the console's distance,
+most in the wider window and over the hills; after, it is within the
+times' noise of the console's distance at both sizes. With less other
+work on the GPU, mission 1's sea at 2560x1080 took 23 to 25 ms a frame
+with the console's distance, 43 to 46 with `far` and 65 to 66 with
+`farther` before, and 21 to 27, 25 to 27 and 28 to 36 after.
 
 ## Not done
 

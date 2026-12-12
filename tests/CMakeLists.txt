@@ -694,6 +694,16 @@ if(Python3_FOUND)
     # alone: the times are the GPU's, which other tests share
     set_tests_properties(frame-cost-horizon PROPERTIES RUN_SERIAL TRUE)
 
+    # The frame report a player sends (tests/frame_report.py): mission 1's
+    # flight with distance=farther, a line a second.
+    add_test(NAME frame-report COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-report
+        "-DARGS=--mission;1;--fly;--quit;40;--frame-report;1"
+        "-DSETTINGS=distance=farther"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_report.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).
