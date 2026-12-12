@@ -208,12 +208,16 @@ void alphaville_develop_draw_begin(void);
    behind the camera was drawn in the look's turned view; and the first
    other actor drawn that moved in the last update (its slot of obj_table,
    0 for none) and its place; and the first box's corner with its part of
-   a pixel (box_at, in 256ths: where it is drawn). In
-   the replay after a mission and the title's demo too. */
+   a pixel (box_at, in 256ths: where it is drawn); and while the look
+   turns the view, the HUD's middle (nose: 1, and shown or not; shift: its
+   shift in pixels, with the fraction it is drawn with; nose[0] 0 when the
+   view is not turned). In the replay after a mission and the title's demo
+   too. */
 void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
                               const int forward[3], const int player[3], const int box[3],
                               const int angles[3], int turned, int actor,
-                              const int at[3], const int box_at[2]);
+                              const int at[3], const int box_at[2], const int nose[2],
+                              const double shift[2]);
 /* --draws N: N frames drawn for each of the game's in the flight, by count
    rather than by the clock (src/game/replace/dat00/flt_main.c); 0 when not
    given. The frames between are traced alone by --trace-draw then. */

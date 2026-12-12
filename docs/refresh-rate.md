@@ -220,6 +220,56 @@ pixel; now 0.06 (0.09 at the updates' frames), the ground's 0.06 and the
 sky's 0.00; in the demo, nine in ten of the models' corners from 1.14
 between the updates to 0.12.
 
+### The HUD and the look
+
+What the 0.6 playtest found, on a 240 Hz display with
+`framerate=display logic=display`: the flight smooth, but the HUD
+jittering while the view turned, by the look (the right stick) or the
+target view (△ held), as if it were drawn at a lower rate. Flown under
+`--fast` at 240, 144 and 120 a second (`--logic-dt 1/8`, `5/24`, `1/4`;
+`tests/scripts/hud-look.txt`, `--log drawn`), four things were found:
+
+- **The HUD's middle moved by whole pixels**, from the game step's
+  cameras. While the view is turned, the middle (the ladder, the tapes,
+  the sights) is moved to where the view shows the way the game's camera
+  looks ([architecture](architecture.md#input)). That was worked out to
+  the whole pixel, and in a game step's frame from the game step's
+  cameras, the HUD running there with the newest poses: as the view
+  turned, the middle went on by a pixel on some frames and by two on
+  others. Of the frames it moved in, nine in ten were half a pixel off the
+  line through the frames before and after (a whole pixel at the game
+  steps' frames at 144). It is now the turn the frame's world is drawn
+  with, the cameras' rotations in floating point, moved by the whole
+  pixels and drawn the part of a pixel further (`PsyX_Nudge_Add`): nine
+  in ten within 0.15 of a pixel of the line at every rate, at the game
+  steps' frames as between.
+- **The free look's turn was whole units** in the meshes' camera in
+  floating point: as the look slowed toward the stick's, the view, the
+  world and the middle with it, went on by a unit (a pixel and a half) on
+  some frames and none on others. The look's turn keeps the fraction the
+  logic's steps bring it to.
+- **The target view was made of whole angles**: the direction to the
+  target (`vec_local_angles`), rolled and blended in whole numbers, and
+  the meshes' camera took its matrix. As the aircraft flew, the view went
+  on by a unit (0.6 of a pixel) every few frames, the world with it. The
+  meshes' camera is now given the same view in floating point (`19078.c`);
+  in the target view at 240 nine in ten of the ground's corners bent up to
+  0.30 of a pixel from the line through the frames before and after, now
+  0.01 (0.02 at the game steps' frames).
+- **The ladder's, the tapes' and the radar's angles by two rules.** A game
+  step's frame at its whole time draws the player's record itself, whose
+  angles the game reads from its matrix, cut toward zero; the frames
+  between are given the logic's, each to the nearest unit. The two differ
+  by up to a unit for the same attitude, so the ladder, the heading and
+  the roll went a unit off and back at 88% of the game steps' frames at
+  120 and 240 a second (16% at 144), the ladder's lines a pixel at times.
+  The HUD's angles now follow one rule in every frame, the logic's to the
+  nearest unit (`alphaville_player_hud_angles`): none.
+
+Text and numbers stay on the game's steps. The `hud-look` tests check the
+middle, the angles and the game's state ([testing](testing.md)), and
+`motion-look` the world in the target view.
+
 1. **Find what drawing changes.** Drawing a frame twice must not change the
    game. Trace every address `flt_draw` and what it calls write during an
    update, on the console and in the port, and sort them: what the draw
@@ -340,6 +390,13 @@ corner, as if from the frame before's camera); for a target passing within
 two game steps of the gun's rounds (missions 13 and 28) the box sweeps
 along the projection's curve, up to 17 pixels from the line between the
 console's two frames, which the `aim` tests' bounds do not allow for.
+
+The HUD's own lines and digits are drawn at whole pixels from its middle,
+as the game draws them: the ladder turning with the roll and the tapes
+scrolling step by a pixel. The seeker's circle goes toward its target in
+the game's steps (the lock's time is counted in them). Where the controls
+change at a game step (the tests' `--pad-steps`), the look's turn changes
+its pace at that game step's frame.
 
 ## Tests
 

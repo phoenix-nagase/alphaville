@@ -2081,7 +2081,7 @@ unsigned int alphaville_camera_made[5], alphaville_camera_far;
 unsigned int alphaville_camera_shifted;
 
 extern int alphaville_look_free;    /* 19078.c */
-extern int alphaville_look_turn[2];
+extern double alphaville_look_turn[2];
 
 /* The angles (pitch and yaw, 4096 a turn, with their fractions) of the
    direction from a place to another, as vec_local_angles gives them
@@ -2189,6 +2189,26 @@ static int camera_true(const CamObj *c, int following, Turn *out)
     return 1;
 }
 
+/* The look's turn of the game's camera's rotation game (19078.c): by the
+   free look's pitch and yaw, then to the target view by its share; 0 when
+   neither turns it this frame. */
+int alphaville_look_target_turn(const double base[3][3], double out[3][3]);
+
+static int camera_look(const Turn *game, Turn *out)
+{
+    Turn base = *game, look;
+
+    if (alphaville_look_free)
+    {
+        turn_from_angles(alphaville_look_turn[0], alphaville_look_turn[1], 0, &look);
+        turn_times(game, &look, &base);
+    }
+    if (alphaville_look_target_turn(base.m, out->m))
+        return 1;
+    *out = base;
+    return alphaville_look_free;
+}
+
 /* The view's rotation without the game's roundings, as the update leaves
    the camera (poses_keep), and the game's camera's (the same but while
    the look turns the view). The look's free turn of the game's camera
@@ -2208,14 +2228,8 @@ static void camera_float(Turn *out, Turn *game)
     else
     {
         camera_true(&alphaville_cam_game, flight, game);
-        if (alphaville_look_free)
-        {
-            Turn look;
-
-            turn_from_angles(alphaville_look_turn[0], alphaville_look_turn[1], 0, &look);
-            turn_times(game, &look, out);
+        if (camera_look(game, out))
             made = 4;
-        }
         else
         {
             turn_from_matrix(&cam_obj.mat, out);
@@ -2317,6 +2331,11 @@ static void camera_fix(double v[3], double per)
    place: the offset again while the view is placed by its rotation, else
    the player's place less the view's. */
 static double camera_attach_m[3][3], camera_attach_0[3], camera_attach_at[3];
+/* While the look turns the view: what turns a direction in the game's
+   camera's space into the view's, the frame's rotations in floating point
+   (camera_fix_set), for the HUD's middle (1CEC8.c). */
+static int camera_view_turned;
+static double camera_view_m[3][3];
 
 static void camera_attach(double v[3])
 {
@@ -2328,6 +2347,22 @@ static void camera_attach(double v[3])
     for (i = 0; i < 3; i++)
         v[i] = camera_attach_at[i] + camera_attach_m[i][0] * d[0] + camera_attach_m[i][1] * d[1] +
                camera_attach_m[i][2] * d[2];
+}
+
+/* The frame's turn from the game's camera's space into the view's while
+   the look turns the view, in floating point, as the frame is drawn (the
+   HUD's middle, 1CEC8.c); 0 when the frame has no rotation in floating
+   point (vertices=console) or the view is not turned. */
+int alphaville_camera_view_turn(double m[3][3])
+{
+    int i, j;
+
+    if (!camera_fixed || !camera_view_turned)
+        return 0;
+    for (i = 0; i < 3; i++)
+        for (j = 0; j < 3; j++)
+            m[i][j] = camera_view_m[i][j];
+    return 1;
 }
 
 /* The same for the HUD (hud_targets.c): a place in the space of camera c,
@@ -2365,14 +2400,8 @@ static void camera_own_set(void)
     {
         turn_from_ints(alphaville_cam_turned ? alphaville_cam_game.imat.f : cam_obj.imat.f, &camera_own_game);
         camera_own_turn = camera_own_game;
-        if (alphaville_cam_turned && alphaville_look_free)
-        {
-            Turn look;
-
-            turn_from_angles(alphaville_look_turn[0], alphaville_look_turn[1], 0, &look);
-            turn_times(&camera_own_game, &look, &camera_own_turn);
+        if (alphaville_cam_turned && camera_look(&camera_own_game, &camera_own_turn))
             made = 4;
-        }
         else if (alphaville_cam_turned)
         {
             turn_from_matrix(&cam_obj.mat, &camera_own_turn);
@@ -2484,6 +2513,10 @@ static void camera_fix_set(int placed, int share)
             else
                 camera_attach_at[i] = camera_attach_0[i];
         }
+        camera_view_turned = alphaville_cam_turned;
+        for (i = 0; i < 3; i++)
+            for (j = 0; j < 3; j++)
+                camera_view_m[i][j] = f.m[0][i] * game.m[0][j] + f.m[1][i] * game.m[1][j] + f.m[2][i] * game.m[2][j];
     }
 
     /* The angles' fractions: the small turn e from the whole angles'

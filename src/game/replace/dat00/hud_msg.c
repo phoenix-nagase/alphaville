@@ -57,13 +57,14 @@ int hud_banner_draw(void)
    camera's or the player's place and angles), what the game reads (the
    height above the ground, for its warning) and what is only drawn: the
    heading, the pitch and the roll the ladder and the tapes show, the
-   altitude's readout, the radar's turn. For an update's frame it runs with
-   the newest poses; those only drawn are then worked out again from the
-   frame's, as the game does, and the newest put back once the HUD is
-   drawn (alphaville_hud_readouts_back, from hud_frame). */
+   altitude's and the speed's readouts, the radar's turn. For an update's
+   frame it runs with the newest poses; those only drawn are then worked
+   out again from the frame's, as the game does, and the newest put back
+   once the HUD is drawn (alphaville_hud_readouts_back, from hud_frame). */
 
 int alphaville_poses_hud_newest(void); /* flt_main.c */
 void alphaville_poses_frame(int on);
+int alphaville_player_hud_angles(int out[3]); /* plr_flight_player.inc */
 
 static int readouts_kept;
 static int readouts[6];
@@ -71,21 +72,45 @@ static int readouts[6];
    logs them). */
 int alphaville_hud_angles[3];
 
+/* The angles drawn, from the pose p (q its angles), as the game works them
+   out; with the player's aircraft on the clock, by the one rule for every
+   frame (plr_flight_player.inc). */
+static void readouts_angles(int *p, int *q)
+{
+    int a[3];
+
+    if (p == &plr_actor->m.pos.vx && alphaville_player_hud_angles(a))
+    {
+        q = a;
+    }
+    hud_data->f18 = q[1];
+    hud_data->f1C = q[0];
+    hud_data->f20 = q[2];
+    hud_map_angle = q[1];
+    alphaville_hud_angles[0] = hud_data->f18;
+    alphaville_hud_angles[1] = hud_data->f1C;
+    alphaville_hud_angles[2] = hud_data->f20;
+}
+
 void hud_update_readouts(int *arg)
 {
     int *p = arg, *q = arg + 4;
 
     BELLISSIMA(hud_update_readouts)(arg);
+    if (!alphaville_poses_hud_newest())
+    {
+        readouts_angles(p, q);
+        return;
+    }
     alphaville_hud_angles[0] = hud_data->f18;
     alphaville_hud_angles[1] = hud_data->f1C;
     alphaville_hud_angles[2] = hud_data->f20;
-    if (!alphaville_poses_hud_newest())
-        return;
     readouts[0] = hud_data->f18;
     readouts[1] = hud_data->f1C;
     readouts[2] = hud_data->f20;
     readouts[3] = hud_data->alt_readout;
     readouts[4] = hud_map_angle;
+    readouts[5] = hud_data->speed_readout;
     readouts_kept = 1;
     alphaville_poses_frame(1);
     if (hud_flags >= 0)
@@ -94,13 +119,13 @@ void hud_update_readouts(int *arg)
         hud_data->alt_readout = (-p[1] >> 9) * 3281 / 40;
     if (hud_data->alt_readout < 0)
         hud_data->alt_readout = 0;
-    hud_data->f18 = q[1];
-    hud_data->f1C = q[0];
-    hud_data->f20 = q[2];
-    hud_map_angle = q[1];
-    alphaville_hud_angles[0] = hud_data->f18;
-    alphaville_hud_angles[1] = hud_data->f1C;
-    alphaville_hud_angles[2] = hud_data->f20;
+    /* the speed's tape, at the frame's speed (the logic's, past a whole
+       time) */
+    if (hud_flags >= 0)
+        hud_data->speed_readout = arg[12] * 527 / 100;
+    else
+        hud_data->speed_readout = arg[12] * 327 / 100;
+    readouts_angles(p, q);
     alphaville_poses_frame(0);
 }
 
@@ -114,6 +139,7 @@ void alphaville_hud_readouts_back(void)
     hud_data->f20 = readouts[2];
     hud_data->alt_readout = readouts[3];
     hud_map_angle = readouts[4];
+    hud_data->speed_readout = readouts[5];
 }
 
 /* --- The radio's times (docs/architecture.md, "What the clock runs") ----

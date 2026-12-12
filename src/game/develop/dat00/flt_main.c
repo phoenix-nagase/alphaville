@@ -41,6 +41,7 @@ static int flies_said; /* the player's start of this flight is said */
 /* The look's HUD (1CEC8.c); the aircraft's places are this unit's
    (src/game/replace/dat00/flt_main.c). */
 extern int alphaville_hud_turned, alphaville_hud_shown, alphaville_hud_dx, alphaville_hud_dy;
+extern double alphaville_hud_shift[2];
 /* The target boxes drawn (hud_targets.c). */
 extern int alphaville_boxes_listed, alphaville_boxes_shown, alphaville_boxes_added;
 /* The radio's messages' and banners' packets kept on the screen (hud_msg.c). */
@@ -545,7 +546,7 @@ static void develop_drawn(void)
     if (alphaville_develop_log & ALPHAVILLE_LOG_DRAWN)
     {
         int forward[3], i;
-
+        const int nose[2] = { alphaville_hud_turned, alphaville_hud_shown };
         int actor = 0;
 
         for (i = 0; i < 3; i++)
@@ -563,7 +564,8 @@ static void develop_drawn(void)
                                  &cam_obj.m.pos.vx, forward, &plr_actor->m.pos.vx,
                                  alphaville_box_first, alphaville_hud_angles,
                                  alphaville_aircraft_turned, actor,
-                                 actor ? &obj_table[actor]->m.pos.vx : NULL, alphaville_box_first_at);
+                                 actor ? &obj_table[actor]->m.pos.vx : NULL, alphaville_box_first_at, nose,
+                                 alphaville_hud_shift);
     }
 }
 

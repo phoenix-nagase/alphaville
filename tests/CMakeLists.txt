@@ -297,6 +297,15 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The target view (triangle held) at 240 a second while the aircraft
+    # rolls: the ground and the objects move as evenly, the view in floating
+    # point (tests/motion.py; the hud-look tests' flight, below).
+    add_test(NAME motion-look COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion-look
+        "-DARGS=--mission;1;--fly;--quit;13.5;--logic-dt;1/8;--pad-steps;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-look.txt;--trace-motion;${_work}/motion-look/motion.txt:2720:400"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py;ground,objects"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same with distance=far (docs/draw-distance.md): the ground past
     # the console's distance, a mesh a cell, moves as evenly, and the trace
     # has its cells and vertices (half the frames traced: with three times
@@ -836,6 +845,25 @@ if(Python3_FOUND)
             "-DBASELINE=${_combat};--log;state,camera,clock,player"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;${dt}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # The HUD while the look (the right stick) and the target view (triangle
+    # held) turn the view, the logic at 120, 144 and 240 a second: its
+    # middle placed from the frame's camera to the part of a pixel, at the
+    # game steps' frames as between, and its angles by one rule in every
+    # frame; the game's state the console's logic's (tests/hud_look.py,
+    # docs/refresh-rate.md).
+    set(_hud_look "--mission;1;--fly;--quit;14;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-look.txt")
+    foreach(test 120:1/4 144:5/24 240:1/8)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 rate)
+        list(GET parts 1 dt)
+        add_test(NAME hud-look-${rate} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-look-${rate}
+            "-DARGS=${_hud_look};--log;state,drawn;--logic-dt;${dt};--pad-steps"
+            "-DBASELINE=${_hud_look};--log;state"
+            "-DEXPECT=mission 1 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hud_look.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
     # The setting alone, which under --fast steps by halves: mission 1 won
