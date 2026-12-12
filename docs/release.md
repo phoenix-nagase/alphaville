@@ -282,8 +282,11 @@ drawn so far, which `--trace-motion` counts by:
   and its corner) and the heading, pitch and roll its ladder shows, whether
   the aircraft behind the camera was drawn in the look's turned view,
   the first other actor that moved in the last update (its slot, 0 for
-  none) and its place, and where the first box's corner is drawn, with its
-  part of a pixel (`boxat`).
+  none) and its place, where the first box's corner is drawn, with its
+  part of a pixel (`boxat`), and the HUD's middle under the look (`nose`):
+  whether the view is turned, whether the middle is shown, and how far it
+  is moved from where the game draws it, in pixels with their part (0 when
+  the view is not turned).
 
 - `clock`: the game's step counts (`sys_frame_count`, `flt_phase_time`,
   `plr_stage_time`) against the logic's clock

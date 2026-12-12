@@ -530,19 +530,21 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
 void alphaville_develop_drawn(int frame, int between, int share, const int camera[3],
                               const int forward[3], const int player[3], const int box[3],
                               const int angles[3], int turned, int actor, const int at[3],
-                              const int box_at[2])
+                              const int box_at[2], const int nose[2], const double shift[2])
 {
     static const int none[3];
 
     if (!at)
         at = none;
     printf("alphaville: drawn: frame %d: %s share %d camera %d %d %d forward %d %d %d "
-           "player %d %d %d box %d %d %d hud %d %d %d turned %d actor %d %d %d %d boxat %.3f %.3f\n",
+           "player %d %d %d box %d %d %d hud %d %d %d turned %d actor %d %d %d %d boxat %.3f %.3f "
+           "nose %d %d %.3f %.3f\n",
            frame, between ? "between" : "update", share, camera[0], camera[1], camera[2],
            forward[0], forward[1], forward[2], player[0], player[1], player[2], box[0],
            box[0] < 0 ? 0 : box[1], box[0] < 0 ? 0 : box[2], angles[0], angles[1], angles[2],
            turned, actor, at[0], at[1], at[2], box[0] < 0 ? 0.0 : box_at[0] / 256.0,
-           box[0] < 0 ? 0.0 : box_at[1] / 256.0);
+           box[0] < 0 ? 0.0 : box_at[1] / 256.0, nose[0], nose[0] ? nose[1] : 0, nose[0] ? shift[0] : 0.0,
+           nose[0] ? shift[1] : 0.0);
 }
 
 void alphaville_develop_player_step(int frame, const int place[3], const int angles[3], int speed,
