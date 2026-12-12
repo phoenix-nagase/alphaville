@@ -184,6 +184,27 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;options"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The menus' models at 240 frames a second drawn by their depths: the
+    # hangar's aircraft as it is changed and KEY CONFIG's controller as it
+    # tilts, their faces no longer changing places from one update to the
+    # next, against depth=off's, the game's order (tests/menus_models.py).
+    add_test(NAME menus-models-hangar COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-models-hangar
+        "-DARGS=--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;101;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/motion.txt:20800:1200"
+        "-DBASELINE=--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;101;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/baseline-motion.txt:20800:1200"
+        "-DSETTINGS=framerate=display;depth=on" "-DBASELINE_SETTINGS=framerate=display;depth=off"
+        "-DEXPECT=s: quit"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_models.py;hangar"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME menus-models-keycfg COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-models-keycfg
+        "-DARGS=--title;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-keycfg.txt;--quit;18;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-keycfg/motion.txt:3500:700"
+        "-DBASELINE=--title;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-keycfg.txt;--quit;18;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-keycfg/baseline-motion.txt:3500:700"
+        "-DSETTINGS=framerate=display;depth=on" "-DBASELINE_SETTINGS=framerate=display;depth=off"
+        "-DEXPECT=s: quit"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_models.py;keycfg"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The ground the map is drawn from stays inside the game's grid in the
     # widest view, at every heading (tests/map_grid.py).
     add_test(NAME map-grid COMMAND ${CMAKE_COMMAND}

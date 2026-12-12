@@ -2257,7 +2257,14 @@ web only when the game waits for a vertical blank, so the port's waits
 with `VSync(0)`. With `vertices=native` its model is drawn as meshes:
 `viewer_draw_model` (62720.c) marks the drawing, and the menus' models
 with a colour a corner (`mmdl_draw_gt`, 70DCC.c) are given then as the
-flight's are ([resolution](#resolution)).
+flight's are ([resolution](#resolution)). Elsewhere the menus' models stay
+the game's packets: the hangar's aircraft, the dark ones beside it
+(`mmdl_draw_dark`) and KEY CONFIG's controller. With `depth=on` each
+packet their drawing queued is given to `PsyX_Depth_Add`, and PsyCross
+draws it by the depths the GTE projected its corners at, tested per pixel
+among the model's faces, rather than by the game's order of their middles,
+in which two overlapping faces changed places from one update to the next
+([refresh rate](refresh-rate.md)).
 
 ## Saves
 
