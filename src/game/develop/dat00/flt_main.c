@@ -464,6 +464,7 @@ static int draw_traced;
 
 static void develop_draw_begin(void)
 {
+    alphaville_develop_cost_draw(1);
     alphaville_develop_motion_frame();
     draw_traced = alphaville_develop_draws < 2 || alphaville_drawing_between;
     if (draw_traced)
@@ -474,6 +475,7 @@ static void develop_draw_end(void)
 {
     if (draw_traced)
         alphaville_develop_draw_end(&sys_frame_count);
+    alphaville_develop_cost_draw(0);
 }
 
 double alphaville_player_time(double place[3], double turn[3]); /* plr_flight.c */

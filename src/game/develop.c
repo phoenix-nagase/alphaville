@@ -1418,6 +1418,74 @@ static double frame_times_from, frame_times_for;
 static double *frame_wall, *frame_cpu, *frame_gpu;
 static int frame_wall_n, frame_cpu_n, frame_gpu_n, frame_times_done;
 
+/* And the frame's parts (PsyX_FrameCost_Last), in milliseconds of the main
+   thread's wall time: the game's drawing (flt_draw and the demo's, which
+   build the ordering tables and the meshes), PsyCross's parsing of the
+   tables into vertices, its uploads and draw calls, VRAM's texture
+   uploaded, pictures read back, and the frame shown (the swap); and its
+   counts. */
+enum
+{
+    COST_GAME, COST_PARSE, COST_DRAW, COST_VRAM, COST_READBACK, COST_SWAP, COST_PARTS
+};
+static const char *const cost_part_names[COST_PARTS] = { "game", "parse", "draw", "vram", "readback", "swap" };
+enum
+{
+    COST_DRAWS, COST_VERTICES, COST_TABLES, COST_STATES, COST_UNIFORMS, COST_UPLOADS, COST_WRITES,
+    COST_READBACKS, COST_COUNTS
+};
+static const char *const cost_count_names[COST_COUNTS] = {
+    "draws", "vertices", "tables", "states", "uniforms", "uploads", "writes", "readbacks"
+};
+static double *frame_parts[COST_PARTS], *frame_counts[COST_COUNTS];
+static int frame_parts_n;
+/* the game's drawing in the frame being drawn (alphaville_develop_cost_draw) */
+static double cost_game_ms, cost_game_from;
+
+void alphaville_develop_cost_draw(int begin)
+{
+    double now = (double)SDL_GetPerformanceCounter() * 1000 / SDL_GetPerformanceFrequency();
+
+    if (begin)
+        cost_game_from = now;
+    else if (cost_game_from > 0)
+    {
+        cost_game_ms += now - cost_game_from;
+        cost_game_from = 0;
+    }
+}
+
+static void develop_cost_counts(const PsyX_FrameCost *c, double *n)
+{
+    n[COST_DRAWS] = c->draws;
+    n[COST_VERTICES] = c->vertices;
+    n[COST_TABLES] = c->tables;
+    n[COST_STATES] = c->states;
+    n[COST_UNIFORMS] = c->uniforms;
+    n[COST_UPLOADS] = c->vramUploads;
+    n[COST_WRITES] = c->vramWrites;
+    n[COST_READBACKS] = c->readbacks;
+}
+
+/* --log cost: each frame drawn in the flight, the replay and the demo, its
+   counts (tests/frame_cost.py) */
+static void develop_cost_log(const PsyX_FrameCost *c)
+{
+    static unsigned int logged;
+    double n[COST_COUNTS];
+    int i;
+
+    /* the flight's frames, its replay's and the demo's: those that count */
+    if (!(alphaville_develop_log & ALPHAVILLE_LOG_COST) || alphaville_flight_frames == logged)
+        return;
+    logged = alphaville_flight_frames;
+    develop_cost_counts(c, n);
+    printf("alphaville: cost: frame %u", alphaville_flight_frames);
+    for (i = 0; i < COST_COUNTS; i++)
+        printf(" %s %.0f", cost_count_names[i], n[i]);
+    printf("\n");
+}
+
 static int develop_compare(const void *a, const void *b)
 {
     double x = *(const double *)a, y = *(const double *)b;
@@ -1450,8 +1518,15 @@ static void develop_frame_times(void)
     double cpu_now, gpu;
     int in_span;
 
+    PsyX_FrameCost cost;
+
+    PsyX_FrameCost_Last(&cost);
+    develop_cost_log(&cost);
     if (frame_times_for <= 0 || frame_times_done)
+    {
+        cost_game_ms = 0;
         return;
+    }
     if (!wall_before)
         PsyX_FrameTimes_Enable(1);
     wall_now = SDL_GetPerformanceCounter();
@@ -1459,9 +1534,23 @@ static void develop_frame_times(void)
     in_span = develop_ms() >= frame_times_from * 1000;
     if (in_span && wall_before && frame_wall_n < FRAME_TIMES_MAX)
     {
+        double n[COST_COUNTS];
+        int i;
+
         frame_wall[frame_wall_n++] = (double)(wall_now - wall_before) * 1000 / SDL_GetPerformanceFrequency();
         frame_cpu[frame_cpu_n++] = (cpu_now - cpu_before) * 1000;
+        frame_parts[COST_GAME][frame_parts_n] = cost_game_ms;
+        frame_parts[COST_PARSE][frame_parts_n] = cost.parseMs;
+        frame_parts[COST_DRAW][frame_parts_n] = cost.drawMs;
+        frame_parts[COST_VRAM][frame_parts_n] = cost.vramMs;
+        frame_parts[COST_READBACK][frame_parts_n] = cost.readbackMs;
+        frame_parts[COST_SWAP][frame_parts_n] = cost.swapMs;
+        develop_cost_counts(&cost, n);
+        for (i = 0; i < COST_COUNTS; i++)
+            frame_counts[i][frame_parts_n] = n[i];
+        frame_parts_n++;
     }
+    cost_game_ms = 0;
     wall_before = wall_now;
     cpu_before = cpu_now;
     /* the GPU's times come a few frames late: those of frames before the
@@ -1486,6 +1575,25 @@ static void develop_frame_times(void)
     develop_times_line("cpu", frame_cpu, frame_cpu_n);
     develop_times_line("gpu", frame_gpu, frame_gpu_n);
     printf("\n");
+    {
+        int i;
+
+        printf("alphaville: develop: frame parts:");
+        for (i = 0; i < COST_PARTS; i++)
+            develop_times_line(cost_part_names[i], frame_parts[i], frame_parts_n);
+        printf("\n");
+        printf("alphaville: develop: frame counts:");
+        for (i = 0; i < COST_COUNTS; i++)
+        {
+            double *t = frame_counts[i];
+
+            if (!frame_parts_n)
+                continue;
+            qsort(t, (size_t)frame_parts_n, sizeof *t, develop_compare);
+            printf(" %s median %.0f max %.0f;", cost_count_names[i], t[frame_parts_n / 2], t[frame_parts_n - 1]);
+        }
+        printf("\n");
+    }
 }
 
 /* --- Pictures of the frames -------------------------------------------- */
@@ -1782,10 +1890,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_SETTINGS;
             else if (strcmp(name, "display") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_DISPLAY;
+            else if (strcmp(name, "cost") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_COST;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay, aim, settings and display, comma-separated");
+                                 "others, replay, aim, settings, display and cost, comma-separated");
                 return 0;
             }
         }
@@ -1937,6 +2047,16 @@ int alphaville_develop_args(int argc, char **argv)
         frame_wall = (double *)malloc(FRAME_TIMES_MAX * sizeof *frame_wall);
         frame_cpu = (double *)malloc(FRAME_TIMES_MAX * sizeof *frame_cpu);
         frame_gpu = (double *)malloc(FRAME_TIMES_MAX * sizeof *frame_gpu);
+        {
+            int i;
+
+            for (i = 0; i < COST_PARTS; i++)
+                if (!(frame_parts[i] = (double *)malloc(FRAME_TIMES_MAX * sizeof(double))))
+                    frame_wall = NULL;
+            for (i = 0; i < COST_COUNTS; i++)
+                if (!(frame_counts[i] = (double *)malloc(FRAME_TIMES_MAX * sizeof(double))))
+                    frame_wall = NULL;
+        }
         if (frame_times_from < 0 || frame_times_for <= 0 || !frame_wall || !frame_cpu || !frame_gpu)
         {
             alphaville_error("--frame-times takes the game's seconds from which to time the frames, "

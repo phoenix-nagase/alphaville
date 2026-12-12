@@ -115,7 +115,8 @@ enum
     ALPHAVILLE_LOG_REPLAY = 512, /* the same in the replay after a mission and in the title's demo */
     ALPHAVILLE_LOG_AIM = 1024,   /* the gun's lead mark and the first target box in each frame */
     ALPHAVILLE_LOG_SETTINGS = 2048, /* the settings in effect in each frame drawn, and what they changed in it */
-    ALPHAVILLE_LOG_DISPLAY = 4096   /* each frame of the display's with logic=display: its time, as taken */
+    ALPHAVILLE_LOG_DISPLAY = 4096,  /* each frame of the display's with logic=display: its time, as taken */
+    ALPHAVILLE_LOG_COST = 8192      /* each frame drawn: its draw calls, vertices, uploads (PsyX_FrameCost) */
 };
 extern int alphaville_develop_log;
 
@@ -199,6 +200,9 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
    arena, with the offset of sys_frame_count for tools/drawtrace.py to name
    them (docs/refresh-rate.md). */
 void alphaville_develop_draw_begin(void);
+/* The game's drawing of a frame begun (1) and ended (0), for --frame-times'
+   parts */
+void alphaville_develop_cost_draw(int begin);
 /* --log drawn: a frame drawn in the flight, after the game's update
    (between 0) or between two (1), at share (of 4096) of the way from the
    one before to the last; the camera's place and the direction it looks
