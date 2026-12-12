@@ -38,7 +38,7 @@ add_executable(alphaville_mesh mesh.c)
 if(MSVC)
     target_link_libraries(alphaville_mesh PRIVATE dbghelp)
     # its .pdb, for a crash's dump (PsyCross writes mesh.dmp) to be read
-    target_link_options(alphaville_mesh PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF> /MAP)
+    target_link_options(alphaville_mesh PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
 endif()
 target_link_libraries(alphaville_mesh PRIVATE psycross)
 alphaville_fixed_address(alphaville_mesh)

@@ -120,10 +120,6 @@ jobs:
           -DALPHAVILLE_DEVELOPMENT=ON
       - name: Build
         run: cmake --build build --config Release
-      - name: EXPERIMENT map
-        run: |
-          Get-ChildItem build -Recurse -Filter alphaville_mesh.map | ForEach-Object { $_.FullName; Select-String -Path $_.FullName -Pattern 'arena|backdrop|glass|tile|hud|blend|across|corner|fill|console|quads|sprite|quad|ground|page|Preferred load|\.bss|\.data' | ForEach-Object { $_.Line } }
-          & "$env:VCToolsInstallDir\bin\Hostx64\x64\dumpbin.exe" /headers build/tests/Release/alphaville_mesh.exe | Select-String 'size of image|virtual address|virtual size|SECTION HEADER'
       - name: Tests
         run: cd build; ctest -C Release --output-on-failure --timeout 600
       # A crash's dump (PsyCross's, as mesh.dmp), its stack by the .pdb
