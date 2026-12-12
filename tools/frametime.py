@@ -18,8 +18,12 @@ river canyon at its start; sea, mission 1's start, high over the open sea;
 m4 and m25, missions 4 and 25 from 15 seconds into the flight, many
 targets ahead (4's the most draw calls of the campaign's flights); m7,
 mission 7's, the most vertices with distance=farther (37 thousand a frame
-at 1280x960); none of these among the default scenes
-(--scenes city,canyon,sea,m4,m25,m7). Each setting
+at 1280x960); hills, mission 8's start, level over hills to the horizon;
+none of these among the default scenes
+(--scenes city,canyon,sea,hills,m4,m25,m7). The draw distance looking at
+the horizon in a wide window: --scenes sea,hills --sizes
+2560x1080,3440x1440 --settings default,distance=far,distance=farther
+(docs/draw-distance.md). Each setting
 is a line of alphaville.cfg (docs/settings.md), "default" for none, several
 joined by "+" (distance=far+edges=console); each run starts from the
 defaults with those lines alone.
@@ -32,7 +36,8 @@ milliseconds of the main thread (the game's drawing, PsyCross's parsing of
 its tables, its draw calls, VRAM's uploads, the pictures read back, and the
 frame shown, the swap, which waits for the GPU), and the counts a frame
 (the GL's draw calls, the vertices, the state changes, the uniforms set,
-VRAM's uploads and the read-backs: their medians, and the most).
+VRAM's uploads, the read-backs and the far ground's averaged copies made:
+their medians, and the most).
 DISC is the player's disc image; nothing of it is kept.
 """
 import argparse
@@ -50,6 +55,9 @@ SCENES = {
     # mission 1's flight starts high over the open sea, islands ahead: the
     # most ground in view, for the draw distance (distance=far)
     "sea": ["--mission", "1", "--fly", "--quit", "9", "--frame-times", "3:5"],
+    # mission 8's starts level over the hills toward the horizon: the far
+    # ground's hillsides one behind another, at every distance
+    "hills": ["--mission", "8", "--fly", "--quit", "9", "--frame-times", "3:5"],
     # many targets ahead; the most vertices (the docstring)
     "m4": ["--mission", "4", "--fly", "--quit", "25", "--frame-times", "15:8"],
     "m25": ["--mission", "25", "--fly", "--quit", "25", "--frame-times", "15:8"],
@@ -64,7 +72,7 @@ PARTS = re.compile(r"frame parts: (.*)")
 COUNTS = re.compile(r"frame counts: (.*)")
 COUNT = re.compile(r"(\w+) median (\d+) max (\d+)")
 PART_NAMES = ["game", "parse", "draw", "vram", "readback", "swap"]
-COUNT_NAMES = ["draws", "vertices", "states", "uniforms", "uploads", "readbacks"]
+COUNT_NAMES = ["draws", "vertices", "states", "uniforms", "uploads", "readbacks", "farcopies"]
 
 
 def run(game, disc, scene, size, setting, prefs_root, display):

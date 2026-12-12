@@ -676,6 +676,24 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_cost.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The draw distance's worst case as a playtest flew it (tests/frame_cost.py
+    # horizon): mission 1's start, level over the sea toward the horizon, in a
+    # wide window (2560x1080), at a display's 240 frames a second, with
+    # distance=farther and without: the frames timed (printed) and counted,
+    # the far ground drawn from its averaged copies, few made.
+    set(_horizon "--mission;1;--fly;--quit;9;--window;2560x1080;--logic-dt;display:240;--frame-times;3:5;--log;cost")
+    add_test(NAME frame-cost-horizon COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-cost-horizon
+        "-DARGS=${_horizon}"
+        "-DBASELINE=${_horizon}"
+        "-DSETTINGS=distance=farther;framerate=display;logic=display"
+        "-DBASELINE_SETTINGS=framerate=display;logic=display"
+        "-DEXPECT=frame times"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_cost.py;horizon"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # alone: the times are the GPU's, which other tests share
+    set_tests_properties(frame-cost-horizon PROPERTIES RUN_SERIAL TRUE)
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).
