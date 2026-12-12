@@ -2189,6 +2189,26 @@ static int camera_true(const CamObj *c, int following, Turn *out)
     return 1;
 }
 
+/* The look's turn of the game's camera's rotation game (19078.c): by the
+   free look's pitch and yaw, then to the target view by its share; 0 when
+   neither turns it this frame. */
+int alphaville_look_target_turn(const double base[3][3], double out[3][3]);
+
+static int camera_look(const Turn *game, Turn *out)
+{
+    Turn base = *game, look;
+
+    if (alphaville_look_free)
+    {
+        turn_from_angles(alphaville_look_turn[0], alphaville_look_turn[1], 0, &look);
+        turn_times(game, &look, &base);
+    }
+    if (alphaville_look_target_turn(base.m, out->m))
+        return 1;
+    *out = base;
+    return alphaville_look_free;
+}
+
 /* The view's rotation without the game's roundings, as the update leaves
    the camera (poses_keep), and the game's camera's (the same but while
    the look turns the view). The look's free turn of the game's camera
@@ -2208,14 +2228,8 @@ static void camera_float(Turn *out, Turn *game)
     else
     {
         camera_true(&alphaville_cam_game, flight, game);
-        if (alphaville_look_free)
-        {
-            Turn look;
-
-            turn_from_angles(alphaville_look_turn[0], alphaville_look_turn[1], 0, &look);
-            turn_times(game, &look, out);
+        if (camera_look(game, out))
             made = 4;
-        }
         else
         {
             turn_from_matrix(&cam_obj.mat, out);
@@ -2386,14 +2400,8 @@ static void camera_own_set(void)
     {
         turn_from_ints(alphaville_cam_turned ? alphaville_cam_game.imat.f : cam_obj.imat.f, &camera_own_game);
         camera_own_turn = camera_own_game;
-        if (alphaville_cam_turned && alphaville_look_free)
-        {
-            Turn look;
-
-            turn_from_angles(alphaville_look_turn[0], alphaville_look_turn[1], 0, &look);
-            turn_times(&camera_own_game, &look, &camera_own_turn);
+        if (alphaville_cam_turned && camera_look(&camera_own_game, &camera_own_turn))
             made = 4;
-        }
         else if (alphaville_cam_turned)
         {
             turn_from_matrix(&cam_obj.mat, &camera_own_turn);

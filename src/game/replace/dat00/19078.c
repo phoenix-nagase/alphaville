@@ -37,7 +37,8 @@ int alphaville_camera_held;
 int alphaville_cam_turned;
 CamObj alphaville_cam_game, alphaville_cam_view;
 /* Whether the view is turned from the game's camera by the free look
-   alone this frame, and by which pitch and yaw (mat_rotate_local's, with
+   this frame (the target view's share may turn it on from there:
+   alphaville_look_target_turn), and by which pitch and yaw (mat_rotate_local's, with
    the fractions the look has come to while the logic's steps are shorter
    than the game's: the game's camera takes them to the whole unit): the
    meshes' camera in floating point turns its own by them (flt_main.c),
@@ -386,6 +387,183 @@ static void look_advance(double step, int goal_pitch, int goal_yaw, int target_w
     }
 }
 
+/* --- The target view in floating point
+
+   The target view is made of whole angles (vec_local_angles), turned and
+   blended in whole numbers: as the aircraft flies, the view went on by an
+   angle's unit (0.6 of a pixel) on some frames and none on others, the
+   world and the HUD with it. The meshes' camera (flt_main.c) is given the
+   same view in floating point: the direction to the target, rolled as the
+   aircraft is, and blended in by the share the look has come to; the
+   game's matrix is the whole numbers' as before. Each axis is a column,
+   as the game's matrices have them, of length 1. */
+double sqrt(double);
+double sin(double);
+double atan2(double, double);
+
+static double look_target_f[3][3];
+static int look_target_f_set;
+
+static double lf_dot(const double a[3], const double b[3])
+{
+    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+static void lf_cross(const double a[3], const double b[3], double c[3])
+{
+    c[0] = a[1] * b[2] - a[2] * b[1];
+    c[1] = a[2] * b[0] - a[0] * b[2];
+    c[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+static void lf_unit(double v[3])
+{
+    double n = sqrt(lf_dot(v, v));
+
+    if (n > 0)
+    {
+        v[0] /= n;
+        v[1] /= n;
+        v[2] /= n;
+    }
+}
+
+/* look_slerp's, in floating point */
+static void lf_slerp(const double a[3], const double b[3], double w, const double side[3], double out[3])
+{
+    const double unit = 6.283185307179586 / 4096.0;
+    double c[3], sn, angle;
+    int i;
+
+    lf_cross(a, b, c);
+    sn = sqrt(lf_dot(c, c));
+    angle = atan2(sn, lf_dot(a, b));
+    if (angle < 16 * unit)
+    {
+        for (i = 0; i < 3; i++)
+            out[i] = a[i] + (b[i] - a[i]) * w;
+    }
+    else if (sn < 64 / 4096.0)
+    {
+        if (w < 0.5)
+            lf_slerp(a, side, w * 2, side, out);
+        else
+            lf_slerp(side, b, w * 2 - 1, side, out);
+        return;
+    }
+    else
+    {
+        double fa = sin((1 - w) * angle), fb = sin(w * angle), fs = sin(angle);
+
+        for (i = 0; i < 3; i++)
+            out[i] = (fa * a[i] + fb * b[i]) / fs;
+    }
+    lf_unit(out);
+}
+
+/* look_at_target's view (from the camera's place, or from behind the
+   aircraft on the line to the target) and look_roll's roll, in floating
+   point */
+static void look_target_float(const Actor *target)
+{
+    const PS *p = plr_actor;
+    double from[3], f[3], up[3], lv[3], u[3], x[3], cp, d, n;
+    int i;
+
+    for (i = 0; i < 3; i++)
+        from[i] = (&cam_obj.m.pos.vx)[i];
+    if (cam_mode == 2)
+    {
+        double d0[3];
+
+        for (i = 0; i < 3; i++)
+            d0[i] = (double)(&target->m.pos.vx)[i] - (&p->m.pos.vx)[i];
+        lf_unit(d0);
+        for (i = 0; i < 3; i++)
+            from[i] = (&p->m.pos.vx)[i] - d0[i] * (0x180 * 2048.0);
+        from[1] -= 0x32 * 2048.0;
+    }
+    for (i = 0; i < 3; i++)
+        f[i] = (double)(&target->m.pos.vx)[i] - from[i];
+    lf_unit(f);
+    /* level: the up axis of the view with these pitch and yaw, no roll */
+    cp = sqrt(f[0] * f[0] + f[2] * f[2]);
+    if (cp < 1e-9)
+        return;
+    lv[0] = -f[0] * f[1] / cp;
+    lv[1] = cp;
+    lv[2] = -f[2] * f[1] / cp;
+    /* rolled as the aircraft is (look_roll) */
+    for (i = 0; i < 3; i++)
+        up[i] = p->imat.f[i * 3 + 1] / 16384.0;
+    d = lf_dot(up, f);
+    for (i = 0; i < 3; i++)
+        u[i] = up[i] - d * f[i];
+    n = sqrt(lf_dot(u, u));
+    if (n < 0.25)
+    {
+        for (i = 0; i < 3; i++)
+            u[i] += lv[i] * (1 - 4 * n);
+        if (lf_dot(u, u) < (64 / 4096.0) * (64 / 4096.0))
+            for (i = 0; i < 3; i++)
+                u[i] = lv[i];
+    }
+    lf_unit(u);
+    lf_cross(u, f, x);
+    for (i = 0; i < 3; i++)
+    {
+        look_target_f[i][0] = x[i];
+        look_target_f[i][1] = u[i];
+        look_target_f[i][2] = f[i];
+    }
+    look_target_f_set = 1;
+}
+
+/* For the meshes' camera (flt_main.c): the view turned base[] (the game's
+   camera, turned by the free look's turn if it is) to the target view's
+   by the share the look has come to, as look_blend turns the game's
+   matrix; 0 when the target view has no share this frame. */
+int alphaville_look_target_turn(const double base[3][3], double out[3][3])
+{
+    double fa[3], fb[3], ua[3], ub[3], f[3], u[3], x[3], s, w, d;
+    int i;
+
+    if (look_target_share <= 0 || !look_target_f_set)
+        return 0;
+    s = look_target_at / 4096.0;
+    if (s > 1)
+        s = 1;
+    w = s * s * (3 - 2 * s);
+    for (i = 0; i < 3; i++)
+    {
+        fa[i] = base[i][2];
+        fb[i] = look_target_f[i][2];
+        ua[i] = base[i][1];
+        ub[i] = look_target_f[i][1];
+    }
+    lf_slerp(fa, fb, w, ua, f);
+    for (i = 0; i < 3; i++)
+        u[i] = ua[i] + (ub[i] - ua[i]) * w;
+    d = lf_dot(u, f);
+    for (i = 0; i < 3; i++)
+        u[i] -= d * f[i];
+    if (lf_dot(u, u) < (64 / 4096.0) * (64 / 4096.0))
+    {
+        d = lf_dot(ub, f);
+        for (i = 0; i < 3; i++)
+            u[i] = ub[i] - d * f[i];
+    }
+    lf_unit(u);
+    lf_cross(u, f, x);
+    for (i = 0; i < 3; i++)
+    {
+        out[i][0] = x[i];
+        out[i][1] = u[i];
+        out[i][2] = f[i];
+    }
+    return 1;
+}
+
 /* The camera where it follows the aircraft, then the look's turn; the
    look goes on by `step` of a game step first. */
 static void look_follow(double step)
@@ -452,6 +630,7 @@ static void look_follow(double step)
     {
         CamObj view = cam_obj;
 
+        look_target_float(obj_table[target]);
         look_at_target(obj_table[target]);
         look_target_mat = cam_obj.mat;
         look_target_ofs[0] = cam_obj.m.pos.vx - plr_actor->m.pos.vx;
@@ -467,7 +646,6 @@ static void look_follow(double step)
 
         look_blend(w);
         turned = 1;
-        alphaville_look_free = 0;
     }
     if (turned)
         look_turned();
