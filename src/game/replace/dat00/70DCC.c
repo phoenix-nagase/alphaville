@@ -26,7 +26,20 @@
      record's (with the page and palette the caller gives, as the game's);
    - with depth=on, drawn by depth (see-through faces tested, the others
      written), of faces in one plane the later.
-   Elsewhere, and with vertices=precise or console, the game's own.
+   Elsewhere, the game's own: the hangar's aircraft, the wingman's and the
+   shop's, the controller's model in KEY CONFIG (and, dark, the aircraft
+   beside the hangar's, mmdl_draw_dark). With vertices=native and
+   depth=on, each of the polygons it queued is drawn by its depths
+   (PsyX_Depth_Add), the corners' as the GTE projected them, see-through
+   faces tested, the others written, of faces in one plane the later, as
+   the viewer's meshes are; and stays the game's packet, which the menus'
+   frames between draw again. Why: the game orders the faces by their
+   middles' depths, to a sixteenth of the GTE's depth units, and two that
+   overlap, nearly as far, changed places in its table from one frame to
+   the next as the model turned, the farther drawn over the nearer, then
+   under it again: the model flickered through itself, at the console's
+   rate and at the display's (docs/refresh-rate.md).
+   With vertices=precise or console, the game's own.
 
    The hangar's stat bars (acsel_draw_gauges), their frame and their
    labels, drawn from the console's left edge, as the game's, then placed
@@ -38,6 +51,7 @@
    start there, ran on past where the console's screen ended them. */
 REPLACES(mmdl_draw_gt)
 REPLACES(acsel_draw_gauges)
+REPLACES(mmdl_draw_dark)
 
 /* PsyCross's meshes (PsyX_public.h), as flt_main.c declares them. */
 typedef struct
@@ -49,6 +63,7 @@ typedef struct
 } PsyX_MeshVertex;
 void PsyX_Mesh_Polygon(void *packet, int code, int tpage, int clut, const PsyX_MeshVertex *v);
 void PsyX_Mesh_Depth(int mode, float nearer);
+void PsyX_Depth_Add(const void *packet, int mode, float nearer);
 
 extern int alphaville_vertices_native; /* src/game/config.c */
 extern int alphaville_depth_on;
@@ -82,6 +97,28 @@ void alphaville_mmdl_end(void)
     alphaville_mmdl_faces = mmdl_count;
 }
 
+/* The packets a model's drawing queued from start to end, its faces in the
+   model's order from f on, drawn by their depths (with vertices=native and
+   depth=on): see-through ones tested, the others written, the later of two
+   faces in one plane in front. Returns the next face's number. */
+static int mmdl_depth_add(const char *start, const char *end, int f)
+{
+    /* a textured packet's size by its code's quad and Gouraud bits: FT3, FT4, GT3, GT4 */
+    static const unsigned char size[4] = {0x20, 0x28, 0x28, 0x34};
+    const char *q;
+
+    if (!alphaville_vertices_native || !alphaville_depth_on)
+        return f;
+    for (q = start; q < end; f++)
+    {
+        const int code = ((const P_TAG *)q)->code;
+
+        PsyX_Depth_Add(q, (code & 2) ? MMDL_DEPTH_TESTED : MMDL_DEPTH_WRITTEN, f * MMDL_DEPTH_STEP);
+        q += size[(code >> 3) & 3];
+    }
+    return f;
+}
+
 void mmdl_draw_gt(char *a0, int a1, int a2)
 {
     static float at[256][3];
@@ -94,7 +131,12 @@ void mmdl_draw_gt(char *a0, int a1, int a2)
 
     if (!mmdl_meshes)
     {
+        char *const gt3 = prim_gt3_next, *const gt4 = prim_gt4_next;
+
         BELLISSIMA(mmdl_draw_gt)(a0, a1, a2);
+        /* its triangles' packets, then its quads' */
+        f = mmdl_depth_add(gt3, prim_gt3_next, 0);
+        mmdl_depth_add(gt4, prim_gt4_next, f);
         return;
     }
 
@@ -180,6 +222,16 @@ void mmdl_draw_gt(char *a0, int a1, int a2)
         addPrim(MMDL_VAL(ot) + depth, &mmdl_packets[disp_buf][mmdl_count]);
         mmdl_count++;
     }
+}
+
+/* The aircraft beside the hangar's own, dark: drawn by their depths as the
+   hangar's aircraft is (mmdl_draw_gt above). */
+void mmdl_draw_dark(unsigned char *a, int flags, int arg)
+{
+    char *const start = MMDL_SCRATCH->prims + sys_prim_ofs;
+
+    BELLISSIMA(mmdl_draw_dark)(a, flags, arg);
+    mmdl_depth_add(start, MMDL_SCRATCH->prims + sys_prim_ofs, 0);
 }
 
 void acsel_draw_gauges(int arg0)
