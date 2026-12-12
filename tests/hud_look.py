@@ -37,10 +37,11 @@ drawn prints of each frame drawn:
 
 With lead (the hud-lead test, tests/scripts/hud-lead.txt: mission 5, a
 target ahead), the gunsight's lead ring, the arrow and the ring's pointer
-in every frame, turned or not, each to PART of a pixel of the line: the
-lead mark was projected at whole pixels and read by an age in whole game
-steps, two pixels off the line at the game steps' frames; and the game's
-state.
+in every frame, turned or not, each to PART of a pixel of the line, the
+lead ring but where the round's flight to the target (--log aim) changes
+by a game step (the game reads another entry of its ring and the mark
+jumps, as the aim tests allow): the lead mark was projected from the
+aircraft's whole place and angles at whole pixels; and the game's state.
 
     tests/hud_look.py [lead] WORK
 """
@@ -53,6 +54,7 @@ import sys
 DRAWN = re.compile(r"drawn: frame (\d+): (update|between) share \d+ camera .* forward (-?\d+) (-?\d+) (-?\d+) "
                    r".* hud (-?\d+) (-?\d+) (-?\d+) .* nose (\d) (\d) (-?[\d.]+) (-?[\d.]+)")
 STATE = re.compile(r"state: frame (\d+): ([0-9a-f]{8})")
+AIM = re.compile(r"aim: frame (\d+) logic [\d.]+ shows [-\d.]+ lead \d -?\d+ -?\d+ steps (-?\d+)")
 HUD = re.compile(r"hud: frame (\d+): (update|between) share \d+ turned (\d) nose \d (-?[\d.]+) (-?[\d.]+) parts(.*)")
 MIDDLE = 0.25   # of a pixel
 SLOW = 3.0      # pixels in two frames
@@ -82,8 +84,10 @@ def hud_parts(text):
     return rows
 
 
-def check_parts(text, failures, every=False, groups=GROUPS, needed=GROUPS_NEEDED, frames=PARTS):
-    """every: the frames not turned too, and no corners"""
+def check_parts(text, failures, every=False, groups=GROUPS, needed=GROUPS_NEEDED, frames=PARTS, ages=None,
+                fewest=20):
+    """every: the frames not turned too, and no corners; ages: the lead's
+    by the game's frames, the lead ring left out where it changes"""
     rows = hud_parts(text)
     if len(rows) < 1000:
         failures.append(f"{len(rows)} frames' HUD parts logged, too few (--log hud)")
@@ -101,6 +105,8 @@ def check_parts(text, failures, every=False, groups=GROUPS, needed=GROUPS_NEEDED
             group = next((g for g, starts in groups if name.startswith(starts)), None)
             if not group or name not in a[3] or name not in c[3]:
                 continue
+            if ages is not None and name.startswith("sight.") and len({ages.get(a[0]), ages.get(c[0])}) > 1:
+                continue
             (ax, ay), (cx, cy) = a[3][name], c[3][name]
             if MOVING < max(abs(cx - ax), abs(cy - ay)) < SLOW:
                 bends[group, b[1]].append(max(abs(x - (ax + cx) / 2), abs(y - (ay + cy) / 2)))
@@ -111,7 +117,7 @@ def check_parts(text, failures, every=False, groups=GROUPS, needed=GROUPS_NEEDED
     for group, _ in groups:
         for sort in SORTS:
             v = bends[group, sort]
-            if len(v) < 20:
+            if len(v) < fewest:
                 if group in needed:
                     failures.append(f"{group} at the {sort} frames: {len(v)} places moving, too few")
                 continue
@@ -142,8 +148,13 @@ def check_state(text, work, failures):
 def lead(work):
     text = open(os.path.join(work, "output.txt"), errors="replace").read()
     failures = []
+    ages = {}
+    for m in AIM.finditer(text):
+        ages.setdefault(int(m.group(1)), int(m.group(2)))
+    if len(ages) < 100:
+        failures.append(f"{len(ages)} frames' aim logged, too few (--log aim)")
     check_parts(text, failures, every=True, groups=LEAD_GROUPS, needed=("the lead ring",),
-                frames=(("the flight", 0, 1 << 30),))
+                frames=(("the flight", 0, 1 << 30),), ages=ages, fewest=10)
     check_state(text, work, failures)
     return failures
 

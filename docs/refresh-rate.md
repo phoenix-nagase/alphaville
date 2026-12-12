@@ -302,13 +302,14 @@ flight at 240, of the frames the view was turned in:
   the boxes are: nine in ten within 0.02 of a pixel of the line, the
   pointer 0.06.
 - **The gun's lead mark** (mission 5, a target ahead) was projected from
-  the aircraft's whole place and angles to the whole pixel, and its age,
-  the round's flight to the target, counted in whole game steps: as the
-  target drew away the frames between went on toward the next entry and
-  the mark went back at the game step's frame, nine in ten up to 2.7
-  pixels off the line there. It is now read by its age from the frame's
-  places, with its fraction, and drawn where the projection in floating
-  point puts it: 0.05 at the game steps' frames, 0.02 between.
+  the aircraft's whole place and angles, in the game's units of 2048, to
+  the whole pixel: half a pixel off the line in the frames between, a
+  pixel at the game steps' frames. It is now drawn where the same
+  projection in floating point puts it, from the aircraft's place and
+  attitude with their fractions: 0.01 between, 0.13 at the game steps'
+  frames. Where the round's flight to the target changes by a game step
+  the game reads another entry of its ring and the mark jumps, as on the
+  console; while the target draws away that is most game steps.
 
 Text and numbers stay on the game's steps; their places follow the frame.
 The `hud-look` tests check the middle, the corners, the tapes, the ladder,

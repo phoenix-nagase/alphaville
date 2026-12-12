@@ -195,10 +195,12 @@ void hud_draw_main(void)
    the aircraft as the frame draws it: the mark moves with the frames.
    The game projects the entry from the aircraft's whole place and angles,
    in its units of 2048, to the whole pixel: the mark went on by a pixel
-   now and then, up to two and a half off the line through the frames
-   before and after. With vertices=native or precise it is drawn where the
+   now and then, half a pixel off the line through the frames before and
+   after and more. With vertices=native or precise it is drawn where the
    same projection puts it from the aircraft's place and attitude with
-   their fractions, in floating point (hud_draw_gunsight). */
+   their fractions, in floating point (hud_draw_gunsight). Where the
+   round's flight to the target changes by a game step the game reads
+   another entry and the mark jumps, as on the console (the aim tests). */
 REPLACES(hud_gun_lead)
 REPLACES(hud_draw_gunsight)
 
@@ -272,48 +274,16 @@ static int lead_call(int idx, unsigned short *v)
     return r;
 }
 
-double sqrt(double);
-double floor(double);
-
-/* The entry to show at a frame f of a game step on (part, toward the
-   next: from) by the round's flight to the target from the frame's
-   places, in game steps with its fraction: the game counts it in whole
-   steps (q) at each step, from the distance the step left, so that as the
-   target drew away the entry shown stayed the same for a few steps while
-   the frames between went on toward the next, and the mark went back at
-   each game step's frame, a pixel or more. 0 where the whole count must
-   do (the age past the ring's, a target too far). */
-static int lead_age(int idx, int pos, int len, double f, int *from, double *part)
-{
-    const int *o = &obj_table[idx]->m.pos.vx;
-    double place[3], turn[3], d = 0, e, age;
-    int k, j0;
-
-    alphaville_player_time(place, turn);
-    for (k = 0; k < 3; k++)
-        d += ((o[k] - place[k]) / 2048.0) * ((o[k] - place[k]) / 2048.0);
-    age = sqrt(d) * 16 / hud_lead_speed;
-    if (!(age >= 0) || age > len - 2)
-        return 0;
-    e = pos - 1 - age + f;
-    j0 = (int)floor(e);
-    *part = e - j0;
-    *from = (j0 % len + len) % len;
-    return 1;
-}
-
 /* The mark of a frame f of a game step on (0 < f < 1) from its last
    frame, whose call kept the ring's newest entry at hud_lead_pos: the
-   entry that frame read placed toward the one after it by f (or, with
-   vertices=native or precise, the entry by lead_age), the ring left as it
-   was. */
+   entry that frame read placed toward the one after it by f, the ring
+   left as it was. */
 static int lead_toward(int idx, unsigned short *v, int num, int den)
 {
     int *ring = (int *)hud_lead_points;
-    int pos = hud_lead_pos, len = hud_lead_len, q, j, k, r, from;
+    int pos = hud_lead_pos, len = hud_lead_len, q, j, k, r;
     int kept_j[4], kept_pos[4], was[3];
     const int *next;
-    double part = (double)num / den;
 
     q = -1;
     if (idx >= 0 && hud_lead_speed > 0)
@@ -328,16 +298,13 @@ static int lead_toward(int idx, unsigned short *v, int num, int den)
         kept_j[k] = ring[j * 4 + k];
         kept_pos[k] = ring[pos * 4 + k];
     }
-    from = j;
-    if (q >= 0 && alphaville_vertices_between)
-        lead_age(idx, pos, len, part, &from, &part);
     /* (the oldest, read before the newest took its place: no target) */
     for (k = 0; k < 3; k++)
-        was[k] = from == pos ? lead_oldest[k] : ring[from * 4 + k];
-    next = &ring[((from + 1) % len) * 4];
+        was[k] = j == pos ? lead_oldest[k] : ring[j * 4 + k];
+    next = &ring[((j + 1) % len) * 4];
     for (k = 0; k < 3; k++)
     {
-        double d = ((double)next[k] - was[k]) * part;
+        double d = ((double)next[k] - was[k]) * num / den;
 
         ring[j * 4 + k] = was[k] + (int)(d < 0 ? d - 0.5 : d + 0.5);
     }
@@ -378,7 +345,7 @@ int hud_gun_lead(int idx, unsigned short *v)
         for (k = 0; k < 4; k++)
             lead_oldest[k] = ring[((pos + 1) % len) * 4 + k];
         r = lead_call(idx, v);
-        if (num > 0 || (shown && idx >= 0 && alphaville_vertices_between))
+        if (num > 0)
         {
             /* from the player's aircraft as the frame draws it */
             alphaville_poses_frame(1);

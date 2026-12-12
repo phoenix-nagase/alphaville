@@ -903,12 +903,12 @@ if(Python3_FOUND)
     endforeach()
     # The gunsight's lead mark, the arrow and the ring's pointer at 240 a
     # second, a target ahead in mission 5: each placed from the frame to the
-    # part of a pixel, the lead by its age from the frame's places; the
+    # part of a pixel, the lead but where its entry's age changes; the
     # game's state the console's logic's (tests/hud_look.py lead).
     set(_hud_lead "--mission;5;--fly;--quit;24;--window;1920x1080;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-lead.txt")
     add_test(NAME hud-lead-240 COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-lead-240
-        "-DARGS=${_hud_lead};--log;state,hud;--logic-dt;1/8;--pad-steps"
+        "-DARGS=${_hud_lead};--log;state,hud,aim;--logic-dt;1/8;--pad-steps"
         "-DBASELINE=${_hud_lead};--log;state"
         "-DEXPECT=mission 5 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hud_look.py;lead"
