@@ -120,8 +120,11 @@ jobs:
           -DALPHAVILLE_DEVELOPMENT=ON
       - name: Build
         run: cmake --build build --config Release
+      # Not mesh-gpu: the runner has no graphics card, and its software OpenGL
+      # opens a context of version 3 but crashes in the test's first scene;
+      # the test runs on a computer with a graphics card.
       - name: Tests
-        run: cd build; ctest -C Release --output-on-failure --timeout 600
+        run: cd build; ctest -C Release --output-on-failure --timeout 600 -E mesh-gpu
 
   windows:
     name: Windows ${{ matrix.arch }}
