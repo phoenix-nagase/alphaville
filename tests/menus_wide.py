@@ -21,7 +21,15 @@ end, what the menus drew in a wide view (`the menus in a wide view: ...`).
 - both: the same screens in the same order, the same mission ends and the
   same results: the game is the same.
 
-    tests/menus_wide.py wide|tall|square WORK
+With center or edges (the hud setting both runs have), the hangar's frames
+traced (`--trace-menus --trace-motion`, WORK's motion.txt and
+baseline-motion.txt): its stat bars (acsel_draw_gauges' flat quads, seven
+rows from 0x118 down) in each frame as long as the console's, frame by
+frame, and their left end at the console's left edge with hud=center, at
+the window's (the margin's columns to the left) with hud=edges; their
+labels with them.
+
+    tests/menus_wide.py wide|tall|square [center|edges] WORK
 """
 
 import os
@@ -53,8 +61,54 @@ def read(path):
     return views, tuple(int(c) for c in counts.groups()), game
 
 
+BAR_ROWS = [0x118 + 0x12 + 0x14 * i for i in range(7)]  # each bar's top edge and its shade's bottom
+
+
+def bars(path):
+    """The stat bars of each traced frame: {label: (sorted [(top, bottom,
+    length)], {left ends}, {the labels' left ends})}."""
+    frames, label = {}, None
+    with open(path) as f:
+        for line in f:
+            t = line.split()
+            if not t:
+                continue
+            if t[0] == "S":
+                label = " ".join(t[2:4])
+            elif t[0] == "P" and label is not None:
+                n = int(t[5])
+                xs = [float(t[6 + 3 * i]) for i in range(n)]
+                ys = [float(t[7 + 3 * i]) for i in range(n)]
+                if t[2] == "28" and n == 4 and (min(ys) in BAR_ROWS or max(ys) in BAR_ROWS) and max(ys) - min(ys) <= 6:
+                    got = frames.setdefault(label, ([], set(), set()))
+                    got[0].append((min(ys), max(ys), max(xs) - min(xs)))
+                    got[1].add(min(xs))
+                elif t[2] in ("64", "65", "66", "67") and n == 1 and (ys[0] in BAR_ROWS or ys[0] - 2 in BAR_ROWS):
+                    frames.setdefault(label, ([], set(), set()))[2].add(xs[0])
+    for v in frames.values():
+        v[0].sort()
+    return {k: v for k, v in frames.items() if v[0]}
+
+
+def bars_check(hud, margin, work):
+    shown = bars(os.path.join(work, "motion.txt"))
+    console = bars(os.path.join(work, "baseline-motion.txt"))
+    left = -margin if hud == "edges" else 0
+    both = [k for k in shown if k in console]
+    check(len(both) >= 50 and all(len(shown[k][0]) == 14 for k in both),
+          f"the hangar's stat bars in {len(both)} frames traced both ways, seven and their shades in each")
+    longer = [k for k in both if shown[k][0] != console[k][0]]
+    check(not longer, f"the bars as long as the console's in every frame{(' (not at ' + longer[0] + ')') if longer else ''}")
+    lefts = set().union(*(shown[k][1] for k in both)) if both else set()
+    check(lefts == {float(left)}, f"hud={hud}: their left end at {left} (at {sorted(lefts)})")
+    check(all(console[k][1] == {0.0} for k in both), "widescreen=off: at the console's left edge, 0")
+    labels = set().union(*(shown[k][2] for k in both)) if both else set()
+    check(labels and min(labels) == 0x10 + left, f"their labels from {0x10 + left} (from {min(labels) if labels else None})")
+
+
 def main():
-    kind, work = sys.argv[1], sys.argv[2]
+    kind, work = sys.argv[1], sys.argv[-1]
+    hud = sys.argv[2] if len(sys.argv) > 3 else None
     on, on_counts, on_game = read(os.path.join(work, "output.txt"))
     off, off_counts, off_game = read(os.path.join(work, "baseline.txt"))
 
@@ -101,6 +155,10 @@ def main():
     check(all(v[4] == 0 and v[5] == 0 and v[6] == 0 for v in off), "widescreen=off: no screen with margins")
     check(off_counts == (0, 0, 0, 0, 0), "widescreen=off: nothing cut, widened or drawn past the display %s"
           % (off_counts,))
+
+    if hud:
+        margins = sorted(set(v[4] for v in menus))
+        bars_check(hud, margins[-1] if margins else 0, work)
 
     if failures:
         sys.exit("menus_wide: %d failed" % len(failures))

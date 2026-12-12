@@ -1,0 +1,10 @@
+# The hangar at the display's rate (the menus-models-hangar test,
+# tests/menus_models.py): from the boot through the title and the opening
+# briefing to the hangar, then the aircraft changed right, right, left and
+# right, each sliding in and turning.
+0 every cross:3,start:5
+95.2 every off
+95.6 right
+96.6 right
+97.6 left
+98.6 right
