@@ -632,7 +632,7 @@ int alphaville_develop_steer(double stick[2], double at[3], int *target)
        pull toward it in the plane the roll makes */
     roll = atan2(at[0], -at[1]);
     pull = atan2(sqrt(at[0] * at[0] + at[1] * at[1]), at[2]);
-    if (fabs(roll) > M_PI / 2)
+    if (fabs(roll) > 1.5707963267948966) /* π/2: M_PI is not standard C, and MSVC leaves it out */
         pull = 0; /* below: roll first */
     stick[0] = fmax(-1, fmin(1, roll / STEER_ROLL));
     stick[1] = fmax(-1, fmin(1, pull / STEER_PULL));

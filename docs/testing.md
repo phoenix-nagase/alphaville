@@ -242,7 +242,9 @@ Short, each with `logic=display` and `framerate=display`, then once with
 
 CI has no disc, so it runs what needs none, in a development build on Linux
 under both sanitizers (`.github/workflows/build.yml`, the Checks job): the
-`unit` and `boundary` tests, and
+`unit` and `boundary` tests (on Windows too, built with MSVC: the Checks
+(Windows) job, where the game's runs are skipped the same way, and
+`mesh-gpu` too: the runner has no graphics card), and
 Bellissima's `tools/hostlint.py`, which lists the game's C that reaches into
 records by the console's offsets, strides or sizes, wrong on a 64-bit host.
 What it reported before and was found harmless is in
