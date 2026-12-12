@@ -457,7 +457,11 @@ start, its loop and a change of the replay's view are cuts
 the picture is one update behind the game; its HUD, which works out some
 of the game's targeting as it draws, runs with the newest, and puts the
 frame's poses back for what it draws from them (the target boxes, the
-ladder's angles, the radar and the map). While the
+ladder's angles, the radar and the map). The ladder's, the tapes' and the
+radar's angles are the aircraft's on the clock to the nearest unit in
+every frame (`alphaville_player_hud_angles`, `hud_msg.c`): at a whole time
+the frame draws the player's record itself, whose angles the game reads
+from its matrix cut toward zero, a unit off the frames between's. While the
 flight runs so, the game's `VSync` does not wait; the window's swap waits
 for the display (its vertical sync), and `frame.c` keeps the clock: an
 update is due each 30th of a second, and a frame is drawn between while
@@ -2060,7 +2064,13 @@ game's kill camera aims, from the angles to the target, then rolled as
 the aircraft is (its up axis square to the view; leveled as the target
 comes overhead, where the roll has no hold), blended
 in and out over 12 frames (its direction along the shortest turn, its
-place along the line between, both from the aircraft). The game's
+place along the line between, both from the aircraft). The meshes'
+camera in floating point is given both without the whole numbers: the
+free look's turn with the fraction the logic's steps ease it to, and the
+target view from the direction to the target, rolled and blended the
+same way in floating point (`alphaville_look_target_turn`); the game's
+matrix, which the GTE's path draws with, is the whole numbers' as before.
+The game's
 state never reads the camera, which the `look` test checks by the game's
 state, frame by frame ([testing](testing.md)).
 
@@ -2090,7 +2100,11 @@ aircraft the speed and the altitude at the screen's sides
 the packets the rest of the HUD
 added to the ordering table (found by the table before and after it) are
 moved where the turned view shows the way the game's camera looks, or not
-drawn past 60 degrees, by PsyCross's `PsyX_Moved_Begin`; the ranges the
+drawn past 60 degrees, by PsyCross's `PsyX_Moved_Begin`, and the part of
+a pixel further by `PsyX_Nudge_Add`: from the turn the frame's world is
+drawn with (the game's camera's rotation and the turned view's, in
+floating point; `alphaville_camera_view_turn` in `flt_main.c`), in every
+frame, a game step's too ([refresh rate](refresh-rate.md#the-hud-and-the-look)); the ranges the
 wide view anchors, the HUD's corners, stay. The `look` test checks both by
 the camera's log. The target view's button is
 the game's next target action (pad bit 0x100, and the previous target's,

@@ -32,8 +32,9 @@ draws them between the console's pixels (vertices=precise):
 tools/motion.py measures them; tests/CMakeLists.txt. KINDS, if given, is
 the kinds checked, by commas (the ground, the sky and the buildings when
 not; "objects" for the missiles and the aircraft drawn as the others are, the
-player's too: the motion-replay test, in the replay after a mission;
-"effects").
+player's too: the motion-replay test, in the replay after a mission, and
+the motion-look test, in the target view flown by tests/scripts/hud-look.txt
+at 240 a second; "effects").
 
     tests/motion.py [KINDS] WORK
 """
