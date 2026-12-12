@@ -2109,11 +2109,17 @@ the packets the rest of the HUD
 added to the ordering table (found by the table before and after it) are
 moved where the turned view shows the way the game's camera looks, or not
 drawn past 60 degrees, by PsyCross's `PsyX_Moved_Begin`, and the part of
-a pixel further by `PsyX_Nudge_Add`: from the turn the frame's world is
-drawn with (the game's camera's rotation and the turned view's, in
-floating point; `alphaville_camera_view_turn` in `flt_main.c`), in every
-frame, a game step's too ([refresh rate](refresh-rate.md#the-hud-and-the-look)); the ranges the
-wide view anchors, the HUD's corners, stay. The `look` test checks both by
+a pixel further, the set's drawing areas with it (the tapes' clipping):
+from the turn the frame's world is drawn with (the game's camera's
+rotation and the turned view's, in floating point;
+`alphaville_camera_view_turn` in `flt_main.c`), in every frame, a game
+step's too ([refresh rate](refresh-rate.md#the-hud-and-the-look)); the
+ranges the wide view anchors, the HUD's corners, stay at their whole
+pixels. What the HUD places by its own angles at whole pixels, the
+ladder's rungs and numbers, the tapes, the arrow toward a target, the
+ring's pointer and the gun's lead mark, is drawn where the game's rule
+puts it from the frame's angles and places in floating point, each corner
+by `PsyX_Nudge_Corner` (`hud_draw.c`, `hud_targets.c`). The `look` test checks both by
 the camera's log. The target view's button is
 the game's next target action (pad bit 0x100, and the previous target's,
 0x200), after KEY CONFIG: the replaced `pad_read` keeps it from the game

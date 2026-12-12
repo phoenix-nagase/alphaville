@@ -245,7 +245,7 @@ effect at the next frame or step of the game's.
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -382,6 +382,15 @@ drawn so far, which `--trace-motion` counts by:
   texture uploaded whole, the game's writes to VRAM (images loaded, moved,
   cleared) and the pictures read back from the GPU. The `frame-cost` test
   keeps them within bounds ([testing](testing.md)).
+- `hud`: every frame drawn in the flight, the HUD's packets and where each
+  is drawn: `hud: frame N: update|between share N turned 0|1 nose 0|1 X Y
+  parts NAME.N X Y ...`, whether the view is turned and the HUD's middle
+  moved by (X, Y) pixels, then each packet by its name in the game's HUD
+  (`spd.strip`, `ladder.3`, `gauge.l0`, `radar.blip.2`, `arrow.1`, ...;
+  `other.CODE` for one not named) and its first corner's place in the
+  console's pixels, with what PsyCross adds to it (its moved set, its
+  anchor, its nudges), those not drawn left out. The `hud-look` tests
+  check it ([testing](testing.md)).
 
 ### The logic's steps: `--logic-dt`
 

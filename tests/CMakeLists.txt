@@ -874,24 +874,45 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
     # The HUD while the look (the right stick) and the target view (triangle
-    # held) turn the view, the logic at 120, 144 and 240 a second: its
-    # middle placed from the frame's camera to the part of a pixel, at the
-    # game steps' frames as between, and its angles by one rule in every
-    # frame; the game's state the console's logic's (tests/hud_look.py,
+    # held) turn the view, the logic at 120, 144 and 240 a second, in a
+    # 16:9 window: its middle placed from the frame's camera to the part of
+    # a pixel, at the game steps' frames as between, and its angles by one
+    # rule in every frame; its corners at their whole pixels, with
+    # hud=center as with hud=edges, and the tapes, the ladder, the arrow
+    # and the ring's pointer on with the middle to the part of a pixel; the
+    # game's state the console's logic's (tests/hud_look.py,
     # docs/refresh-rate.md).
-    set(_hud_look "--mission;1;--fly;--quit;14;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-look.txt")
-    foreach(test 120:1/4 144:5/24 240:1/8)
+    set(_hud_look "--mission;1;--fly;--quit;14;--window;1920x1080;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-look.txt")
+    foreach(test 120:1/4:center 144:5/24:center 240:1/8:center 240:1/8:edges)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 rate)
         list(GET parts 1 dt)
-        add_test(NAME hud-look-${rate} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-look-${rate}
-            "-DARGS=${_hud_look};--log;state,drawn;--logic-dt;${dt};--pad-steps"
+        list(GET parts 2 hud)
+        set(name hud-look-${rate})
+        if(hud STREQUAL "edges")
+            set(name hud-look-edges-${rate})
+        endif()
+        add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
+            "-DARGS=${_hud_look};--log;state,drawn,hud;--logic-dt;${dt};--pad-steps"
             "-DBASELINE=${_hud_look};--log;state"
+            "-DSETTINGS=hud=${hud}"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hud_look.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # The gunsight's lead mark, the arrow and the ring's pointer at 240 a
+    # second, a target ahead in mission 5: each placed from the frame to the
+    # part of a pixel, the lead by its age from the frame's places; the
+    # game's state the console's logic's (tests/hud_look.py lead).
+    set(_hud_lead "--mission;5;--fly;--quit;24;--window;1920x1080;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-lead.txt")
+    add_test(NAME hud-lead-240 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-lead-240
+        "-DARGS=${_hud_lead};--log;state,hud;--logic-dt;1/8;--pad-steps"
+        "-DBASELINE=${_hud_lead};--log;state"
+        "-DEXPECT=mission 5 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hud_look.py;lead"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The setting alone, which under --fast steps by halves: mission 1 won
     # four and a half seconds in and its replay, and the title's demo. (Won
     # at five, --finish would set the flight's counts as they reach 150,
