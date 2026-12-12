@@ -56,7 +56,10 @@ reached for, and the stack:
 
 - Windows: each place by its function, from the `alphaville.pdb` the
   package has, and its offset in the module. A message box then says where
-  the log is.
+  the log is. A parameter the C library refuses (exception `0xc000000d`)
+  and `abort()` (`0x40000015`) are written the same way, from where they
+  were called; without that the library ends the program at once
+  (`0xc0000409`) and nothing is written.
 - macOS: by function.
 - Linux: by address. The program is at a fixed address
   ([architecture](architecture.md#64-bit-hosts)) and the package does not

@@ -79,20 +79,40 @@ static void set_window_title(void)
 }
 
 /* A Windows build is a window, without a console (CMakeLists.txt): its
-   messages go to the console it was started from, if there is one. */
+   messages go to the console it was started from, if there is one. Those
+   of a stream it was given, a pipe or a file (a test's, or `> file`), stay
+   there: a program that reads them, as tests/run.cmake does, would
+   otherwise read nothing. */
 #ifdef _WIN32
-/* As <windows.h> declares it, whose RECT would clash with the SDK's. */
+/* As <windows.h> declares them, whose RECT would clash with the SDK's. */
 __declspec(dllimport) int __stdcall AttachConsole(unsigned long process);
+__declspec(dllimport) void *__stdcall GetStdHandle(unsigned long which);
+__declspec(dllimport) unsigned long __stdcall GetFileType(void *file);
 #define ATTACH_PARENT_PROCESS ((unsigned long)-1)
+#define STD_OUTPUT_HANDLE ((unsigned long)-11)
+#define STD_ERROR_HANDLE ((unsigned long)-12)
+#define FILE_TYPE_DISK 1
+#define FILE_TYPE_PIPE 3
+
+static int given_stream(unsigned long which)
+{
+    unsigned long type = GetFileType(GetStdHandle(which));
+
+    return type == FILE_TYPE_DISK || type == FILE_TYPE_PIPE;
+}
 #endif
 
 static void attach_console(void)
 {
 #ifdef _WIN32
-    if (AttachConsole(ATTACH_PARENT_PROCESS))
+    int out = !given_stream(STD_OUTPUT_HANDLE), err = !given_stream(STD_ERROR_HANDLE);
+
+    if ((out || err) && AttachConsole(ATTACH_PARENT_PROCESS))
     {
-        freopen("CONOUT$", "w", stdout);
-        freopen("CONOUT$", "w", stderr);
+        if (out)
+            freopen("CONOUT$", "w", stdout);
+        if (err)
+            freopen("CONOUT$", "w", stderr);
     }
 #endif
 }

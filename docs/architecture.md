@@ -346,7 +346,10 @@ host:
   PsyCross's: the base is 0 on the web, where that data is at the bottom
   of memory, the start of the executable on Windows, of its data on
   Linux, and of its `__DATA` segment on macOS; `alphaville_memory_init`
-  stops with a message if that data outgrows 16 MB. The game's own copies of tags
+  stops with a message if that data outgrows 16 MB. A packet outside
+  those 16 MB is lost: one before the base is taken for the one 16 MB
+  on, past the program's end (a test's own packets are therefore in one
+  block whose start is the base, `tests/mesh.c`). The game's own copies of tags
   (`setaddr(p, getaddr(ot))`, a tag masked with `0xFFFFFF`) stay right,
   and nothing depends on the size of a pointer;
 - a packet is read as the console's GPU reads it, a run of commands after
