@@ -22,6 +22,7 @@
 #include "clock.h"
 #include "develop.h"
 #include "frame.h"
+#include "frame_report.h"
 #include "memory.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
@@ -908,6 +909,14 @@ void alphaville_develop_vsync(void)
                    alphaville_ground_faces, alphaville_ground_full);
             printf("alphaville: develop: %u far faces of the ground with the whole picture, not its half-size copy\n",
                    alphaville_ground_whole);
+            {
+                unsigned int found, larger, missed, made;
+
+                PsyX_Mesh_FarCounts(&found, &larger, &missed, &made);
+                printf("alphaville: develop: averaged polygons from the far copies %u, larger %u, none free %u; "
+                       "copies made %u\n",
+                       found, larger, missed, made);
+            }
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
             printf("alphaville: develop: past the console's distances: %u cells of the ground (%u the high "
@@ -1447,10 +1456,10 @@ static const char *const cost_part_names[COST_PARTS] = { "game", "parse", "draw"
 enum
 {
     COST_DRAWS, COST_VERTICES, COST_TABLES, COST_STATES, COST_UNIFORMS, COST_UPLOADS, COST_WRITES,
-    COST_READBACKS, COST_COUNTS
+    COST_READBACKS, COST_FAR, COST_COUNTS
 };
 static const char *const cost_count_names[COST_COUNTS] = {
-    "draws", "vertices", "tables", "states", "uniforms", "uploads", "writes", "readbacks"
+    "draws", "vertices", "tables", "states", "uniforms", "uploads", "writes", "readbacks", "farcopies"
 };
 static double *frame_parts[COST_PARTS], *frame_counts[COST_COUNTS];
 static int frame_parts_n;
@@ -1480,6 +1489,7 @@ static void develop_cost_counts(const PsyX_FrameCost *c, double *n)
     n[COST_UPLOADS] = c->vramUploads;
     n[COST_WRITES] = c->vramWrites;
     n[COST_READBACKS] = c->readbacks;
+    n[COST_FAR] = c->farCopies;
 }
 
 /* --log cost: each frame drawn in the flight, the replay and the demo, its
@@ -2083,6 +2093,11 @@ int alphaville_develop_args(int argc, char **argv)
             for (i = 0; i < COST_COUNTS; i++)
                 if (!(frame_counts[i] = (double *)malloc(FRAME_TIMES_MAX * sizeof(double))))
                     frame_wall = NULL;
+        }
+        if (alphaville_frame_report_on())
+        {
+            alphaville_error("--frame-times and --frame-report time the same frames: give one");
+            return 0;
         }
         if (frame_times_from < 0 || frame_times_for <= 0 || !frame_wall || !frame_cpu || !frame_gpu)
         {

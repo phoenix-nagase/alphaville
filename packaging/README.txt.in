@@ -146,6 +146,12 @@ system and graphics card, what went wrong, and where it was if it crashed.
 To report a problem, attach that file to an issue at
 https://github.com/phoenix-nagase/alphaville/issues
 
+If a setting makes the game slow, start it with "--frame-report 5" after
+the other options: every five seconds the log has a line of the frames a
+second, how long they took the computer and the graphics card, and the
+settings they were drawn with. Fly with the setting where it is slow for
+half a minute, change it (F1) and fly again, then send the log.
+
 
 License
 -------

@@ -39,6 +39,7 @@ static void sound_log(int vblanks)
 #include "clock.h"
 #include "extras.h"
 #include "frame.h"
+#include "frame_report.h"
 #include "view.h"
 #include "../platform/settings.h"
 #include <stdio.h>
@@ -449,6 +450,7 @@ DISPENV *alphaville_PutDispEnv(DISPENV *env)
     if (paced)
         frame_web_shown();
 #endif
+    alphaville_frame_report_frame();
 #ifdef ALPHAVILLE_DEVELOPMENT
     alphaville_develop_frame();
 #endif

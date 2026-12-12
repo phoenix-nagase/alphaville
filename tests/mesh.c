@@ -1089,8 +1089,10 @@ static int test_gpu(void)
        nearer. In the far ground's rows, where a pixel covers one to four
        texels down, the pixels that change between the two: the nearest
        texel, or the filtered four, glitter (a pixel white, then nothing);
-       averaged, little changes, and averaged and filtered least, its
-       places in the texture weighed by nearness rather than taken whole. */
+       averaged, little changes. The checker's rectangle fits a far copy
+       (PsyX_Mesh_FarCounts), so averaged it is drawn from it, filtered or
+       not: the same, and under a quarter of the nearest texel's (22 of
+       103). */
     {
         static const struct { int average, filter; const char *name; } modes[] = {
             { 0, 0, "the nearest texel" }, { 0, 1, "filtered" }, { 1, 0, "averaged" },
@@ -1148,9 +1150,95 @@ static int test_gpu(void)
                "%.1f %s, %.1f %s, %.1f %s\n",
                change[0], modes[0].name, change[1], modes[1].name, change[2], modes[2].name, change[3],
                modes[3].name);
-        CHECK(change[2] * 2 < change[0]);
-        CHECK(change[3] < change[2]);
-        CHECK(change[3] * 2 < change[1]);
+        CHECK(change[2] * 4 < change[0]);
+        CHECK(change[3] <= change[2]);
+        CHECK(change[3] * 4 < change[1]);
+    }
+
+    /* The far copies (PsyX_Mesh_FarCounts): the checker's far ground is
+       drawn from them, and the copy is made again when VRAM is written
+       there. The checker drawn, then its texels all white: the far
+       ground white too, not the even half of the copy before; and a
+       polygon whose rectangle is larger than a copy (128 texels across)
+       is averaged texel by texel, as before, given no copy. */
+    {
+        static u_short white_tex[64 * 64];
+        RECT16 at = { TEX_X + 64, TEX_Y, 64, 64 };
+        unsigned int found0, found1, found2, made0, made1, other1, other2;
+        long far_white = 0, far_all = 0;
+        int row, pass;
+
+        PsyX_Mesh_FarCounts(&found0, NULL, NULL, &made0);
+        PsyX_Mesh_SetAverage(1);
+        for (pass = 0; pass < 2; pass++)
+        {
+            MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+            if (pass == 1)
+            {
+                for (i = 0; i < 64 * 64; i++)
+                    white_tex[i] = 0x7FFF;
+                LoadImage(&at, (u_long *)white_tex);
+            }
+            SetRotMatrix(&id);
+            SetTransMatrix(&id);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            near_quad(v, 4000);
+            for (i = 0; i < 4; i++)
+            {
+                v[i].x = (i & 1) ? 400 : -400;
+                v[i].u = (unsigned char)((i & 1) ? 127 : 64);
+                v[i].v = (unsigned char)(i < 2 ? 0 : 63);
+            }
+            PsyX_Mesh_Polygon(&arena.mesh[0], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            if (pass == 1)
+                for (row = 2; row < 12; row++)
+                    for (x = w / 2 - 40; x < w / 2 + 40; x++)
+                    {
+                        const unsigned char *px = a + ((long)(h - (SCREEN_H / 2 + 4) * 4 - row) * w + x) * 4;
+
+                        far_all++;
+                        far_white += px[0] > 215;
+                    }
+            free(a);
+        }
+        PsyX_Mesh_FarCounts(&found1, &other1, NULL, &made1);
+
+        /* larger than a copy: 128 texels across */
+        {
+            MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+            SetRotMatrix(&id);
+            SetTransMatrix(&id);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            near_quad(v, 4000);
+            for (i = 0; i < 4; i++)
+            {
+                v[i].x = (i & 1) ? 400 : -400;
+                v[i].u = (unsigned char)((i & 1) ? 191 : 64);
+                v[i].v = (unsigned char)(i < 2 ? 0 : 63);
+            }
+            PsyX_Mesh_Polygon(&arena.mesh[0], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            free(a);
+        }
+        PsyX_Mesh_FarCounts(&found2, &other2, NULL, NULL);
+        PsyX_Mesh_SetAverage(0);
+        printf("mesh: gpu: the far copies: %u polygons drawn from them, %u copies made; the checker made white: "
+               "%ld of %ld of the far ground white; a polygon larger than a copy: %u from them, %u texel by texel\n",
+               found1 - found0, made1 - made0, far_white, far_all, found2 - found1, other2 - other1);
+        CHECK(found1 - found0 >= 2);
+        CHECK(made1 - made0 >= 1); /* made again; the first, by the tests before */
+        CHECK(far_white * 10 >= far_all * 9);
+        CHECK(found2 == found1);
+        CHECK(other2 > other1);
     }
 
     /* Depths (PsyX_Mesh_Depth). A table drawn in the wrong order: a green
