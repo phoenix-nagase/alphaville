@@ -477,7 +477,15 @@ by the same clock. The title and the menus show their frames at
 PsyCross's scene, so `frame.c` takes that call as a frame's end too. Under
 `--fast` the frames are those of a display of 120 a second, or
 `--menus-rate`'s. A scene that cannot be drawn again (the first, a mesh's)
-is shown as drawn, and its wait is the console's.
+is shown as drawn, and its wait is the console's. At a change of screen
+(of the program, or of the game's `sys_mode`) `frame.c` asks PsyCross for a
+cut (`PsyX_Between_Cut`): the new screen's first scene is drawn as it is,
+with nothing between it and the last one of the screen before. With
+`framerate=console` the menus' scenes are not kept: one frame is shown for
+each update, and the game's `VSync` waits as the console's. A change of
+`framerate` or `logic` waits for a step of the flight's
+(`alphaville_settings_step`); in the menus `PutDispEnv` puts it in effect
+at once.
 
 A development build's `--fast` ([testing](testing.md)) turns on the fork's
 virtual time instead: no blank follows the clock, and a wait makes the

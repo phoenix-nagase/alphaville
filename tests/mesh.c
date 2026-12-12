@@ -1721,6 +1721,68 @@ static int test_gpu(void)
             free(shot[pass]);
     }
 
+    /* A texture page's first texels with smooth edges: quads of the
+       page's first 32 columns of texels (white), the columns before the
+       page red, as the title's sky tiles that start a mirrored half there
+       (u 0 at the screen's middle). With four samples a pixel the edges'
+       pixels are shaded where their middles lie outside the quad, at a
+       place in the texture before the quad's: before the page's first
+       texel, that was the column of video memory before the page's, a
+       seam down the middle of the title's sky. None red. */
+    {
+        static u_short edge[64 * 32];
+        static POLY_FT4 quads[4];
+        RECT16 at = { 480, 256, 64, 32 };
+        unsigned char *shot;
+        long red = 0, white = 0;
+        int got, k;
+
+        for (y = 0; y < 32; y++)
+            for (x = 0; x < 64; x++)
+                edge[y * 64 + x] = (u_short)(x < 32 ? 0x801F : 0xFFFF);
+        LoadImage(&at, (u_long *)edge);
+        PsyX_SetDither(0);
+        got = PsyX_SetScreenSamples(4);
+        /* twice: the window shows the second scene drawn since the target
+           was made */
+        for (i = 0; i < 2; i++)
+        {
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            for (k = 0; k < 4; k++)
+            {
+                POLY_FT4 *q = &quads[k];
+
+                setPolyFT4(q);
+                setShadeTex(q, 1);
+                setRGB0(q, 128, 128, 128);
+                q->tpage = (u_short)getTPage(2, 0, 512, 256);
+                /* slanted, as projected */
+                setXY4(q, 100 + k * 50, 100, 140 + k * 50, 100, 90 + k * 51, 160, 140 + k * 50, 160);
+                setUVWH(q, 0, 0, 31, 31);
+                addPrim(arena.ot[1], q);
+            }
+            frame(arena.ot[1]);
+            DrawSync(0);
+            PsyX_EndScene();
+        }
+        shot = shown(&w, &h);
+        for (i = 0; i < w * h; i++)
+        {
+            const unsigned char *q = shot + (size_t)i * 4;
+
+            red += q[0] > 100 && q[1] < 80 && q[2] < 80;
+            white += q[0] > 150 && q[1] > 150 && q[2] > 150;
+        }
+        printf("mesh: gpu: a texture page's first texels with %d samples a pixel: %ld pixels of them, %ld of the "
+               "video memory before the page\n",
+               got, white, red);
+        CHECK(white > 0);
+        CHECK(red == 0);
+        free(shot);
+        PsyX_SetScreenSamples(1);
+        PsyX_SetDither(1);
+    }
+
     /* 2D primitives' sharp textures (PsyX_SetSharp2D): sprites and upright
        quads of a checker of single texels over a grey tile, not
        see-through, with texels the console does not draw, and see-through

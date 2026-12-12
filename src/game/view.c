@@ -226,6 +226,13 @@ int alphaville_view_in_menus(void)
     return alphaville_program_running() == ALPHAVILLE_DAT00 && (sys_mode == VIEW_TITLE || sys_mode == VIEW_MENU);
 }
 
+int alphaville_view_screen(void)
+{
+    const int program = alphaville_program_running();
+
+    return program == ALPHAVILLE_DAT00 ? program * 256 + (sys_mode & 0xFF) : program * 256 + 0xFF;
+}
+
 int alphaville_view_menus_now(void)
 {
     return alphaville_framerate_display && alphaville_view_in_menus();

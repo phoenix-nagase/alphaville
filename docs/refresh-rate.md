@@ -259,28 +259,51 @@ The menus are dozens of screens, and each builds its packets as it
 updates, with no drawing of its own to run again at another time; so
 rather than a replacement for each, PsyCross draws each of their frames
 again from its primitives (`PsyX_Between_*`). Each scene is kept as drawn,
-and each primitive is found in the scene before by what it is: its kind,
-its texture and its place among those of its kind in its display list,
-the nearest when some come or go, and not further than 96 pixels. The
-scene is drawn again from what the screen held as it began, each primitive
-found placed between where it was and where it is, its colour too; one
-not found (a new one, a text changed) is drawn where it is, and a scene
-with fewer than a quarter of its primitives found (a change of screen) is
-a cut, drawn as it is. The update's own frame is drawn at the scene
+and each primitive is found in the scene before:
+
+- one drawn where another was, with the same corners, stays there,
+  whatever it is: a letter of a menu's entry that changes colour as the
+  highlight moves is not taken for the same letter of the entry before,
+  which would slide across;
+- the others by what they are: their kind, their texture and their place
+  among those of their kind in the display list, a few left out where the
+  two lists differ, or the nearest to where it was going when the lists
+  differ more; not further than 96 pixels, of the same shape, not a jump
+  (a thing that stood still and is suddenly elsewhere is drawn there), and
+  only where its corners agree with its neighbours': a face of a model
+  taken for another one at its corners, as the hangar's aircraft turns and
+  its faces are sorted anew, is refused;
+- a polygon of the 3D not found takes its corners' places in the scene
+  before from the polygons found that share them, so that a model's faces
+  move together and meet in every frame between.
+
+The scene is drawn again from what the screen held as it began, each
+primitive found placed between where it was and where it is, its colour
+too; one not found (a new one, a text changed) is drawn where it is, as
+the newer scene has it. A scene with fewer than a quarter of its
+primitives found or kept in place is a cut, drawn as it is, and so is the
+first of each screen (a change of the game's `sys_mode`: the title's
+demo, the briefings' parts). The update's own frame is drawn at the scene
 before's places and the frames between follow, as in the flight; the
 frame the game reads back is the one it drew. In the campaign's start, 99
-in 100 of the menus' primitives are found. A development build's
+in 100 of the menus' primitives are found or kept in place. A development build's
 `menus-rate` tests check it ([testing](testing.md)): the same screens and
-results as `framerate=console`, every scene drawn again, and in the
-hangar the corners drawn between bend by under a hundredth of a pixel,
-the updates' by half the console's.
+results as `framerate=console`, every scene drawn again, each change of
+screen a cut, in the hangar the corners drawn between bend by under a
+hundredth of a pixel, the updates' by half the console's, every primitive
+at the same place in two updates there in the frames between, and the
+primitives meeting where the updates' do; in the title's OPTION menu the
+same as its highlight moves.
 
 The movies play at their own rate.
 
 ## The setting
 
-`framerate=console` keeps one frame per update; `framerate=display` (the
-default once playtests agree) draws at the display's rate. Interpolation
+`framerate=console` keeps one frame per update, as the console: in the
+menus each of the game's 60 a second shown once, paced by the game's wait
+for the vertical blank; `framerate=display` (the default once playtests
+agree) draws at the display's rate. Changed in the menus, either takes
+effect at the next frame; in the flight, at the game's next step. Interpolation
 needs no other setting: with `vertices=console` the frames in between still
 draw at whole pixels.
 
