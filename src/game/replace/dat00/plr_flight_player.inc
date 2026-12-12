@@ -690,6 +690,38 @@ static void player_unplaced(void)
     player_drawn_any = 0;
 }
 
+/* For the HUD (hud_msg.c): the attitude's whole angles (pitch, yaw, roll)
+   the frame's ladder, tapes and radar are drawn from, by one rule for
+   every frame while the aircraft is on the clock: the logic's attitude,
+   each angle to its nearest unit. A frame between is given those
+   (alphaville_player_place); a game step's frame at its whole time draws
+   the record itself, whose angles the game reads from its matrix, cut
+   toward zero, and which differ from those by up to a unit for the same
+   attitude: the ladder and the heading went a unit off and back at each
+   game step, the ladder's lines a pixel. There the angles are the
+   attitude the shares start from, its matrix in 16384ths, to the nearest.
+   0 when the aircraft is not on the clock, or keeps its attitude as
+   angles (the game's in every frame). */
+int alphaville_player_hud_angles(int out[3])
+{
+    double a[3], part;
+    int k;
+
+    if (!player_shown() || player_kind != PLAYER_FULL)
+        return 0;
+    if (player_drawn_any && player_in_record)
+    {
+        out[0] = plr_actor->m.rot.pitch;
+        out[1] = plr_actor->m.rot.yaw;
+        out[2] = plr_actor->m.rot.roll;
+        return 1;
+    }
+    alphaville_turn_angles(alphaville_turn_from_ints(plr_actor->imat.f, 0x4000), &a[0], &a[1], &a[2]);
+    for (k = 0; k < 3; k++)
+        out[k] = player_angle_whole(a[k], &part);
+    return 1;
+}
+
 /* For a development build's log and the tests: the logic's time the
    player is drawn at, as the part of a game step past the last whole
    time (0 when the record itself is drawn); and the place with its

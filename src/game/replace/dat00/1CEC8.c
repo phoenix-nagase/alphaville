@@ -26,10 +26,18 @@ extern CamObj alphaville_cam_game;
 void alphaville_view_turn(MATRIX *turn); /* 19078.c */
 extern int alphaville_msg_kept;          /* hud_msg.c */
 extern int alphaville_gauges_kept;       /* 2CF84.c */
+void alphaville_poses_frame(int on);      /* flt_main.c */
+int alphaville_camera_view_turn(double m[3][3]);
+extern int alphaville_vertices_between; /* src/game/config.c */
+double floor(double);
+
+#define HUD_PROJECTION 384.0 /* the flight's distance to the screen (SetGeomScreen) */
 
 /* This frame's: whether the view was turned for the HUD, and the middle's
-   shift and whether it is shown (the camera log, src/game/develop/). */
+   shift and whether it is shown (the camera log, src/game/develop/): to
+   the whole pixel, and with its fraction (the drawn log). */
 int alphaville_hud_turned, alphaville_hud_shown, alphaville_hud_dx, alphaville_hud_dy;
+double alphaville_hud_shift[2];
 
 /* The game's HUD is running: what it does then is of the frame drawn, not
    of the game's step (a development build's --log events says which). */
@@ -60,38 +68,33 @@ static int hud_is_kept(const void *packet)
 }
 
 /* Where the turned view shows the way the game's camera looks, from the
-   screen's middle; 0 when more than 60 degrees off it. */
-static int hud_nose(int *dx, int *dy)
+   screen's middle, in pixels with their fractions; 0 when more than 60
+   degrees off it. The frame's: the turn its world is drawn with, the
+   cameras' rotations in floating point (flt_main.c), or else their
+   matrices, the frame's (an update's frame runs its HUD with the newest
+   poses). Of a game step's camera, the middle moved at the game's steps
+   while the view turned at the frames', and at whole pixels it moved
+   unevenly, a pixel more now and then. */
+static int hud_nose(double *dx, double *dy)
 {
-    static const SVECTOR ahead = { 0, 0, 0x1000, 0 };
-    MATRIX turn, saved, ident;
-    short sxy[2], mid[2];
-    long p, flag;
+    double m[3][3];
+    MATRIX turn;
     int i, j;
 
-    alphaville_view_turn(&turn);
-    if (turn.m[2][2] < 0x800) /* cos 60 degrees */
-        return 0;
-
-    gte_ReadRotMatrix(&saved);
-    for (i = 0; i < 3; i++)
+    if (!alphaville_camera_view_turn(m))
     {
-        turn.t[i] = 0;
-        for (j = 0; j < 3; j++)
-            ident.m[i][j] = i == j ? 0x1000 : 0;
-        ident.t[i] = 0;
+        alphaville_poses_frame(1);
+        alphaville_view_turn(&turn);
+        alphaville_poses_frame(0);
+        for (i = 0; i < 3; i++)
+            for (j = 0; j < 3; j++)
+                m[i][j] = turn.m[i][j] / 4096.0;
     }
-    SetRotMatrix(&turn);
-    SetTransMatrix(&turn);
-    RotTransPers((SVECTOR *)&ahead, (int *)sxy, &p, &flag);
-    SetRotMatrix(&ident);
-    SetTransMatrix(&ident);
-    RotTransPers((SVECTOR *)&ahead, (int *)mid, &p, &flag);
-    SetRotMatrix(&saved);
-    SetTransMatrix(&saved);
-
-    *dx = sxy[0] - mid[0];
-    *dy = sxy[1] - mid[1];
+    if (!(m[2][2] >= 0.5)) /* cos 60 degrees */
+        return 0;
+    /* the flight's projection (flt_init_gfx) */
+    *dx = HUD_PROJECTION * m[0][2] / m[2][2];
+    *dy = HUD_PROJECTION * m[1][2] / m[2][2];
     return 1;
 }
 
@@ -102,6 +105,7 @@ static void hud_frame_drawn(int *arg)
     OT_TAG *ot = (OT_TAG *)slot->ot[disp_buf];
     int depth = slot->depth;
     CamObj turned;
+    double fx = 0, fy = 0;
     int dx = 0, dy = 0;
     int shown;
     int z, n;
@@ -126,10 +130,21 @@ static void hud_frame_drawn(int *arg)
     BELLISSIMA(hud_frame)(arg);
     cam_obj = turned;
 
-    shown = hud_nose(&dx, &dy);
+    shown = hud_nose(&fx, &fy);
+    if (!alphaville_vertices_between)
+    {
+        /* at the console's pixels */
+        fx = floor(fx + 0.5);
+        fy = floor(fy + 0.5);
+    }
+    dx = (int)floor(fx + 0.5);
+    dy = (int)floor(fy + 0.5);
     alphaville_hud_shown = shown;
     alphaville_hud_dx = dx;
     alphaville_hud_dy = dy;
+    alphaville_hud_shift[0] = shown ? fx : 0;
+    alphaville_hud_shift[1] = shown ? fy : 0;
+    /* moved by the whole pixels, and drawn the part of a pixel further */
     PsyX_Moved_Begin(dx, dy, !shown);
     for (z = 0; z < depth; z++)
     {
@@ -137,7 +152,11 @@ static void hud_frame_drawn(int *arg)
         for (q = nextPrim(&ot[z]); q != heads[z] && n < 0x1000; q = nextPrim(q), n++)
         {
             if (!hud_is_kept(q))
+            {
                 PsyX_Moved_Add(q);
+                if (shown && (fx != dx || fy != dy))
+                    PsyX_Nudge_Add(q, (float)(fx - dx), (float)(fy - dy));
+            }
         }
     }
     alphaville_cam_turned = 0;

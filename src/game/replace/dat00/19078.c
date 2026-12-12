@@ -37,10 +37,15 @@ int alphaville_camera_held;
 int alphaville_cam_turned;
 CamObj alphaville_cam_game, alphaville_cam_view;
 /* Whether the view is turned from the game's camera by the free look
-   alone this frame, and by which pitch and yaw (mat_rotate_local's): the
-   meshes' camera in floating point turns its own by them (flt_main.c). */
+   alone this frame, and by which pitch and yaw (mat_rotate_local's, with
+   the fractions the look has come to while the logic's steps are shorter
+   than the game's: the game's camera takes them to the whole unit): the
+   meshes' camera in floating point turns its own by them (flt_main.c),
+   and the HUD's middle follows it (1CEC8.c). In whole units, the view
+   went on by a unit (a pixel and a half) on some frames and none on
+   others as the look slowed toward the stick's. */
 int alphaville_look_free;
-int alphaville_look_turn[2];
+double alphaville_look_turn[2];
 
 /* From the game's camera's space into the turned view's, while the view
    is turned (flt_main.c, 1CEC8.c): m * v + t, v in the game's. With G and
@@ -439,8 +444,8 @@ static void look_follow(double step)
             look_place_behind();
         turned = 1;
         alphaville_look_free = 1;
-        alphaville_look_turn[0] = look_pitch;
-        alphaville_look_turn[1] = goal_yaw;
+        alphaville_look_turn[0] = look_pitch_at;
+        alphaville_look_turn[1] = back ? 0x800 + look_yaw_at : look_yaw_at;
     }
 
     if (target_wanted)
