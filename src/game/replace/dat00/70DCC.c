@@ -26,8 +26,18 @@
      record's (with the page and palette the caller gives, as the game's);
    - with depth=on, drawn by depth (see-through faces tested, the others
      written), of faces in one plane the later.
-   Elsewhere, and with vertices=precise or console, the game's own. */
+   Elsewhere, and with vertices=precise or console, the game's own.
+
+   The hangar's stat bars (acsel_draw_gauges), their frame and their
+   labels, drawn from the console's left edge, as the game's, then placed
+   by the hud setting (view.c, alphaville_view_panel_begin): with
+   hud=edges at the window's left edge, as the flight HUD's corners,
+   with hud=center at the console's, and either way at the console's
+   length. Why: a shape the game draws to the display's edge is widened to
+   the margins' (docs/architecture.md, "Widescreen"), and the bars, which
+   start there, ran on past where the console's screen ended them. */
 REPLACES(mmdl_draw_gt)
+REPLACES(acsel_draw_gauges)
 
 /* PsyCross's meshes (PsyX_public.h), as flt_main.c declares them. */
 typedef struct
@@ -170,4 +180,20 @@ void mmdl_draw_gt(char *a0, int a1, int a2)
         addPrim(MMDL_VAL(ot) + depth, &mmdl_packets[disp_buf][mmdl_count]);
         mmdl_count++;
     }
+}
+
+void acsel_draw_gauges(int arg0)
+{
+    const int tiles = menu_tile_count;
+    const int texts = menu_text_count;
+    int i;
+
+    BELLISSIMA(acsel_draw_gauges)(arg0);
+    alphaville_view_panel_begin();
+    for (i = 0; i < 14; i++)
+        alphaville_view_panel_add(&acsel_gauge_prims[disp_buf][i]);
+    for (i = tiles; i < menu_tile_count; i++)
+        alphaville_view_panel_add(&menu_tile_prims[disp_buf][i]);
+    for (i = texts; i < menu_text_count; i++)
+        alphaville_view_panel_add(menu_text_sprts[disp_buf] + i * 20);
 }

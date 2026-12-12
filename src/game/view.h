@@ -54,6 +54,12 @@ void alphaville_view_lines(int thin);
    names (Bellissima's HUD_ANCHOR, which the prelude maps here). */
 void alphaville_hud_anchor(int slot, const void *start, const void *end, int side);
 
+/* The hangar's stat bars' panel (acsel_draw_gauges): begun once in a frame
+   it is drawn, then each of its packets added; placed by the hud setting,
+   at the console's length (view.c). */
+void alphaville_view_panel_begin(void);
+void alphaville_view_panel_add(const void *packet);
+
 /* At each frame's end: whether the next is drawn wide, and its sides. */
 void alphaville_view_frame(void);
 

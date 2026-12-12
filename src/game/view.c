@@ -267,6 +267,24 @@ void alphaville_view_margin_line(void)
     alphaville_view_margin_lines++;
 }
 
+/* The hangar's stat bars, their frame and their labels, which the game
+   draws from the console's left edge (70DCC.c, acsel_draw_gauges): placed
+   as the HUD's corners are, by the hud setting, at the window's lower left
+   with hud=edges and the console's with hud=center, and in either drawn as
+   the console drew them, the bars neither widened to the margins nor cut
+   at the display's edge (PsyX_Moved_Begin). */
+void alphaville_view_panel_begin(void)
+{
+    const int edges = view_menus && view_hud_edges;
+
+    PsyX_Moved_Begin(edges ? -PsyX_GetWideMargin() : 0, edges ? PsyX_GetTallMargin() : 0, 0);
+}
+
+void alphaville_view_panel_add(const void *packet)
+{
+    PsyX_Moved_Add(packet);
+}
+
 /* Bellissima's HUD_ANCHOR sides (its dat00/hud.h) as PsyCross's. */
 #define HUD_ANCHOR_LEFT 1
 #define HUD_ANCHOR_RIGHT 2
