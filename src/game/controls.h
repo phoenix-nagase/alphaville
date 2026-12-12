@@ -26,7 +26,7 @@ void alphaville_controls_register(void);
    thrust and the nose to the right are positive. */
 void alphaville_input_flight(int *throttle, int *yaw);
 
-/* The look, the port's (src/game/replace/dat00/19078.c): its axes
+/* The look, the port's (src/game/replace/dat00/fx_spawn.c): its axes
    (controls.cfg's lookx and looky, or the keys of lookleft, lookright,
    lookup and lookdown), -4096 to 4096, 0 at rest, right and down positive;
    and back 1 while lookback is held. */
@@ -38,7 +38,7 @@ void alphaville_input_look(int *x, int *y, int *back);
 void alphaville_input_look_range(int *side, int *updown);
 
 /* controls.cfg's targethold, in ms: how long the game's next target
-   button is held for the target view (src/game/replace/dat00/47220.c); 0
+   button is held for the target view (src/game/replace/dat00/pad_read.c); 0
    for never. */
 int alphaville_input_target_hold(void);
 

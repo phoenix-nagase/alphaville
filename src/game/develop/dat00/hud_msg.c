@@ -8,7 +8,7 @@ REPLACES(hud_banner_play)
 #include "develop.h"
 
 extern int alphaville_drawing_between; /* src/game/replace/dat00/flt_main.c */
-extern int alphaville_hud_running;     /* src/game/replace/dat00/1CEC8.c */
+extern int alphaville_hud_running;     /* src/game/replace/dat00/hud_init.c */
 
 static const char *event_how(void)
 {

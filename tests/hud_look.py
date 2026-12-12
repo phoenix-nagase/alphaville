@@ -63,7 +63,7 @@ OFF_BACK = 0.05
 SORTS = ("update", "between")
 PART = 0.25     # of a pixel
 CORNERS = ("gauge.", "radar.", "map.")  # held by their anchors
-GROUPS = (("the tapes", ("spd.", "alt.", "hdg.")), ("the ladder", ("ladder", "f7AC")),
+GROUPS = (("the tapes", ("spd.", "alt.", "hdg.")), ("the ladder", ("ladder", "ladder_flat")),
           ("the arrow", ("arrow.",)), ("the ring's pointer", ("ring_ptr.",)), ("the gunsight", ("sight.",)))
 GROUPS_NEEDED = ("the tapes", "the ladder")  # in every flight: the others as they are drawn
 PARTS = (("the look", 150, 330), ("the target view", 330, 450))  # the game's frames

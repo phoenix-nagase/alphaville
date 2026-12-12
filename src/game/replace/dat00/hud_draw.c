@@ -114,7 +114,7 @@ static void main_ladder(HudPrims *b)
         if (v == 0 || v == 18 || v == -18)
         {
             /* two lines of two corners */
-            LINE_F2 *l = &b->f7AC[j7];
+            LINE_F2 *l = &b->ladder_flat[j7];
 
             for (k = 0; k < 4; k++)
             {
@@ -160,13 +160,13 @@ void hud_draw_main(void)
     t5 = (hud_flags < 0 ? hud_data->alt_readout * 3 / 50000 : hud_data->alt_readout * 3 / 10000) & 0x7FFF;
     f = alphaville_hud_fine[3] * 3 / (hud_flags < 0 ? 50000.0 : 10000.0);
     if (hud_data->alt_readout > 0)
-        main_tape(&b->spd.strip, &b->spd.num[0][0], 5 * 3, 0, f - t5);
+        main_tape(&b->alt.strip, &b->alt.num[0][0], 5 * 3, 0, f - t5);
     /* the speed's */
     if (hud_data->speed_readout >= 0)
     {
         t5 = (hud_flags < 0 ? hud_data->speed_readout * 3 / 5000 : hud_data->speed_readout * 3 / 10000) & 0x7FFF;
         f = alphaville_hud_fine[4] * 3 / (hud_flags < 0 ? 5000.0 : 10000.0);
-        main_tape(&b->alt.strip, &b->alt.num[0][0], 5 * 4, 0, f - t5);
+        main_tape(&b->spd.strip, &b->spd.num[0][0], 5 * 4, 0, f - t5);
     }
     /* the heading's, left by the heading */
     frac = alphaville_hud_fine[1] - alphaville_hud_angles[0];
@@ -390,17 +390,17 @@ void hud_draw_gunsight(int a0, int a1)
 const char *alphaville_hud_part_draw(const void *q, int *index)
 {
     static const AlphavilleHudField main[] = {
-        MAIN_FIELD(spd.strip, SPRT),    MAIN_FIELD(spd.num, SPRT),       MAIN_FIELD(spd.digit, SPRT),
-        MAIN_FIELD(spd.frame, LINE_F3), MAIN_FIELD(spd.mark, LINE_F2),   MAIN_FIELD(spd.area, DR_AREA),
-        MAIN_FIELD(spd.clip, DR_AREA),  MAIN_FIELD(alt.strip, SPRT),     MAIN_FIELD(alt.num, SPRT),
-        MAIN_FIELD(alt.digit, SPRT),    MAIN_FIELD(alt.frame, LINE_F3),  MAIN_FIELD(alt.mark, LINE_F2),
-        MAIN_FIELD(alt.area, DR_AREA),  MAIN_FIELD(alt.clip, DR_AREA),   MAIN_FIELD(hdg.strip, SPRT),
+        MAIN_FIELD(alt.strip, SPRT),    MAIN_FIELD(alt.num, SPRT),       MAIN_FIELD(alt.digit, SPRT),
+        MAIN_FIELD(alt.frame, LINE_F3), MAIN_FIELD(alt.mark, LINE_F2),   MAIN_FIELD(alt.area, DR_AREA),
+        MAIN_FIELD(alt.clip, DR_AREA),  MAIN_FIELD(spd.strip, SPRT),     MAIN_FIELD(spd.num, SPRT),
+        MAIN_FIELD(spd.digit, SPRT),    MAIN_FIELD(spd.frame, LINE_F3),  MAIN_FIELD(spd.mark, LINE_F2),
+        MAIN_FIELD(spd.area, DR_AREA),  MAIN_FIELD(spd.clip, DR_AREA),   MAIN_FIELD(hdg.strip, SPRT),
         MAIN_FIELD(hdg.num, SPRT),      MAIN_FIELD(hdg.digit, SPRT),     MAIN_FIELD(hdg.frame, LINE_F3),
         MAIN_FIELD(hdg.mark, LINE_F2),  MAIN_FIELD(hdg.area, DR_AREA),   MAIN_FIELD(hdg.clip, DR_AREA),
-        MAIN_FIELD(ladder_num, SPRT),   MAIN_FIELD(f7AC, LINE_F2),       MAIN_FIELD(ladder, LINE_F3),
-        MAIN_FIELD(area, DR_AREA),      MAIN_FIELD(clip, DR_AREA),       MAIN_FIELD(fA84, LINE_F2),
+        MAIN_FIELD(ladder_num, SPRT),   MAIN_FIELD(ladder_flat, LINE_F2),       MAIN_FIELD(ladder, LINE_F3),
+        MAIN_FIELD(area, DR_AREA),      MAIN_FIELD(clip, DR_AREA),       MAIN_FIELD(sight_wing, LINE_F2),
         MAIN_FIELD(fAA4, LINE_F4),      MAIN_FIELD(alert_tpage, DR_TPAGE), MAIN_FIELD(alert_bg, TILE),
-        MAIN_FIELD(alert, SPRT),        MAIN_FIELD(fDE4, SPRT),          MAIN_FIELD(fE34, TILE),
+        MAIN_FIELD(alert, SPRT),        MAIN_FIELD(tape_label, SPRT),          MAIN_FIELD(fE34, TILE),
         MAIN_FIELD(fED4, POLY_FT4),     MAIN_FIELD(fF24, POLY_F3),       MAIN_FIELD(warn, SPRT),
     };
     static const AlphavilleHudField sight[] = {

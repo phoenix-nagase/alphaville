@@ -1,7 +1,7 @@
 /* The radio's messages and the banners (MISSION ACCOMPLISHED and the
    like) are the screen's, not the aircraft's: while the look turns the
-   view (19078.c), the rest of the HUD's middle moves with the aircraft's
-   nose, and these stay where the game puts them on the screen (1CEC8.c,
+   view (fx_spawn.c), the rest of the HUD's middle moves with the aircraft's
+   nose, and these stay where the game puts them on the screen (hud_init.c,
    alphaville_hud_keep). */
 REPLACES(hud_msg_draw_box)
 REPLACES(hud_banner_draw)
@@ -13,10 +13,10 @@ REPLACES(hud_phase_events)
 #endif
 
 extern int alphaville_cam_turned;
-void alphaville_hud_keep(const void *packet); /* 1CEC8.c */
+void alphaville_hud_keep(const void *packet); /* hud_init.c */
 
 /* This frame's packets of the messages and banners kept, for --log
-   camera (src/game/develop/dat00/flt_main.c); 1CEC8.c starts it at 0. */
+   camera (src/game/develop/dat00/flt_main.c); hud_init.c starts it at 0. */
 int alphaville_msg_kept;
 
 /* Every packet linked into hud_ot since its head was first, kept. */

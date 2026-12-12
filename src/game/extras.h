@@ -68,7 +68,7 @@ int alphaville_extras_free_mission(void);
    changed, and its digest; the viewer's states (what: "opened", "model",
    "turned", "closed"), its list's entry and its name, the model shown of
    how many, its turns (in the game's angles, 4096 a turn), its distance,
-   and the faces its last frame drew as meshes (vertices=native: 70DCC.c,
+   and the faces its last frame drew as meshes (vertices=native: brief_main.c,
    mmdl_draw_gt). */
 void alphaville_extras_started(int mission, const char *name, int level, int aircraft, const char *aircraft_name,
                                int fly, int trial);

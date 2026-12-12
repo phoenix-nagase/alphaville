@@ -252,7 +252,7 @@ target view (△ held), as if it were drawn at a lower rate. Flown under
   target (`vec_local_angles`), rolled and blended in whole numbers, and
   the meshes' camera took its matrix. As the aircraft flew, the view went
   on by a unit (0.6 of a pixel) every few frames, the world with it. The
-  meshes' camera is now given the same view in floating point (`19078.c`);
+  meshes' camera is now given the same view in floating point (`fx_spawn.c`);
   in the target view at 240 nine in ten of the ground's corners bent up to
   0.30 of a pixel from the line through the frames before and after, now
   0.01 (0.02 at the game steps' frames).

@@ -280,25 +280,25 @@ Replaced now:
 | What | Why |
 |---|---|
 | `cdq_update` in each program's `cd_queue.c` | files are read from the image at once, not through the drive ([The disc](#the-disc)) |
-| `pad_decode_all` in the game program's `46CA4.c` and the movie player's `pad.c` | the keyboard and game controllers, not the pad driver's buffers ([Input](#input)) |
-| `pad_set_act` in the game program's `46CA4.c` | the vibration rumbles the game controller ([Input](#input)) |
-| `pad_read` in the game program's `47220.c` | an analog throttle and rudder from any game controller, and △ held for the target view ([Input](#input)); the reads between two game steps ([The player on the clock](#the-player-on-the-clock)) |
-| `cam_follow` in the game program's `19078.c` | the look and the target view turn the flight's camera ([Input](#input)); the camera placed for each frame from the player's aircraft on the clock |
+| `pad_decode_all` in the game program's `pad_init.c` and the movie player's `pad.c` | the keyboard and game controllers, not the pad driver's buffers ([Input](#input)) |
+| `pad_set_act` in the game program's `pad_init.c` | the vibration rumbles the game controller ([Input](#input)) |
+| `pad_read` in the game program's `pad_read.c` | an analog throttle and rudder from any game controller, and △ held for the target view ([Input](#input)); the reads between two game steps ([The player on the clock](#the-player-on-the-clock)) |
+| `cam_follow` in the game program's `fx_spawn.c` | the look and the target view turn the flight's camera ([Input](#input)); the camera placed for each frame from the player's aircraft on the clock |
 | `plr_throttle` in the game program's `plr_flight.c` | the analog throttle's rate follows the pull ([Input](#input)) |
 | `plr_update_attitude`, `plr_update_matrices` and `plr_update_ground` in the game program's `plr_flight.c` | the player's step shared among the logic steps of a game step, each with the controls read then ([The player on the clock](#the-player-on-the-clock)) |
-| `tgt_frame` in the game program's `441E4.c`, `hud_phase_events` in its `hud_msg.c` and `snd_play` in its `497F0.c` | what the logic's clock runs, and the HUD's times and tones in the frames between ([What the clock runs](#what-the-clock-runs)) |
+| `tgt_frame` in the game program's `ai_script.c`, `hud_phase_events` in its `hud_msg.c` and `snd_play` in its `font_print.c` | what the logic's clock runs, and the HUD's times and tones in the frames between ([What the clock runs](#what-the-clock-runs)) |
 | `flt_update` in the game program's `plr_flight.c`, and `demo_replay_load_frame` in its `demo_replay.c` | the gun's rounds, the missiles, the debris, the smoke and the explosions move by the logic step's share of their amounts, around the game's step ([Amounts per step](#amounts-per-step)) |
 | `hud_msg_draw_box`, `hud_banner_draw` in the game program's `hud_msg.c` | the radio's messages and the banners stay on the screen while the view is turned ([Input](#input)) |
-| `hud_draw_gauges` in the game program's `2CF84.c` | behind the aircraft, the speed and the altitude stay on the screen while the view is turned ([Input](#input)) |
-| `hud_frame` in `1CEC8.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit`, `mdl_draw_gt` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)); with `model=replay`, the aircraft behind it from its whole model |
+| `hud_draw_gauges` in the game program's `flt_init.c` | behind the aircraft, the speed and the altitude stay on the screen while the view is turned ([Input](#input)) |
+| `hud_frame` in `hud_init.c`, `hud_draw_markers` in `hud_targets.c`, and `obj_draw_all`, `mdl_draw_lit`, `mdl_draw_gt` and `obj_draw_exhaust` in `flt_main.c` of the game program | the HUD and the player's aircraft drawn for the turned view ([Input](#input)); with `model=replay`, the aircraft behind it from its whole model |
 | `map_draw`, `map_draw_rows`, `map_draw_rows_high` and `map_draw_objs` in the game program's `flt_main.c` | the ground and the map's objects placed without the game's rounding of the camera's place, and given to the GPU as meshes, uncut ([Resolution](#resolution)) |
 | `mdl_draw_ft`, `mdl_draw_gt`, `mdl_draw_lit` and `obj_set_part_trans` in the game program's `flt_main.c` | the missiles, the actors and the player's aircraft seen from behind given to the GPU as meshes, placed without the game's roundings ([Resolution](#resolution)) |
 | `obj_draw_lines`, `obj_draw_sprites`, `obj_draw_exhaust` and `obj_draw_all` in the game program's `flt_main.c` | the gun's rounds, the smoke, the explosions, the shadow, the exhausts, the rain, the stars and the debris given to the GPU as meshes, placed without the game's roundings ([Resolution](#resolution)) |
 | `hud_draw_markers` in the game program's `hud_targets.c` | the target boxes drawn where their targets fall between the console's pixels ([Resolution](#resolution)) |
-| the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `616E4.c` and `62720.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
+| the card's calls (`card_init`, `card_stop`, `card_check`, `card_load_dir`, `card_dir_count`, `card_read_file`, `card_write_file`, `card_format`) in the boot program's `save_card.c` and the game program's `card_event.c` and `save_card.c` | saves are files, not a card driver's BIOS calls and events ([Saves](#saves)) |
 | `cdld_init`, `cdld_vsync`, `cdld_start`, `cdld_stop` and `cdld_set_channel` in the game program's `cd_loader.c` | streamed music and speech are read from the image and decoded by the port, with no drive commands ([Sound](#sound)) |
 | `mov_play` and `main` in the movie player's `movie.c` | a movie's sectors are read from the image, its sound queued and its frames decoded and drawn by the port ([Movies](#movies)) |
-| `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `menu_link_parts` (`65F84.c`), `flt_link_mission` (`2CF84.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
+| `filetab_read`, `filetab_entry`, `sys_init_files`, `boot_load_step` and `sys_load_tim_pack` in the boot program, `filetab_entry` and `sys_init_files` in the other two, `cdq_load_list` in each `cd_queue.c`, `menu_link_parts` (`menu_init.c`), `flt_link_mission` (`flt_init.c`) and `demo_link_data` in the game program | addresses the game keeps in 32-bit words, and a table it reads at address 0 ([64-bit hosts](#64-bit-hosts)) |
 | `flt_frame`, `flt_draw`, `sky_draw`, `map_draw`, `map_draw_rows`, `map_draw_objs`, `mdl_draw_gt` and `mdl_draw_ft` in the game program's `flt_main.c`, `demo_frame` and `demo_draw` in its `demo_main.c`, and `demo_replay_load_frame` in its `demo_replay.c` | the flight, its replay and the title's demo drawn between the game's frames, and what they place between the console's pixels ([The frame](#the-frame)) |
 | `menu_print_typed` in the game program's `menu_widgets.c` | it writes into the game's string constants, which a native host keeps read-only ([64-bit hosts](#64-bit-hosts)) |
 
@@ -670,9 +670,9 @@ heed the pause runs once a frame drawn.
 
 | System | Bellissima's tag | Was | Now |
 |---|---|---|---|
-| The player's track for the debriefing (`tgt_frame`, `441E4.c`) | `PERFRAME(every)`: every 120 steps of the mode's count | logged in the game's step that reads the count, up to a game step after its time | logged in the logic step that holds the time (`alphaville_track_timed`); the game's `tgt_frame` is shown a log with no room when its step reads a count served. The place logged is the one at its time, a step's move short of the console's, which logs it after its step's move: a cell off on the debriefing's map when that move crosses one (once in the campaign, mission 22) |
+| The player's track for the debriefing (`tgt_frame`, `ai_script.c`) | `PERFRAME(every)`: every 120 steps of the mode's count | logged in the game's step that reads the count, up to a game step after its time | logged in the logic step that holds the time (`alphaville_track_timed`); the game's `tgt_frame` is shown a log with no room when its step reads a count served. The place logged is the one at its time, a step's move short of the console's, which logs it after its step's move: a cell off on the debriefing's map when that move crosses one (once in the campaign, mission 22) |
 | The radio's times (`hud_phase_events`, `hud_msg.c`) | `PERFRAME(timer)`: the banners, calls and queued messages at a step of the phase's or the stage's count; the holds of a message's and an alarm's priority and the wait for an alarm's second sound, a frame at a time | in each frame between, what is at a count done again, and the holds counted down: at 144 a second a message's hold of 30 steps over after 6, an alarm's second sound after 4 steps, not 18 | a frame between is shown counts nothing is at and holds that do not run; the frame of the logic step that completes the game step does it once |
-| The HUD's tones (`snd_play`, `497F0.c`) | `PERFRAME(timer)`: the seeker's and the warning's tones, started when a timer of the HUD's is at a count | started again by each frame between, the timer standing as when paused, each time on a voice picked anew | a frame between starts no sound |
+| The HUD's tones (`snd_play`, `font_print.c`) | `PERFRAME(timer)`: the seeker's and the warning's tones, started when a timer of the HUD's is at a count | started again by each frame between, the timer standing as when paused, each time on a voice picked anew | a frame between starts no sound |
 
 The last two hold for `framerate=display` with the console's logic too,
 whose frames between are the same.
@@ -730,8 +730,8 @@ at 0) is held.
 |---|---|---|
 | A gun round (`flt_update`, `plr_flight.c`) | `PERFRAME(step)`, `PERFRAME(timer)` | its place by its velocity (0x100000 ahead and its aircraft's), its age by 1; at its life it stands for the step that removes it |
 | A missile (`flt_update`) | `PERFRAME(step)`, `PERFRAME(timer)` | its place by the velocity of the step that begins and its angles by that step's turn (at most 7 angle units an axis while it homes), its age by 1. The turn and the velocity are the game's decision for the step, worked out ahead when the thing is seated, with the game's own functions on a copy of the missile |
-| A debris piece (`fx_debris_update`, `19078.c`) | `PERFRAME(step)`, `PERFRAME(timer)` | its place by its velocity, gravity a gain of 0x744 on the fall; its two angles by its spin (0x20 to 0x80 by its slot, 0x40); its life by its rate |
-| A sprite of smoke or an explosion (`fx_sprite_update`, `19078.c`) | `PERFRAME(step)` | its age by its step (the picture shown, a new one each 0x100), its fade by its step down to 0, and for smoke its drift (0x2000, 0x8000 up, 0x2000) and its radius by its growth; the player's shadow is not one of these |
+| A debris piece (`fx_debris_update`, `fx_spawn.c`) | `PERFRAME(step)`, `PERFRAME(timer)` | its place by its velocity, gravity a gain of 0x744 on the fall; its two angles by its spin (0x20 to 0x80 by its slot, 0x40); its life by its rate |
+| A sprite of smoke or an explosion (`fx_sprite_update`, `fx_spawn.c`) | `PERFRAME(step)` | its age by its step (the picture shown, a new one each 0x100), its fade by its step down to 0, and for smoke its drift (0x2000, 0x8000 up, 0x2000) and its radius by its growth; the player's shadow is not one of these |
 
 The ages and the life are those things' own counts of steps. Each begins
 on a game step, so the times the game tests them at (a round's life and
@@ -792,7 +792,7 @@ still made in the game's step.
 ### The other actors on the clock
 
 The other aircraft, the ground units and the ships (the actors in
-`obj_table` past the player's, `ai_update`, `33634.c`) are stepped as
+`obj_table` past the player's, `ai_update`, `ai_steer.c`) are stepped as
 the things above are, a decision on the game's step and a move shared
 among the logic steps (`plr_flight_fine.inc`, the actors' part). Their
 steps cannot be worked out ahead as a missile's is: an aircraft's
@@ -846,10 +846,10 @@ game's state stays the console's at every game step.
 
 Their periods and countdowns stay on the game's steps: the period by
 which an aircraft works out its bearing to the player again
-(`ai_air.c`, `33634.c`), a maneuver's hold of its bank and its legs
-(`hold_count`, `step_timer`, `mnv_steps.c`, `38640.c`), a falling
+(`ai_air.c`, `ai_steer.c`), a maneuver's hold of its bank and its legs
+(`hold_count`, `step_timer`, `mnv_steps.c`, `ai_orders.c`), a falling
 aircraft's smoke, fire and blasts every so many steps of its count and
-the fall's length (`38640.c`), all tagged `PERFRAME(every)` or
+the fall's length (`ai_orders.c`), all tagged `PERFRAME(every)` or
 `PERFRAME(timer)` in Bellissima. Each decides, on the step that reads
 it, what the actor does next, and what it decides is drawn at the
 logic's time by the actor's move shared among the logic steps, or as a
@@ -991,7 +991,7 @@ the shares so far, the matrices from the quaternion, the angles with
 what their whole units drop for the sky), and the game's own are put
 back after, as the poses are. The camera follows it: `cam_follow`'s part
 of placing the camera runs again from the records as placed for the
-frame (`alphaville_camera_place`, `19078.c`), with the aircraft's own
+frame (`alphaville_camera_place`, `fx_spawn.c`), with the aircraft's own
 matrices in the cockpit and behind it, which hold a finer turn than the
 angles the game builds the camera's from; the look's turn and the target
 view's share go on by the logic step (a third of the way a game step is
@@ -1857,7 +1857,7 @@ pixels or more: a thin bar at the display's edge (ADJUST SCREEN's column
 at x 319) stays a bar. A quad textured from a single texel is a plain
 fill, widened as one (the title's bottom strip). The game's own culls at
 the console's screen are widened where they would leave the margins
-empty (`src/game/replace/dat00/6991C.c`, `title_main.c`):
+empty (`src/game/replace/dat00/win_anim.c`, `title_main.c`):
 
 | Screen | What it has | In a wide view |
 |---|---|---|
@@ -2064,7 +2064,7 @@ read before the file's own, which change what they name.
 The game reads an analog throttle and rudder (`pad_axes[0]` and
 `pad_axes[3]`, flagged in `pad_axis_mask`) only from the analog joystick;
 the analog pad gives it the left stick alone. `pad_read` in the game
-program's `47220.c` is replaced by the game's own followed by the game
+program's `pad_read.c` is replaced by the game's own followed by the game
 controller's throttle and yaw (`controls.cfg`, the right stick by
 default), set while they are out of their dead zone, so that the buttons
 for both still work at rest. Pulled part way, the game sets the speed to
@@ -2072,14 +2072,14 @@ reach by the pull but steps toward it at the button's rate;
 `plr_throttle` (`plr_flight.c`) is replaced, for the analog throttle
 alone, by the game's step (`plr_speed_up`, `plr_speed_down`) times the
 pull's share, toward the speed the pull asks; the same at a full pull.
-`pad_set_act` in `46CA4.c` passes the
+`pad_set_act` in `pad_init.c` passes the
 vibration the game sends the first port (the motor on or off, each frame,
 on an analog pad) to the game controller: the share of the last eight
 frames it was on is the strength, through SDL's rumble, or the browser's
 Gamepad API on the web, where SDL has none.
 
 The look and the target view ([controls](controls.md)) are the port's,
-and turn only the view. `cam_follow` in `19078.c`, which puts the flight's
+and turn only the view. `cam_follow` in `fx_spawn.c`, which puts the flight's
 camera where it follows the aircraft each frame it is drawn, is replaced
 by the game's own followed by the turn: the free look and look back as a
 turn of the aircraft's attitude (the game's `mat_rotate_local`), the
@@ -2112,7 +2112,7 @@ the aircraft behind it, turned or not, is drawn instead as the replays
 draw it and as every other aircraft is, from its whole model in the
 world, the camera taken for the game's own (`cam_mode` 0) for the call;
 its exhaust, drawn only with the model behind it, after, as the game
-draws it there. `hud_frame` (`1CEC8.c`) is drawn from the game's
+draws it there. `hud_frame` (`hud_init.c`) is drawn from the game's
 camera, so that the HUD picks and keeps targets as the game would; the
 target boxes are projected again from the turned view
 (`hud_draw_markers`, `hud_targets.c`), with a box added, drawn only, for
@@ -2120,7 +2120,7 @@ each target the game would list that the view shows and its camera does
 not (in the wide view, past the console's sides, the view not turned
 too); the radio's messages and the banners (`hud_msg.c`), and behind the
 aircraft the speed and the altitude at the screen's sides
-(`hud_draw_gauges`, `2CF84.c`), are kept where the game puts them; and
+(`hud_draw_gauges`, `flt_init.c`), are kept where the game puts them; and
 the packets the rest of the HUD
 added to the ordering table (found by the table before and after it) are
 moved where the turned view shows the way the game's camera looks, or not
@@ -2258,14 +2258,14 @@ frame to come, which allocates the viewer's buffer). Leaving its list
 ends at options screen 0; the replacement then goes to the title's top
 menu instead. Its turns are added to the game's angles (`viewer_rot`,
 `viewer_rot_x`, the camera's distance) before the game's frame, which
-adds the d-pad's. The viewer's load (`viewer_load`, 62720.c) is replaced:
+adds the d-pad's. The viewer's load (`viewer_load`, save_card.c) is replaced:
 Bellissima's waits for the load's callback in an empty loop, which on the
 console the vertical blank's interrupt ends; PsyCross runs that interrupt
 on a thread in real time, but under virtual time (`--fast`) and on the
 web only when the game waits for a vertical blank, so the port's waits
 with `VSync(0)`. With `vertices=native` its model is drawn as meshes:
-`viewer_draw_model` (62720.c) marks the drawing, and the menus' models
-with a colour a corner (`mmdl_draw_gt`, 70DCC.c) are given then as the
+`viewer_draw_model` (save_card.c) marks the drawing, and the menus' models
+with a colour a corner (`mmdl_draw_gt`, brief_main.c) are given then as the
 flight's are ([resolution](#resolution)). Elsewhere the menus' models stay
 the game's packets: the hangar's aircraft, the dark ones beside it
 (`mmdl_draw_dark`) and KEY CONFIG's controller. With `depth=on` each

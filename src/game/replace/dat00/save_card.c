@@ -1,5 +1,5 @@
 /* The game program's card code: saves are files (../card.inc says how).
-   Its card_init and card_stop are in 616E4.c. And the model viewer's load
+   Its card_init and card_stop are in card_event.c. And the model viewer's load
    and its model's drawing (below). */
 REPLACES(card_check)
 REPLACES(card_load_dir)
@@ -43,7 +43,7 @@ void viewer_load(int arg)
     viewer_show_model(0);
 }
 
-/* The viewer's model drawn as meshes with vertices=native (70DCC.c,
+/* The viewer's model drawn as meshes with vertices=native (brief_main.c,
    mmdl_draw_gt): the game's drawing, told so about it. */
 REPLACES(viewer_draw_model)
 

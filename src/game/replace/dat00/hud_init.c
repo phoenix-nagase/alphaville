@@ -1,4 +1,4 @@
-/* The HUD with the look (19078.c): the HUD picks the player's targets, and
+/* The HUD with the look (fx_spawn.c): the HUD picks the player's targets, and
    keeps or drops them, by what the camera sees; while the look turns the
    camera, the HUD is drawn from the camera the game put, so that it picks
    as the game would. Its target boxes are moved to where the turned view
@@ -10,7 +10,7 @@
    fuel, the radar, the damage, the missiles, the time: the ranges the
    wide view anchors) stay on the screen, as do the radio's messages and
    the banners (hud_msg.c) and, behind the aircraft, the speed and the
-   altitude at the sides (2CF84.c).
+   altitude at the sides (flt_init.c).
 
    The packets the game's HUD adds to the ordering table this frame are
    found by the table before and after it, and PsyCross moves them when
@@ -23,9 +23,9 @@ extern int alphaville_cam_turned;
 void alphaville_poses_newest(int on); /* flt_main.c */
 void alphaville_hud_readouts_back(void); /* hud_msg.c */
 extern CamObj alphaville_cam_game;
-void alphaville_view_turn(MATRIX *turn); /* 19078.c */
+void alphaville_view_turn(MATRIX *turn); /* fx_spawn.c */
 extern int alphaville_msg_kept;          /* hud_msg.c */
-extern int alphaville_gauges_kept;       /* 2CF84.c */
+extern int alphaville_gauges_kept;       /* flt_init.c */
 void alphaville_poses_frame(int on);      /* flt_main.c */
 int alphaville_camera_view_turn(double m[3][3]);
 extern int alphaville_vertices_between; /* src/game/config.c */

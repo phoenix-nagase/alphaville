@@ -224,7 +224,7 @@ What it showed:
 
 The menus' model viewer (the game's MODEL DISPLAY, which the
 [Extras](extras.md) open) draws its model as meshes too, the same way
-(`mmdl_draw_gt`, 70DCC.c): one model large, turned at leisure, where the
+(`mmdl_draw_gt`, brief_main.c): one model large, turned at leisure, where the
 roundings show most. The A-4 seen from the side is 123 faces.
 
 ## The effects, done

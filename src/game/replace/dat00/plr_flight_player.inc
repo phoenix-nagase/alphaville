@@ -48,7 +48,7 @@
 
    The frames are drawn from the shares so far (alphaville_player_place):
    the player's record is given the aircraft as the logic has it now, the
-   camera follows that (19078.c), and the game's own are put back after,
+   camera follows that (fx_spawn.c), and the game's own are put back after,
    as the poses are. The things stepped by the clock (plr_flight_fine.inc)
    are then drawn at the logic's time too, not a game step behind. */
 #include "turn.h"

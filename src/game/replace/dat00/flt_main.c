@@ -1,5 +1,5 @@
 /* The player's aircraft behind it while the look turns the view
-   (19078.c). Behind the aircraft (cam_mode 2, the camera on the player),
+   (fx_spawn.c). Behind the aircraft (cam_mode 2, the camera on the player),
    obj_draw_all draws the aircraft in the camera's own space: at a fixed
    place before the camera, turned only by its controls' deflection, as
    the game's camera follows its attitude. The view turned, it would stay
@@ -148,10 +148,10 @@ static void distance_cells(Scratch3F24 *w, int h, int high);
 static void distance_objects(const int *pos, Scratch3F24 *w);
 static void distance_models(void);
 
-extern int alphaville_cam_turned;                         /* 19078.c */
-extern CamObj alphaville_cam_view;                        /* 19078.c */
+extern int alphaville_cam_turned;                         /* fx_spawn.c */
+extern CamObj alphaville_cam_view;                        /* fx_spawn.c */
 
-void alphaville_view_turn(MATRIX *turn); /* 19078.c */
+void alphaville_view_turn(MATRIX *turn); /* fx_spawn.c */
 
 /* The turn into the view's space, this frame, while the aircraft is drawn
    in the game's camera's space. */
@@ -761,7 +761,7 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
    paused (sys_paused, which the HUD's counters and blinking heed too), but
    without the pause's menu; with no button new (pad_pressed, which pauses;
    pad_raw_repeat, which moves the pause menu's cursor); the camera where
-   the update left it (19078.c, cam_follow); and the BIOS's random numbers,
+   the update left it (fx_spawn.c, cam_follow); and the BIOS's random numbers,
    which the radar's jamming noise draws from, put back after, as are the
    HUD's targeting results (below). The game
    then goes on from what its update left, as with one frame for each (the
@@ -900,7 +900,7 @@ typedef struct
     double shift[3];           /* the view's place by its rotation, less the game's (camera_shift) */
     int shifted;               /* the view is placed by its rotation, behind the aircraft */
     int mode, target;          /* cam_mode, cam_target */
-    int turned;                /* the look's view turned from the game's camera (19078.c) */
+    int turned;                /* the look's view turned from the game's camera (fx_spawn.c) */
     Thing actors[ACTORS], missiles[MISSILES], rounds[ROUNDS];
     /* the smoke, the explosions and the shadow (which: the age; rot.pitch:
        its step), and the debris (which: the life left; rot.pitch: its
@@ -944,7 +944,7 @@ void alphaville_fine_put(int placed);
 /* The player's aircraft on the clock (plr_flight.c): for a frame, its
    record given the aircraft as the logic has it now, not placed between
    its last two poses; and the camera that follows it, from that
-   (19078.c). */
+   (fx_spawn.c). */
 int alphaville_fine_actors_now(void);
 int alphaville_fine_stood(void);
 int alphaville_player_place(double *parts);
@@ -970,11 +970,11 @@ static int logic_recorded;
    while the player's aircraft is not on the clock. */
 int alphaville_poses_ahead;
 
-/* The game's camera while the look turns the view (19078.c), else the
+/* The game's camera while the look turns the view (fx_spawn.c), else the
    camera itself. */
 extern int alphaville_cam_turned;
 extern CamObj alphaville_cam_game;
-extern int alphaville_camera_held; /* 19078.c: cam_follow leaves the camera */
+extern int alphaville_camera_held; /* fx_spawn.c: cam_follow leaves the camera */
 
 static void things_keep(Poses *p)
 {
@@ -2080,7 +2080,7 @@ unsigned int alphaville_camera_made[5], alphaville_camera_far;
    (camera_shift). */
 unsigned int alphaville_camera_shifted;
 
-extern int alphaville_look_free;    /* 19078.c */
+extern int alphaville_look_free;    /* fx_spawn.c */
 extern double alphaville_look_turn[2];
 
 /* The angles (pitch and yaw, 4096 a turn, with their fractions) of the
@@ -2189,7 +2189,7 @@ static int camera_true(const CamObj *c, int following, Turn *out)
     return 1;
 }
 
-/* The look's turn of the game's camera's rotation game (19078.c): by the
+/* The look's turn of the game's camera's rotation game (fx_spawn.c): by the
    free look's pitch and yaw, then to the target view by its share; 0 when
    neither turns it this frame. */
 int alphaville_look_target_turn(const double base[3][3], double out[3][3]);
@@ -2212,7 +2212,7 @@ static int camera_look(const Turn *game, Turn *out)
 /* The view's rotation without the game's roundings, as the update leaves
    the camera (poses_keep), and the game's camera's (the same but while
    the look turns the view). The look's free turn of the game's camera
-   (19078.c) is that turn of the game's camera's; its other views (the
+   (fx_spawn.c) is that turn of the game's camera's; its other views (the
    target's, and the way there) are made in the game's whole numbers, and
    are the matrix they made. */
 static void camera_float(Turn *out, Turn *game)
@@ -2247,7 +2247,7 @@ static void camera_float(Turn *out, Turn *game)
 /* Where the camera would be by its rotation t without the roundings,
    less where the game put it, in the world (4096 a unit), into shift;
    whether it is so placed. Behind an aircraft (cam_mode 2: cam_follow,
-   and the look's turn of it, 19078.c) the camera is put at a set offset
+   and the look's turn of it, fx_spawn.c) the camera is put at a set offset
    in its own space from the aircraft, the offset turned by a matrix made
    of the whole angles and rounded to half a unit. With the rotation in
    floating point the place is the offset turned by that: the player's
@@ -2325,7 +2325,7 @@ static void camera_fix(double v[3], double per)
    in the game's camera's space, in quarter units, into the view's. The
    view not turned, the camera's rotation is the aircraft's attitude and
    its place that offset behind it (camera_shift), and the aircraft is
-   where the game draws it. The look turning the view (19078.c), it is
+   where the game draws it. The look turning the view (fx_spawn.c), it is
    turned about its place by what is between the game's camera's rotation
    and the view's, both in floating point, to where the view has its
    place: the offset again while the view is placed by its rotation, else
@@ -2333,7 +2333,7 @@ static void camera_fix(double v[3], double per)
 static double camera_attach_m[3][3], camera_attach_0[3], camera_attach_at[3];
 /* While the look turns the view: what turns a direction in the game's
    camera's space into the view's, the frame's rotations in floating point
-   (camera_fix_set), for the HUD's middle (1CEC8.c). */
+   (camera_fix_set), for the HUD's middle (hud_init.c). */
 static int camera_view_turned;
 static double camera_view_m[3][3];
 
@@ -2351,7 +2351,7 @@ static void camera_attach(double v[3])
 
 /* The frame's turn from the game's camera's space into the view's while
    the look turns the view, in floating point, as the frame is drawn (the
-   HUD's middle, 1CEC8.c); 0 when the frame has no rotation in floating
+   HUD's middle, hud_init.c); 0 when the frame has no rotation in floating
    point (vertices=console) or the view is not turned. */
 int alphaville_camera_view_turn(double m[3][3])
 {
@@ -2568,7 +2568,7 @@ static void camera_fix_set(int placed, int share)
    With the player's aircraft on the clock (plr_flight.c: logic steps
    shorter than the game's, while the player flies) the aircraft is the
    logic's own of this logic step, and the camera that follows it is
-   placed from it (19078.c), not between two poses a game step behind; the
+   placed from it (fx_spawn.c), not between two poses a game step behind; the
    look goes on by the logic step with it. The other actors are still
    placed between their last two poses. */
 static int poses_place(int share)
@@ -2660,7 +2660,7 @@ static int poses_placed_for_log; /* the frame just drawn had its poses placed (-
 static int poses_placed;
 static Poses poses_drawn;
 
-/* The game's HUD (1CEC8.c, hud_frame) runs as the game draws, and for its
+/* The game's HUD (hud_init.c, hud_frame) runs as the game draws, and for its
    update's frame it is also the game's: it picks and locks targets from
    where they are, warns of the ground. It runs then with the newest poses
    (1), and the frame's put back after (0); its drawings that show the
@@ -2676,7 +2676,7 @@ void alphaville_poses_newest(int on);
 
 /* Within the HUD (1), the frame's poses for a drawing, then (0) the newest
    back, and the camera the HUD had: the turned view's HUD gives the game's
-   own camera to the game's HUD (1CEC8.c). */
+   own camera to the game's HUD (hud_init.c). */
 static CamObj hud_camera;
 
 void alphaville_poses_frame(int on)
@@ -2751,7 +2751,7 @@ static void poses_draw(void (*draw)(void), int flight)
     }
     else if (poses_kept)
     {
-        /* the look's view as cam_follow turned it for the update (19078.c;
+        /* the look's view as cam_follow turned it for the update (fx_spawn.c;
            the HUD, which draws the turned view's, clears it each frame):
            the aircraft behind the camera and the HUD drawn in it */
         alphaville_cam_turned = poses_last.turned;
@@ -2967,7 +2967,7 @@ static void logic_next(void)
    by its unit's replacement, which does what belongs to the times open in
    this logic step and keeps the game's step from doing it again. Called
    before a logic step's frame and after its game step. */
-void alphaville_track_timed(void); /* 441E4.c */
+void alphaville_track_timed(void); /* ai_script.c */
 
 static void timed_run(void)
 {
@@ -3006,7 +3006,7 @@ static void timed_after(void)
    pressed in a logic step that runs no game step (pad_pressed, which
    fires a missile, picks a target, pauses) is kept for the game's next
    step, so that a press shorter than a game step is not lost. */
-extern int alphaville_pad_between; /* 47220.c */
+extern int alphaville_pad_between; /* pad_read.c */
 static int pressed_owed;
 
 static void input_between(void)

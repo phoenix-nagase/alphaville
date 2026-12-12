@@ -2,13 +2,13 @@
    hud_update_targets picks the targets and places their boxes from the
    camera the game put, within the console's 4:3 screen; the game's
    targeting goes by that list alone, untouched. The boxes drawn are
-   those of the view: while the look turns it (19078.c, 1CEC8.c), each box
+   those of the view: while the look turns it (fx_spawn.c, hud_init.c), each box
    the game listed is put where the turned camera shows its target, the
    game's projection the same; and each target it would list that the
    game's camera does not show, or shows past the console's sides in the
    wide view (view.h), gets a box too, drawn only: never the lock's, whose
    timer the drawing steps. The boxes keep their place when the rest of the
-   HUD moves with the aircraft's nose (1CEC8.c).
+   HUD moves with the aircraft's nose (hud_init.c).
 
    A box is a mark at the whole pixel its target's place lands on, while
    the target under it is drawn between pixels (as a mesh, or found again
@@ -32,7 +32,7 @@ double floor(double);
 
 extern int alphaville_cam_turned;
 extern CamObj alphaville_cam_game, alphaville_cam_view;
-void alphaville_hud_keep(const void *packet); /* 1CEC8.c */
+void alphaville_hud_keep(const void *packet); /* hud_init.c */
 int alphaville_poses_hud_newest(void);         /* flt_main.c */
 void alphaville_poses_frame(int on);
 void alphaville_camera_fix(const CamObj *c, double v[3], double per); /* flt_main.c */
@@ -324,7 +324,7 @@ void hud_draw_markers(HudMarker *r, int count)
     if (alphaville_cam_turned)
     {
         /* the boxes, where the turned view shows them, stay there when the
-           rest of the HUD follows the aircraft's nose (1CEC8.c) */
+           rest of the HUD follows the aircraft's nose (hud_init.c) */
         void *before = nextPrim(hud_ot);
         void *q;
         int j = 0;

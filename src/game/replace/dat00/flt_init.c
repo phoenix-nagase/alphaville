@@ -72,17 +72,17 @@ int flt_link_mission(Reloc *arg)
 
 /* Behind the aircraft (cam_mode 2), the speed and the altitude the game
    shows at the screen's sides in the place of the cockpit's tapes are the
-   screen's: while the look turns the view (19078.c), the HUD's middle
+   screen's: while the look turns the view (fx_spawn.c), the HUD's middle
    moves with the aircraft's nose, and these stay where the game puts them
-   (1CEC8.c, alphaville_hud_keep). In the cockpit, the tapes go with the
+   (hud_init.c, alphaville_hud_keep). In the cockpit, the tapes go with the
    nose as the rest of the middle does. */
 REPLACES(hud_draw_gauges)
 
 extern int alphaville_cam_turned;
-void alphaville_hud_keep(const void *packet); /* 1CEC8.c */
+void alphaville_hud_keep(const void *packet); /* hud_init.c */
 
 /* This frame's packets of the speed and the altitude kept, for --log
-   camera (src/game/develop/dat00/flt_main.c); 1CEC8.c starts it at 0. */
+   camera (src/game/develop/dat00/flt_main.c); hud_init.c starts it at 0. */
 int alphaville_gauges_kept;
 
 void hud_draw_gauges(void)
