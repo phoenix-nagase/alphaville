@@ -105,3 +105,19 @@ void hud_draw_gauges(void)
         }
     }
 }
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* --log hud (1CEC8.c): which of the gauges' packets q is */
+#include "develop.h"
+#define GAUGE_FIELD(f, E) { "gauge." #f, (unsigned long)&((HudGaugePrims *)0)->f, sizeof(((HudGaugePrims *)0)->f), sizeof(E) }
+
+const char *alphaville_hud_part_gauges(const void *q, int *index)
+{
+    static const AlphavilleHudField fields[] = {
+        GAUGE_FIELD(l0, LINE_F3), GAUGE_FIELD(l1, LINE_F3), GAUGE_FIELD(l2, LINE_F4), GAUGE_FIELD(l3, LINE_F2),
+        GAUGE_FIELD(s, SPRT),     GAUGE_FIELD(g, POLY_G4),  GAUGE_FIELD(t, SPRT),     GAUGE_FIELD(tp, DR_TPAGE),
+    };
+
+    return alphaville_hud_field(hud_gauge_prims[disp_buf], fields, sizeof(fields) / sizeof(fields[0]), q, index);
+}
+#endif

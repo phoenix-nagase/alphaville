@@ -116,9 +116,37 @@ enum
     ALPHAVILLE_LOG_AIM = 1024,   /* the gun's lead mark and the first target box in each frame */
     ALPHAVILLE_LOG_SETTINGS = 2048, /* the settings in effect in each frame drawn, and what they changed in it */
     ALPHAVILLE_LOG_DISPLAY = 4096,  /* each frame of the display's with logic=display: its time, as taken */
-    ALPHAVILLE_LOG_COST = 8192      /* each frame drawn: its draw calls, vertices, uploads (PsyX_FrameCost) */
+    ALPHAVILLE_LOG_COST = 8192,     /* each frame drawn: its draw calls, vertices, uploads (PsyX_FrameCost) */
+    ALPHAVILLE_LOG_HUD = 16384      /* each frame drawn in the flight: where the HUD's packets are drawn */
 };
 extern int alphaville_develop_log;
+
+/* --log hud (src/game/replace/dat00/1CEC8.c): a field of one of the HUD's
+   blocks of packets, an array of `each` bytes an element, `at` bytes into
+   the block; and the field of base's fields packet q is in, with its
+   element's number, NULL for none. Each unit that holds such a block
+   names its packets so (alphaville_hud_part_*). */
+typedef struct
+{
+    const char *name;
+    unsigned long at, size, each;
+} AlphavilleHudField;
+const char *alphaville_hud_field(const void *base, const AlphavilleHudField *fields, int n, const void *q,
+                                 int *index);
+/* This frame's HUD packets: each one's field and element (or "other" and
+   its GPU code), and where it is drawn, in the console's pixels with
+   their parts: its first corner, or a drawing area's top left, and what
+   PsyCross moves it by (PsyX_Packet_Offset). Those not drawn (the middle
+   hidden) are left out. */
+#define ALPHAVILLE_HUD_PARTS 0x400
+typedef struct
+{
+    const char *name;
+    int index;
+    float x, y;
+} AlphavilleHudPart;
+extern AlphavilleHudPart alphaville_hud_parts[ALPHAVILLE_HUD_PARTS];
+extern int alphaville_hud_part_count;
 
 /* --log player (tests/player.py): the player's aircraft on the logic's
    clock (src/game/replace/dat00/plr_flight_player.inc).

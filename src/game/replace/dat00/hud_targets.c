@@ -401,3 +401,20 @@ int alphaville_hud_locked(void)
 {
     return hud_lock_target;
 }
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* --log hud (1CEC8.c): which of the target display's packets q is */
+#include "develop.h"
+#define MARKER_FIELD(f, E) { #f, (unsigned long)&((HudMarkerPrims *)0)->f, sizeof(((HudMarkerPrims *)0)->f), sizeof(E) }
+
+const char *alphaville_hud_part_targets(const void *q, int *index)
+{
+    static const AlphavilleHudField fields[] = {
+        MARKER_FIELD(seeker, SPRT), MARKER_FIELD(marker, SPRT), MARKER_FIELD(icon, SPRT),
+        MARKER_FIELD(label, SPRT),  MARKER_FIELD(range, SPRT),  MARKER_FIELD(msg, SPRT),
+        MARKER_FIELD(arrow, POLY_F3), MARKER_FIELD(ring_ptr, LINE_F3), MARKER_FIELD(lock, LINE_F3),
+    };
+
+    return alphaville_hud_field(hud_marker_prims[disp_buf], fields, sizeof(fields) / sizeof(fields[0]), q, index);
+}
+#endif

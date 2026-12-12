@@ -135,3 +135,61 @@ int hud_gun_lead(int idx, unsigned short *v)
     alphaville_lead_mark[2] = idx >= 0 && hud_lead_speed > 0 ? (obj_table[idx]->plr_dist << 4) / hud_lead_speed : -1;
     return r;
 }
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* --log hud (1CEC8.c): which of the main HUD's, the gunsight's, the map's
+   and the radar's packets q is */
+#include "develop.h"
+
+#define MAIN_FIELD(f, E) { #f, (unsigned long)&((HudPrims *)0)->f, sizeof(((HudPrims *)0)->f), sizeof(E) }
+#define SIGHT_FIELD(f, E) { "sight." #f, (unsigned long)&((HudGunsightPrims *)0)->f, sizeof(((HudGunsightPrims *)0)->f), sizeof(E) }
+#define MAP_FIELD(f, E) { "map." #f, (unsigned long)&((HudMapPrims *)0)->f, sizeof(((HudMapPrims *)0)->f), sizeof(E) }
+#define RADAR_FIELD(f, E) { "radar." #f, (unsigned long)&((RadarPrims *)0)->f, sizeof(((RadarPrims *)0)->f), sizeof(E) }
+
+const char *alphaville_hud_part_draw(const void *q, int *index)
+{
+    static const AlphavilleHudField main[] = {
+        MAIN_FIELD(spd.strip, SPRT),    MAIN_FIELD(spd.num, SPRT),       MAIN_FIELD(spd.digit, SPRT),
+        MAIN_FIELD(spd.frame, LINE_F3), MAIN_FIELD(spd.mark, LINE_F2),   MAIN_FIELD(spd.area, DR_AREA),
+        MAIN_FIELD(spd.clip, DR_AREA),  MAIN_FIELD(alt.strip, SPRT),     MAIN_FIELD(alt.num, SPRT),
+        MAIN_FIELD(alt.digit, SPRT),    MAIN_FIELD(alt.frame, LINE_F3),  MAIN_FIELD(alt.mark, LINE_F2),
+        MAIN_FIELD(alt.area, DR_AREA),  MAIN_FIELD(alt.clip, DR_AREA),   MAIN_FIELD(hdg.strip, SPRT),
+        MAIN_FIELD(hdg.num, SPRT),      MAIN_FIELD(hdg.digit, SPRT),     MAIN_FIELD(hdg.frame, LINE_F3),
+        MAIN_FIELD(hdg.mark, LINE_F2),  MAIN_FIELD(hdg.area, DR_AREA),   MAIN_FIELD(hdg.clip, DR_AREA),
+        MAIN_FIELD(ladder_num, SPRT),   MAIN_FIELD(f7AC, LINE_F2),       MAIN_FIELD(ladder, LINE_F3),
+        MAIN_FIELD(area, DR_AREA),      MAIN_FIELD(clip, DR_AREA),       MAIN_FIELD(fA84, LINE_F2),
+        MAIN_FIELD(fAA4, LINE_F4),      MAIN_FIELD(alert_tpage, DR_TPAGE), MAIN_FIELD(alert_bg, TILE),
+        MAIN_FIELD(alert, SPRT),        MAIN_FIELD(fDE4, SPRT),          MAIN_FIELD(fE34, TILE),
+        MAIN_FIELD(fED4, POLY_FT4),     MAIN_FIELD(fF24, POLY_F3),       MAIN_FIELD(warn, SPRT),
+    };
+    static const AlphavilleHudField sight[] = {
+        SIGHT_FIELD(ring, SPRT),      SIGHT_FIELD(ring_fill, SPRT),  SIGHT_FIELD(lead, SPRT),
+        SIGHT_FIELD(bar, TILE),       SIGHT_FIELD(bar_line, LINE_F3), SIGHT_FIELD(bar_arrow, POLY_F3),
+        SIGHT_FIELD(far_dot, SPRT),   SIGHT_FIELD(far_mark, SPRT),   SIGHT_FIELD(label, SPRT),
+    };
+    static const AlphavilleHudField map[] = {
+        MAP_FIELD(map, POLY_FT4), MAP_FIELD(north, LINE_F4), MAP_FIELD(frame, LINE_F3),
+        MAP_FIELD(edge, LINE_F3), MAP_FIELD(bound, LINE_F3), MAP_FIELD(plr, SPRT),
+        MAP_FIELD(blip, SPRT),    MAP_FIELD(tgt_arrow, POLY_F3), MAP_FIELD(bg, TILE),
+        MAP_FIELD(area, DR_AREA), MAP_FIELD(tpage, DR_TPAGE),
+    };
+    static const AlphavilleHudField radar[] = {
+        RADAR_FIELD(frame, SPRT),  RADAR_FIELD(fov, LINE_F3),   RADAR_FIELD(arc, LINE_F4),
+        RADAR_FIELD(box, LINE_F3), RADAR_FIELD(bg, TILE),       RADAR_FIELD(area, DR_AREA),
+        RADAR_FIELD(ofs, RadarEnv2), RADAR_FIELD(tpage, DR_TPAGE), RADAR_FIELD(noise, TILE),
+        RADAR_FIELD(blip, SPRT),   RADAR_FIELD(dot, TILE),      RADAR_FIELD(msl, TILE),
+        RADAR_FIELD(mark, SPRT),   RADAR_FIELD(la, LINE_F2),    RADAR_FIELD(lb, LINE_F2),
+        RADAR_FIELD(lc, LINE_F3),
+    };
+    const char *name;
+
+#define FIELDS(a) a, (int)(sizeof(a) / sizeof(a[0]))
+    if ((name = alphaville_hud_field(hud_prims[disp_buf], FIELDS(main), q, index)) ||
+        (name = alphaville_hud_field(hud_gunsight_prims[disp_buf], FIELDS(sight), q, index)) ||
+        (name = alphaville_hud_field(hud_map_prims[disp_buf], FIELDS(map), q, index)) ||
+        (name = alphaville_hud_field(hud_radar_prims[disp_buf], FIELDS(radar), q, index)))
+        return name;
+#undef FIELDS
+    return NULL;
+}
+#endif

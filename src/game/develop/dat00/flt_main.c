@@ -545,6 +545,19 @@ static void develop_drawn(void)
             printf("\n");
         }
     }
+    if ((alphaville_develop_log & ALPHAVILLE_LOG_HUD) && !frames_demo)
+    {
+        /* --log hud: where the HUD's packets are drawn (1CEC8.c) */
+        int i;
+
+        printf("alphaville: hud: frame %d: %s share %d turned %d nose %d %.3f %.3f parts", sys_frame_count,
+               alphaville_drawing_between ? "between" : "update", alphaville_drawn_share, alphaville_hud_turned,
+               alphaville_hud_shown, alphaville_hud_shift[0], alphaville_hud_shift[1]);
+        for (i = 0; i < alphaville_hud_part_count; i++)
+            printf(" %s.%d %.3f %.3f", alphaville_hud_parts[i].name, alphaville_hud_parts[i].index,
+                   alphaville_hud_parts[i].x, alphaville_hud_parts[i].y);
+        printf("\n");
+    }
     if (alphaville_develop_log & ALPHAVILLE_LOG_DRAWN)
     {
         int forward[3], i;
