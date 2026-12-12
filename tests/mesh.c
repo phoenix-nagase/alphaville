@@ -780,12 +780,33 @@ static int test_gpu(void)
         printf("alphaville-test: skipped: no window (%s)\n", SDL_GetError());
         return 0;
     }
+#ifndef __EMSCRIPTEN__
+    /* PsyCross's GL context (OpenGL 3, core), as it looks for one: a machine
+       with no graphics card's driver (Windows CI) has only OpenGL 1.1 */
+    {
+        SDL_GLContext context = NULL;
+        int minor;
+
+        for (minor = 3; minor >= 0 && !context; minor--)
+        {
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, minor);
+            SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+            context = SDL_GL_CreateContext(probe);
+        }
+        if (!context)
+        {
+            SDL_DestroyWindow(probe);
+            printf("alphaville-test: skipped: no OpenGL 3 context (%s)\n", SDL_GetError());
+            return 0;
+        }
+        SDL_GL_DeleteContext(context);
+    }
+#endif
     SDL_DestroyWindow(probe);
 
     PsyX_SetVirtualTime(1); /* the window hidden, no sound */
     PsyX_Initialise("mesh", 1280, 960, 0);
-    /* PsyCross's GL context (OpenGL 3.3) may not open where a window does: a
-       machine with no graphics card's driver has only OpenGL 1.1 */
     if (!SDL_GL_GetCurrentContext())
     {
         printf("alphaville-test: skipped: no OpenGL context of PsyCross's kind\n");
