@@ -37,6 +37,8 @@ add_test(NAME boundary COMMAND ${CMAKE_COMMAND} -DSOURCE=${PROJECT_SOURCE_DIR} -
 add_executable(alphaville_mesh mesh.c)
 if(MSVC)
     target_link_libraries(alphaville_mesh PRIVATE dbghelp)
+    # its .pdb, for a crash's dump (PsyCross writes mesh.dmp) to be read
+    target_link_options(alphaville_mesh PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
 endif()
 target_link_libraries(alphaville_mesh PRIVATE psycross)
 alphaville_fixed_address(alphaville_mesh)
@@ -48,6 +50,17 @@ set_tests_properties(mesh mesh-gpu PROPERTIES FIXTURES_REQUIRED mesh-work)
 set_tests_properties(mesh-gpu PROPERTIES SKIP_REGULAR_EXPRESSION "alphaville-test: skipped")
 
 set(_work ${CMAKE_CURRENT_BINARY_DIR}/work)
+
+# The game started as tests/run.cmake starts it, without the disc: on an
+# image of another volume, in a folder named with spaces and parentheses
+# (tests/disc_refused.py). It must open its log, take the options, read
+# the image through its cue sheet and refuse it, its message read from
+# the pipes, then end with 1: what every run of the game passes through.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    add_test(NAME disc-refused COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/disc_refused.py
+        $<TARGET_FILE:alphaville> ${_work}/disc-refused)
+endif()
 
 # The campaign from a fresh start, nobody at the keys: every flight won five
 # seconds in, the first choice of every menu. Its first branches give these
@@ -82,7 +95,6 @@ endforeach()
 # frame taken at each (tests/radar_edges.py): integer and other scales of
 # the 320x240 picture, a square and a tall window, where it keeps 4:3, and
 # wide windows, where the flight is wider.
-find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     foreach(size 320x240 640x480 960x720 1000x750 1280x960 960x960 720x1280 1920x1080 2560x1080)
         add_test(NAME radar-${size} COMMAND ${CMAKE_COMMAND}

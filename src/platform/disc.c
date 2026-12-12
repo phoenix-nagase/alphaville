@@ -3,11 +3,14 @@
 #include <SDL.h>
 
 #include <libcd.h>
+#include <libgpu.h>
 
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+#include "PsyX/PsyX_public.h"
 
 #ifdef __EMSCRIPTEN__
 #include <emscripten.h>
@@ -48,12 +51,14 @@ static void disc_usage(char *text, size_t len)
 }
 
 /* Tells the player: on stderr, and in a message box where there is a
-   desktop. */
+   desktop, but not on the game's own time (--fast, the tests), where
+   nobody is there to close it. */
 static void disc_message(const char *text)
 {
     alphaville_error("%s", text);
 #ifndef __EMSCRIPTEN__
-    SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Alphaville", text, NULL);
+    if (!PsyX_IsVirtualTime())
+        SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Alphaville", text, NULL);
 #endif
 }
 
