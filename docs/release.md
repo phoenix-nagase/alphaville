@@ -682,10 +682,10 @@ the console's 32-bit addresses and sizes):
 
 - The debrief after every won mission of the campaign crashed: the menus'
   two entries were found from their 32 bits. Fixed in the port
-  (`src/game/replace/dat00/65F84.c`, `menu_link_parts`).
+  (`src/game/replace/dat00/menu_init.c`, `menu_link_parts`).
 - Back on the FREE MISSION list, the mission's picture crashed: the
   ordering table's address is cut to 32 bits by `OTP` in Bellissima's
-  `src/dat00/5AF00.c`.
+  `src/dat00/title_init.c`.
 - The save screen crashed: `save_menu_layout` in Bellissima's
   `src/dat00/menu_select.c` steps through its windows by 0x2C, the size of
   a window on the console, not by `sizeof`.

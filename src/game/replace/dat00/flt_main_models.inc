@@ -20,7 +20,7 @@
    them); for a part of the aircraft behind it, the body's place less the
    part's offset turned by the controls' deflection, without
    obj_set_part_trans's rounding to a quarter unit. The view turned (the
-   look, 19078.c), rotation and translation are turned into the view's
+   look, fx_spawn.c), rotation and translation are turned into the view's
    here, in floating point, not in the GTE. Each vertex, so placed by the
    game's matrices, is then turned into the camera's rotation in floating
    point (camera_fix, flt_main.c). A near model's vertices and

@@ -8,7 +8,7 @@
    whose corners fall in a line on the screen dropped, the textures across
    the screen and not in perspective (docs/native-3d.md, "The models,
    done").
-   While the viewer draws its model (62720.c, viewer_draw_model, which
+   While the viewer draws its model (save_card.c, viewer_draw_model, which
    calls alphaville_mmdl_begin and alphaville_mmdl_end about it), each
    face is given to PsyCross as a mesh of its own, its corners in the
    camera's space in floating point, linked into the order table where the

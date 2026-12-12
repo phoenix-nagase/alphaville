@@ -10,7 +10,7 @@
    and 0x200, whichever buttons KEY CONFIG gave them) are kept from it
    while held. Let go before the hold time, the game has the press then,
    and picks the target as it would have; held longer, the view turns to
-   the player's target (19078.c) until the button is let go, and the
+   the player's target (fx_spawn.c) until the button is let go, and the
    target stays as it was. Paused, in the menus and the other phases, the
    buttons are the game's.
 

@@ -16,7 +16,7 @@
 #include "develop.h"
 #endif
 
-/* As the game defines them: boot.c's main is void, 47220.c's (dat00) int
+/* As the game defines them: boot.c's main is void, pad_read.c's (dat00) int
    and movie.c's (dat01) void. The types must agree with the definitions'
    (WebAssembly checks them); dat00's goes through run_dat00. */
 void boot__main(void);

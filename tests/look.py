@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Checks the look and the target view (src/game/replace/dat00/19078.c and
-47220.c) in a flight flown by tests/scripts/look.txt in the modern preset,
+"""Checks the look and the target view (src/game/replace/dat00/fx_spawn.c and
+pad_read.c) in a flight flown by tests/scripts/look.txt in the modern preset,
 from the camera that --log camera prints; and that the game's state, as
 --log state prints it, is the same as in the run of
 tests/scripts/look-baseline.txt, which does the same to the game without

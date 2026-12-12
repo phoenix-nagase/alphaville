@@ -5,7 +5,7 @@
    Won is what the flight does when the last target falls
    (plr_flight.c, the update after the objects move): the phase
    accomplished (4), its stage and time from 0. Lost is what a mission's
-   event does when its failures reach the mission's limit (441E4.c,
+   event does when its failures reach the mission's limit (ai_script.c,
    evt_count_objs): the phase failed (0x10), flt_ending set and the game's
    result not ok. Both only while the player flies (phase 1), as the game
    ends it; the phases that follow (the replay, the debrief) are the
@@ -13,7 +13,7 @@
 
    The landing some missions offer after they are won (phase 0x100) is
    flown too, and ends either way as when its approach runs out of time
-   (19078.c, plr_land): the phase failed, the mission still won. Left
+   (fx_spawn.c, plr_land): the phase failed, the mission still won. Left
    alone, that takes the game a minute and a half.
 
    Its part of the flight's frame (src/game/replace/dat00/flt_main.c,
@@ -38,7 +38,7 @@ REPLACES(map_find_rows_high)
 
 static int flies_said; /* the player's start of this flight is said */
 
-/* The look's HUD (1CEC8.c); the aircraft's places are this unit's
+/* The look's HUD (hud_init.c); the aircraft's places are this unit's
    (src/game/replace/dat00/flt_main.c). */
 extern int alphaville_hud_turned, alphaville_hud_shown, alphaville_hud_dx, alphaville_hud_dy;
 extern double alphaville_hud_shift[2];
@@ -47,7 +47,7 @@ extern int alphaville_boxes_listed, alphaville_boxes_shown, alphaville_boxes_add
 /* The radio's messages' and banners' packets kept on the screen (hud_msg.c). */
 extern int alphaville_msg_kept;
 /* The speed's and altitude's packets kept on the screen behind the
-   aircraft (2CF84.c). */
+   aircraft (flt_init.c). */
 extern int alphaville_gauges_kept;
 /* The first target box drawn and the HUD's angles (hud_targets.c, hud_msg.c). */
 extern int alphaville_box_first[3], alphaville_hud_angles[3];
@@ -165,7 +165,7 @@ static unsigned int develop_digest(const void *p, int n)
 /* The debriefing's log with the places of its track (the entries that are
    not kills) left out, and those places listed: the port logs the track
    in the logic step that holds its time, the console in the game's step
-   after, a step's move later (src/game/replace/dat00/441E4.c), so a place
+   after, a step's move later (src/game/replace/dat00/ai_script.c), so a place
    may be a cell off. */
 static unsigned int develop_log(int xz[], int *n)
 {

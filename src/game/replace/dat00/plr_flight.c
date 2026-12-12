@@ -1,4 +1,4 @@
-/* The analog throttle (47220.c gives the game the controller's): pulled
+/* The analog throttle (pad_read.c gives the game the controller's): pulled
    part way, the game sets the speed to reach by the pull, from the
    cruising speed to the aircraft's top speed, but goes there as fast as
    the button would, so that any pull feels the same. Here it goes there

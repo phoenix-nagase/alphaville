@@ -1,11 +1,11 @@
 /* The look, the port's (controls.cfg's lookx, looky and lookback; the
-   target view, 47220.c): after the game has put the flight's camera where
+   target view, pad_read.c): after the game has put the flight's camera where
    it follows the aircraft, in the cockpit (cam_mode 1) or behind it (2),
    it is turned. Only the view: the game plays as it would have (the look
    test, docs/testing.md). The kill camera (3) and the game's
    own (0) are left as they are. The HUD picks targets by what the camera
    sees: it is drawn from the game's camera, its boxes moved to where the
-   turned view shows them (1CEC8.c, hud_targets.c).
+   turned view shows them (hud_init.c, hud_targets.c).
 
    The free look turns the view with the stick, as far as controls.cfg's
    lookside and lookupdown say (behind, and straight up and down, unless
@@ -24,7 +24,7 @@ REPLACES(cam_follow)
 #include "../../../platform/input.h"
 #include "controls.h"
 
-extern int alphaville_target_view; /* 47220.c */
+extern int alphaville_target_view; /* pad_read.c */
 /* flt_main.c (flt_draw): the camera already moved for this frame, or held
    where the game's last frame left it. */
 int alphaville_camera_held;
@@ -32,7 +32,7 @@ int alphaville_camera_held;
 /* The camera the game put, and the one turned for the view, while the
    look turns it this frame (until the HUD has been drawn): the HUD picks
    and keeps targets by what the camera sees, and does so from the game's
-   (1CEC8.c, hud_frame); only its boxes go where the turned view shows
+   (hud_init.c, hud_frame); only its boxes go where the turned view shows
    them (hud_targets.c). */
 int alphaville_cam_turned;
 CamObj alphaville_cam_game, alphaville_cam_view;
@@ -42,14 +42,14 @@ CamObj alphaville_cam_game, alphaville_cam_view;
    the fractions the look has come to while the logic's steps are shorter
    than the game's: the game's camera takes them to the whole unit): the
    meshes' camera in floating point turns its own by them (flt_main.c),
-   and the HUD's middle follows it (1CEC8.c). In whole units, the view
+   and the HUD's middle follows it (hud_init.c). In whole units, the view
    went on by a unit (a pixel and a half) on some frames and none on
    others as the look slowed toward the stick's. */
 int alphaville_look_free;
 double alphaville_look_turn[2];
 
 /* From the game's camera's space into the turned view's, while the view
-   is turned (flt_main.c, 1CEC8.c): m * v + t, v in the game's. With G and
+   is turned (flt_main.c, hud_init.c): m * v + t, v in the game's. With G and
    V the cameras' matrices (each the camera's axes in the world, as
    columns) and P and Q their places, a point v in the game's camera's
    space is G v + P in the world, and V^T (G v + P - Q) in the view's. The

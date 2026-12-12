@@ -2,7 +2,7 @@
    per step"; src/game/fine.h). Part of the port's plr_flight.c.
 
    flt_update, the game's step, moves the gun's rounds and the missiles
-   itself and calls fx_sprite_update and fx_debris_update (19078.c) for the
+   itself and calls fx_sprite_update and fx_debris_update (fx_spawn.c) for the
    smoke, the explosions and the debris: each by an amount per step
    (Bellissima's PERFRAME(step) tags there). Here those are stepped by the
    clock: in every logic step each thing moves by the step's share of its
@@ -387,7 +387,7 @@ static void sprites_seat(void)
 /* --- The other actors (obj_table, from 1): the other aircraft, the
    ground's units and the ships
 
-   The game's step decides for each (ai_update, 33634.c: ai_air_update or
+   The game's step decides for each (ai_update, ai_steer.c: ai_air_update or
    ai_surface_update, ai_air.c), on the game's steps: its state, its
    maneuver and the turn it makes, what it fires, from the state the step
    before left, the others' places and the BIOS's random numbers, on the

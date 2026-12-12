@@ -16,7 +16,7 @@
 
    Flown at once (the menu's Fly, a development build's --fly), the game
    goes from there to the flight (its mode 4), as the aircraft selection
-   does when its aircraft is chosen (70DCC.c), without the menus between:
+   does when its aircraft is chosen (brief_main.c), without the menus between:
    the mission and no wingman as brief_init sets them, and the aircraft
    chosen, or the one the selection's cursor starts on (the save's last if
    it is offered, else the first offered, as acsel's init finds them). The
@@ -43,7 +43,7 @@
    The viewer is the game's MODEL DISPLAY, which its OPTIONS offer once
    every aircraft of the rank grid is earned (save_sys_rec's unlocks bit
    3): the title's screen 3, options screen 4 (keycfg.c, opt_update;
-   62720.c, viewer_update). Its list of 47 models (× or START shows one),
+   save_card.c, viewer_update). Its list of 47 models (× or START shows one),
    then the model turned with the d-pad, nearer with R1 or R2 and further
    with L1 or L2, the next of the file's models with × or START, back to
    the list with △; the port turns it with the mouse dragged over the
@@ -64,15 +64,15 @@ REPLACES(title_screen_update)
 #include "develop.h"
 #endif
 
-/* 5AF00.c's: each mission's stage, plus one (0: not a mission). */
+/* title_init.c's: each mission's stage, plus one (0: not a mission). */
 extern int mission_stage_tbl[34];
-/* 70DCC.c's: the missions' names, the objects' (the aircraft's first), the
+/* brief_main.c's: the missions' names, the objects' (the aircraft's first), the
    two line-ups. */
 extern char *msel_choice_name_tbl[];
 extern char *menu_obj_name_tbl[];
 extern char menu_ac_order_0[];
 extern char menu_ac_order_1[];
-/* 62720.c's: the viewer's. */
+/* save_card.c's: the viewer's. */
 extern short viewer_rot[3];
 extern int viewer_rot_x;
 extern int viewer_mode;
@@ -81,7 +81,7 @@ extern int viewer_model_count;
 extern int viewer_sel;
 extern int viewer_obj_ids[47];
 extern int title_phase;
-/* 70DCC.c's: the faces the viewer's last frame drew as meshes. */
+/* brief_main.c's: the faces the viewer's last frame drew as meshes. */
 extern int alphaville_mmdl_faces;
 
 /* The shared record's progress: everything before last_slot, and the
