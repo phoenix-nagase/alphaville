@@ -136,6 +136,32 @@ Up at the game's ceiling, where the ground is the high pattern, the
 `distance-high` test's flight has 28 thousand of its cells past the
 console's distance.
 
+What a frame gives the GL, by `--log cost`, the medians of a frame (the
+most) over the flight's last ten seconds, 1280x960: mission 4's attack on
+the harbour, the most draw calls of the campaign's flights, and mission 7,
+the most vertices with `farther`:
+
+| Mission | Setting | Draw calls | Vertices | State changes | Uniforms |
+|---|---|---|---|---|---|
+| 4 | `console` | 44 (72) | 4,779 (5,289) | 48 (66) | 377 (676) |
+| 4 | `far` | 72 (93) | 10,576 (11,268) | 48 (66) | 676 (854) |
+| 4 | `farther` | 76 (103) | 29,023 (29,868) | 48 (66) | 718 (959) |
+| 7 | `console` | 32 (39) | 3,837 (3,984) | 41 (46) | 261 (327) |
+| 7 | `far` | 35 (40) | 11,454 (11,757) | 41 (49) | 285 (335) |
+| 7 | `farther` | 43 (54) | 37,551 (38,004) | 41 (49) | 369 (482) |
+
+Three tables a frame, three uploads of vertices; no upload of VRAM's whole
+texture and no picture read back from the GPU. The far ground adds
+vertices, not draw calls: its faces go into the runs of the order table
+the near ground's are in. With the CPU no longer waiting for the GPU each
+frame ([native 3D](native-3d.md#the-cpu-waiting-for-the-gpu)), a frame's
+time is the GPU's: on the M1 at 1280x960, with little else running,
+mission 1's open sea took 3.1 ms a frame with the console's distance,
+4.8 with `far` and 8.3 with `farther` (some 320, 210 and 120 frames a
+second), and 3.5 with `farther` and `far=console`. What `farther` costs is
+the far ground's averaged textures, up to 64 texels a pixel over the
+wider ring of ground: `far=console` gives it back.
+
 ## Not done
 
 - With the game's own polygons (`vertices=precise`, `console`) the
