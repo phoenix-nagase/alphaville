@@ -164,7 +164,8 @@ endif()
 target_sources(alphaville PRIVATE
     src/game/game.c src/game/config.c src/game/controls.c src/game/extras_menu.cpp
     src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c src/game/extras.c
-    src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c)
+    src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c
+    src/game/frame_report.c)
 target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
 # develop.c reads a development build's options, which the port's
 # development versions of game code (src/game/develop/, cmake/Game.cmake)

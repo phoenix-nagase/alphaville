@@ -424,10 +424,14 @@ few tenths of a millisecond, and a row within that of the default's
   2560x1920, a frame cost the GPU twice to three times what it does at
   the window's size, and with four samples a pixel four to five times as
   much again: 73 ms a frame at 2560x1920, too slow to play.
-- **Averaging the far textures is the native path's largest cost**
-  (`far=console` saves 1.2 to 2 ms), the fragment shader fetching up to
+- **Averaging the far textures was the native path's largest cost**
+  (`far=console` saved 1.2 to 2 ms), the fragment shader fetching up to
   16 texels a pixel along the far ground; the meshes themselves cost
   about what `vertices=precise`'s polygons do, a millisecond or so more.
+  The far ground is now drawn from averaged copies, a few lookups a pixel
+  ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)):
+  at the draw distance's horizon in a wide window the averaging cost more
+  than the rest of the frame.
 - **Smooth edges cost 1.3 to 3.6 ms at 1280x960 and 5.5 to 6.6 at
   2560x1920**: with them the heaviest scene is 15 ms at 2560x1920, less
   than its frame cost without them before, and within a 60 Hz frame.
@@ -471,8 +475,8 @@ computer, before and after:
 The uploads and read-backs, some seven to nine milliseconds of the main
 thread's a frame, are gone; the CPU's time is a third of what it was. What
 is left of a frame is the GPU's (the swap waits for it): the far ground's
-averaged textures most of all, which `far=console` gives back
-([draw distance](draw-distance.md#what-it-draws-and-costs)).
+averaged textures most of all, which were later drawn from averaged
+copies ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)).
 
 ### The render target the window's size, and smooth edges on
 
@@ -507,10 +511,15 @@ of the texture, one place a texel along each way: a box of bilinear taps,
 what a mipmap's trilinear filtering does for a texture that is a
 palette's indices beside other textures in VRAM, where a mipmap cannot be
 made. Drawn again a third of a texel nearer, a checker of single texels
-changes by 15 (of 255) a pixel, where it changed by 43 averaged from the
-nearest texels and 103 filtered alone (the `mesh-gpu` test). Without
-`filtering=smooth` the far ground is averaged from the nearest texels, as
-before.
+changed by 15 (of 255) a pixel, where it changed by 43 averaged from the
+nearest texels and 103 filtered alone (the `mesh-gpu` test).
+
+Since then the far ground is drawn from mipmaps after all: copies of each
+polygon's part of the texture, through its palette, made ahead of time
+([draw distance](draw-distance.md#the-far-grounds-averaged-copies)). The GPU
+filters those (trilinear, anisotropic) whatever `filtering` says, and the
+checker changes by 22 a pixel; a texture larger than a copy (over 64
+texels either way, few of the ground's) is averaged as above.
 
 ### The HUD's lines at the window's resolution
 
@@ -685,10 +694,13 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   changes: the `texels-far` test).
 - **Which needs the far ground averaged.** PsyCross now averages a mesh's
   texture where it is drawn smaller than it is: a pixel that covers more
-  than a texel, across or down, is the mean of the texels it covers, up to
-  64 of them, each through its palette, none from outside the face's own
-  part of the texture. Texels the console does not draw take no part in
-  the colour, and the pixel is drawn by the share of those that are.
+  than a texel, across or down, is the mean of the texels it covers, each
+  through its palette, none from outside the face's own part of the
+  texture. Texels the console does not draw take no part in the colour,
+  and the pixel is drawn by the share of those that are. The means are
+  made ahead of time, in mipmaps of a copy of each face's part of the
+  texture ([draw distance](draw-distance.md#the-far-grounds-averaged-copies));
+  a part larger than a copy takes the mean of up to 64 texels a pixel.
 - **The river is a few bright texels among undrawn ones**, over the
   canyon's walls drawn again below the water's level, upside down: the
   reflection. Seen along the water a pixel covers tens of texels down and

@@ -143,7 +143,7 @@ NO_OBJECT = 0xFFFFFFFF
 
 def prim(t, names):
     p = Prim()
-    p.list, p.code, p.texture, p.persp = int(t[1]), t[2], t[3], t[4] == "1"
+    p.list, p.code, p.texture, p.persp = int(t[1]), t[2], t[3], t[4] != "0"
     p.xy, p.ids = [], []
     corners = int(t[5])
     for i in range(corners):

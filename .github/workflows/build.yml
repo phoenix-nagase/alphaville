@@ -120,11 +120,16 @@ jobs:
           -DALPHAVILLE_DEVELOPMENT=ON
       - name: Build
         run: cmake --build build --config Release
-      # Not mesh-gpu: the runner has no graphics card, and its software OpenGL
-      # opens a context of version 3 but crashes in the test's first scene;
-      # the test runs on a computer with a graphics card.
       - name: Tests
-        run: cd build; ctest -C Release --output-on-failure --timeout 600 -E mesh-gpu
+        run: cd build; ctest -C Release --output-on-failure --timeout 600
+      # A crash's dump (PsyCross's, as mesh.dmp), its stack by the .pdb
+      - name: The crashes' stacks
+        if: failure()
+        run: |
+          $cdb = "${env:ProgramFiles(x86)}\Windows Kits\10\Debuggers\x64\cdb.exe"
+          Get-ChildItem build -Recurse -Filter *.dmp | ForEach-Object {
+            & $cdb -z $_.FullName -y "build\tests\Release;build\Release" -c ".ecxr; kn 40; q"
+          }
 
   windows:
     name: Windows ${{ matrix.arch }}

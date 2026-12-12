@@ -44,7 +44,11 @@ static int failed;
     } while (0)
 
 /* The packets and the tables, in one block the tags' 24 bits reach
-   (PsyX_SetPrimBase). */
+   (PsyX_SetPrimBase): every packet, the scenes' single ones too. A tag
+   holds the next packet's offset from the block's start, so a packet
+   outside it, a static of its own, is lost: one placed before the block
+   (as MSVC places a function's statics) is taken for one 16 MB on, past
+   the program's end. */
 #define POLYGONS 4000
 #define OT_SLOTS 16
 static struct
@@ -52,6 +56,14 @@ static struct
     u_long ot[2][OT_SLOTS];
     POLY_GT4 gt4[POLYGONS];
     DR_PSYX_MESH mesh[POLYGONS];
+    TILE_1 nudged, tile;
+    POLY_F4 backdrop, glass, hud;
+    DR_TPAGE blend, page;
+    LINE_F2 line, across;
+    LINE_F3 corner[2];
+    TILE fill, ground;
+    POLY_FT4 console, quads[4], quad;
+    SPRT sprite;
 } arena;
 
 #define SCREEN_W 320
@@ -641,13 +653,13 @@ static void test_trace(const char *work)
        of a pixel off in the scene after the one it was nudged in, and at
        its whole pixels again in the next */
     {
-        static TILE_1 tile;
+        TILE_1 *const tile = &arena.nudged;
 
-        setTile1(&tile);
-        setXY0(&tile, 10, 20);
+        setTile1(tile);
+        setXY0(tile, 10, 20);
         ClearOTag(arena.ot[0], OT_SLOTS);
-        addPrim(arena.ot[0], &tile);
-        PsyX_Nudge_Add(&tile, 0.25f, -0.5f);
+        addPrim(arena.ot[0], tile);
+        PsyX_Nudge_Add(tile, 0.25f, -0.5f);
         PsyX_Trace_OTag(arena.ot[0]);
         PsyX_Trace_OTag(arena.ot[0]);
         PsyX_Trace_OTag(arena.ot[0]);
@@ -782,9 +794,14 @@ static int test_gpu(void)
     }
 #ifndef __EMSCRIPTEN__
     /* PsyCross's GL context (OpenGL 3, core), as it looks for one: a machine
-       with no graphics card's driver (Windows CI) has only OpenGL 1.1 */
+       with no graphics card's driver (Windows CI) has only OpenGL 1.1, and
+       there Windows gives a context of 1.1 when asked for 3: its version
+       is read, not taken from what was asked */
     {
+        typedef const unsigned char *(APIENTRY * GetString)(GLenum name);
         SDL_GLContext context = NULL;
+        GetString get_string;
+        const char *version = NULL;
         int minor;
 
         for (minor = 3; minor >= 0 && !context; minor--)
@@ -794,10 +811,16 @@ static int test_gpu(void)
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
             context = SDL_GL_CreateContext(probe);
         }
-        if (!context)
+        get_string = context ? (GetString)SDL_GL_GetProcAddress("glGetString") : NULL;
+        if (get_string)
+            version = (const char *)get_string(GL_VERSION);
+        if (!context || !version || atoi(version) < 3)
         {
+            printf("alphaville-test: skipped: no OpenGL 3 context (%s)\n",
+                   version ? version : SDL_GetError());
+            if (context)
+                SDL_GL_DeleteContext(context);
             SDL_DestroyWindow(probe);
-            printf("alphaville-test: skipped: no OpenGL 3 context (%s)\n", SDL_GetError());
             return 0;
         }
         SDL_GL_DeleteContext(context);
@@ -867,7 +890,7 @@ static int test_gpu(void)
         int sxy;
         long p, flag = 0;
         long white = 0, red = 0, expected;
-        static POLY_F4 backdrop, glass;
+        POLY_F4 *const backdrop = &arena.backdrop, *const glass = &arena.glass;
 
         SetRotMatrix(&id);
         SetTransMatrix(&id);
@@ -885,15 +908,15 @@ static int test_gpu(void)
         near_quad(v, 4000);
         PsyX_Mesh_Polygon(&arena.mesh[0], 0x28, 0, 0, v);
         addPrim(arena.ot[1], &arena.mesh[0]);
-        setPolyF4(&backdrop);
-        setRGB0(&backdrop, 200, 0, 0);
-        setXYWH(&backdrop, 0, 0, SCREEN_W, SCREEN_H);
-        addPrim(arena.ot[1], &backdrop);
-        setPolyF4(&glass);
-        setSemiTrans(&glass, 1);
-        setRGB0(&glass, 0, 0, 0);
-        setXYWH(&glass, 0, 0, 1, 1);
-        addPrim(arena.ot[1], &glass);
+        setPolyF4(backdrop);
+        setRGB0(backdrop, 200, 0, 0);
+        setXYWH(backdrop, 0, 0, SCREEN_W, SCREEN_H);
+        addPrim(arena.ot[1], backdrop);
+        setPolyF4(glass);
+        setSemiTrans(glass, 1);
+        setRGB0(glass, 0, 0, 0);
+        setXYWH(glass, 0, 0, 1, 1);
+        addPrim(arena.ot[1], glass);
         frame(arena.ot[1]);
         a = picture(&w, &h);
         PsyX_EndScene();
@@ -920,8 +943,8 @@ static int test_gpu(void)
        it, straight down the screen from where its far end falls: drawn to
        the screen's edge, cut at the near plane. */
     {
-        static LINE_F2 line;
-        static TILE_1 tile;
+        LINE_F2 *const line = &arena.line;
+        TILE_1 *const tile = &arena.tile;
         MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
         long got[3] = { 0, 0, 0 }, expected;
         int pass;
@@ -935,14 +958,14 @@ static int test_gpu(void)
             v[0].r = v[0].g = v[0].b = v[1].r = v[1].g = v[1].b = 255;
             if (pass == 0)
             {
-                setLineF2(&line);
-                setRGB0(&line, 255, 255, 255);
-                setXY2(&line, SCREEN_W / 2 - 16, SCREEN_H / 2, SCREEN_W / 2 + 16, SCREEN_H / 2);
-                addPrim(arena.ot[1], &line);
-                setTile1(&tile);
-                setRGB0(&tile, 255, 255, 255);
-                setXY0(&tile, SCREEN_W / 2, SCREEN_H / 2 + 40);
-                addPrim(arena.ot[1], &tile);
+                setLineF2(line);
+                setRGB0(line, 255, 255, 255);
+                setXY2(line, SCREEN_W / 2 - 16, SCREEN_H / 2, SCREEN_W / 2 + 16, SCREEN_H / 2);
+                addPrim(arena.ot[1], line);
+                setTile1(tile);
+                setRGB0(tile, 255, 255, 255);
+                setXY0(tile, SCREEN_W / 2, SCREEN_H / 2 + 40);
+                addPrim(arena.ot[1], tile);
             }
             else
             {
@@ -1066,8 +1089,10 @@ static int test_gpu(void)
        nearer. In the far ground's rows, where a pixel covers one to four
        texels down, the pixels that change between the two: the nearest
        texel, or the filtered four, glitter (a pixel white, then nothing);
-       averaged, little changes, and averaged and filtered least, its
-       places in the texture weighed by nearness rather than taken whole. */
+       averaged, little changes. The checker's rectangle fits a far copy
+       (PsyX_Mesh_FarCounts), so averaged it is drawn from it, filtered or
+       not: the same, and under a quarter of the nearest texel's (22 of
+       103). */
     {
         static const struct { int average, filter; const char *name; } modes[] = {
             { 0, 0, "the nearest texel" }, { 0, 1, "filtered" }, { 1, 0, "averaged" },
@@ -1125,9 +1150,95 @@ static int test_gpu(void)
                "%.1f %s, %.1f %s, %.1f %s\n",
                change[0], modes[0].name, change[1], modes[1].name, change[2], modes[2].name, change[3],
                modes[3].name);
-        CHECK(change[2] * 2 < change[0]);
-        CHECK(change[3] < change[2]);
-        CHECK(change[3] * 2 < change[1]);
+        CHECK(change[2] * 4 < change[0]);
+        CHECK(change[3] <= change[2]);
+        CHECK(change[3] * 4 < change[1]);
+    }
+
+    /* The far copies (PsyX_Mesh_FarCounts): the checker's far ground is
+       drawn from them, and the copy is made again when VRAM is written
+       there. The checker drawn, then its texels all white: the far
+       ground white too, not the even half of the copy before; and a
+       polygon whose rectangle is larger than a copy (128 texels across)
+       is averaged texel by texel, as before, given no copy. */
+    {
+        static u_short white_tex[64 * 64];
+        RECT16 at = { TEX_X + 64, TEX_Y, 64, 64 };
+        unsigned int found0, found1, found2, made0, made1, other1, other2;
+        long far_white = 0, far_all = 0;
+        int row, pass;
+
+        PsyX_Mesh_FarCounts(&found0, NULL, NULL, &made0);
+        PsyX_Mesh_SetAverage(1);
+        for (pass = 0; pass < 2; pass++)
+        {
+            MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+            if (pass == 1)
+            {
+                for (i = 0; i < 64 * 64; i++)
+                    white_tex[i] = 0x7FFF;
+                LoadImage(&at, (u_long *)white_tex);
+            }
+            SetRotMatrix(&id);
+            SetTransMatrix(&id);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            near_quad(v, 4000);
+            for (i = 0; i < 4; i++)
+            {
+                v[i].x = (i & 1) ? 400 : -400;
+                v[i].u = (unsigned char)((i & 1) ? 127 : 64);
+                v[i].v = (unsigned char)(i < 2 ? 0 : 63);
+            }
+            PsyX_Mesh_Polygon(&arena.mesh[0], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            if (pass == 1)
+                for (row = 2; row < 12; row++)
+                    for (x = w / 2 - 40; x < w / 2 + 40; x++)
+                    {
+                        const unsigned char *px = a + ((long)(h - (SCREEN_H / 2 + 4) * 4 - row) * w + x) * 4;
+
+                        far_all++;
+                        far_white += px[0] > 215;
+                    }
+            free(a);
+        }
+        PsyX_Mesh_FarCounts(&found1, &other1, NULL, &made1);
+
+        /* larger than a copy: 128 texels across */
+        {
+            MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+            SetRotMatrix(&id);
+            SetTransMatrix(&id);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            near_quad(v, 4000);
+            for (i = 0; i < 4; i++)
+            {
+                v[i].x = (i & 1) ? 400 : -400;
+                v[i].u = (unsigned char)((i & 1) ? 191 : 64);
+                v[i].v = (unsigned char)(i < 2 ? 0 : 63);
+            }
+            PsyX_Mesh_Polygon(&arena.mesh[0], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            free(a);
+        }
+        PsyX_Mesh_FarCounts(&found2, &other2, NULL, NULL);
+        PsyX_Mesh_SetAverage(0);
+        printf("mesh: gpu: the far copies: %u polygons drawn from them, %u copies made; the checker made white: "
+               "%ld of %ld of the far ground white; a polygon larger than a copy: %u from them, %u texel by texel\n",
+               found1 - found0, made1 - made0, far_white, far_all, found2 - found1, other2 - other1);
+        CHECK(found1 - found0 >= 2);
+        CHECK(made1 - made0 >= 1); /* made again; the first, by the tests before */
+        CHECK(far_white * 10 >= far_all * 9);
+        CHECK(found2 == found1);
+        CHECK(other2 > other1);
     }
 
     /* Depths (PsyX_Mesh_Depth). A table drawn in the wrong order: a green
@@ -1150,8 +1261,8 @@ static int test_gpu(void)
         };
         /* the order drawn: the last linked first */
         static const int order[] = { 3, 1, 2, 0, 4 };
-        static POLY_F4 hud;
-        static DR_TPAGE blend;
+        POLY_F4 *const hud = &arena.hud;
+        DR_TPAGE *const blend = &arena.blend;
         MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
         long green[2], red[2], white = 0, glass = 0, behind = 0, yellow = 0;
         int pass, k;
@@ -1161,10 +1272,10 @@ static int test_gpu(void)
         for (pass = 0; pass < 2; pass++)
         {
             ClearOTag(arena.ot[1], OT_SLOTS);
-            setPolyF4(&hud);
-            setRGB0(&hud, 255, 255, 0);
-            setXYWH(&hud, SCREEN_W / 2 + 40, SCREEN_H / 2 - 45, 15, 10);
-            addPrim(arena.ot[1], &hud);
+            setPolyF4(hud);
+            setRGB0(hud, 255, 255, 0);
+            setXYWH(hud, SCREEN_W / 2 + 40, SCREEN_H / 2 - 45, 15, 10);
+            addPrim(arena.ot[1], hud);
             for (k = 4; k >= 0; k--)
             {
                 const int j = order[k];
@@ -1189,8 +1300,8 @@ static int test_gpu(void)
                 addPrim(arena.ot[1], &arena.mesh[j]);
             }
             /* the see-through ones: half of each (the first drawn) */
-            setDrawTPage(&blend, 1, 0, getTPage(0, 0, 0, 0));
-            addPrim(arena.ot[1], &blend);
+            setDrawTPage(blend, 1, 0, getTPage(0, 0, 0, 0));
+            addPrim(arena.ot[1], blend);
             frame(arena.ot[1]);
             a = picture(&w, &h);
             PsyX_EndScene();
@@ -1272,9 +1383,9 @@ static int test_gpu(void)
        sides keep against the inside: the tile still touches them, with no
        pixel of what is behind between, and its corners meet. */
     {
-        static LINE_F2 across;
-        static LINE_F3 corner[2];
-        static TILE fill;
+        LINE_F2 *const across = &arena.across;
+        LINE_F3 *const corner = arena.corner;
+        TILE *const fill = &arena.fill;
         int rows[2], gap[2], outside[2], width[2], pass;
 
         for (pass = 0; pass < 2; pass++)
@@ -1283,10 +1394,10 @@ static int test_gpu(void)
 
             PsyX_SetLineWidth(pass ? 0.5f : 1.0f);
             ClearOTag(arena.ot[1], OT_SLOTS);
-            setLineF2(&across);
-            setRGB0(&across, 255, 255, 255);
-            setXY2(&across, 40, 100, 100, 100);
-            addPrim(arena.ot[1], &across);
+            setLineF2(across);
+            setRGB0(across, 255, 255, 255);
+            setXY2(across, 40, 100, 100, 100);
+            addPrim(arena.ot[1], across);
             setLineF3(&corner[0]);
             setRGB0(&corner[0], 255, 255, 255);
             setXY3(&corner[0], 150, 50, 210, 50, 210, 110);
@@ -1295,11 +1406,11 @@ static int test_gpu(void)
             setRGB0(&corner[1], 255, 255, 255);
             setXY3(&corner[1], 210, 110, 150, 110, 150, 50);
             addPrim(arena.ot[1], &corner[1]);
-            setTile(&fill);
-            setRGB0(&fill, 200, 0, 0);
-            setXY0(&fill, 151, 51);
-            setWH(&fill, 59, 59);
-            addPrim(arena.ot[1], &fill);
+            setTile(fill);
+            setRGB0(fill, 200, 0, 0);
+            setXY0(fill, 151, 51);
+            setWH(fill, 59, 59);
+            addPrim(arena.ot[1], fill);
             frame(arena.ot[1]);
             a = picture(&w, &h);
             PsyX_EndScene();
@@ -1408,7 +1519,7 @@ static int test_gpu(void)
        A console's textured polygon and a mesh's untextured one beside it
        are the same pixels filtered or not. */
     {
-        static POLY_FT4 console;
+        POLY_FT4 *const console = &arena.console;
         long mixed[3] = { 0, 0, 0 }, green[3] = { 0, 0, 0 }, others = 0;
         unsigned char *plain = NULL;
         const unsigned char whole[4] = { 0, 0, 63, 63 };
@@ -1439,13 +1550,13 @@ static int test_gpu(void)
             v[0].r = 200;
             PsyX_Mesh_Polygon(&arena.mesh[1], 0x28, 0, 0, v);
             addPrim(arena.ot[1], &arena.mesh[1]);
-            setPolyFT4(&console);
-            setShadeTex(&console, 1);
-            setXYWH(&console, 180, 20, 109, 109);
-            setUVWH(&console, 0, 0, 32, 32);
-            console.tpage = (u_short)tpage;
-            console.clut = 0;
-            addPrim(arena.ot[1], &console);
+            setPolyFT4(console);
+            setShadeTex(console, 1);
+            setXYWH(console, 180, 20, 109, 109);
+            setUVWH(console, 0, 0, 32, 32);
+            console->tpage = (u_short)tpage;
+            console->clut = 0;
+            addPrim(arena.ot[1], console);
             frame(arena.ot[1]);
             a = picture(&w, &h);
             PsyX_EndScene();
@@ -1759,7 +1870,7 @@ static int test_gpu(void)
        seam down the middle of the title's sky. None red. */
     {
         static u_short edge[64 * 32];
-        static POLY_FT4 quads[4];
+        POLY_FT4 *const quads = arena.quads;
         RECT16 at = { 480, 256, 64, 32 };
         unsigned char *shot;
         long red = 0, white = 0;
@@ -1840,10 +1951,10 @@ static int test_gpu(void)
             { 1, 16, 1, 0, 1, "a see-through quad, mirrored" },
         };
         enum { CASES = sizeof cases / sizeof cases[0], AT_X = 41, AT_Y = 41 };
-        static SPRT sprite;
-        static POLY_FT4 quad;
-        static TILE ground;
-        static DR_TPAGE page;
+        SPRT *const sprite = &arena.sprite;
+        POLY_FT4 *const quad = &arena.quad;
+        TILE *const ground = &arena.ground;
+        DR_TPAGE *const page = &arena.page;
         RECT16 at = { TEX_X, TEX_Y + 64, 34, 18 };
         unsigned char *shot[2];
         SDL_Event resized;
@@ -1904,36 +2015,36 @@ static int test_gpu(void)
                     ClearOTag(arena.ot[1], OT_SLOTS);
                     if (cases[c].quad)
                     {
-                        setPolyFT4(&quad);
-                        setSemiTrans(&quad, cases[c].semi);
-                        setRGB0(&quad, shade, shade, shade);
-                        setXYWH(&quad, AT_X, AT_Y, 24, 24);
+                        setPolyFT4(quad);
+                        setSemiTrans(quad, cases[c].semi);
+                        setRGB0(quad, shade, shade, shade);
+                        setXYWH(quad, AT_X, AT_Y, 24, 24);
                         if (cases[c].mirror)
-                            setUV4(&quad, cases[c].u + 16, 64, cases[c].u, 64, cases[c].u + 16, 80, cases[c].u, 80);
+                            setUV4(quad, cases[c].u + 16, 64, cases[c].u, 64, cases[c].u + 16, 80, cases[c].u, 80);
                         else
-                            setUVWH(&quad, cases[c].u, 64, 16, 16);
-                        quad.tpage = (u_short)getTPage(2, cases[c].abr, TEX_X, TEX_Y);
-                        quad.clut = 0;
-                        addPrim(arena.ot[1], &quad);
+                            setUVWH(quad, cases[c].u, 64, 16, 16);
+                        quad->tpage = (u_short)getTPage(2, cases[c].abr, TEX_X, TEX_Y);
+                        quad->clut = 0;
+                        addPrim(arena.ot[1], quad);
                     }
                     else
                     {
-                        setSprt(&sprite);
-                        setSemiTrans(&sprite, cases[c].semi);
-                        setRGB0(&sprite, shade, shade, shade);
-                        setXY0(&sprite, AT_X, AT_Y);
-                        setWH(&sprite, 16, 16);
-                        setUV0(&sprite, cases[c].u, 64);
-                        sprite.clut = 0;
-                        addPrim(arena.ot[1], &sprite);
+                        setSprt(sprite);
+                        setSemiTrans(sprite, cases[c].semi);
+                        setRGB0(sprite, shade, shade, shade);
+                        setXY0(sprite, AT_X, AT_Y);
+                        setWH(sprite, 16, 16);
+                        setUV0(sprite, cases[c].u, 64);
+                        sprite->clut = 0;
+                        addPrim(arena.ot[1], sprite);
                     }
-                    setDrawTPage(&page, 1, 0, getTPage(2, cases[c].abr, TEX_X, TEX_Y));
-                    addPrim(arena.ot[1], &page);
-                    setTile(&ground);
-                    setRGB0(&ground, 150, 140, 130);
-                    setXY0(&ground, 0, 0);
-                    setWH(&ground, SCREEN_W, SCREEN_H);
-                    addPrim(arena.ot[1], &ground);
+                    setDrawTPage(page, 1, 0, getTPage(2, cases[c].abr, TEX_X, TEX_Y));
+                    addPrim(arena.ot[1], page);
+                    setTile(ground);
+                    setRGB0(ground, 150, 140, 130);
+                    setXY0(ground, 0, 0);
+                    setWH(ground, SCREEN_W, SCREEN_H);
+                    addPrim(arena.ot[1], ground);
                     frame(arena.ot[1]);
                     shot[on] = picture(&w, &h);
                     PsyX_EndScene();
@@ -2107,6 +2218,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: alphaville_mesh WORK [--gpu]\n");
         return 2;
     }
+    /* each line written at once: what was checked before a crash is kept */
+    setvbuf(stdout, NULL, _IONBF, 0);
     PsyX_SetPrimBase(&arena);
 
     if (argc > 2 && strcmp(argv[2], "--gpu") == 0)

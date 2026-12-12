@@ -64,7 +64,7 @@ int hud_banner_draw(void)
 
 int alphaville_poses_hud_newest(void); /* flt_main.c */
 void alphaville_poses_frame(int on);
-int alphaville_player_hud_angles(int out[3]); /* plr_flight_player.inc */
+int alphaville_player_hud_angles(int out[3], double fine[3]); /* plr_flight_player.inc */
 
 static int readouts_kept;
 static int readouts[6];
@@ -72,17 +72,38 @@ static int readouts[6];
    logs them). */
 int alphaville_hud_angles[3];
 
+/* The same drawn values without the game's roundings, for the ladder and
+   the tapes placed between the pixels (hud_draw.c): the pitch, the yaw and
+   the roll with their fractions (the player's on the clock; else the
+   pose's whole angles), and the altitude's and the speed's readouts as the
+   game works them out, undivided. Of the frame being drawn. */
+double alphaville_hud_fine[5];
+
 /* The angles drawn, from the pose p (q its angles), as the game works them
    out; with the player's aircraft on the clock, by the one rule for every
    frame (plr_flight_player.inc). */
 static void readouts_angles(int *p, int *q)
 {
-    int a[3];
+    int a[3], k;
+    double fine[3];
 
-    if (p == &plr_actor->m.pos.vx && alphaville_player_hud_angles(a))
+    if (p == &plr_actor->m.pos.vx && alphaville_player_hud_angles(a, fine))
     {
         q = a;
     }
+    else
+    {
+        for (k = 0; k < 3; k++)
+            fine[k] = q[k];
+    }
+    for (k = 0; k < 3; k++)
+        alphaville_hud_fine[k] = fine[k];
+    /* the readouts (hud_update_readouts') undivided: the tapes' places */
+    if (hud_flags >= 0)
+        alphaville_hud_fine[3] = -p[1] / 2048.0 * 100;
+    else
+        alphaville_hud_fine[3] = -p[1] / 512.0 * 3281 / 40;
+    alphaville_hud_fine[4] = p[12] * (hud_flags >= 0 ? 5.27 : 3.27);
     hud_data->f18 = q[1];
     hud_data->f1C = q[0];
     hud_data->f20 = q[2];

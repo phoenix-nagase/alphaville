@@ -1,0 +1,17 @@
+# KEY CONFIG's controller at the display's rate (the menus-models-keycfg
+# test, tests/menus_models.py): from the title into OPTION, down to KEY
+# CONFIG and in; then the pad's direction buttons and shoulder buttons
+# held a while each, the model of the controller tilting as they are.
+7 down
+7.5 down
+8 cross
+9.2 down
+9.6 cross
+11 pad dpup 1
+12.5 pad dpup 0
+13 pad dpright 1
+14.5 pad dpright 0
+15 pad leftshoulder 1
+16 pad leftshoulder 0
+16.5 pad rightshoulder 1
+17.5 pad rightshoulder 0

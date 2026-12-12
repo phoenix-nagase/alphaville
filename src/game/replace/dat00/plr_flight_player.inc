@@ -701,8 +701,10 @@ static void player_unplaced(void)
    game step, the ladder's lines a pixel. There the angles are the
    attitude the shares start from, its matrix in 16384ths, to the nearest.
    0 when the aircraft is not on the clock, or keeps its attitude as
-   angles (the game's in every frame). */
-int alphaville_player_hud_angles(int out[3])
+   angles (the game's in every frame). fine[], the same with their
+   fractions, each within half a unit of out[]'s: what the ladder and the
+   tapes are placed by between the pixels (hud_draw.c). */
+int alphaville_player_hud_angles(int out[3], double fine[3])
 {
     double a[3], part;
     int k;
@@ -714,11 +716,16 @@ int alphaville_player_hud_angles(int out[3])
         out[0] = plr_actor->m.rot.pitch;
         out[1] = plr_actor->m.rot.yaw;
         out[2] = plr_actor->m.rot.roll;
+        for (k = 0; k < 3; k++)
+            fine[k] = out[k] + (player_kind == PLAYER_FULL ? player_drawn_parts[k] : 0);
         return 1;
     }
     alphaville_turn_angles(alphaville_turn_from_ints(plr_actor->imat.f, 0x4000), &a[0], &a[1], &a[2]);
     for (k = 0; k < 3; k++)
+    {
         out[k] = player_angle_whole(a[k], &part);
+        fine[k] = out[k] + part;
+    }
     return 1;
 }
 

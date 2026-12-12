@@ -13,6 +13,7 @@
 #include "config.h"
 #include "controls.h"
 #include "extras.h"
+#include "frame_report.h"
 #include "memory.h"
 #include "programs.h"
 #include "trace_groups.h"
@@ -84,19 +85,22 @@ const char *alphaville_game_options(void)
            "  --fast         (development build) run as fast as the computer can,\n"
            "                 hidden and silent, on the game's own time\n"
            "  --quit S       (development build) quit once the game has run S\n"
-           "                 seconds\n";
+           "                 seconds\n"
+           "  --frame-report S  every S seconds a line of what the frames cost\n"
+           "                 (times, draw calls) in Alphaville.log\n";
 #else
-    return "";
+    return "  --frame-report S  every S seconds a line of what the frames cost\n"
+           "                 (times, draw calls) in Alphaville.log\n";
 #endif
 }
 
 int alphaville_game_args(int argc, char **argv)
 {
+    if (!alphaville_frame_report_args(argc, argv))
+        return 0;
 #ifdef ALPHAVILLE_DEVELOPMENT
     return alphaville_develop_args(argc, argv);
 #else
-    (void)argc;
-    (void)argv;
     return 1;
 #endif
 }

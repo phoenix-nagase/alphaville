@@ -342,6 +342,193 @@ void hud_draw_markers(HudMarker *r, int count)
         markers_project(alphaville_cam_turned ? &alphaville_cam_game : &cam_obj);
 }
 
+/* --- The arrow and the ring's pointer between the pixels
+
+   hud_draw_target_arrow points from the sight's ring toward a target off
+   the screen, by the bearing from the camera (vec_bearing), and
+   hud_draw_ring_pointer shows on the ring which way the target heads
+   against the player's aircraft (tgt_records' hdg_diff, which
+   tgt_update_player worked out after the HUD's frame before: hud_frame
+   clears the player's target before hud_update_targets draws, the HUD's
+   own being hud_target): each turned by a whole angle, each corner to the
+   whole pixel, and in a game step's frame from the newest poses, the ring's middle moving evenly the while (with
+   the look, 1CEC8.c): the arrow went off by up to two pixels and back at
+   the game steps' frames, the pointer by one. With vertices=native or
+   precise each corner is drawn where the same rule puts it from the frame:
+   the arrow by the target's direction in the camera's rotation in floating
+   point, as the boxes are (markers_part), the pointer by the attitudes'
+   difference with the player's fractions (hud_msg.c, alphaville_hud_fine),
+   each turned in floating point (PsyX_Nudge_Corner). */
+REPLACES(hud_draw_target_arrow)
+REPLACES(hud_draw_ring_pointer)
+
+void PsyX_Nudge_Corner(const void *packet, const void *corner, float dx, float dy); /* PsyCross */
+int alphaville_camera_view_turn(double m[3][3]);                                     /* flt_main.c */
+extern double alphaville_hud_fine[5];                                                /* hud_msg.c */
+double cos(double);
+double sin(double);
+double sqrt(double);
+double atan2(double, double);
+double fmod(double, double);
+
+#define TURNED_MOST 4.0 /* pixels: further is not the same drawing */
+#define TURN_UNIT (6.283185307179586 / 4096.0)
+
+/* The shape at (x, y) turned by the angle whose cosine and sine are c and
+   s, each corner drawn there: the packet's corners nudged from where the
+   game put them */
+static void turned_corners(void *packet, short *const corners[], const short *shape, int count, double x, double y,
+                           double c, double s)
+{
+    float d[2 * 4];
+    int k;
+
+    for (k = 0; k < count; k++)
+    {
+        double ex = x + shape[k * 2] * c - shape[k * 2 + 1] * s;
+        double ey = y + shape[k * 2] * s + shape[k * 2 + 1] * c;
+
+        d[k * 2] = (float)(ex - corners[k][0]);
+        d[k * 2 + 1] = (float)(ey - corners[k][1]);
+        if (fabs(d[k * 2]) > TURNED_MOST || fabs(d[k * 2 + 1]) > TURNED_MOST)
+            return;
+    }
+    for (k = 0; k < count; k++)
+        PsyX_Nudge_Corner(packet, corners[k], d[k * 2], d[k * 2 + 1]);
+}
+
+/* The target the bearing a1 is to from the camera (hud_update_targets
+   gives hud_target's, or else the nearest enemy's), by the same bearing;
+   -1 for none */
+static int arrow_target(const int *a1)
+{
+    int k, w[5];
+
+    for (k = hud_target >= 0 ? -1 : 2; k < (int)flt_placement_count + 1; k++)
+    {
+        int t = k < 0 ? hud_target : k;
+
+        if (t < 2 || !obj_table[t] || (k >= 0 && t == hud_target))
+            continue;
+        vec_bearing(&cam_obj.m.pos.vx, &obj_table[t]->m.pos.vx, w);
+        if (w[0] == a1[0] && w[1] == a1[1] && w[2] == a1[2])
+            return t;
+    }
+    return -1;
+}
+
+void hud_draw_target_arrow(int *a1)
+{
+    HudMarkerPrims *obj = hud_marker_prims[disp_buf];
+    int placed = alphaville_poses_hud_newest(), t, k;
+    const CamObj *c = alphaville_cam_turned ? &alphaville_cam_view : &cam_obj;
+    double d[3], v[3], r, a;
+
+    BELLISSIMA(hud_draw_target_arrow)(a1);
+    if (!alphaville_vertices_between || !(hud_data->flags & 2))
+        return;
+    PushMatrix();
+    t = arrow_target(a1);
+    PopMatrix();
+    if (t < 0)
+        return;
+    if (placed)
+        alphaville_poses_frame(1);
+    /* the target's direction in the view's camera, as the boxes' (markers_part) */
+    for (k = 0; k < 3; k++)
+        d[k] = ((double)(&obj_table[t]->m.pos.vx)[k] - (&c->m.pos.vx)[k]) / 2048.0;
+    for (k = 0; k < 3; k++)
+        v[k] = (c->mat.m[0][k] * d[0] + c->mat.m[1][k] * d[1] + c->mat.m[2][k] * d[2]) / 4096.0;
+    alphaville_camera_fix(c, v, 2.0);
+    if (alphaville_cam_turned)
+    {
+        /* and back into the game's camera's, the HUD's middle's */
+        double m[3][3], u[3];
+
+        if (alphaville_camera_view_turn(m))
+        {
+            for (k = 0; k < 3; k++)
+                u[k] = m[0][k] * v[0] + m[1][k] * v[1] + m[2][k] * v[2];
+            for (k = 0; k < 3; k++)
+                v[k] = u[k];
+        }
+    }
+    if (placed)
+        alphaville_poses_frame(0);
+    if (v[0] == 0 && v[1] == 0)
+        return;
+    /* -ratan2(dy, dx) + 0x400 with dx = v[0], dy = -v[1] */
+    a = atan2(v[1], v[0]) + 6.283185307179586 / 4;
+    r = hud_data->circle_r + 10;
+    {
+        double cs = cos(a), sn = sin(a), x = hud_center_x + r * sn, y = hud_center_y - r * cs;
+
+        for (k = 0; k < 3; k++)
+        {
+            short *const corners[3] = { &obj->arrow[k].x0, &obj->arrow[k].x1, &obj->arrow[k].x2 };
+
+            turned_corners(&obj->arrow[k], corners, &hud_arrow_shape[k * 6], 3, x, y, cs, sn);
+        }
+    }
+}
+
+/* tgt_update_player's hdg_diff of the attitudes, in floating point */
+static double ring_diff(double tp, double ty, double pp, double py)
+{
+    double dy = tp - pp, dx = ty - py, t, z;
+
+    if (dx >= 0x800)
+        dx -= 0x1000;
+    else if (dx < -0x800)
+        dx += 0x1000;
+    t = fmod(dy + 0x1000, 0x1000);
+    if (t > 0x800)
+        t = 0x1000 - t;
+    if (t > 0x400)
+        t = 0x800 - t;
+    dy = dy * t / 1024;
+    dy = dy * dy;
+    t = fmod(dx + 0x1000, 0x1000);
+    if (t > 0x800)
+        t = 0x1000 - t;
+    if (fabs(dx) < 0x400)
+        dy = -dy;
+    z = fabs(t * t + dy);
+    return dx < 0 ? -sqrt(z) : sqrt(z);
+}
+
+void hud_draw_ring_pointer(int a0)
+{
+    HudMarkerPrims *obj = hud_marker_prims[disp_buf];
+    int placed = alphaville_poses_hud_newest(), t = hud_target;
+    double pp, py, diff, a;
+
+    BELLISSIMA(hud_draw_ring_pointer)(a0);
+    if (!alphaville_vertices_between || t < 2 || !obj_table[t])
+        return;
+    if (placed)
+        alphaville_poses_frame(1);
+    /* the player's attitude with its fractions, when the HUD's are its */
+    pp = obj_table[0]->m.rot.pitch;
+    py = obj_table[0]->m.rot.yaw;
+    if (fabs(alphaville_hud_fine[0] - pp) < 1 && fabs(fmod(alphaville_hud_fine[1] - py + 0x1800, 0x1000) - 0x800) < 1)
+    {
+        pp = alphaville_hud_fine[0];
+        py += fmod(alphaville_hud_fine[1] - py + 0x1800, 0x1000) - 0x800;
+    }
+    diff = ring_diff(obj_table[t]->m.rot.pitch, obj_table[t]->m.rot.yaw, pp, py);
+    if (placed)
+        alphaville_poses_frame(0);
+    a = (diff + 0x800) * TURN_UNIT;
+    {
+        double cs = cos(a), sn = sin(a), x = -(hud_data->circle_r + 1);
+        short *const corners[3] = { &obj->ring_ptr.x0, &obj->ring_ptr.x1, &obj->ring_ptr.x2 };
+
+        turned_corners(&obj->ring_ptr, corners, hud_ring_ptr_shape, 3, hud_center_x - x * sn, hud_center_y + x * cs,
+                       cs, sn);
+    }
+}
+
 /* --- The lock in the frames between (flt_main.c, flight_between)
 
    The seeker (hud_draw_seeker) moves toward the target by its weapon's
@@ -401,3 +588,20 @@ int alphaville_hud_locked(void)
 {
     return hud_lock_target;
 }
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+/* --log hud (1CEC8.c): which of the target display's packets q is */
+#include "develop.h"
+#define MARKER_FIELD(f, E) { #f, (unsigned long)&((HudMarkerPrims *)0)->f, sizeof(((HudMarkerPrims *)0)->f), sizeof(E) }
+
+const char *alphaville_hud_part_targets(const void *q, int *index)
+{
+    static const AlphavilleHudField fields[] = {
+        MARKER_FIELD(seeker, SPRT), MARKER_FIELD(marker, SPRT), MARKER_FIELD(icon, SPRT),
+        MARKER_FIELD(label, SPRT),  MARKER_FIELD(range, SPRT),  MARKER_FIELD(msg, SPRT),
+        MARKER_FIELD(arrow, POLY_F3), MARKER_FIELD(ring_ptr, LINE_F3), MARKER_FIELD(lock, LINE_F3),
+    };
+
+    return alphaville_hud_field(hud_marker_prims[disp_buf], fields, sizeof(fields) / sizeof(fields[0]), q, index);
+}
+#endif

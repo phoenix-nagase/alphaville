@@ -37,6 +37,8 @@ add_test(NAME boundary COMMAND ${CMAKE_COMMAND} -DSOURCE=${PROJECT_SOURCE_DIR} -
 add_executable(alphaville_mesh mesh.c)
 if(MSVC)
     target_link_libraries(alphaville_mesh PRIVATE dbghelp)
+    # its .pdb, for a crash's dump (PsyCross writes mesh.dmp) to be read
+    target_link_options(alphaville_mesh PRIVATE $<$<CONFIG:Release>:/DEBUG /OPT:REF /OPT:ICF>)
 endif()
 target_link_libraries(alphaville_mesh PRIVATE psycross)
 alphaville_fixed_address(alphaville_mesh)
@@ -48,6 +50,17 @@ set_tests_properties(mesh mesh-gpu PROPERTIES FIXTURES_REQUIRED mesh-work)
 set_tests_properties(mesh-gpu PROPERTIES SKIP_REGULAR_EXPRESSION "alphaville-test: skipped")
 
 set(_work ${CMAKE_CURRENT_BINARY_DIR}/work)
+
+# The game started as tests/run.cmake starts it, without the disc: on an
+# image of another volume, in a folder named with spaces and parentheses
+# (tests/disc_refused.py). It must open its log, take the options, read
+# the image through its cue sheet and refuse it, its message read from
+# the pipes, then end with 1: what every run of the game passes through.
+find_package(Python3 COMPONENTS Interpreter)
+if(Python3_FOUND)
+    add_test(NAME disc-refused COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/disc_refused.py
+        $<TARGET_FILE:alphaville> ${_work}/disc-refused)
+endif()
 
 # The campaign from a fresh start, nobody at the keys: every flight won five
 # seconds in, the first choice of every menu. Its first branches give these
@@ -82,7 +95,6 @@ endforeach()
 # frame taken at each (tests/radar_edges.py): integer and other scales of
 # the 320x240 picture, a square and a tall window, where it keeps 4:3, and
 # wide windows, where the flight is wider.
-find_package(Python3 COMPONENTS Interpreter)
 if(Python3_FOUND)
     foreach(size 320x240 640x480 960x720 1000x750 1280x960 960x960 720x1280 1920x1080 2560x1080)
         add_test(NAME radar-${size} COMMAND ${CMAKE_COMMAND}
@@ -116,20 +128,37 @@ if(Python3_FOUND)
     # The menus in a wide view: the campaign's start, from the boot through
     # the title, the opening briefing, the hangar, mission 1 and its
     # debriefing, in a window of each shape, with widescreen=on and off
-    # (tests/menus_wide.py).
-    foreach(_shape 16x9:1280x720:wide 21x9:1680x720:wide 9x16:540x960:tall 4x3:960x720:square)
+    # (tests/menus_wide.py); in the wide windows the hangar's frames traced,
+    # its stat bars checked, with hud=center and (menus-bars-*) hud=edges.
+    foreach(_shape 16x9:1280x720:wide:center 21x9:1680x720:wide:center 9x16:540x960:tall:- 4x3:960x720:square:-
+                   16x9:1280x720:wide:edges 21x9:1680x720:wide:edges)
         string(REPLACE ":" ";" _shape ${_shape})
         list(GET _shape 0 _name)
         list(GET _shape 1 _size)
         list(GET _shape 2 _kind)
+        list(GET _shape 3 _hud)
         set(_menus "--window;${_size};--finish;won:5;--press;cross:3,start:5;--quit;125")
-        add_test(NAME menus-wide-${_name} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-wide-${_name}
-            "-DARGS=${_menus}"
-            "-DBASELINE=${_menus}"
-            "-DSETTINGS=widescreen=on" "-DBASELINE_SETTINGS=widescreen=off"
+        set(_test menus-wide-${_name})
+        set(_args "${_menus}")
+        set(_base "${_menus}")
+        set(_check "${_kind}")
+        if(NOT _hud STREQUAL "-")
+            if(_hud STREQUAL "edges")
+                set(_test menus-bars-${_name})
+            endif()
+            set(_args "${_menus};--trace-menus;--trace-motion;${_work}/${_test}/motion.txt:5000:400")
+            set(_base "${_menus};--trace-menus;--trace-motion;${_work}/${_test}/baseline-motion.txt:5000:400")
+            set(_check "${_kind};${_hud}")
+        else()
+            set(_hud center)
+        endif()
+        add_test(NAME ${_test} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${_test}
+            "-DARGS=${_args}"
+            "-DBASELINE=${_base}"
+            "-DSETTINGS=widescreen=on;hud=${_hud}" "-DBASELINE_SETTINGS=widescreen=off;hud=${_hud}"
             "-DEXPECT=mission 1 ends as won"
-            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_wide.py;${_kind}"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_wide.py;${_check}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
@@ -165,6 +194,27 @@ if(Python3_FOUND)
         "-DSETTINGS=framerate=display"
         "-DEXPECT=s: quit"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;options"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # The menus' models at 240 frames a second drawn by their depths: the
+    # hangar's aircraft as it is changed and KEY CONFIG's controller as it
+    # tilts, their faces no longer changing places from one update to the
+    # next, against depth=off's, the game's order (tests/menus_models.py).
+    add_test(NAME menus-models-hangar COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-models-hangar
+        "-DARGS=--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;101;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/motion.txt:20800:1200"
+        "-DBASELINE=--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;101;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/baseline-motion.txt:20800:1200"
+        "-DSETTINGS=framerate=display;depth=on" "-DBASELINE_SETTINGS=framerate=display;depth=off"
+        "-DEXPECT=s: quit"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_models.py;hangar"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME menus-models-keycfg COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-models-keycfg
+        "-DARGS=--title;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-keycfg.txt;--quit;18;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-keycfg/motion.txt:3500:700"
+        "-DBASELINE=--title;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-keycfg.txt;--quit;18;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-keycfg/baseline-motion.txt:3500:700"
+        "-DSETTINGS=framerate=display;depth=on" "-DBASELINE_SETTINGS=framerate=display;depth=off"
+        "-DEXPECT=s: quit"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_models.py;keycfg"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # The ground the map is drawn from stays inside the game's grid in the
@@ -676,6 +726,34 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_cost.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The draw distance's worst case as a playtest flew it (tests/frame_cost.py
+    # horizon): mission 1's start, level over the sea toward the horizon, in a
+    # wide window (2560x1080), at a display's 240 frames a second, with
+    # distance=farther and without: the frames timed (printed) and counted,
+    # the far ground drawn from its averaged copies, few made.
+    set(_horizon "--mission;1;--fly;--quit;9;--window;2560x1080;--logic-dt;display:240;--frame-times;3:5;--log;cost")
+    add_test(NAME frame-cost-horizon COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-cost-horizon
+        "-DARGS=${_horizon}"
+        "-DBASELINE=${_horizon}"
+        "-DSETTINGS=distance=farther;framerate=display;logic=display"
+        "-DBASELINE_SETTINGS=framerate=display;logic=display"
+        "-DEXPECT=frame times"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_cost.py;horizon"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # alone: the times are the GPU's, which other tests share
+    set_tests_properties(frame-cost-horizon PROPERTIES RUN_SERIAL TRUE)
+
+    # The frame report a player sends (tests/frame_report.py): mission 1's
+    # flight with distance=farther, a line a second.
+    add_test(NAME frame-report COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-report
+        "-DARGS=--mission;1;--fly;--quit;40;--frame-report;1"
+        "-DSETTINGS=distance=farther"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_report.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).
@@ -874,24 +952,45 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
     # The HUD while the look (the right stick) and the target view (triangle
-    # held) turn the view, the logic at 120, 144 and 240 a second: its
-    # middle placed from the frame's camera to the part of a pixel, at the
-    # game steps' frames as between, and its angles by one rule in every
-    # frame; the game's state the console's logic's (tests/hud_look.py,
+    # held) turn the view, the logic at 120, 144 and 240 a second, in a
+    # 16:9 window: its middle placed from the frame's camera to the part of
+    # a pixel, at the game steps' frames as between, and its angles by one
+    # rule in every frame; its corners at their whole pixels, with
+    # hud=center as with hud=edges, and the tapes, the ladder, the arrow
+    # and the ring's pointer on with the middle to the part of a pixel; the
+    # game's state the console's logic's (tests/hud_look.py,
     # docs/refresh-rate.md).
-    set(_hud_look "--mission;1;--fly;--quit;14;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-look.txt")
-    foreach(test 120:1/4 144:5/24 240:1/8)
+    set(_hud_look "--mission;1;--fly;--quit;14;--window;1920x1080;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-look.txt")
+    foreach(test 120:1/4:center 144:5/24:center 240:1/8:center 240:1/8:edges)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 rate)
         list(GET parts 1 dt)
-        add_test(NAME hud-look-${rate} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-look-${rate}
-            "-DARGS=${_hud_look};--log;state,drawn;--logic-dt;${dt};--pad-steps"
+        list(GET parts 2 hud)
+        set(name hud-look-${rate})
+        if(hud STREQUAL "edges")
+            set(name hud-look-edges-${rate})
+        endif()
+        add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
+            "-DARGS=${_hud_look};--log;state,drawn,hud;--logic-dt;${dt};--pad-steps"
             "-DBASELINE=${_hud_look};--log;state"
+            "-DSETTINGS=hud=${hud}"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hud_look.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # The gunsight's lead mark, the arrow and the ring's pointer at 240 a
+    # second, a target ahead in mission 5: each placed from the frame to the
+    # part of a pixel, the lead but where its entry's age changes; the
+    # game's state the console's logic's (tests/hud_look.py lead).
+    set(_hud_lead "--mission;5;--fly;--quit;24;--window;1920x1080;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/hud-lead.txt")
+    add_test(NAME hud-lead-240 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hud-lead-240
+        "-DARGS=${_hud_lead};--log;state,hud,aim;--logic-dt;1/8;--pad-steps"
+        "-DBASELINE=${_hud_lead};--log;state"
+        "-DEXPECT=mission 5 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hud_look.py;lead"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The setting alone, which under --fast steps by halves: mission 1 won
     # four and a half seconds in and its replay, and the title's demo. (Won
     # at five, --finish would set the flight's counts as they reach 150,

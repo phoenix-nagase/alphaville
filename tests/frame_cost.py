@@ -15,9 +15,24 @@ with the console's distance (WORK/baseline.txt). In every frame of each:
   one a mesh), at most four tables (vertex uploads), and the vertices within
   the buffer's 65,536;
 - with farther, the draw calls about as many as without (the far ground is
-  in the same runs: at most 60 more at the median).
+  in the same runs: at most 60 more at the median);
+- the far ground's averaged copies (PsyX_Mesh_FarCounts) made seldom: at
+  most FAR_MEDIAN at the median, FAR_MOST in one frame (a texture newly in
+  view, or its texels or palette written), and with farther the averaged
+  polygons mostly drawn from them (FAR_SHARE), none left without one for
+  want of a free copy.
 
     tests/frame_cost.py WORK
+    tests/frame_cost.py horizon WORK
+
+"horizon" is the frame-cost-horizon test: the draw distance's worst case
+as a playtest flew it, mission 1's start level over the sea toward the
+horizon in a wide window (2560x1080), with distance=farther and with the
+console's distance, each frame timed (--frame-times, printed, no limit:
+the times are the host's) and counted. Besides the bounds above, the
+averaged polygons with farther drawn from the copies: before them each
+pixel of the far ground looked up to 64 texels, which grows with the
+distance and the window (docs/draw-distance.md).
 """
 
 import os
@@ -25,12 +40,23 @@ import re
 import sys
 
 COST = re.compile(r"alphaville: cost: frame (\d+) (.*)")
+FAR = re.compile(r"averaged polygons from the far copies (\d+), larger (\d+), none free (\d+); copies made (\d+)")
+TIMES = re.compile(r"frame times at (\d+x\d+), (\d+) frames: (.*)")
 # the most a frame, a half again over the most seen (mission 4's combat: 115
 # draw calls, 95 changes of state, 1,100 uniforms, 3 tables, 31 thousand
 # vertices with farther)
 MOST = {"draws": 180, "states": 150, "uniforms": 1700, "tables": 4, "vertices": 65535,
-        "uploads": 0, "readbacks": 0}
+        "uploads": 0, "readbacks": 0, "farcopies": 1500}
 FRAMES = 1000
+# the most copies made in one frame (above: the first frame of a flight
+# makes them all, some 800 with farther), the most at the median (the sea's
+# palette changes at every step of the game's, and its copies are made
+# again: 18 a step in mission 1), and the share of the averaged polygons drawn
+# from them with farther (those whose rectangle in the texture is larger
+# than a copy, 64 texels, are averaged texel by texel: 1 to 2 in 100)
+FAR_MOST = MOST["farcopies"]
+FAR_MEDIAN = 40
+FAR_SHARE = 0.95
 
 
 def frames(path):
@@ -44,19 +70,60 @@ def frames(path):
     return rows
 
 
+def far_counts(path):
+    with open(path) as f:
+        for line in f:
+            m = FAR.search(line)
+            if m:
+                return [int(g) for g in m.groups()]
+    return None
+
+
+def frame_times(path):
+    with open(path) as f:
+        for line in f:
+            m = TIMES.search(line)
+            if m:
+                return m.group(1), int(m.group(2)), m.group(3).strip()
+    return None
+
+
 def median(values):
     values = sorted(values)
     return values[len(values) // 2] if values else 0
 
 
 def main():
-    work = sys.argv[1]
+    horizon = sys.argv[1] == "horizon"
+    work = sys.argv[-1]
+    least = 400 if horizon else FRAMES
     ok = True
     medians = {}
     for name, file in (("farther", "output.txt"), ("console", "baseline.txt")):
-        rows = frames(os.path.join(work, file))
-        if len(rows) < FRAMES:
-            print("frame-cost: %s: %d frames logged, fewer than %d" % (name, len(rows), FRAMES))
+        path = os.path.join(work, file)
+        if horizon:
+            t = frame_times(path)
+            if not t or t[1] == 0:
+                print("frame-cost: %s: no frames timed" % name)
+                ok = False
+            else:
+                print("frame-cost: %s at %s, %d frames: %s" % (name, t[0], t[1], t[2]))
+        far = far_counts(path)
+        if not far:
+            print("frame-cost: %s: no count of the far copies" % name)
+            ok = False
+        else:
+            found, other, missed, made = far
+            print("frame-cost: %s: averaged polygons from the far copies %d, larger %d, none free %d; "
+                  "copies made %d" % (name, found, other, missed, made))
+            ok &= missed == 0
+            if name == "farther" and found < FAR_SHARE * (found + other + missed):
+                print("frame-cost: farther: under %d%% of the averaged polygons from the far copies"
+                      % (FAR_SHARE * 100))
+                ok = False
+        rows = frames(path)
+        if len(rows) < least:
+            print("frame-cost: %s: %d frames logged, fewer than %d" % (name, len(rows), least))
             ok = False
             continue
         for key, most in MOST.items():
@@ -66,6 +133,9 @@ def main():
                 name, key, median(values), max(values), most,
                 ", %d frames over, the first %d" % (len(over), over[0]) if over else ""))
             ok &= not over
+            if key == "farcopies" and median(values) > FAR_MEDIAN:
+                print("frame-cost: %s: over %d far copies made in most frames" % (name, FAR_MEDIAN))
+                ok = False
         medians[name] = median([r["draws"] for r in rows])
     if len(medians) == 2:
         more = medians["farther"] - medians["console"]
