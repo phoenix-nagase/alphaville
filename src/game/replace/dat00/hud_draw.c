@@ -192,8 +192,15 @@ void hud_draw_main(void)
    With the player's aircraft on the clock (the frame at the logic's time)
    the entry shown is placed between it and the next by the frame's part of
    the game step, as the game's next frame will show it, and projected from
-   the aircraft as the frame draws it: the mark moves with the frames. */
+   the aircraft as the frame draws it: the mark moves with the frames.
+   The game projects the entry from the aircraft's whole place and angles,
+   in its units of 2048, to the whole pixel: the mark went on by a pixel
+   now and then, up to two and a half off the line through the frames
+   before and after. With vertices=native or precise it is drawn where the
+   same projection puts it from the aircraft's place and attitude with
+   their fractions, in floating point (hud_draw_gunsight). */
 REPLACES(hud_gun_lead)
+REPLACES(hud_draw_gunsight)
 
 #include "clock.h"
 
@@ -209,16 +216,104 @@ unsigned int alphaville_lead_count; /* the marks worked out */
    (with no target, or one too far: the oldest). */
 static int lead_oldest[4];
 
+#include "../../turn.h"
+
+double alphaville_player_time(double place[3], double turn[3]); /* plr_flight_player.inc */
+
+#define LEAD_MOST 6.0 /* pixels */
+
+/* The mark's part of a pixel past where the game put it (lead_part_any: of
+   the last mark worked out) */
+static int lead_part_any;
+static float lead_part[2];
+
+/* The game's hud_gun_lead, and where its entry falls without the
+   roundings: the entry it reads (as it counts), from the player's
+   aircraft as the game is given it, by the attitude's turn in floating
+   point (the projection: flt_init_gfx's) */
+static int lead_call(int idx, unsigned short *v)
+{
+    const int *ring = (const int *)hud_lead_points;
+    int len = hud_lead_len, t, q = -1, j, k, r, rec[3];
+    double place[3], turn[3], d[3], m[3][3], u[3], fx, fy;
+
+    lead_part_any = 0;
+    t = sys_paused != 1 ? hud_lead_pos + 1 : hud_lead_pos;
+    if (idx >= 0 && hud_lead_speed > 0)
+    {
+        q = (obj_table[idx]->plr_dist << 4) / hud_lead_speed;
+        if (len < q)
+            q = -1;
+    }
+    j = len > 0 ? (t % len + len - 1 - q) % len : -1;
+    for (k = 0; k < 3; k++)
+        rec[k] = j >= 0 ? ring[j * 4 + k] : 0;
+    r = BELLISSIMA(hud_gun_lead)(idx, v);
+    if (!alphaville_vertices_between || j < 0)
+        return r;
+    alphaville_player_time(place, turn);
+    alphaville_turn_to(alphaville_turn_of_angles(turn[0], turn[1], turn[2]), m);
+    for (k = 0; k < 3; k++)
+        d[k] = (rec[k] - place[k]) / 2048.0;
+    for (k = 0; k < 3; k++)
+        u[k] = m[0][k] * d[0] + m[1][k] * d[1] + m[2][k] * d[2];
+    if (!(u[2] >= 1.0))
+        return r;
+    fx = u[0] * 384.0 / u[2] - (short)v[0];
+    fy = u[1] * 384.0 / u[2] - (short)v[1];
+    /* the same point, which the game's units of 2048 can put pixels off
+       when it is near: further, not the game's drawing */
+    if (fabs(fx) <= LEAD_MOST && fabs(fy) <= LEAD_MOST)
+    {
+        lead_part[0] = (float)fx;
+        lead_part[1] = (float)fy;
+        lead_part_any = 1;
+    }
+    return r;
+}
+
+double sqrt(double);
+double floor(double);
+
+/* The entry to show at a frame f of a game step on (part, toward the
+   next: from) by the round's flight to the target from the frame's
+   places, in game steps with its fraction: the game counts it in whole
+   steps (q) at each step, from the distance the step left, so that as the
+   target drew away the entry shown stayed the same for a few steps while
+   the frames between went on toward the next, and the mark went back at
+   each game step's frame, a pixel or more. 0 where the whole count must
+   do (the age past the ring's, a target too far). */
+static int lead_age(int idx, int pos, int len, double f, int *from, double *part)
+{
+    const int *o = &obj_table[idx]->m.pos.vx;
+    double place[3], turn[3], d = 0, e, age;
+    int k, j0;
+
+    alphaville_player_time(place, turn);
+    for (k = 0; k < 3; k++)
+        d += ((o[k] - place[k]) / 2048.0) * ((o[k] - place[k]) / 2048.0);
+    age = sqrt(d) * 16 / hud_lead_speed;
+    if (!(age >= 0) || age > len - 2)
+        return 0;
+    e = pos - 1 - age + f;
+    j0 = (int)floor(e);
+    *part = e - j0;
+    *from = (j0 % len + len) % len;
+    return 1;
+}
+
 /* The mark of a frame f of a game step on (0 < f < 1) from its last
    frame, whose call kept the ring's newest entry at hud_lead_pos: the
-   entry that frame read placed toward the one after it by f, the ring
-   left as it was. */
+   entry that frame read placed toward the one after it by f (or, with
+   vertices=native or precise, the entry by lead_age), the ring left as it
+   was. */
 static int lead_toward(int idx, unsigned short *v, int num, int den)
 {
     int *ring = (int *)hud_lead_points;
-    int pos = hud_lead_pos, len = hud_lead_len, q, j, k, r;
+    int pos = hud_lead_pos, len = hud_lead_len, q, j, k, r, from;
     int kept_j[4], kept_pos[4], was[3];
     const int *next;
+    double part = (double)num / den;
 
     q = -1;
     if (idx >= 0 && hud_lead_speed > 0)
@@ -233,20 +328,23 @@ static int lead_toward(int idx, unsigned short *v, int num, int den)
         kept_j[k] = ring[j * 4 + k];
         kept_pos[k] = ring[pos * 4 + k];
     }
+    from = j;
+    if (q >= 0 && alphaville_vertices_between)
+        lead_age(idx, pos, len, part, &from, &part);
     /* (the oldest, read before the newest took its place: no target) */
     for (k = 0; k < 3; k++)
-        was[k] = j == pos ? lead_oldest[k] : ring[j * 4 + k];
-    next = &ring[((j + 1) % len) * 4];
+        was[k] = from == pos ? lead_oldest[k] : ring[from * 4 + k];
+    next = &ring[((from + 1) % len) * 4];
     for (k = 0; k < 3; k++)
     {
-        double d = ((double)next[k] - was[k]) * num / den;
+        double d = ((double)next[k] - was[k]) * part;
 
         ring[j * 4 + k] = was[k] + (int)(d < 0 ? d - 0.5 : d + 0.5);
     }
     /* the game's own steps the ring on by one and keeps an entry there:
        both put back */
     hud_lead_pos = (pos + len - 1) % len;
-    r = BELLISSIMA(hud_gun_lead)(idx, v);
+    r = lead_call(idx, v);
     for (k = 0; k < 4; k++)
     {
         ring[j * 4 + k] = kept_j[k];
@@ -265,7 +363,7 @@ int hud_gun_lead(int idx, unsigned short *v)
     if (shown)
         alphaville_clock_past(&num, &den);
     if (sys_paused == 1 || len <= 0 || pos < 0 || pos >= len)
-        r = BELLISSIMA(hud_gun_lead)(idx, v);
+        r = lead_call(idx, v);
     else if (alphaville_drawing_between)
     {
         /* the ring as the game step's frame left it; the entry it read,
@@ -279,8 +377,8 @@ int hud_gun_lead(int idx, unsigned short *v)
            that time's */
         for (k = 0; k < 4; k++)
             lead_oldest[k] = ring[((pos + 1) % len) * 4 + k];
-        r = BELLISSIMA(hud_gun_lead)(idx, v);
-        if (num > 0)
+        r = lead_call(idx, v);
+        if (num > 0 || (shown && idx >= 0 && alphaville_vertices_between))
         {
             /* from the player's aircraft as the frame draws it */
             alphaville_poses_frame(1);
@@ -293,6 +391,23 @@ int hud_gun_lead(int idx, unsigned short *v)
     alphaville_lead_mark[1] = (short)v[1];
     alphaville_lead_mark[2] = idx >= 0 && hud_lead_speed > 0 ? (obj_table[idx]->plr_dist << 4) / hud_lead_speed : -1;
     return r;
+}
+
+void hud_draw_gunsight(int a0, int a1)
+{
+    HudGunsightPrims *p = hud_gunsight_prims[disp_buf];
+    int k;
+
+    lead_part_any = 0;
+    BELLISSIMA(hud_draw_gunsight)(a0, a1);
+    if (!lead_part_any)
+        return;
+    /* the ring, its range's segments and the mark without a target, each
+       placed from the mark */
+    PsyX_Nudge_Add(&p->ring, lead_part[0], lead_part[1]);
+    for (k = 0; k < 4; k++)
+        PsyX_Nudge_Add(&p->ring_fill[k], lead_part[0], lead_part[1]);
+    PsyX_Nudge_Add(&p->lead, lead_part[0], lead_part[1]);
 }
 
 #ifdef ALPHAVILLE_DEVELOPMENT
