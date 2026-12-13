@@ -21,6 +21,7 @@
 
 #include "clock.h"
 #include "develop.h"
+#include "text.h"
 #include "frame.h"
 #include "frame_report.h"
 #include "memory.h"
@@ -950,6 +951,7 @@ void alphaville_develop_vsync(void)
             printf("alphaville: develop: shading per pixel: %u corners of the lit model, a corner's colour "
                    "%.2f at most from the coprocessor's; %u cells and map objects in the fog by the pixel\n",
                    alphaville_shading_lit, alphaville_shading_off, alphaville_shading_fogged);
+            alphaville_text_report();
             printf("alphaville: develop: effects given as meshes: %u rounds, %u sprites, %u exhausts' triangles, "
                    "%u debris, %u of the rain, %u stars; %u without a packet\n",
                    alphaville_effect_shapes[0], alphaville_effect_shapes[1], alphaville_effect_shapes[2],
@@ -1951,10 +1953,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_COST;
             else if (strcmp(name, "hud") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_HUD;
+            else if (strcmp(name, "text") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_TEXT;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay, aim, settings, display, cost and hud, comma-separated");
+                                 "others, replay, aim, settings, display, cost, hud and text, comma-separated");
                 return 0;
             }
         }

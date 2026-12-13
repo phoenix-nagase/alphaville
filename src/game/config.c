@@ -6,6 +6,7 @@
 
 #include "../platform/settings.h"
 #include "config.h"
+#include "text.h"
 #include "view.h"
 
 /* model=replay or remastered: the player's aircraft behind it from its
@@ -65,6 +66,7 @@ int alphaville_distance_scale = 1;
 static void apply_geometry(void);
 static void apply_view(void);
 static void apply_lines(void);
+static void apply_text(void);
 static void apply_model(void);
 static void apply_framerate(void);
 static void apply_logic(void);
@@ -100,6 +102,10 @@ static const AlphavilleSettingInfo config_rows[] = {
       "The HUD's lines in the flight. thin: half a console's pixel wide, at the window's "
       "resolution. console: a console's pixel wide." },
     ALPHAVILLE_SETTING_PLATFORM("sprites"),
+    { "text", "Graphics", { "console", "vector" }, ALPHAVILLE_SETTING_FRAME, apply_text,
+      "The HUD's and the menus' text and numbers. console: the game's own, from its textures, a "
+      "texel a square. vector: redrawn as Alphaville's own letters, in strokes as sharp as the "
+      "window, where the game draws them." },
     { "widescreen", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_view,
       "on: the flight fills the window, whatever its shape, with more of the world at the sides "
       "(or above and below). off: the console's 4:3, with black bars." },
@@ -166,6 +172,13 @@ static void apply_lines(void)
     /* lines=console: the HUD's lines a console's pixel wide; anything
        else, thin. */
     alphaville_view_lines(alphaville_setting_is("lines", "thin"));
+}
+
+static void apply_text(void)
+{
+    /* text=vector: the HUD's and the menus' text as the port's strokes;
+       anything else, the game's textures. */
+    alphaville_text_apply(alphaville_setting_is("text", "vector"));
 }
 
 static void apply_model(void)

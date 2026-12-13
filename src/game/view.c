@@ -8,6 +8,7 @@
 #include "config.h"
 #include "frame.h"
 #include "programs.h"
+#include "text.h"
 #include "view.h"
 
 /* The game program's mode (Bellissima's sys.h): 2 the title and its menus,
@@ -184,6 +185,8 @@ void alphaville_view_frame(void)
        window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
     view_line = view_thin_lines && flight ? 0.5f : 1.0f;
     PsyX_SetLineWidth(view_line);
+    /* text=vector: the screen's text as the port's strokes (text.h). */
+    alphaville_text_frame(flight ? ALPHAVILLE_TEXT_FLIGHT : menus ? ALPHAVILLE_TEXT_MENUS : ALPHAVILLE_TEXT_NONE);
     /* The HUD's ranges are the flight's: in other screens the memory holds
        other things. */
     view_anchored = view_hud_edges && flight && (margin > 0 || rows > 0);
