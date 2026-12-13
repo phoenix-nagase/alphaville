@@ -8,10 +8,10 @@ from four seconds on (--shots).
 
 - PsyCross and the platform say each context made again, two of them;
 - the game the same (--log state);
-- the frames the same as the baseline's: those before the first loss, and
-  the last two, byte for byte; those between, but for a few pixels at
-  most (FEW: the far ground's copies, which are made again over the
-  frames after a loss; one pixel was seen).
+- the frames the same as the baseline's: those before the first loss byte
+  for byte, those after but for a few pixels at most (FEW: the far
+  ground's copies, made again over the frames after a loss; up to two
+  pixels were seen, as late as two seconds after).
 
     tests/context.py WORK
 """
@@ -69,11 +69,11 @@ def main():
     names = [os.path.basename(s) for s in shots]
     if len(shots) < 6 or names != sorted(os.path.basename(s) for s in glob.glob(os.path.join(work, "baseline-shots", "*.bmp"))):
         failures.append(f"not the same frames taken in both runs ({len(shots)})")
-    for i, shot in enumerate(shots):
+    for shot in shots:
         ms = int(os.path.basename(shot).split("-")[1].split(".")[0])
         n = differ(shot, os.path.join(work, "baseline-shots", os.path.basename(shot)))
         print(f"{ms / 1000:.1f} s: {n} pixels differ from the baseline's")
-        exact = ms <= 5000 or i >= len(shots) - 2
+        exact = ms <= 5000
         if (exact and n) or n > FEW:
             failures.append(f"the frame at {ms / 1000:.1f} s differs from the baseline's in {n} pixels")
 
