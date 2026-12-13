@@ -46,7 +46,8 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
 
 - Wingman orders in flight.
 - Sharper 2D: the HUD, the menus and the movies upscaled.
-- Remastered aircraft models.
+- Remastered aircraft models, worked out from the game's own as it runs
+  ([started](models.md): the player's whole model lit by the sun).
 - Android.
 
 ## 1.0

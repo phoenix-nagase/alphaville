@@ -2119,7 +2119,15 @@ the aircraft behind it, turned or not, is drawn instead as the replays
 draw it and as every other aircraft is, from its whole model in the
 world, the camera taken for the game's own (`cam_mode` 0) for the call;
 its exhaust, drawn only with the model behind it, after, as the game
-draws it there. `hud_frame` (`hud_init.c`) is drawn from the game's
+draws it there. With `model=remastered` that whole model is also lit:
+each time the player's near model is drawn (`mdl_draw_gt`), normals are
+worked out from its faces (`sun_prepare`, `flt_main_models.inc`) and the
+GTE's light matrix is set, for the call, to the game's light turned into
+the aircraft's axes, as `obj_draw_all` sets it for the model seen from
+behind; the faces are then lit as that model's are (`model_light`), and
+where the game would draw the player's middle or far model
+(`mdl_draw_ft`) the near one is drawn at four times the place, its
+quarter units ([remastered models](models.md)). `hud_frame` (`hud_init.c`) is drawn from the game's
 camera, so that the HUD picks and keeps targets as the game would; the
 target boxes are projected again from the turned view
 (`hud_draw_markers`, `hud_targets.c`), with a box added, drawn only, for
