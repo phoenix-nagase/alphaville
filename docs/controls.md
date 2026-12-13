@@ -85,10 +85,12 @@ aircraft, and nothing else: the game plays the same without them (the
 The game also changes the target by itself: a target off the screen for a
 second while an enemy is on it is replaced by the nearest on the screen.
 `retarget=manual` keeps it until the button is pressed or it is destroyed
-([settings](settings.md)); the button does the same with either. In a
+([settings](settings.md)); the button does the same with each. In a
 window wider or taller than 4:3 with `widescreen=on`, the screen is the
-whole window: a target at its sides has its box, the button goes to it,
-and it is not off the screen.
+console's share of the window (`retarget=original`, the default: as far
+in from its edges, in proportion, as the game's from the console's) or
+the whole window (`auto`, `manual`): a target there has its box, the
+button goes to it, and it is not off the screen.
 
 While the view is turned, the middle of the HUD (the heading, the speed
 and the altitude, the pitch lines, the sights) stays with the aircraft's

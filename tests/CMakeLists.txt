@@ -431,15 +431,18 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/distance.py;${_wants}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
-    # retarget (tests/retarget.py): mission 4's flight, shooting, where the
-    # game takes an off-screen target away at 33 seconds, then the target
-    # button pressed (tests/scripts/retarget.txt). auto against no setting:
-    # the same game and the same changes; manual against auto: the target
-    # kept until the press, which changes it.
+    # retarget (tests/retarget.py): mission 4's flight in a 4:3 window,
+    # shooting, where the game takes an off-screen target away at 33
+    # seconds, then the target button pressed (tests/scripts/retarget.txt).
+    # original against no setting, and auto against original (the two the
+    # game's at 4:3): the same game and the same changes; manual against
+    # auto: the target kept until the press, which changes it.
     set(_retarget "--mission;4;--fly;--quit;45;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/retarget.txt")
-    foreach(_value auto manual)
+    foreach(_value original auto manual)
         if(_value STREQUAL "manual")
             set(_against "-DBASELINE_SETTINGS=retarget=auto")
+        elseif(_value STREQUAL "auto")
+            set(_against "-DBASELINE_SETTINGS=retarget=original")
         else()
             unset(_against)
         endif()
@@ -452,19 +455,34 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;${_value}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
-    # retarget-wide: mission 4's flight in a 2560x1080 window, widescreen
-    # turned on at 13 seconds (tests/scripts/retarget-wide.txt), against the
-    # same in a 4:3 window: the target 4:3 takes away at 17 seconds is in the
-    # wide window's margin, boxed there and kept (the targets over the wide
-    # view).
+    # retarget-wide: mission 4's flight in a 2560x1080 window with
+    # retarget=auto, widescreen turned on at 13 seconds
+    # (tests/scripts/retarget-wide.txt), against the same in a 4:3 window:
+    # the target 4:3 takes away at 17 seconds is in the wide window's
+    # margin, boxed there and kept (the targets over the wide view).
     set(_wide "--mission;4;--fly;--quit;20;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/retarget-wide.txt")
     add_test(NAME retarget-wide COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/retarget-wide
         "-DARGS=${_wide};--window;2560x1080"
         "-DBASELINE=${_wide};--window;1280x960"
-        "-DSETTINGS=widescreen=off"
+        "-DSETTINGS=widescreen=off;retarget=auto"
         "-DEXPECT=mission 4 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;wide"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # retarget-original-wide: mission 1's flight, shooting
+    # (tests/scripts/combat.txt), in a 2560x1080 window with
+    # retarget=original against the same with auto: the target original
+    # takes away at 14.5 seconds, past the console's share of the window,
+    # is boxed there with auto and kept.
+    set(_original "--mission;1;--fly;--quit;16;--window;2560x1080;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    add_test(NAME retarget-original-wide COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/retarget-original-wide
+        "-DARGS=${_original}"
+        "-DBASELINE=${_original}"
+        "-DSETTINGS=retarget=original"
+        "-DBASELINE_SETTINGS=retarget=auto"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;original-wide"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     set(_menu "--mission;1;--fly;--log;state;--quit;13;--script")
     add_test(NAME settings-menu COMMAND ${CMAKE_COMMAND}

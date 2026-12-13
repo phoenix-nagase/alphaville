@@ -1977,18 +1977,24 @@ screen while an enemy is on it, the nearest picked when there is none,
 the arrow toward a target off the screen, the "in range" message and the
 radio's calls of where the target is. In a wide view the port's
 `hud_update_targets` (`src/game/replace/dat00/hud_targets.c`) lists by
-the wide view's sides instead, 15 pixels in from the margins' edges, so
-a target in the margins is on the screen for all of these, with
-`retarget=auto` and `manual`; the arrow is left out for a target in
-sight there that is too far for a box (past 0x88B8), as the game leaves
-it out a few pixels inside the console's screen, the same angle inside
-the wide one's. The list still holds the game's 14 at most. One use stays
+the wide view's limits instead, so a target in the margins can be on the
+screen for all of these. With `retarget=original` the limits are the
+console's share of the view, 145/160 of its half-width and 105/120 of
+its half-height, as 0x91 and 0x69 are of 160 and 120: a target is
+dropped as far from the window's edge, in proportion, as on the console
+(20 pixels of the console's from the sides at 16:9, 40 at 32:9). With
+`auto` and `manual` they are the margins' edges less the same 15 pixels.
+The boxes the look adds go by the same limits; the arrow is left out for
+a target in sight there that is too far for a box (past 0x88B8), as the
+game leaves it out a few pixels inside the console's screen, the same
+angle inside the wide one's limits. The list still holds the game's 14 at most. One use stays
 the console's: the first enemy's distance from the screen's middle,
 which eases the player's steering while an enemy is near the sight, is
 measured over the console's 4:3 alone, so that the aircraft answers its
 controls as on the console. With the console's screen, a 4:3 window or
-`widescreen=off`, the game's function runs, and the game is the
-console's, state for state (the `retarget-wide` test).
+`widescreen=off`, the game's function runs, whichever the setting, and
+the game is the console's, state for state (the `retarget-wide` and
+`retarget-original-wide` tests).
 
 **The draw distance.** With `distance=far` or `farther` the meshes are
 given further out than the game draws ([draw distance](draw-distance.md)):
