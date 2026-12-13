@@ -104,6 +104,7 @@ static const AlphavilleHotkey controls_hotkeys[] = {
     { "shading", "" },
     { "sprites", "" },
     { "distance", "" },
+    { "retarget", "" },
     { "resample", "" },
     { "trace", "" },
 };
