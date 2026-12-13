@@ -592,6 +592,32 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
+    # The player's own model for an aircraft (docs/models.md): a file the
+    # test writes, models/0.obj, drawn for the A-4's model seen from behind
+    # (the look test's flight) and for its whole models (a mission won and
+    # its replay, model=remastered), against the same without the file
+    # (tests/model_file.py).
+    foreach(_which look replay)
+        if(_which STREQUAL "look")
+            set(_file "--mission;1;--fly;--quit;27;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
+            set(_expect "mission 1 flies")
+            set(_model "model=original")
+        else()
+            set(_file "--mission;1;--fly;--finish;won:5;--quit;40;--log;state,settings")
+            set(_expect "mission 1 replays")
+            set(_model "model=remastered")
+        endif()
+        add_test(NAME model-file-${_which} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/model-file-${_which}
+            "-DARGS=${_file}"
+            "-DBASELINE=${_file}"
+            "-DSETTINGS=${_model}" "-DBASELINE_SETTINGS=${_model}"
+            "-DPREPARE=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_file.py;write"
+            "-DEXPECT=${_expect}"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_file.py;${_which}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
     # (These tests compare the meshes with the game's polygons, which the
     # game's camera places: their meshes are drawn with it too,
     # --camera-game; the camera in floating point has its own, above.)
