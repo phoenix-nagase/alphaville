@@ -115,10 +115,12 @@ A game controller is the way to play: SDL maps Android's controllers
 desktop, `controls.cfg` included, and a keyboard works as on a desktop.
 The game's vibration goes to the controller through SDL, as on a desktop.
 
-Touch controls are not made yet. The plan: a translucent pad drawn by the
-port over the game (a stick for pitch and roll, the throttle, the
-buttons), shown while no controller is connected and hidden as soon as one
-is, and laid out in `controls.cfg`.
+Without a controller, the touch controls are the way to play: a stick
+and the controller's buttons, the port's own shapes drawn over the game,
+shown while no controller is connected and hidden as soon as one is
+([controls](controls.md#touch)). Their place, size and opacity are
+settings (`touchlayout`, `touchsize`, `touchopacity`), in the settings
+menu, which their small button at the top opens.
 
 ## The lifecycle
 
@@ -177,7 +179,6 @@ launcher yet.
 
 ## What is left
 
-- touch controls, shown when no controller is connected;
 - the GL context restored after a loss;
 - a release signing configuration and a release APK;
 - testing on devices: the refresh rates above 60 Hz, controllers,

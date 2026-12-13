@@ -54,7 +54,8 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
   scales as strokes to come.
 - Remastered aircraft models, worked out from the game's own as it runs
   ([started](models.md): the player's whole model lit by the sun).
-- Android.
+- Android: the APK ([android](android.md)), touch controls for playing
+  without a controller (done: [controls](controls.md#touch)).
 
 ## 1.0
 

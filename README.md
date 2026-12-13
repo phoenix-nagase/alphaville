@@ -38,9 +38,11 @@ uploading it.
 The keyboard and any game controller SDL knows (Xbox, PlayStation, Switch
 and most others) play as the console's controller. The right stick looks
 around, R3 looks back, and △ held turns the view to the target; the
-triggers are the throttle. [docs/controls.md](docs/controls.md) has the
-keys and buttons, the presets (the original controls among them) and how
-to change them.
+triggers are the throttle. On a touch screen without a controller, a
+stick and the controller's buttons are drawn over the game.
+[docs/controls.md](docs/controls.md) has the keys and buttons, the
+presets (the original controls among them), the touch controls and how to
+change them.
 
 Settings and saves are kept in a folder of their own:
 

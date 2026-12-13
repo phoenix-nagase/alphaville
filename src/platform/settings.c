@@ -163,16 +163,16 @@ static const AlphavilleSettingInfo platform_rows[] = {
       "(aliasing) on high sounds." },
     { "trace", "Extras", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
       "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
-    { "touch", "Controls", { "auto", "off" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+    { "touch", "Quality of life", { "auto", "off" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
       "A stick and the controller's buttons drawn over the game for a touch screen. auto: shown "
       "while no game controller is connected, on a touch screen (on a computer, once it is "
       "touched). off: never shown." },
-    { "touchlayout", "Controls", { "right", "left" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+    { "touchlayout", "Quality of life", { "right", "left" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
       "Where the touch controls' buttons are. right: the buttons on the right, the stick on the "
       "left. left: the other way about. L1, L2, R1 and R2 keep their sides." },
-    { "touchsize", "Controls", { "medium", "small", "large" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+    { "touchsize", "Quality of life", { "medium", "small", "large" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
       "How large the touch controls are: small is four fifths of medium, large a fifth more." },
-    { "touchopacity", "Controls", { "50", "25", "75", "100" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+    { "touchopacity", "Quality of life", { "50", "25", "75", "100" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
       "How much the touch controls cover the game, in percent: 25 faint, 100 their outlines "
       "solid." },
 };

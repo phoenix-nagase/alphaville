@@ -2,8 +2,9 @@
    at the window's resolution, with Dear ImGui. A note of a setting changed
    by its key, for two seconds, and the settings menu, which the menu's key
    (controls.cfg's key.menu and pad.menu) opens and closes (docs/settings.md,
-   "Changed during play"). Nothing is drawn, and ImGui not started, until
-   one of them is shown.
+   "Changed during play"), and the touch controls while they are shown
+   (touch.h), whose fingers it hands them from SDL's events. Nothing is
+   drawn, and ImGui not started, until one of them is shown.
 
    The menu lists the settings (settings.h) by their kinds, in the order
    the game gives the kinds, and after a kind's settings the game's groups

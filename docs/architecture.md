@@ -2081,6 +2081,13 @@ The controller is analog while the game controller is the one played
 with (a button pressed, or a stick or trigger moved past half way, last
 on it, or it was just connected), its sticks the analog pad's: the game
 flies on the left stick then; it is digital while the keyboard is. The
+touch controls (`src/platform/touch.c`, [controls](controls.md#touch)) are
+a third: shown while no game controller is connected, on a touch screen,
+they read SDL's finger events from PsyCross's event hook, lay out a stick
+and the console's buttons in the window's units, and give `input.c` the
+bits of the buttons the fingers hold (by `controls.cfg`'s names) and the
+stick as the left stick, analog while they were played with last; the
+overlay draws them with Dear ImGui's draw list after the game's frame. The
 buttons of both are pressed at all times. A controller connected while
 the game runs is opened when SDL reports it (from the events PsyCross
 reads each frame), and one disconnected is closed. Which keys and

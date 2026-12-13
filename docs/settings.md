@@ -35,6 +35,10 @@ life start on, fixes and gameplay changes off.
 | `distance` | gameplay | `console` (the default), `far`, `farther` | how far out the flight's world is drawn, with `vertices=native`. `console`: as the console draws it, the ground and what stands on it to 17 cells of the map (34,814 of the game's units), aircraft, ground units, missiles and effects to half that. `far`: all of it twice as far, the haze at the horizon moved back with it; `farther`: four times as far. Targets are seen sooner, which changes the game's balance, so it starts as the console's; the game itself plays the same, state for state. `farther` draws some two thousand more cells of ground a frame; the GPU's time for them, with the far ground drawn from its averaged copies, is about what the console's distance takes ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)) |
 | `retarget` | gameplay | `auto` (the default), `manual` | how the player's target changes without a press of the target button (△). `auto` is the game's: it drops a target that is destroyed, or no longer one to take, at once, and one that is off the screen (behind, past its sides, too far) after a second while an enemy is on the screen; with no target and an enemy on the screen it picks the nearest on the screen, as a press of the button would, so that a target that turns out of view is replaced by another in front. `manual` is as in later Ace Combat games: the target stays the player's, off the screen with its arrow pointing to it, until the button is pressed or it is destroyed; then the game picks the nearest enemy ahead as it does, which keeps a chain of kills going without a press after each. A target the HUD cannot show, an aircraft hidden past its detection range, goes by the game's rule with both. It changes what the player's missiles and wingman go for, so it starts as the game's |
 | `resample` | sound | `console` (the default), `sinc`, `linear` | how the sounds are played at their pitch and the music taken to the output's 44,100 samples a second. The game's sounds are recorded at 5,000 to 22,000 samples a second and played faster or slower for each note; between two of their samples something must be made up. `console` does it as the console's sound chip does, by its 4-point Gaussian interpolation, which softens the highs (a tone at a quarter of a sound's rate 3 dB down, at a third 6) and leaves little above them; the music, at 37,800, by the console's CD decoder's filter, flat to its top and 0.9 dB quieter. `sinc` keeps each sound clear to its own top and adds nothing above it (a windowed sinc, 32 samples wide): brighter than the console's, none of linear's edge. `linear` draws a straight line between two samples, as releases up to 0.5 did: brighter than the console's, but it adds copies of the highs above them (aliasing), a harsh edge on high sounds, up to 4 dB more above 16 kHz in a flight. It starts as the console's, which the game's sounds were made for. The sound comes from your computer's sound device at 44,100 a second, as the console's did ([architecture](architecture.md#sound)) |
+| `touch` | quality of life | `auto` (the default), `off` | the touch controls, a stick and the controller's buttons drawn over the game ([controls](controls.md#touch)): `auto` shows them while no game controller is connected, on a touch screen (on Android from the start, on a computer once the screen is touched); `off` never |
+| `touchlayout` | quality of life | `right` (the default), `left` | where the touch controls' buttons are: `right`, the buttons on the right and the stick on the left; `left`, the other way about. L1, L2, R1 and R2 keep their sides |
+| `touchsize` | quality of life | `medium` (the default), `small`, `large` | the touch controls' size: `small` four fifths of `medium`, `large` a fifth more |
+| `touchopacity` | quality of life | `50` (the default), `25`, `75`, `100` | how much the touch controls cover the game, in percent: their fills and outlines, brighter where a finger holds them |
 | `trace` | extras | `off` (the default), `on` | `on` keeps a record of the last frames drawn for F9 to write, to find what moves unevenly (below) |
 
 `trace=on` keeps PsyCross's record of the last 600 frames of the flight
@@ -84,13 +88,14 @@ seconds; the keys are in `controls.cfg` (`key.SETTING`, [controls](controls.md#s
 | 5 | `filtering` | - | `hud` |
 | 6 | `far` | = | `model` |
 
-`sprites`, `text`, `pictures`, `movies`, `depth`, `shading`, `distance`, `retarget`, `resample` and `trace` have none until one is
+`sprites`, `text`, `pictures`, `movies`, `depth`, `shading`, `distance`, `retarget`, `resample`, `touch`,
+`touchlayout`, `touchsize`, `touchopacity` and `trace` have none until one is
 given them.
 
 **The menu.** F1, or a game controller's guide button (or its share or
 capture button, where it has one), opens the settings menu over the game,
 and closes it again. It lists the settings by their kind (Graphics,
-Sound, Gameplay, Extras), each with its values, the one chosen marked; the help of the
+Sound, Quality of life, Gameplay, Extras), each with its values, the one chosen marked; the help of the
 setting under the pointer, the keys' or the controller's focus is below
 the list. Under Extras are also the level select and the game's model
 viewer, which start from the title's menu ([extras](extras.md)). The arrow keys or the controller's directional pad move about
