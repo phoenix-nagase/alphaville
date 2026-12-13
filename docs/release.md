@@ -76,7 +76,7 @@ log (and the standard error) for every `SECONDS` of the frames drawn,
 wherever they are (the title, the menus, a flight; `src/game/frame_report.c`):
 
 ```
-alphaville: frame report: 2560x1080, distance=farther far=smooth edges=smooth vertices=native filtering=console shading=pixel depth=on framerate=display logic=display widescreen=on; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
+alphaville: frame report: 2560x1080, distance=farther far=smooth edges=smooth vertices=native filtering=console shading=pixel depth=on framerate=display logic=display widescreen=on trace=off; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
 ```
 
 The window's drawing size in pixels; the settings that change what a frame
@@ -91,7 +91,8 @@ where the GL has none); the same of the frame's parts on the main thread,
 as [`--frame-times`](#what-a-frame-costs---frame-times) names them (`game`
 to `swap`: what the game's drawing, PsyCross's parsing, the far copies, the
 vertices' upload, the draw calls, VRAM's uploads, the read-backs and the
-swap each took, which says where a slow frame's time goes); the GL's draw
+swap each took, which says where a slow frame's time goes: `trace=on`'s
+record of every polygon is in `parse`); the GL's draw
 calls and vertices a frame; and the far ground's averaged copies made in
 those seconds
 ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)). A player who
@@ -558,7 +559,8 @@ tables), never what the game reads.
 
 `--trace-motion PATH[:FROM:COUNT]` writes PsyCross's motion trace to
 `PATH` for each frame of the flight drawn from the frame `FROM` for
-`COUNT` frames (all of them when not given); with `--trace-menus`, of the
+`COUNT` frames (all of them when not given; the last two colons' numbers,
+so that a path on Windows keeps its drive's, `C:/...`); with `--trace-menus`, of the
 menus' frames shown instead, labelled `menu N update` and `menu N
 between` (with `framerate=console` too, each the game's own); `trace=on` in the settings
 keeps it in any build, for F9 to write ([settings](settings.md)). Each

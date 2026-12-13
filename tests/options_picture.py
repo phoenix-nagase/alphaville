@@ -10,7 +10,8 @@ twice: with the settings' lines given (WORK/shots) and with none
 
   default: filtering=console, edges=smooth and dither=console written
     out: every frame the same pixels as with no setting, which is what
-    the game drew before there were any;
+    the game drew before there were any (but for a GPU's own few pixels
+    apart: SAME_SHARE, SAME_DEPTH);
   filtering: filtering=smooth: the frames differ in a share of their
     pixels, the ground's and the aircraft's textures, and not in most;
   edges: edges=console, one sample a pixel where the default has four:
@@ -22,7 +23,7 @@ twice: with the settings' lines given (WORK/shots) and with none
     share of the pixels.
   sprites: sprites=console, the 2D's textures the nearest texel where the
     default draws them sharp: at four times the console's resolution
-    every frame the same pixels;
+    every frame the same pixels (as default);
   sprites-between: the same at four and a half times: they differ at the
     pixels between two texels of the HUD's text and pictures, a small
     share.
@@ -48,16 +49,22 @@ FRAMES = 8
 # median frame; and the most a pixel's colour may differ by, summed over
 # red, green and blue (None: any)
 RULES = {
-    "default": (0.0, 0.0, 0),
+    "default": (0.0, 0.0, None),
     "filtering": (0.02, 0.9, None),
     "edges": (0.0005, 0.15, None),
     "dither": (0.05, 1.0, 40),
     "far": (0.02, 0.5, None),
     "depth": (0.00001, 0.01, None),
     "lines": (0.0005, 0.05, None),
-    "sprites": (0.0, 0.0, 0),
+    "sprites": (0.0, 0.0, None),
     "sprites-between": (0.002, 0.1, None),
 }
+
+
+# the most two drawings of the same picture differ by (above): a frame's
+# share of its pixels, and a pixel's colours summed
+SAME_SHARE = 0.0001
+SAME_DEPTH = 4
 
 
 def main(argv):
@@ -98,8 +105,12 @@ def main(argv):
               f"pixels differ, {shares[0]:.3%} to {shares[-1]:.3%}; a pixel by {deepest} at most")
         if median < least or median > most:
             failures.append(f"{median:.3%} of the median frame's pixels differ, not {least:.2%} to {most:.2%}")
-        if mode in ("default", "sprites") and shares[-1] > 0:
-            failures.append(f"a frame differs in {shares[-1]:.3%} of its pixels")
+        # the same pixels, but for a GPU's own few: NVIDIA's GL on Windows drew
+        # one frame of 17 a few pixels apart, by 3 of 255 at most, twice the
+        # same flight with the same picture (SAME_SHARE, SAME_DEPTH); a setting
+        # that changed the picture changes far more
+        if mode in ("default", "sprites") and (shares[-1] > SAME_SHARE or deepest > SAME_DEPTH):
+            failures.append(f"a frame differs in {shares[-1]:.3%} of its pixels, a pixel by {deepest}")
         if depth is not None and deepest > depth:
             failures.append(f"a pixel differs by {deepest}, more than {depth}")
     for f in failures:

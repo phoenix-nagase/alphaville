@@ -38,7 +38,11 @@ drawn (five seconds at 120 a second, some 15 MB), what each polygon was
 and where its corners were drawn; F9 writes them to a file
 `trace-DATE-TIME.txt` beside `alphaville.cfg`, for `tools/motion.py` to
 find what moved unevenly ([releases](release.md)). It is off by default,
-and always off on the web.
+and always off on the web. The record costs the main thread time for
+every polygon drawn: with `distance=farther`, some 2 ms of a frame of
+22,000 vertices on an M1, where its text written by the C library's
+`snprintf` took 13 ms (and more with MSVC's). Leave it off but to send
+a trace.
 
 ## Changed during play
 
