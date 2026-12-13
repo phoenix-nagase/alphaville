@@ -18,12 +18,22 @@ taking an off-screen target away (lost) and the press.
 The run with retarget=manual against one with auto: the same changes up to
 where auto loses the target; from there the target stays the one it was,
 none lost, until the scripted press, which changes it.
+
+    tests/retarget.py wide WORK
+
+Mission 4's flight by tests/scripts/retarget-wide.txt in a 2560x1080
+window, widescreen turned on at 13 seconds, against the same in a 4:3
+window: the same game up to there; where 4:3 takes the target away as off
+the screen, having had no box for the second before, the wide run had it
+in the window's part past the console's screen, its box drawn there
+(--log target's box lines), and keeps it.
 """
 
 import os
 import re
 import sys
 
+BOX = re.compile(r"alphaville: target box: frame (\d+): (-?\d+) (?:at (-?\d+) (-?\d+)|off)$", re.M)
 LINE = re.compile(r"alphaville: target: frame (\d+) at [\d.]+ s: (-?\d+) to (-?\d+): ([\w,]+)$", re.M)
 
 failures = []
@@ -37,6 +47,16 @@ def check(ok, what):
 
 def targets(text):
     return [(int(f), int(a), int(b), why) for f, a, b, why in LINE.findall(text)]
+
+
+def boxes(text):
+    """{frame: (target, (x, y) of its box's middle, or None)}"""
+    return {int(f): (int(t), (int(x), int(y)) if x else None) for f, t, x, y in BOX.findall(text)}
+
+
+def in_margins(at):
+    """past the console's screen: the game's limits, 15 pixels in from 320 by 240"""
+    return at is not None and not (15 < at[0] < 305 and 15 < at[1] < 225)
 
 
 def states(text):
@@ -55,9 +75,34 @@ def main():
     print(f"{kind}: {said(run)}")
     print(f"baseline: {said(other)}")
     presses = [c for c in run if c[3] in ("next", "previous")]
-    check(len(presses) == 1, f"the script's press of the target button logged ({len(presses)})")
+    if kind != "wide":
+        check(len(presses) == 1, f"the script's press of the target button logged ({len(presses)})")
 
-    if kind == "auto":
+    if kind == "wide":
+        margins = re.findall(r"view: program \d+ mode 4 display \S+ margins (\d+)", out)
+        check(bool(margins) and int(margins[-1]) > 0, f"the wide run's flight has margins ({margins[-1:]})")
+        before = [d for d in states(out) if int(d.split()[2].rstrip(":")) < 360]
+        check(len(before) >= 8 and before == [d for d in states(base) if int(d.split()[2].rstrip(":")) < 360],
+              f"the game's state the same in both runs before 13 seconds ({len(before)} digests)")
+        lost = [c for c in other if c[3].startswith("lost")]
+        check(bool(lost), "at 4:3 the game takes an off-screen target away (lost)")
+        if lost:
+            at, held = lost[0][0], lost[0][1]
+            check([c for c in run if c[0] < at] == [c for c in other if c[0] < at],
+                  f"the same changes as at 4:3 before frame {at}")
+            wide, narrow = boxes(out), boxes(base)
+            frames = range(at - 0x1F, at + 1)
+            off = [f for f in frames if narrow.get(f) == (held, None)]
+            check(len(off) >= 0x1E, f"at 4:3 target {held} had no box for the second before frame {at} ({len(off)} frames)")
+            shown = [f for f in off if wide.get(f, (None,))[0] == held and in_margins(wide[f][1])]
+            places = [wide[f][1] for f in shown]
+            check(len(shown) >= 10,
+                  f"the wide run has target {held} boxed past the console's screen then ({len(shown)} frames, "
+                  f"{places[:1]} to {places[-1:]})")
+            check(not [c for c in run if c[0] == at and c[1] == held],
+                  f"the wide run keeps target {held} at frame {at}")
+
+    elif kind == "auto":
         state = states(out)
         check(len(state) >= 40 and state == states(base),
               f"the game's state the same as without the setting ({len(state)} digests)")

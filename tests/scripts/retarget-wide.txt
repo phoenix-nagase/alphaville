@@ -1,0 +1,17 @@
+# The targets over a wide view (the retarget-wide test, tests/retarget.py):
+# mission 4's flight, the stick steered toward the target from four seconds
+# in (a development build's steer), the HUD's target the one picked at
+# 11.8 seconds. At 13 seconds the steering stops, widescreen is turned on
+# (the test's wide run starts with it off in a 2560x1080 window, so that
+# both runs fly the same until then; in its 4:3 window the baseline's view
+# does not change) and the aircraft rolls left and back, which takes the
+# target past the right of the console's screen into the wide view's
+# margin for most of a second; an enemy on the screen meanwhile, 4:3 takes
+# it away at 17 seconds.
+4 pad a 1
+4 steer on
+13 steer off
+13 pad leftx -0.7
+13 set widescreen on
+13.6 pad leftx 0.7
+14.2 pad leftx 0

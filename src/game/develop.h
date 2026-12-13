@@ -302,6 +302,10 @@ void alphaville_develop_event(const char *name, int value, const char *how);
    picked, gone, lost, or gone,picked or lost,picked (the game, by
    itself: docs/settings.md). */
 void alphaville_develop_target(int frame, int before, int after, const char *why);
+/* ... and in each game frame with a target, whether the HUD lists it,
+   with a box whose middle is at (x, y) in the console's pixels (past 0
+   and 320, 240 in a wide view's margins). */
+void alphaville_develop_target_box(int frame, int target, int listed, int x, int y);
 /* --trace-fine PATH: the things stepped by the logic's clock in finer
    units (src/game/fine.h; src/game/replace/dat00/plr_flight_fine.inc)
    written to PATH, a line a thing each logic step (tests/fine.py):

@@ -453,7 +453,10 @@ drawn so far, which `--trace-motion` counts by:
   change (`picked`, a target taken with none; `gone`, one no longer to
   take, destroyed; `lost`, one off the screen for a second while an enemy
   is on it; `gone,picked` and `lost,picked`, the next taken at once;
-  [settings](settings.md), `retarget`). The `retarget` tests check it.
+  [settings](settings.md), `retarget`); and in each game step's frame with
+  a target, where its box's middle is in the console's pixels (past 0 and
+  320, 240 in a wide view's margins): `target box: frame N: T at X Y`, or
+  `T off` when it has none (it is not on the screen). The `retarget` tests check it.
 
 ### The logic's steps: `--logic-dt`
 
