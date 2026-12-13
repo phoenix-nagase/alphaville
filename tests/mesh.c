@@ -3,7 +3,8 @@
    projected by the geometry coprocessor into the console's packets and
    given as a mesh in the camera's space, must land at the same places.
 
-       alphaville_mesh WORK          the motion trace's corners, no window
+       alphaville_mesh WORK          the motion trace's corners, no window;
+                                     and PsyX_ThreadSeconds' precision
        alphaville_mesh WORK --gpu    the pixels drawn, in a hidden window,
                                      and the time a frame of each takes
 
@@ -556,6 +557,13 @@ static double seconds(void)
     return (double)SDL_GetPerformanceCounter() / (double)SDL_GetPerformanceFrequency();
 }
 
+static int compare_doubles(const void *a, const void *b)
+{
+    double x = *(const double *)a, y = *(const double *)b;
+
+    return x < y ? -1 : x > y;
+}
+
 /* The host's work for a frame of POLYGONS quads, without the drawing:
    each built (projected into a packet, or given as a mesh of its own) and
    its table parsed into the stream of vertices. */
@@ -586,6 +594,45 @@ static void time_parse(int tpage)
     }
     printf("mesh: a frame of %d quads, built and parsed, not drawn: %.3f ms projected into packets, "
            "%.3f ms as meshes\n", POLYGONS, 1000 * t[0] / frames, 1000 * t[1] / frames);
+}
+
+/* PsyX_ThreadSeconds, which --frame-report's and --frame-times' CPU times
+   are: to well under a millisecond (Windows' thread times count in the
+   system clock's 15.6 ms, and read a frame's few milliseconds as 0 or
+   15.6), and about the wall time of a thread kept busy. */
+static void test_thread_seconds(void)
+{
+    double steps[21], wall, cpu, start;
+    volatile unsigned int spin = 0;
+    int i, n = (int)(sizeof steps / sizeof steps[0]);
+
+    if (PsyX_ThreadSeconds() == 0)
+    {
+        printf("mesh: the system gives no thread time\n");
+        return;
+    }
+    for (i = 0; i < n; i++)
+    {
+        double before = PsyX_ThreadSeconds();
+
+        start = seconds();
+        while (seconds() - start < 0.002)
+            spin++;
+        steps[i] = (PsyX_ThreadSeconds() - before) * 1000;
+    }
+    qsort(steps, (size_t)n, sizeof steps[0], compare_doubles);
+    start = seconds();
+    cpu = PsyX_ThreadSeconds();
+    while (seconds() - start < 0.1)
+        spin++;
+    wall = (seconds() - start) * 1000;
+    cpu = (PsyX_ThreadSeconds() - cpu) * 1000;
+    printf("mesh: the thread's time over 2 ms kept busy: median %.3f ms (least %.3f, most %.3f); over %.1f ms: "
+           "%.2f ms\n", steps[n / 2], steps[0], steps[n - 1], wall, cpu);
+    CHECK(steps[n / 2] > 1.0 && steps[n / 2] < 3.0);
+    /* a busy thread the system may set aside for a while, never more than
+       the wall time */
+    CHECK(cpu > wall * 0.5 && cpu < wall * 1.05 + 0.5);
 }
 
 static void test_trace(const char *work)
@@ -1337,11 +1384,13 @@ static int test_gpu(void)
     }
 
     /* The time a frame takes, built and drawn: POLYGONS quads projected
-       into packets, and as meshes of one polygon each. */
+       into packets, and as meshes of one polygon each; and PsyCross's parts
+       of it (PsyX_FrameCost): the tables parsed, the vertices uploaded, the
+       draw calls. */
     {
-        double t[2] = { 0, 0 };
+        double t[2] = { 0, 0 }, parse[2] = { 0, 0 }, upload[2] = { 0, 0 }, draw[2] = { 0, 0 };
         int pass, frames = 40, f;
-        unsigned int dropped;
+        unsigned int dropped, vertices[2] = { 0, 0 };
 
         set_camera();
         make_shapes(POLYGONS, 1);
@@ -1368,12 +1417,26 @@ static int test_gpu(void)
                 if (f >= 0)
                     t[pass] += seconds() - start;
                 PsyX_EndScene();
+                if (f >= 0)
+                {
+                    PsyX_FrameCost cost;
+
+                    PsyX_FrameCost_Last(&cost);
+                    parse[pass] += cost.parseMs;
+                    upload[pass] += cost.uploadMs;
+                    draw[pass] += cost.drawMs;
+                    vertices[pass] = cost.vertices;
+                }
             }
         }
         PsyX_Mesh_Counts(NULL, NULL, &dropped);
         CHECK(dropped == 0);
         printf("mesh: gpu: a frame of %d quads, built and drawn: %.2f ms projected into packets, "
                "%.2f ms as meshes\n", POLYGONS, 1000 * t[0] / frames, 1000 * t[1] / frames);
+        for (pass = 0; pass < 2; pass++)
+            printf("mesh: gpu: %s, %u vertices: parsed %.3f ms, uploaded %.3f ms, drawn %.3f ms\n",
+                   pass ? "as meshes" : "projected", vertices[pass], parse[pass] / frames, upload[pass] / frames,
+                   draw[pass] / frames);
     }
 
     /* Thin lines (PsyX_SetLineWidth): a line across, and a box of two
@@ -2233,7 +2296,10 @@ int main(int argc, char **argv)
 #endif
     }
     else
+    {
+        test_thread_seconds();
         test_trace(argv[1]);
+    }
 
     if (failed)
         printf("mesh: %d check(s) failed\n", failed);

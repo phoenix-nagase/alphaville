@@ -1444,15 +1444,17 @@ static int frame_wall_n, frame_cpu_n, frame_gpu_n, frame_times_done;
 
 /* And the frame's parts (PsyX_FrameCost_Last), in milliseconds of the main
    thread's wall time: the game's drawing (flt_draw and the demo's, which
-   build the ordering tables and the meshes), PsyCross's parsing of the
-   tables into vertices, its uploads and draw calls, VRAM's texture
-   uploaded, pictures read back, and the frame shown (the swap); and its
-   counts. */
+   build the ordering tables and the meshes; alphaville_frame_cost_game),
+   PsyCross's parsing of the tables into vertices, the far ground's copies
+   made, the vertices uploaded, the draw calls, VRAM's texture uploaded,
+   pictures read back, and the frame shown (the swap); and its counts. */
 enum
 {
-    COST_GAME, COST_PARSE, COST_DRAW, COST_VRAM, COST_READBACK, COST_SWAP, COST_PARTS
+    COST_GAME, COST_PARSE, COST_FARMS, COST_UPLOAD, COST_DRAW, COST_VRAM, COST_READBACK, COST_SWAP, COST_PARTS
 };
-static const char *const cost_part_names[COST_PARTS] = { "game", "parse", "draw", "vram", "readback", "swap" };
+static const char *const cost_part_names[COST_PARTS] = {
+    "game", "parse", "far", "upload", "draw", "vram", "readback", "swap"
+};
 enum
 {
     COST_DRAWS, COST_VERTICES, COST_TABLES, COST_STATES, COST_UNIFORMS, COST_UPLOADS, COST_WRITES,
@@ -1463,21 +1465,6 @@ static const char *const cost_count_names[COST_COUNTS] = {
 };
 static double *frame_parts[COST_PARTS], *frame_counts[COST_COUNTS];
 static int frame_parts_n;
-/* the game's drawing in the frame being drawn (alphaville_develop_cost_draw) */
-static double cost_game_ms, cost_game_from;
-
-void alphaville_develop_cost_draw(int begin)
-{
-    double now = (double)SDL_GetPerformanceCounter() * 1000 / SDL_GetPerformanceFrequency();
-
-    if (begin)
-        cost_game_from = now;
-    else if (cost_game_from > 0)
-    {
-        cost_game_ms += now - cost_game_from;
-        cost_game_from = 0;
-    }
-}
 
 static void develop_cost_counts(const PsyX_FrameCost *c, double *n)
 {
@@ -1548,10 +1535,7 @@ static void develop_frame_times(void)
     PsyX_FrameCost_Last(&cost);
     develop_cost_log(&cost);
     if (frame_times_for <= 0 || frame_times_done)
-    {
-        cost_game_ms = 0;
         return;
-    }
     if (!wall_before)
         PsyX_FrameTimes_Enable(1);
     wall_now = SDL_GetPerformanceCounter();
@@ -1564,8 +1548,10 @@ static void develop_frame_times(void)
 
         frame_wall[frame_wall_n++] = (double)(wall_now - wall_before) * 1000 / SDL_GetPerformanceFrequency();
         frame_cpu[frame_cpu_n++] = (cpu_now - cpu_before) * 1000;
-        frame_parts[COST_GAME][frame_parts_n] = cost_game_ms;
+        frame_parts[COST_GAME][frame_parts_n] = alphaville_frame_cost_game_last();
         frame_parts[COST_PARSE][frame_parts_n] = cost.parseMs;
+        frame_parts[COST_FARMS][frame_parts_n] = cost.farMs;
+        frame_parts[COST_UPLOAD][frame_parts_n] = cost.uploadMs;
         frame_parts[COST_DRAW][frame_parts_n] = cost.drawMs;
         frame_parts[COST_VRAM][frame_parts_n] = cost.vramMs;
         frame_parts[COST_READBACK][frame_parts_n] = cost.readbackMs;
@@ -1575,7 +1561,6 @@ static void develop_frame_times(void)
             frame_counts[i][frame_parts_n] = n[i];
         frame_parts_n++;
     }
-    cost_game_ms = 0;
     wall_before = wall_now;
     cpu_before = cpu_now;
     /* the GPU's times come a few frames late: those of frames before the

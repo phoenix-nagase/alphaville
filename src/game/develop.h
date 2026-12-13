@@ -228,9 +228,6 @@ void alphaville_develop_camera(int frame, int mode, int target, const int forwar
    arena, with the offset of sys_frame_count for tools/drawtrace.py to name
    them (docs/refresh-rate.md). */
 void alphaville_develop_draw_begin(void);
-/* The game's drawing of a frame begun (1) and ended (0), for --frame-times'
-   parts */
-void alphaville_develop_cost_draw(int begin);
 /* --log drawn: a frame drawn in the flight, after the game's update
    (between 0) or between two (1), at share (of 4096) of the way from the
    one before to the last; the camera's place and the direction it looks
