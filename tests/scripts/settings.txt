@@ -32,6 +32,7 @@
 15.5 set hud edges
 16 set hud center
 16.5 set model replay
+16.75 set model remastered
 17 set model original
 17.5 set trace on
 18 set trace off

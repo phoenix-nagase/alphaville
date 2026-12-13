@@ -569,6 +569,28 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # model=remastered (docs/models.md): the player's whole model lit by the
+    # sun on normals worked out from its faces, against model=replay, the
+    # same model with the game's fixed shades: the look test's flight, and a
+    # mission won with its replay (tests/model_remastered.py).
+    foreach(_which look replay)
+        if(_which STREQUAL "look")
+            set(_remastered "--mission;1;--fly;--quit;27;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
+            set(_expect "mission 1 flies")
+        else()
+            set(_remastered "--mission;1;--fly;--finish;won:5;--quit;40;--log;state,settings")
+            set(_expect "mission 1 replays")
+        endif()
+        add_test(NAME model-remastered-${_which} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/model-remastered-${_which}
+            "-DARGS=${_remastered}"
+            "-DBASELINE=${_remastered}"
+            "-DSETTINGS=model=remastered" "-DBASELINE_SETTINGS=model=replay"
+            "-DEXPECT=${_expect}"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_remastered.py;${_which}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
     # (These tests compare the meshes with the game's polygons, which the
     # game's camera places: their meshes are drawn with it too,
     # --camera-game; the camera in floating point has its own, above.)
