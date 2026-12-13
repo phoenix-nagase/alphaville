@@ -59,6 +59,12 @@ int alphaville_shading_pixel;
    (src/game/replace/dat00/flt_main_distance.inc); console (the default):
    1, the console's distances. Read once a scene drawn. */
 int alphaville_distance_scale = 1;
+/* retarget=manual: the game never takes a live target from the player; it
+   drops one only when it is destroyed or the HUD can no longer show it
+   (src/game/replace/dat00/hud_targets.c, hud_update_targets); auto (the
+   default): the game's own rule, which also drops a target off the screen
+   for a second while an enemy is on it. Read each time the HUD picks. */
+int alphaville_retarget_manual;
 
 /* The game's rows of the settings' table (src/platform/settings.h), in the
    menu's order, the platform's placed among them. */
@@ -73,6 +79,7 @@ static void apply_model(void);
 static void apply_framerate(void);
 static void apply_logic(void);
 static void apply_filtering(void);
+static void apply_retarget(void);
 
 static const AlphavilleSettingInfo config_rows[] = {
     { "vertices", "Graphics", { "native", "precise", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
@@ -139,6 +146,11 @@ static const AlphavilleSettingInfo config_rows[] = {
       "ground to 17 cells and aircraft to half that. far: twice as far, the haze moved back with "
       "it. farther: four times. You see targets sooner, so it changes the game's balance; farther "
       "takes a faster computer." },
+    { "retarget", "Gameplay", { "auto", "manual" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
+      "How the target changes without a press of the target button. auto: as the game does, "
+      "which also takes a target that is off the screen for a second while an enemy is on it, "
+      "and picks that enemy. manual: as later Ace Combat games, the target is yours until it is "
+      "destroyed; then the nearest enemy ahead is picked." },
     ALPHAVILLE_SETTING_PLATFORM("resample"),
     ALPHAVILLE_SETTING_PLATFORM("trace"),
 };
@@ -230,4 +242,9 @@ static void apply_filtering(void)
        polygon's part of the texture; anything else, the console's nearest
        texel. */
     PsyX_Mesh_SetFilter(alphaville_setting_is("filtering", "smooth"));
+}
+
+static void apply_retarget(void)
+{
+    alphaville_retarget_manual = alphaville_setting_is("retarget", "manual");
 }

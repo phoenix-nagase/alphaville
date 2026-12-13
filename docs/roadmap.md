@@ -45,8 +45,9 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
 ## 0.7
 
 - Wingman orders in flight.
-- Automatic target switching as a setting: on, as the game does, or off,
-  as most later games are.
+- Automatic target switching as a setting: as the game does, or the
+  target kept until a press, as in later games (done: `retarget`,
+  [settings](settings.md)).
 - Sharper 2D ([started](hud-vector.md)): the HUD's and the menus' text
   as the port's own vector letters (`text=vector`), filters for the menus'
   pictures and the movies (`pictures`, `movies`); the HUD's marks and

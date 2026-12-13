@@ -88,7 +88,7 @@ the platform keeps the mechanism:
 
 What stays the game's: the settings whose apply sets what the game's
 replaced code reads (`vertices` and the other drawing settings,
-`framerate`, `logic`, `distance`, `widescreen`, `hud`, `lines`, `model`,
+`framerate`, `logic`, `distance`, `retarget`, `widescreen`, `hud`, `lines`, `model`,
 `filtering`, whose meshes are drawn only with `vertices=native`; `text`,
 `pictures` and `movies`, which are for the game's pages and screens), the look,
 the throttle and the target view, which the game's replaced code asks for
@@ -2199,8 +2199,8 @@ kind:
 
 - between two frames (`alphaville_settings_frame`, from
   `alphaville_PutDispEnv` once the frame is shown and before the next is
-  begun): all the graphics settings, `distance` and `trace`. What they set is read
-  while a frame is built or drawn (PsyCross's sub-pixel vertices, its
+  begun): all the graphics settings, `distance`, `retarget` and `trace`. What they set is read
+  while a frame is built or drawn (`retarget` as the HUD picks the target, hud_update_targets; PsyCross's sub-pixel vertices, its
   meshes' filtering and averaging, its sharp 2D, its dither, the screen's render target,
   made again with the samples `edges` asks for at the next frame; the
   view's width, the HUD's anchors and lines, worked out each frame by

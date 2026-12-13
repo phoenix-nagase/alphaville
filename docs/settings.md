@@ -33,6 +33,7 @@ life start on, fixes and gameplay changes off.
 | `depth` | graphics | `on` (the default), `off` | with `vertices=native`, what is drawn in 3D is drawn by its depth: of two things at one place on the screen the nearer shows. The console has no depths, and the game draws far to near by a table of some two thousand places, where a part of an aircraft could show through another (a nozzle through the wing) and a far hillside over a near one. Smoke, explosions and exhausts are drawn after the rest, behind what is before them. In the menus, the hangar's aircraft and KEY CONFIG's controller are drawn by their depths too: two of their faces nearly as far no longer change places as the model turns, which made it flicker through itself. `off`: the game's order alone |
 | `shading` | graphics | `pixel` (the default), `console` | what the game shades at a polygon's corners, with `vertices=native`. `pixel` works the same formulas out at every pixel: the sun's light on the player's aircraft seen from behind (`model=original`), from the model's own normals, so a curved panel is lit across its curve and not in flat steps from corner to corner; and the ground's and the buildings' fade into the haze at the horizon, which follows each pixel's distance in one smooth band, where the game fades a whole face at a time, in 16 steps, and the far ground ends in a zigzag of faces. At a corner the light is the game's colour to within a shade of 255, and at the distances of the game's 16 steps the haze is the game's ([native 3D](native-3d.md#shading-per-pixel-done)). `console` shades at the corners and by the face, as the console does. Where the graphics driver is OpenGL ES 2 (the web), it is always the console's |
 | `distance` | gameplay | `console` (the default), `far`, `farther` | how far out the flight's world is drawn, with `vertices=native`. `console`: as the console draws it, the ground and what stands on it to 17 cells of the map (34,814 of the game's units), aircraft, ground units, missiles and effects to half that. `far`: all of it twice as far, the haze at the horizon moved back with it; `farther`: four times as far. Targets are seen sooner, which changes the game's balance, so it starts as the console's; the game itself plays the same, state for state. `farther` draws some two thousand more cells of ground a frame; the GPU's time for them, with the far ground drawn from its averaged copies, is about what the console's distance takes ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)) |
+| `retarget` | gameplay | `auto` (the default), `manual` | how the player's target changes without a press of the target button (△). `auto` is the game's: it drops a target that is destroyed, or no longer one to take, at once, and one that is off the screen (behind, past its sides, too far) after a second while an enemy is on the screen; with no target and an enemy on the screen it picks the nearest on the screen, as a press of the button would, so that a target that turns out of view is replaced by another in front. `manual` is as in later Ace Combat games: the target stays the player's, off the screen with its arrow pointing to it, until the button is pressed or it is destroyed; then the game picks the nearest enemy ahead as it does, which keeps a chain of kills going without a press after each. A target the HUD cannot show, an aircraft hidden past its detection range, goes by the game's rule with both. It changes what the player's missiles and wingman go for, so it starts as the game's |
 | `resample` | sound | `console` (the default), `sinc`, `linear` | how the sounds are played at their pitch and the music taken to the output's 44,100 samples a second. The game's sounds are recorded at 5,000 to 22,000 samples a second and played faster or slower for each note; between two of their samples something must be made up. `console` does it as the console's sound chip does, by its 4-point Gaussian interpolation, which softens the highs (a tone at a quarter of a sound's rate 3 dB down, at a third 6) and leaves little above them; the music, at 37,800, by the console's CD decoder's filter, flat to its top and 0.9 dB quieter. `sinc` keeps each sound clear to its own top and adds nothing above it (a windowed sinc, 32 samples wide): brighter than the console's, none of linear's edge. `linear` draws a straight line between two samples, as releases up to 0.5 did: brighter than the console's, but it adds copies of the highs above them (aliasing), a harsh edge on high sounds, up to 4 dB more above 16 kHz in a flight. It starts as the console's, which the game's sounds were made for. The sound comes from your computer's sound device at 44,100 a second, as the console's did ([architecture](architecture.md#sound)) |
 | `trace` | extras | `off` (the default), `on` | `on` keeps a record of the last frames drawn for F9 to write, to find what moves unevenly (below) |
 
@@ -57,9 +58,12 @@ at the next step of the game's in the flight, a frame or two later (with
 briefings' screens at the next frame, elsewhere when the flight starts). The change is written to `alphaville.cfg` at
 once. What the game builds for a frame is drawn at the next, so a change
 of how the 3D is built (`vertices`, `textures`) shows a frame after it
-takes effect. None changes what the game does: the `settings` test changes
-each one both ways in a flight and finds the game's state as without the
-changes ([testing](testing.md)).
+takes effect. None but `retarget` changes what the game does, and
+`retarget=manual` only where the game would have taken a target away: the
+`settings` test changes each one both ways in a flight and finds the
+game's state as without the changes, and the `retarget` tests find the
+game's own changes of the target with `auto` and none of those with
+`manual` ([testing](testing.md)).
 
 What is read only at the start: `disc` (the disc image is opened before
 anything else) and `controls.cfg` (the keys and controller inputs,
@@ -80,7 +84,7 @@ seconds; the keys are in `controls.cfg` (`key.SETTING`, [controls](controls.md#s
 | 5 | `filtering` | - | `hud` |
 | 6 | `far` | = | `model` |
 
-`sprites`, `text`, `pictures`, `movies`, `depth`, `shading`, `distance`, `resample` and `trace` have none until one is
+`sprites`, `text`, `pictures`, `movies`, `depth`, `shading`, `distance`, `retarget`, `resample` and `trace` have none until one is
 given them.
 
 **The menu.** F1, or a game controller's guide button (or its share or

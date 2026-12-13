@@ -393,6 +393,27 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/distance.py;${_wants}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # retarget (tests/retarget.py): mission 4's flight, shooting, where the
+    # game takes an off-screen target away at 33 seconds, then the target
+    # button pressed (tests/scripts/retarget.txt). auto against no setting:
+    # the same game and the same changes; manual against auto: the target
+    # kept until the press, which changes it.
+    set(_retarget "--mission;4;--fly;--quit;45;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/retarget.txt")
+    foreach(_value auto manual)
+        if(_value STREQUAL "manual")
+            set(_against "-DBASELINE_SETTINGS=retarget=auto")
+        else()
+            unset(_against)
+        endif()
+        add_test(NAME retarget-${_value} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/retarget-${_value}
+            "-DARGS=${_retarget}"
+            "-DBASELINE=${_retarget}"
+            "-DSETTINGS=retarget=${_value}" ${_against}
+            "-DEXPECT=mission 4 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;${_value}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
     set(_menu "--mission;1;--fly;--log;state;--quit;13;--script")
     add_test(NAME settings-menu COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings-menu
