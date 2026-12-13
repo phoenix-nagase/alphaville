@@ -36,6 +36,18 @@
    <sys/types.h>, which <stdlib.h> may bring): both are included first, and
    the game's u_long is then a name of the port's, under the guard
    Bellissima's and PsyCross's types.h test. */
+/* Android's <stdlib.h> brings <stdio.h>, whose sprintf and putchar the
+   game declares again by the console's types (sprintf's format not const,
+   putchar giving nothing), which a C compiler refuses as a conflict:
+   included first with those two renamed, so that the game's are the only
+   declarations of them; the calls still reach the C library's. */
+#ifdef __ANDROID__
+#define sprintf alphaville_libc_sprintf
+#define putchar alphaville_libc_putchar
+#include <stdio.h>
+#undef sprintf
+#undef putchar
+#endif
 #include <sys/types.h>
 #include <stdlib.h>
 typedef unsigned int alphaville_u_long;

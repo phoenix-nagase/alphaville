@@ -310,6 +310,12 @@ foreach(program ${GAME_PROGRAMS})
         target_compile_options(game_${program} PRIVATE
             "SHELL:-include ${GAME_DIR}/prelude.h"
             -fcommon -fsigned-char -fwrapv -fno-strict-aliasing -w)
+        # Android's C library, fortified (the NDK's -D_FORTIFY_SOURCE=2),
+        # declares sprintf and its kind as overloads, which the game's own
+        # declarations of them (by the console's types) then clash with.
+        if(ANDROID)
+            target_compile_options(game_${program} PRIVATE -U_FORTIFY_SOURCE)
+        endif()
         # commons.c defines each of the program's commons once, by itself:
         # as ordinary definitions there (the other units' tentative ones
         # merge into them), AddressSanitizer guards them as it does any

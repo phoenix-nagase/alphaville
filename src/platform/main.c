@@ -35,6 +35,15 @@
 #include "alphaville_version.h"
 #include "trace.h"
 #include "overlay.h"
+#ifdef __ANDROID__
+#include "android.h"
+
+/* Android: the game is a library, started by the loader (android_loader.c)
+   in SDL's thread by this name, in a process of its own each time
+   (docs/android.md). */
+#define main alphaville_main
+__attribute__((visibility("default"))) int alphaville_main(int argc, char **argv);
+#endif
 
 /* The keys the game does not read as the controller's: F9 (trace=on,
    trace.c), then the game's (in a development build, F7 and F8). The
@@ -186,6 +195,11 @@ int main(int argc, char **argv)
         if (strcmp(argv[i], "--frames") == 0)
             frames = strtol(argv[i + 1], NULL, 10);
     }
+
+#ifdef __ANDROID__
+    /* The image's files the activity opened for the game. */
+    alphaville_android_init(argc, argv);
+#endif
 
     /* The log first: what goes wrong from here is in it. */
     alphaville_log_open();

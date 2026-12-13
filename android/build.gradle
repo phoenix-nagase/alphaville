@@ -1,0 +1,4 @@
+// The Android Gradle plugin, for app/ (docs/android.md; Gradle 8.9 or newer).
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+}

@@ -90,6 +90,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Aircraft models](docs/models.md): `model=remastered`, and a model of
   your own for an aircraft.
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
+- [Android](docs/android.md): the APK, and what is left to do.
 - [Releases and development builds](docs/release.md): the packages, and
   the development build's switches for testing.
 - [Testing](docs/testing.md): the tests, with your disc and without.

@@ -14,6 +14,10 @@
 
 #include "PsyX/PsyX_globals.h"
 
+#ifdef __ANDROID__
+#include <android/log.h>
+#endif
+
 #include "log.h"
 #include "prefs.h"
 #include "alphaville_version.h"
@@ -81,6 +85,12 @@ void alphaville_error(const char *format, ...)
     vfprintf(stderr, format, args);
     fputc('\n', stderr);
     va_end(args);
+#ifdef __ANDROID__
+    /* Android's own log (logcat), where nothing reads the standard error */
+    va_start(args, format);
+    __android_log_vprint(ANDROID_LOG_ERROR, "alphaville", format, args);
+    va_end(args);
+#endif
     if (log_file)
     {
         va_start(args, format);
