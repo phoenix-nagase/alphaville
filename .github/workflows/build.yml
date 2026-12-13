@@ -24,7 +24,7 @@ on:
 # downloaded dependencies (Gradle's, the SDK's, vcpkg's, emsdk's), which are
 # checked by their hashes.
 env:
-  CACHE_SAVE: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-cache' }}
+  CACHE_SAVE: ${{ github.ref == 'refs/heads/main' }}
   CCACHE_ON: ${{ !inputs.version }}
   CCACHE_COMPILERCHECK: content
   CCACHE_SLOPPINESS: include_file_mtime,include_file_ctime
