@@ -529,6 +529,82 @@ void hud_draw_ring_pointer(int a0)
     }
 }
 
+/* --- retarget: how the target changes without a press
+
+   hud_update_targets keeps the player's target, hud_target, from one
+   frame to the next, and changes it by itself (mode 0, no press) in three
+   ways (docs/settings.md):
+
+   - gone: the target is no longer one the HUD can take (its flags lack
+     0x10 the player's to pick, 0x40, 0x80 shown or 0x100 in use, it is of
+     no enemy or third side, or its hit points are spent: destroyed, or a
+     leaving aircraft out of the table) and is not on the screen: dropped
+     at once.
+   - lost: the target can still be taken but is not among those on the
+     screen (behind, past the sides, past 0x88B8 away, or hidden past
+     tgt_detect_range), and an enemy (flags 0x20040) is on it: after 0x1F
+     frames of that, counted while not paused (hud_target_lost_timer,
+     which a frame with the target on the screen sets to 0), it is
+     dropped.
+   - picked: with no target (the flight's start, or one just dropped) and
+     an enemy on the screen, the nearest on the screen the player may pick
+     is taken, as a press of the next target button takes it.
+
+   retarget=manual (config.c) holds the timer at 0 while the target can be
+   taken and the HUD shows it, on the screen or by its arrow, so that it is
+   never lost: it stays until the player presses the button or it is gone,
+   after which the game picks as it does. A target hidden past the
+   detection range (flag 0x20), for which the HUD draws no arrow, goes by
+   the game's rule. Everything else the function does (the lock, the
+   presses, the boxes, the radio's calls) is the game's. */
+REPLACES(hud_update_targets)
+
+extern int alphaville_retarget_manual; /* config.c */
+extern int alphaville_drawing_between; /* flt_main.c */
+
+/* Whether actor i is still a target the HUD can take: the function's own
+   test for keeping one off the screen. */
+static int retarget_takes(int i)
+{
+    const Actor *t = obj_table[i];
+
+    return (t->flags & 0x1D0) == 0x1D0 && (t->flags & 0x60000) && t->hp > 0;
+}
+
+/* ... and the HUD shows it: not hidden past the detection range. */
+static int retarget_shown(int i)
+{
+    const Actor *t = obj_table[i];
+
+    return retarget_takes(i) && !((t->flags & 0x10020) == 0x20 && t->plr_dist > tgt_detect_range);
+}
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
+
+int hud_update_targets(int mode, int *outIdx, int *outFlag)
+{
+    int before = hud_target;
+    int r;
+
+    if (alphaville_retarget_manual && mode == 0 && hud_target >= 0 && retarget_shown(hud_target))
+        hud_target_lost_timer = 0;
+    r = BELLISSIMA(hud_update_targets)(mode, outIdx, outFlag);
+#ifdef ALPHAVILLE_DEVELOPMENT
+    /* --log target: each change and each press, in a game step's frame */
+    if (!alphaville_drawing_between && (r != before || mode != 0))
+    {
+        const char *why = mode == 1 ? "next" : mode == 2 ? "previous" : "picked";
+
+        if (mode == 0 && before >= 0)
+            why = retarget_takes(before) ? (r >= 0 ? "lost,picked" : "lost") : (r >= 0 ? "gone,picked" : "gone");
+        alphaville_develop_target(sys_frame_count, before, r, why);
+    }
+#endif
+    return r;
+}
+
 /* --- The lock in the frames between (flt_main.c, flight_between)
 
    The seeker (hud_draw_seeker) moves toward the target by its weapon's

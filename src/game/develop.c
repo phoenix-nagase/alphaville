@@ -501,6 +501,13 @@ void alphaville_develop_event(const char *name, int value, const char *how)
            end ? alphaville_clock_time_end() : alphaville_clock_time(), num, den);
 }
 
+void alphaville_develop_target(int frame, int before, int after, const char *why)
+{
+    if (alphaville_develop_log & ALPHAVILLE_LOG_TARGET)
+        printf("alphaville: target: frame %d at %.3f s: %d to %d: %s\n", frame, develop_ms() / 1000.0, before,
+               after, why);
+}
+
 int alphaville_develop_fine_traced;
 static FILE *fine_file; /* --trace-fine's */
 
@@ -1951,10 +1958,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_COST;
             else if (strcmp(name, "hud") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_HUD;
+            else if (strcmp(name, "target") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_TARGET;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay, aim, settings, display, cost and hud, comma-separated");
+                                 "others, replay, aim, settings, display, cost, hud and target, comma-separated");
                 return 0;
             }
         }

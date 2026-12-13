@@ -124,7 +124,7 @@ def settings_test(work, out):
                 if c[0] == m.group(1) and c[1] == m.group(2) and c[3] is None:
                     c[3] = len(frames)
     check(len(frames) > 600, f"--log settings has the frames drawn ({len(frames)})")
-    check(len(changes) == 44, f"every change of the script saved ({len(changes)} of 44)")
+    check(len(changes) == 46, f"every change of the script saved ({len(changes)} of 46)")
     first = next(f for f in frames if f.meshes > 0)
     # the flight's frames each begin with the background's fill (SetDrawEnv's
     # isbg, PsyCross's TILE after the mask setting)
@@ -165,7 +165,8 @@ def settings_test(work, out):
     cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()
     check(all(f"{k}={v}\n" in cfg for k, v in (("vertices", "native"), ("framerate", "console"),
                                                  ("logic", "console"), ("trace", "off"),
-                                                 ("resample", "console"), ("distance", "console"))),
+                                                 ("resample", "console"), ("distance", "console"),
+                                                 ("retarget", "auto"))),
           "alphaville.cfg has the last values")
 
 
