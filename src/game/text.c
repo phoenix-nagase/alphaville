@@ -57,8 +57,8 @@ static void text_clear(void)
    2 to 15, dark to bright, of palettes that are one colour. */
 #define HUD_INK 15
 /* The HUD's palette in the usual case, green (hud_clut as hud_update sets
-   it outside the band of the mission's sky where it blends otherwise; red
-   when hit or threatened): --glyph-sheet's colour */
+   it from the colour it picks outside the band of the mission's sky where
+   the HUD blends otherwise; its 0x78C0 is red): --glyph-sheet's colour */
 #define HUD_CLUT 0x7880
 
 /* A page's texels summed (FNV-1a over its words), to know the texture the
