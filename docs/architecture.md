@@ -107,6 +107,7 @@ test).
 | [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz, zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
 | [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 2 on the web); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
+| [cgltf](https://github.com/jkuhlmann/cgltf) | reading glTF 2.0, the players' own aircraft models ([your own model](models.md#your-own-model)); one header of its release 1.15, vendored unchanged in `extern/cgltf` with its licence; it bundles jsmn, a JSON parser | MIT; MIT |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
 
 The submodule follows the `present` branch of a fork of PsyCross
@@ -2147,8 +2148,8 @@ behind; the faces are then lit as that model's are (`model_light`), and
 where the game would draw the player's middle or far model
 (`mdl_draw_ft`) the near one is drawn at four times the place, its
 quarter units ([remastered models](models.md)). A model of the
-player's own for the aircraft (`models/N.obj` in the player's folder,
-read by `src/game/models.c`) is drawn in place of any of these by the
+player's own for the aircraft (`models/N.gltf`, `N.glb` or `N.obj` in
+the player's folder, read by `src/game/models.c`, glTF through cgltf) is drawn in place of any of these by the
 same function, `model_draw`, as one mesh fitted to the game model's box
 ([your own model](models.md#your-own-model)). `hud_frame` (`hud_init.c`) is drawn from the game's
 camera, so that the HUD picks and keeps targets as the game would; the

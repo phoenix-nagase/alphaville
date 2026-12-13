@@ -2,7 +2,8 @@
    the player's folder, the memory card's files, the console's addresses,
    controls.cfg, the logic's clock, the times it opens (timed), the finer
    state of what it steps (fine), the turns it shares among its steps
-   (turn) and PsyCross's drawing environment packet (draw_env).
+   (turn), PsyCross's drawing environment packet (draw_env) and the
+   readers of the player's own models (models: OBJ and glTF).
 
        alphaville_unit WORK
 
@@ -32,7 +33,16 @@
 #include "timed.h"
 #include "turn.h"
 #include "memory.h"
+#include "models.h"
 #include "prefs.h"
+
+#ifdef _WIN32
+#include <direct.h>
+#define make_dir(path) _mkdir(path)
+#else
+#include <sys/stat.h>
+#define make_dir(path) mkdir(path, 0755)
+#endif
 
 #include <libgte.h>
 #include <libgpu.h>
@@ -1383,6 +1393,297 @@ static void test_glyphs(void)
     }
 }
 
+/* --- The player's models (src/game/models.c): one dart, a square pyramid
+   1 long whose apex is its nose, read from an OBJ, a .gltf (its data within
+   it, base64, or in a .bin beside it) and a .glb, all made here. */
+
+/* The dart in an OBJ's axes (x right, y up, z to the tail): the nose, then
+   the tail's corners; its triangles, anti-clockwise seen from outside. */
+static const float dart_at[5][3] = { { 0, 0, 0 }, { -0.325f, -0.15f, 1 }, { 0.325f, -0.15f, 1 },
+                                     { 0.325f, 0.15f, 1 }, { -0.325f, 0.15f, 1 } };
+static const unsigned short dart_tri[6][3] = { { 0, 2, 1 }, { 0, 3, 2 }, { 0, 4, 3 },
+                                               { 0, 1, 4 }, { 1, 2, 3 }, { 1, 3, 4 } };
+static const float dart_rgb[5][3] = { { 0.9f, 0.2f, 0.2f }, { 0.6f, 0.6f, 0.7f }, { 0.6f, 0.6f, 0.7f },
+                                      { 0.6f, 0.6f, 0.7f }, { 0.6f, 0.6f, 0.7f } };
+
+static const char dart_obj[] = "v 0 0 0 0.9 0.2 0.2\n"
+                               "v -0.325 -0.15 1 0.6 0.6 0.7\nv 0.325 -0.15 1 0.6 0.6 0.7\n"
+                               "v 0.325 0.15 1 0.6 0.6 0.7\nv -0.325 0.15 1 0.6 0.6 0.7\n"
+                               "f 1 3 2\nf 1 4 3\nf 1 5 4\nf 1 2 5\nf 2 3 4 5\n";
+
+static float linear(float x) /* a colour as shown, linear (glTF's) */
+{
+    return x <= 0.04045f ? x / 12.92f : powf((x + 0.055f) / 1.055f, 2.4f);
+}
+
+/* The dart's glTF data: positions (in the format's axes: x to the left, z
+   forward), colours (linear), then the triangles' indices, 16 bits each. */
+static size_t dart_bin(unsigned char *out)
+{
+    size_t n = 0;
+    int i, k;
+
+    for (i = 0; i < 5; i++)
+    {
+        const float p[3] = { -dart_at[i][0], dart_at[i][1], -dart_at[i][2] };
+
+        memcpy(out + n, p, sizeof p);
+        n += sizeof p;
+    }
+    for (i = 0; i < 5; i++)
+        for (k = 0; k < 3; k++)
+        {
+            const float c = linear(dart_rgb[i][k]);
+
+            memcpy(out + n, &c, sizeof c);
+            n += sizeof c;
+        }
+    memcpy(out + n, dart_tri, sizeof dart_tri);
+    n += sizeof dart_tri;
+    return n; /* 60 + 60 + 36 */
+}
+
+static void base64(const unsigned char *in, size_t n, char *out)
+{
+    static const char digits[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    size_t i;
+
+    for (i = 0; i < n; i += 3)
+    {
+        const unsigned v = (unsigned)in[i] << 16 | (i + 1 < n ? (unsigned)in[i + 1] << 8 : 0) |
+                           (i + 2 < n ? in[i + 2] : 0);
+
+        *out++ = digits[v >> 18 & 63];
+        *out++ = digits[v >> 12 & 63];
+        *out++ = i + 1 < n ? digits[v >> 6 & 63] : '=';
+        *out++ = i + 2 < n ? digits[v & 63] : '=';
+    }
+    *out = 0;
+}
+
+/* The dart's glTF JSON: its buffer's uri (NULL for a .glb's own), and the
+   node's extra properties ("" for none). */
+static void dart_json(char *out, size_t size, const char *uri, const char *node, int with_colours)
+{
+    char buffer[2048];
+
+    if (uri)
+        snprintf(buffer, sizeof buffer, "{\"byteLength\":156,\"uri\":\"%s\"}", uri);
+    else
+        snprintf(buffer, sizeof buffer, "{\"byteLength\":156}");
+    snprintf(out, size,
+             "{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],"
+             "\"nodes\":[{\"mesh\":0%s}],"
+             "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0%s},\"indices\":2}]}],"
+             "\"buffers\":[%s],"
+             "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":60},"
+             "{\"buffer\":0,\"byteOffset\":60,\"byteLength\":60},{\"buffer\":0,\"byteOffset\":120,\"byteLength\":36}],"
+             "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":5,\"type\":\"VEC3\","
+             "\"min\":[-0.325,-0.15,-1],\"max\":[0.325,0.15,0]},"
+             "{\"bufferView\":1,\"componentType\":5126,\"count\":5,\"type\":\"VEC3\"},"
+             "{\"bufferView\":2,\"componentType\":5123,\"count\":18,\"type\":\"SCALAR\"}]}",
+             node, with_colours ? ",\"COLOR_0\":1" : "", buffer);
+}
+
+static size_t dart_glb(unsigned char *out)
+{
+    char json[4096];
+    unsigned char bin[256];
+    const size_t nb = dart_bin(bin), padded_bin = (nb + 3) & ~(size_t)3;
+    size_t nj, total;
+    uint32_t w;
+
+    dart_json(json, sizeof json, NULL, "", 1);
+    nj = strlen(json);
+    while (nj % 4)
+        json[nj++] = ' ';
+    total = 12 + 8 + nj + 8 + padded_bin;
+    memcpy(out, "glTF", 4);
+    w = 2;
+    memcpy(out + 4, &w, 4);
+    w = (uint32_t)total;
+    memcpy(out + 8, &w, 4);
+    w = (uint32_t)nj;
+    memcpy(out + 12, &w, 4);
+    memcpy(out + 16, "JSON", 4);
+    memcpy(out + 20, json, nj);
+    w = (uint32_t)padded_bin;
+    memcpy(out + 20 + nj, &w, 4);
+    memcpy(out + 24 + nj, "BIN\0", 4);
+    memset(out + 28 + nj, 0, padded_bin);
+    memcpy(out + 28 + nj, bin, nb);
+    return total;
+}
+
+static void write_bytes(const char *dir, const char *name, const void *data, size_t n)
+{
+    char path[1024];
+    FILE *f;
+
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    f = fopen(path, "wb");
+    if (f)
+    {
+        fwrite(data, 1, n, f);
+        fclose(f);
+    }
+}
+
+/* The model m is the OBJ's dart o: each vertex at one of o's places (by
+   scale and add) with its normal and colour, each triangle one of o's. */
+static int same_dart(const AlphavilleModel *m, const AlphavilleModel *o, float scale, const float add[3])
+{
+    int map[8], i, j, k, ok = 1;
+
+    if (!m || !o || m->vertex_count != 5 || m->triangle_count != 6 || o->vertex_count != 5)
+        return 0;
+    for (i = 0; i < 5; i++)
+    {
+        const AlphavilleModelVertex *v = &m->vertices[i];
+
+        map[i] = -1;
+        for (j = 0; j < 5; j++)
+        {
+            const AlphavilleModelVertex *w = &o->vertices[j];
+
+            if (fabsf(v->at[0] - (w->at[0] * scale + add[0])) < 1e-5f &&
+                fabsf(v->at[1] - (w->at[1] * scale + add[1])) < 1e-5f &&
+                fabsf(v->at[2] - (w->at[2] * scale + add[2])) < 1e-5f)
+                map[i] = j;
+        }
+        if (map[i] < 0)
+            return 0;
+        for (k = 0; k < 3; k++)
+        {
+            if (fabsf(v->normal[k] - o->vertices[map[i]].normal[k]) > 1e-4f)
+                ok = 0;
+            if (abs((int)v->rgb[k] - (int)o->vertices[map[i]].rgb[k]) > 1)
+                ok = 0;
+        }
+    }
+    for (i = 0; i < 6; i++)
+    {
+        const unsigned short *t = &m->triangles[i * 3];
+        int found = 0;
+
+        for (j = 0; j < 6 && !found; j++)
+            for (k = 0; k < 3; k++)
+            {
+                const unsigned short *u = &o->triangles[j * 3];
+
+                if (map[t[0]] == u[k] && map[t[1]] == u[(k + 1) % 3] && map[t[2]] == u[(k + 2) % 3])
+                    found = 1;
+            }
+        if (!found)
+            ok = 0;
+    }
+    return ok;
+}
+
+static void test_models(const char *work)
+{
+    static const float none[3] = { 0, 0, 0 };
+    char error[128], json[4096], *gltf;
+    unsigned char bin[256], glb[4096];
+    char dir[1024];
+    const size_t nb = dart_bin(bin);
+    AlphavilleModel *obj, *m;
+    size_t n;
+    int i;
+
+    obj = alphaville_model_read(dart_obj, error, sizeof error);
+    CHECK(obj && obj->vertex_count == 5 && obj->triangle_count == 6);
+    if (!obj)
+        return;
+    /* the OBJ's nose (z 0 in the file) towards +z, the game's forward */
+    CHECK(obj->low[2] == -1.0f && obj->high[2] == 0.0f);
+
+    /* a .gltf, its data within it */
+    {
+        char uri[1024] = "data:application/octet-stream;base64,";
+
+        base64(bin, nb, uri + strlen(uri));
+        dart_json(json, sizeof json, uri, "", 1);
+        m = alphaville_model_read_gltf(json, strlen(json), NULL, error, sizeof error);
+        CHECK(same_dart(m, obj, 1.0f, none));
+        /* the nose's normal forward, the tail's back */
+        for (i = 0; m && i < m->vertex_count; i++)
+            if (m->vertices[i].at[2] == 0.0f)
+                CHECK(m->vertices[i].normal[2] > 0.9f);
+        alphaville_model_free(m);
+
+        /* placed by its node: twice as large and moved (the format's +x,
+           +y are the game's -x, -y) */
+        dart_json(json, sizeof json, uri, ",\"scale\":[2,2,2],\"translation\":[1,2,3]", 1);
+        m = alphaville_model_read_gltf(json, strlen(json), NULL, error, sizeof error);
+        {
+            const float add[3] = { -1, -2, 3 };
+
+            CHECK(same_dart(m, obj, 2.0f, add));
+        }
+        alphaville_model_free(m);
+        /* mirrored across its middle (x the other way): the triangles turn
+           with it, so the normals worked out still point outward */
+        dart_json(json, sizeof json, uri, ",\"scale\":[-1,1,1]", 1);
+        m = alphaville_model_read_gltf(json, strlen(json), NULL, error, sizeof error);
+        CHECK(m && m->vertex_count == 5 && m->triangle_count == 6);
+        for (i = 0; m && i < m->vertex_count; i++)
+        {
+            const AlphavilleModelVertex *v = &m->vertices[i];
+            const float out[3] = { v->at[0], v->at[1], v->at[2] + 0.75f }; /* from inside, near the tail */
+
+            CHECK(v->normal[0] * out[0] + v->normal[1] * out[1] + v->normal[2] * out[2] > 0);
+        }
+        alphaville_model_free(m);
+
+        /* without colours and a material: an OBJ's grey */
+        dart_json(json, sizeof json, uri, "", 0);
+        m = alphaville_model_read_gltf(json, strlen(json), NULL, error, sizeof error);
+        CHECK(m && m->vertices[0].rgb[0] == 191 && m->vertices[3].rgb[2] == 191);
+        alphaville_model_free(m);
+    }
+
+    /* a .glb */
+    n = dart_glb(glb);
+    m = alphaville_model_read_gltf(glb, n, NULL, error, sizeof error);
+    CHECK(same_dart(m, obj, 1.0f, none));
+    alphaville_model_free(m);
+
+    /* what cannot be used, and why */
+    m = alphaville_model_read_gltf("{\"asset\":", 9, NULL, error, sizeof error);
+    CHECK(!m && strstr(error, "not glTF"));
+    dart_json(json, sizeof json, "dart.bin", "", 1);
+    m = alphaville_model_read_gltf(json, strlen(json), NULL, error, sizeof error);
+    CHECK(!m && strstr(error, "buffers"));
+    gltf = (char *)malloc(8192);
+    snprintf(gltf, 8192, "%s", "{\"asset\":{\"version\":\"2.0\"},\"meshes\":[{\"primitives\":[{\"attributes\":"
+                               "{\"POSITION\":0},\"mode\":0}]}],\"accessors\":[{\"componentType\":5126,\"count\":3,"
+                               "\"type\":\"VEC3\"}]}");
+    m = alphaville_model_read_gltf(gltf, strlen(gltf), NULL, error, sizeof error);
+    CHECK(!m && strstr(error, "no triangles"));
+    free(gltf);
+
+    /* the player's files: models/N.gltf with its .bin beside it, N.glb,
+       N.obj; the .gltf first where there are two */
+    snprintf(dir, sizeof dir, "%s/models", work);
+    make_dir(dir);
+    dart_json(json, sizeof json, "dart%20data.bin", "", 1);
+    write_file(dir, "5.gltf", json);
+    write_bytes(dir, "dart data.bin", bin, nb);
+    write_bytes(dir, "6.glb", glb, n);
+    write_file(dir, "7.obj", dart_obj);
+    write_file(dir, "8.gltf", json);
+    write_file(dir, "8.obj", "v 0 0 0\nv 1 0 0\nv 0 0 1\nf 1 2 3\n");
+    write_file(dir, "9.gltf", "not glTF");
+    CHECK(same_dart(alphaville_model(5), obj, 1.0f, none));
+    CHECK(same_dart(alphaville_model(6), obj, 1.0f, none));
+    CHECK(same_dart(alphaville_model(7), obj, 1.0f, none));
+    CHECK(same_dart(alphaville_model(8), obj, 1.0f, none));
+    CHECK(alphaville_model(9) == NULL && alphaville_model(10) == NULL);
+    CHECK(alphaville_model(5) == alphaville_model(5));
+    alphaville_model_free(obj);
+}
+
 int main(int argc, char **argv)
 {
     if (argc < 2)
@@ -1408,6 +1709,7 @@ int main(int argc, char **argv)
     test_draw_env();
     test_spu();
     test_glyphs();
+    test_models(argv[1]);
 
     if (failed)
         printf("%d check(s) failed\n", failed);

@@ -467,9 +467,9 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
 /* --- The player's own model (docs/models.md; src/game/models.h)
 
    Where the player's folder has a model for the player's aircraft
-   (models/N.obj), it is drawn for the game's: for the body seen from
-   behind (the other parts are then not drawn), and for its whole models,
-   near, middle and far. One drawer for the three: the model is fitted to
+   (models/N.gltf, N.glb or N.obj), it is drawn for the game's: for the
+   body seen from behind (the other parts are then not drawn), and for its
+   whole models, near, middle and far. One drawer for the three: the model is fitted to
    the box of the game's model it stands for, in that model's units (one
    scale, the lengths made equal, the boxes' middles together), and its
    vertices are placed as the game model's are (model_frame). It is one

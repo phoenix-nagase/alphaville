@@ -107,5 +107,6 @@ owners, and you need your own copy to play.
 ## Acknowledgements
 
 Built on [Bellissima](https://github.com/phoenix-nagase/bellissima),
-[PsyCross](https://github.com/OpenDriver2/PsyCross), [SDL](https://libsdl.org/)
-and [libchdr](https://github.com/rtissera/libchdr).
+[PsyCross](https://github.com/OpenDriver2/PsyCross), [SDL](https://libsdl.org/),
+[libchdr](https://github.com/rtissera/libchdr) and
+[cgltf](https://github.com/jkuhlmann/cgltf).

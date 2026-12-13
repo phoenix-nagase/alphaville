@@ -174,10 +174,12 @@ game's look. A player who has a model of their own can use it, below.
 
 ## Your own model
 
-A file `models/N.obj` in the folder of `alphaville.cfg` (the
-[README](../README.md) lists it for each system) is drawn for the model
-of the player's aircraft number N; the port ships none, and without a
-file the game's model is drawn. N is the game's number of the aircraft:
+A file `models/N.gltf`, `models/N.glb` or `models/N.obj` in the folder
+of `alphaville.cfg` (the [README](../README.md) lists it for each system)
+is drawn for the model of the player's aircraft number N; the port ships
+none, and without a file the game's model is drawn. Where there are two
+for one aircraft, the first of that order is read. N is the game's number
+of the aircraft:
 
 | N | | N | | N | | N | |
 |---|---|---|---|---|---|---|---|
@@ -188,8 +190,23 @@ file the game's model is drawn. N is the game's number of the aircraft:
 | 4 | F-16 | 10 | R-M01 | 16 | MiG-21 | 22 | F-15S |
 | 5 | X-29 | 11 | EF-2000 | 17 | SF-35 | 23 | XFA-27 |
 
-**The format** is Wavefront OBJ, a text format every 3D program writes.
-What is read:
+**glTF 2.0** (`.gltf`, its data in the file or in a `.bin` beside it,
+or `.glb`, all in one), the format Blender and most 3D programs export.
+What is read: the triangles of the file's scene (its default scene, else
+its first), each node's meshes placed by the node's transform and its
+parents' (a mirroring transform too); of each triangle list, strip or fan,
+the positions, the normals and the colour: the vertices' (`COLOR_0`)
+times the material's base colour factor, turned from glTF's linear
+colours into the game's (sRGB). A mesh with neither colours
+nor a material is light grey, as an OBJ's. Points and lines, textures, the
+rest of the materials, skins, morph targets and animations (the model is
+read as it stands), cameras and lights are passed over, and a file
+compressed with Draco or meshopt is refused. Blender's exporter, with
+its default "+Y Up", writes what is needed; vertex colours only where its
+options include them.
+
+**Wavefront OBJ** (`.obj`), a text format every 3D program writes. What
+is read:
 
 - `v x y z`, a vertex, with an optional colour after it, `r g b` from 0
   to 1 (Blender's "vertex colours" on export); without one the vertex is
@@ -200,14 +217,20 @@ What is read:
   its corners anti-clockwise seen from outside.
 
 Textures, materials, groups and lines are passed over: a model is its
-shape and its vertices' colours. A file without normals is given smooth
-ones. At most 21,845 triangles and 32,768 vertices.
+shape and its vertices' colours.
 
-**Axes and size.** x to the right wing, y up, z to the tail (the nose
-towards -z). Any unit: the model is scaled, the same on its three axes,
-so that its length is the game model's, and placed so that the middle of
-its box is the middle of the game model's. It turns with the aircraft
-about the game model's own centre.
+**Both**: a file without normals is given smooth ones (each vertex the
+sum of the faces about its place, each as large as its face). At most
+21,845 triangles and 32,768 vertices.
+
+**Axes and size.** An OBJ's: x to the right wing, y up, z to the tail
+(the nose towards -z). A glTF's are the format's own: y up, the nose
+towards +z (glTF's forward), the right wing towards -x; Blender's
+exporter makes them from Blender's (the nose towards -y, z up). Any
+unit: the model is scaled, the same on its three axes, so that its
+length is the game model's, and placed so that the middle of its box is
+the middle of the game model's. It turns with the aircraft about the
+game model's own centre.
 
 **Where it is drawn**: for the player's aircraft in the flight, seen
 from behind (`model=original`: for the body, lit by the sun; the game's
@@ -219,20 +242,21 @@ exhaust, shadow and missiles are drawn as with the game's model, at the
 game model's places.
 
 A file that cannot be used is named in `Alphaville.log`, with why
-(`models: models/0.obj is not used: no faces (lines "f") in it`); one
-that is read is named on the game's output, with its vertices and
-triangles.
+(`models: models/0.obj is not used: no faces (lines "f") in it`,
+`models: models/0.gltf is not used: a file of its data (.bin) is not
+there`); one that is read is named on the game's output, with its
+vertices and triangles.
 
 **One drawer.** The game's model, the game's whole model with its
 normals worked out, and a file's model go through one place
 (`model_draw`, `flt_main_models.inc`): it asks whether the model about to
 be drawn is one of the player's aircraft's and has a file
-(`model_replacement`; `src/game/models.c` reads it), and draws that
-(`model_replace`), fitted to the box of the game model it stands for and
-placed by the same rotation and translation, as one mesh by its depths;
-else the game's faces, lit by the sun or not. glTF would be read into the
-same structure; it needs a loader vendored (cgltf, MIT), which is not
-done.
+(`model_replacement`; `src/game/models.c` reads it, an OBJ by its own
+reader and glTF through [cgltf](https://github.com/jkuhlmann/cgltf), a
+single header vendored in `extern/cgltf`, both into one structure), and
+draws that (`model_replace`), fitted to the box of the game model it
+stands for and placed by the same rotation and translation, as one mesh
+by its depths; else the game's faces, lit by the sun or not.
 
 ## Adding an aircraft
 
@@ -277,7 +301,7 @@ missiles=64 rails=2 gun=0                                plr_ac_flags_tbl's bits
 stats=a,b,c,d,e,f,g                                      the hangar's bars
 price=...
 place=15            the place of the line-ups it takes, or "free" (below)
-model.obj           its model (the format above)
+model.gltf          its model (a format above)
 ```
 
 and the steps, in the order they can be built and tested:

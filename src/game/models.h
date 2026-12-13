@@ -1,19 +1,22 @@
 /* Replacement aircraft models (docs/models.md): a model the player
-   supplies for one of the game's aircraft, a file models/N.obj in the
-   player's folder (N the game's number of the aircraft, 0 the A-4), read
+   supplies for one of the game's aircraft, a file models/N.gltf, N.glb or
+   N.obj in the player's folder (N the game's number of the aircraft, 0 the
+   A-4), read
    when the aircraft is first drawn and drawn in place of the game's model
    of the player's aircraft (src/game/replace/dat00/flt_main_models.inc).
    Nothing is shipped: without a file the game's model is drawn. */
 #ifndef ALPHAVILLE_MODELS_H
 #define ALPHAVILLE_MODELS_H
 
+#include <stddef.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/* A model read, in the game's axes: x to the right, y down, z forward (a
-   file's are x right, y up, z to the tail: both turned over), in the
-   file's units. */
+/* A model read, in the game's axes: x to the right, y down, z forward (an
+   OBJ's are x right, y up, z to the tail: both turned over; a glTF's x to
+   the left, y up, z forward), in the file's units. */
 typedef struct
 {
     float at[3];     /* the place */
@@ -39,8 +42,9 @@ typedef struct
 #define ALPHAVILLE_MODEL_AIRCRAFT 24
 
 /* The player's model for the aircraft of the game's number, read the
-   first time it is asked for; NULL without a file, or with one that
-   cannot be read (the log says why, once). */
+   first time it is asked for, from the first of models/N.gltf, N.glb and
+   N.obj that is there; NULL without a file, or with one that cannot be
+   read (the log says why, once). */
 const AlphavilleModel *alphaville_model(int aircraft);
 
 /* Reads a model from the text of a Wavefront OBJ file (docs/models.md says
@@ -48,6 +52,14 @@ const AlphavilleModel *alphaville_model(int aircraft);
    The caller frees it with alphaville_model_free. */
 AlphavilleModel *alphaville_model_read(const char *text, char *error, int error_size);
 void alphaville_model_free(AlphavilleModel *m);
+
+/* Reads a model from a glTF 2.0 file's bytes, a .gltf (its text) or a .glb
+   (docs/models.md says what of the format is read); path is the file's, for
+   the files of data a .gltf names beside it (NULL: only data within the
+   file). NULL, and why in error, when it has none. Freed with
+   alphaville_model_free. */
+AlphavilleModel *alphaville_model_read_gltf(const void *data, size_t size, const char *path, char *error,
+                                            int error_size);
 
 /* The model put in the place of one of the game's, whose vertices' box is
    low to high in the game model's own units: what a place of the model is

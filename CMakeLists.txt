@@ -161,13 +161,17 @@ endif()
 # flight's wide view, glyphs.c the port's own letters and text.c the text
 # drawn with them (text=vector), assets.c what the game's C takes from the disc,
 # extras.c the level select's and the model viewer's requests and what the
-# game says of them, extras_menu.cpp their rows in the settings menu.
+# game says of them, extras_menu.cpp their rows in the settings menu;
+# models.c reads the player's own aircraft models, glTF through cgltf
+# (extern/cgltf, a single header of the release v1.15, MIT; cgltf.c is its
+# implementation).
 target_sources(alphaville PRIVATE
     src/game/game.c src/game/config.c src/game/controls.c src/game/extras_menu.cpp
     src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c src/game/extras.c
-    src/game/models.c src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/glyphs.c src/game/text.c src/game/assets.c src/game/music.c src/game/movie.c
+    src/game/models.c src/game/cgltf.c src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/glyphs.c src/game/text.c src/game/assets.c src/game/music.c src/game/movie.c
     src/game/frame_report.c)
 target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
+target_include_directories(alphaville PRIVATE extern/cgltf)
 # develop.c reads a development build's options, which the port's
 # development versions of game code (src/game/develop/, cmake/Game.cmake)
 # act on.
