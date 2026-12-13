@@ -264,6 +264,19 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/touch.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The GL context lost and made again twice in a flight, against a run
+    # without (tests/context.py).
+    set(_context "--mission;1;--fly;--window;640x480;--log;state;--quit;7.6;--script")
+    add_test(NAME context COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/context
+        "-DARGS=${_context};${CMAKE_CURRENT_SOURCE_DIR}/scripts/context.txt;--shots;${_work}/context/shots:0.5:4"
+        "-DBASELINE=${_context};${CMAKE_CURRENT_SOURCE_DIR}/scripts/context-baseline.txt;--shots;${_work}/context/baseline-shots:0.5:4"
+        "-DSETTINGS=text=vector"
+        "-DBASELINE_SETTINGS=text=vector"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/context.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The analog throttle, in the modern preset: the speed rises as fast as
     # the trigger is pulled (tests/throttle.py).
     add_test(NAME throttle COMMAND ${CMAKE_COMMAND}

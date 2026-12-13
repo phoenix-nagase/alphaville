@@ -133,10 +133,26 @@ When the game goes to the background (the home button, a call), SDL pauses
 its thread at the next event pump and stops its audio, and PsyCross stops
 counting vblanks, so the game does not run on behind the player's back;
 back in the foreground, all three resume where they were. On Android the
-GL context survives this (SDL keeps it, and recreates only the surface),
-which the emulator confirms. A device that loses the context anyway (rare
-on current Android) would need the textures and video memory uploaded
-again, which is not done yet.
+GL context usually survives this (SDL keeps it, and recreates only the
+surface). A device that loses it anyway (rare on current Android) has SDL
+make another as the game comes back (`SDL_RENDER_DEVICE_RESET`), and
+PsyCross makes every object of the old one again in it: its textures (the
+video memory's, uploaded again from its copy on the CPU, the colour
+table, the far ground's copies, the vector shapes' masks), its shaders,
+framebuffers, render targets and buffers, and its timer queries; the
+overlay makes Dear ImGui's again, and the movies' pictures are made again
+at their next frame. The game's state is untouched; what the GPU had drawn
+into the video memory and not yet copied back is drawn again by the next
+frame.
+
+To try it on a device or the emulator, `adb shell setprop
+debug.alphaville.losecontext 1` has the game delete its context as it goes
+to the background, as such a device does; back in the foreground the log
+says `the GL context made again (1), every object with it`, and the game
+goes on as it was. `adb shell setprop debug.alphaville.losecontext 0`
+turns it off. A development build's `--script` loses it on a desktop
+(`SECONDS context lose`), which the `context` test does twice in a
+flight.
 
 The back button opens and closes the port's settings menu, as F1 does on a
 desktop, rather than ending the game. The game has no quit of its own (on a
@@ -179,7 +195,6 @@ launcher yet.
 
 ## What is left
 
-- the GL context restored after a loss;
 - a release signing configuration and a release APK;
 - testing on devices: the refresh rates above 60 Hz, controllers,
   performance with antialiasing at the screen's size.

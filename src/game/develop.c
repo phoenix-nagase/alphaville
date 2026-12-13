@@ -1077,6 +1077,7 @@ typedef struct
     int touch_id;     /* the finger */
     float touch_x, touch_y; /* where, as fractions of the window, or */
     char *touch_name; /* the middle of the touch control of that name (touch.h) */
+    int lose;         /* "context lose": the GL context lost and made again */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -1400,7 +1401,9 @@ static int develop_press_args(const char *list)
    "SECONDS touch FINGER X Y" puts a finger (a number) on the screen at X, Y
    (fractions of the window's width and height from its top left), or moves
    it there, "SECONDS touch FINGER CONTROL" to the middle of a touch control
-   (touch.h: cross, start, menu...), and "SECONDS touch FINGER up" lifts it.
+   (touch.h: cross, start, menu...), and "SECONDS touch FINGER up" lifts it;
+   "SECONDS context lose" deletes the GL context and makes another, every
+   GPU object made again in it.
    # starts a comment; the times go up. */
 static int develop_script_args(const char *path)
 {
@@ -1457,6 +1460,12 @@ static int develop_script_args(const char *path)
             }
             else
                 goto bad;
+        }
+        else if (strcmp(word, "context") == 0)
+        {
+            if (words != 3 || strcmp(list, "lose") != 0)
+                goto bad;
+            l->lose = 1;
         }
         else if (strcmp(word, "pad") == 0)
         {
@@ -1539,7 +1548,7 @@ bad:
     alphaville_error("--script: %s, line %d: not \"SECONDS BUTTON\", "
             "\"SECONDS every BUTTON:SECONDS,...\", \"SECONDS pad NAME VALUE\", "
             "\"SECONDS window WxH\", \"SECONDS key NAME\", \"SECONDS set KEY VALUE\" or "
-            "\"SECONDS touch FINGER X Y|CONTROL|up\", in order",
+            "\"SECONDS touch FINGER X Y|CONTROL|up\" or \"SECONDS context lose\", in order",
             path, number);
     fclose(f);
     return 0;
@@ -1758,6 +1767,14 @@ static void develop_window_lines(void)
         }
         if (script[next].touch)
             continue; /* develop_touch_lines */
+        if (script[next].lose)
+        {
+            /* the GL context deleted and another made, as a device that
+               loses it does: every object made again (PsyX_LoseContext) */
+            if (!PsyX_LoseContext())
+                alphaville_error("--script: the GL context could not be lost and made again");
+            continue;
+        }
         if (script[next].key)
         {
             SDL_zero(e);

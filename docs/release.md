@@ -288,6 +288,10 @@ it in the middle of a touch control (`cross`, `l1`, `start`, `menu`;
 [controls](controls.md#touch)), and `SECONDS touch FINGER up` lifts it.
 The game sees a finger when it sees a pad line of the same time. The touch
 controls log what the fingers do (`alphaville: touch: down on cross`).
+`SECONDS context lose` deletes the GL context and makes another, as an
+Android device that does not keep it while the game is in the background
+does: every object of PsyCross's and the overlay's is made again in the
+new one ([android](android.md#the-lifecycle)).
 
 ```
 0.5 touch 1 0.2 0.75   # a finger on the stick's side: the stick

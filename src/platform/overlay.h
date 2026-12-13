@@ -41,6 +41,10 @@ void alphaville_overlay_group(const char *kind, void (*draw)(void));
    the focus comes to it, the log says "menu: at NAME" (for a test). */
 void alphaville_overlay_item(const char *name, const char *help);
 
+/* The GL context lost (made 0) and made again (1) (PsyX_SetContextHook):
+   ImGui's objects forgotten, then made again. */
+void alphaville_overlay_context(int made);
+
 /* The game's hook for SDL's events (an SDL_Event*) while the menu is
    closed, before the settings' keys: it returns 1 for an event it took. */
 void alphaville_overlay_events(int (*hook)(const void *event));

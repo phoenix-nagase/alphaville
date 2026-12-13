@@ -7,6 +7,7 @@
 
 #include <jni.h>
 #include <libcd.h>
+#include <sys/system_properties.h>
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -117,6 +118,39 @@ void alphaville_android_refused(const char *why)
         (*env)->ExceptionClear(env);
     (*env)->DeleteLocalRef(env, cls);
     (*env)->DeleteLocalRef(env, activity);
+}
+
+/* The test's loss of the context (android.h). */
+static SDL_GLContext android_context;
+static int android_watching;
+
+/* On SDL's Java thread, as the activity pauses: the context, still current
+   on the game's thread until SDL lets it go there before the pause, is
+   deleted then (EGL deletes it once no thread has it). */
+static int SDLCALL android_background(void *userdata, SDL_Event *event)
+{
+    char value[PROP_VALUE_MAX] = "";
+
+    (void)userdata;
+    if (event->type != SDL_APP_DIDENTERBACKGROUND || !android_context)
+        return 1;
+    __system_property_get("debug.alphaville.losecontext", value);
+    if (strcmp(value, "1") != 0)
+        return 1;
+    printf("alphaville: android: the GL context deleted in the background (debug.alphaville.losecontext)\n");
+    SDL_GL_DeleteContext(android_context);
+    android_context = NULL;
+    return 1;
+}
+
+void alphaville_android_context(int made)
+{
+    android_context = made ? SDL_GL_GetCurrentContext() : NULL;
+    if (!android_watching)
+    {
+        SDL_AddEventWatch(android_background, NULL);
+        android_watching = 1;
+    }
 }
 
 #endif /* __ANDROID__ */

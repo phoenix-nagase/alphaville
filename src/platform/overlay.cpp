@@ -527,6 +527,18 @@ static void overlay_draw(void)
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 }
 
+void alphaville_overlay_context(int made)
+{
+    if (!overlay_ready)
+        return;
+    /* the renderer's objects, deleted before anything is made in the new
+       context (which ignores their names), made again at the next frame */
+    if (!made)
+        ImGui_ImplOpenGL3_Shutdown();
+    else
+        ImGui_ImplOpenGL3_Init(NULL);
+}
+
 void alphaville_overlay_init(void)
 {
     g_cfg_eventHook = overlay_event;

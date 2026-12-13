@@ -165,6 +165,18 @@ static void clear_frames(long frames)
     }
 }
 
+/* The GL context lost and made again (PsyX_SetContextHook): the overlay's
+   objects, and on Android the context kept for a test's loss. */
+static void context_made(int made)
+{
+    alphaville_overlay_context(made);
+#ifdef __ANDROID__
+    alphaville_android_context(made);
+#endif
+    if (made)
+        printf("alphaville: the GL context made again (%u), every object with it\n", PsyX_ContextsMade());
+}
+
 int main(int argc, char **argv)
 {
     long frames = -1;
@@ -216,6 +228,10 @@ int main(int argc, char **argv)
     alphaville_game_window(&width, &height);
     PsyX_Initialise("Alphaville", width, height, 0);
     set_window_title();
+    PsyX_SetContextHook(context_made);
+#ifdef __ANDROID__
+    alphaville_android_context(1);
+#endif
     g_dbg_gameDebugKeys = keys;
 #ifndef ALPHAVILLE_DEVELOPMENT
     /* PsyCross's own debug keys (F3 to F6, F12, Backspace) only in a
