@@ -1438,7 +1438,9 @@ static size_t png_chunk(unsigned char *out, const char *kind, const unsigned cha
 static size_t png_write(unsigned char *out, int w, int h, int depth, int type, const unsigned char *rows, size_t stride,
                         const unsigned char *plte, int colours, const unsigned char *trns, int ntrns)
 {
-    static unsigned char filtered[1 << 20], z[(1 << 20) + 4096];
+    /* on the heap: the game's memory check counts the program's own
+       variables (src/game/memory.c), and ASan's padding makes them larger */
+    unsigned char *filtered = (unsigned char *)malloc(1 << 20), *z = (unsigned char *)malloc((1 << 20) + 4096);
     const int channels = type == 0 ? 1 : type == 2 ? 3 : type == 3 ? 1 : type == 4 ? 2 : 4;
     const int bpp = channels * depth / 8 < 1 ? 1 : channels * depth / 8;
     unsigned char head[13];
@@ -1500,6 +1502,8 @@ static size_t png_write(unsigned char *out, int w, int h, int depth, int type, c
         at += png_chunk(out + at, "tRNS", trns, (size_t)ntrns);
     at += png_chunk(out + at, "IDAT", z, zn);
     at += png_chunk(out + at, "IEND", NULL, 0);
+    free(filtered);
+    free(z);
     return at;
 }
 
@@ -1897,8 +1901,11 @@ static void test_models(const char *work)
     /* textured: a picture of 2 by 2 (red, green; blue, white), each pixel
        a square of 128 texels; one of 512 by 512, a checkerboard, averaged */
     {
-        static unsigned char png[300000], tbin[300000], tglb[310000], rows2[600 * 1600];
-        static char tjson[8192], uri[400000];
+        /* on the heap, as png_write's */
+        unsigned char *png = (unsigned char *)malloc(300000), *tbin = (unsigned char *)malloc(300000),
+                      *tglb = (unsigned char *)malloc(310000), *rows2 = (unsigned char *)malloc(600 * 1600);
+        char *uri = (char *)malloc(400000);
+        static char tjson[8192];
         const unsigned char quad[2][6] = { { 255, 0, 0, 0, 255, 0 }, { 0, 0, 255, 255, 255, 255 } };
         size_t np, nt, ng;
         const unsigned char *t;
@@ -1987,7 +1994,7 @@ static void test_models(const char *work)
         m = alphaville_model_read_gltf(tjson, strlen(tjson), dir, error, sizeof error);
         CHECK(m && m->texture && m->texture_width == 2 && memcmp(m->texture + 255 * 4, "\x00\xff\x00\xff", 4) == 0);
         alphaville_model_free(m);
-        snprintf(uri, sizeof uri, "data:image/png;base64,");
+        snprintf(uri, 400000, "data:image/png;base64,");
         base64(png, np, uri + strlen(uri));
         dart_textured_json(tjson, sizeof tjson, "dart%20data.bin", nt, 4, uri, "");
         m = alphaville_model_read_gltf(tjson, strlen(tjson), dir, error, sizeof error);
@@ -2026,6 +2033,11 @@ static void test_models(const char *work)
             CHECK(even);
         }
         alphaville_model_free(m);
+        free(png);
+        free(tbin);
+        free(tglb);
+        free(rows2);
+        free(uri);
     }
 
     /* what cannot be used, and why */
