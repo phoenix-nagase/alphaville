@@ -88,6 +88,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Settings](docs/settings.md): `alphaville.cfg`.
 - [Extras](docs/extras.md): the level select and the model viewer.
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
+- [Android](docs/android.md): the APK, and what is left to do.
 - [Releases and development builds](docs/release.md): the packages, and
   the development build's switches for testing.
 - [Testing](docs/testing.md): the tests, with your disc and without.
