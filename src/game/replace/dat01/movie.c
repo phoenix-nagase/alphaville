@@ -123,7 +123,7 @@ static void mov_port_show(int w, int h)
         setPolyFT4(p);
         setShadeTex(p, 1);
         setXYWH(p, x0 + x, y0, width, h);
-        setUVWH(p, 0, 0, width, h);
+        setUVWH(p, ALPHAVILLE_MOVIE_MARGIN, ALPHAVILLE_MOVIE_MARGIN, width, h);
         AddPrim(&mov_port_ot[1], p);
         SetPsyXTexture(&mov_port_textures[i], mov_port_tex[i],
                        ALPHAVILLE_MOVIE_TEXTURE, ALPHAVILLE_MOVIE_TEXTURE);

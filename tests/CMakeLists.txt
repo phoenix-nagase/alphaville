@@ -330,6 +330,28 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/text.py;menus"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The picture filters (tests/filters.py): the menus' pictures with
+    # pictures=scale2x through mission 1's briefing, flight and debriefing
+    # (filtered in the menus, not in the flight; the state the same), and
+    # the movie after the logos with movies=cubic (its two halves filtered
+    # in every frame).
+    set(_pictures "--mission;1;--window;1440x1080;--finish;won:5;--press;cross:3,start:5;--quit;75;--log;state,text")
+    add_test(NAME filters-pictures COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/filters-pictures
+        "-DARGS=${_pictures}"
+        "-DSETTINGS=pictures=scale2x"
+        "-DBASELINE=${_pictures}"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/filters.py;pictures"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME filters-movies COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/filters-movies
+        "-DARGS=--window;1440x1080;--quit;30;--log;text"
+        "-DSETTINGS=movies=cubic"
+        "-DBASELINE=--window;1440x1080;--quit;30;--log;text"
+        "-DEXPECT=alphaville"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/filters.py;movies"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The draw distance (distance=far, farther; tests/distance.py): missions
     # 1 (an interception over the sea), 16 (the canyon) and 8 (the attack
     # on a mine: buildings and ground units), shooting (tests/scripts/combat.txt), with the setting

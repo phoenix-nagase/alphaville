@@ -441,6 +441,22 @@ void alphaville_text_apply(int vector)
 
 void alphaville_text_frame(int screen)
 {
+#ifdef ALPHAVILLE_DEVELOPMENT
+    /* --log text: the frame's pictures and movie quads drawn filtered
+       (pictures, movies; PsyCross's counts), when there are any */
+    if (alphaville_develop_log & ALPHAVILLE_LOG_TEXT)
+    {
+        static unsigned int pictures_before, movie_before;
+        const unsigned int pictures = PsyX_PictureFilterCount(), movie = PsyX_RGBAFilterCount();
+
+        if (pictures != pictures_before || movie != movie_before)
+            printf("alphaville: filters: frame: pictures %u movie %u\n", pictures - pictures_before,
+                   movie - movie_before);
+        pictures_before = pictures;
+        movie_before = movie;
+    }
+#endif
+
     if (!text_vector)
         screen = ALPHAVILLE_TEXT_NONE;
     if (screen != text_screen)

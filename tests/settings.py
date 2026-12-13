@@ -56,7 +56,7 @@ class Frame:
          self.past_objects, self.past_models, self.past_effects, self.frames, self.updates,
          self.logic, self.sunlit, self.lit) = (int(x) for x in g[15:30])
         # text=vector: the primitives drawn as the port's shapes (after the line's other numbers)
-        shapes = re.search(r"; shapes (\d+)$", m.string)
+        shapes = re.search(r"; shapes (\d+) pictures \d+ movie \d+$", m.string)
         self.shapes = int(shapes.group(1)) if shapes else 0
 
 
@@ -129,7 +129,7 @@ def settings_test(work, out):
                 if c[0] == m.group(1) and c[1] == m.group(2) and c[3] is None:
                     c[3] = len(frames)
     check(len(frames) > 600, f"--log settings has the frames drawn ({len(frames)})")
-    check(len(changes) == 46, f"every change of the script saved ({len(changes)} of 46)")
+    check(len(changes) == 52, f"every change of the script saved ({len(changes)} of 52)")
     first = next(f for f in frames if f.meshes > 0)
     # the flight's frames each begin with the background's fill (SetDrawEnv's
     # isbg, PsyCross's TILE after the mask setting)

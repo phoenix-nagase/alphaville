@@ -50,6 +50,11 @@ void alphaville_view_init(int wide, int hud_edges);
    wide (PsyX_SetLineWidth); 0 for the console's. */
 void alphaville_view_lines(int thin);
 
+/* pictures=smooth, scale2x: the filter (PsyX_SetPictureFilter's) the
+   pictures of the title's and the briefings' screens are drawn with; 0
+   for none. The flight's HUD is never filtered so. */
+void alphaville_view_pictures(int filter);
+
 /* A range of the HUD's packets kept to the edges of the wide view its side
    names (Bellissima's HUD_ANCHOR, which the prelude maps here). */
 void alphaville_hud_anchor(int slot, const void *start, const void *end, int side);

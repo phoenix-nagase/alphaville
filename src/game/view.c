@@ -129,6 +129,13 @@ void alphaville_view_drawn(int *width, int *height, int *anchored, float *line)
     *line = view_line;
 }
 
+static int view_pictures;
+
+void alphaville_view_pictures(int filter)
+{
+    view_pictures = filter;
+}
+
 void alphaville_view_lines(int thin)
 {
     view_thin_lines = thin;
@@ -185,6 +192,8 @@ void alphaville_view_frame(void)
        window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
     view_line = view_thin_lines && flight ? 0.5f : 1.0f;
     PsyX_SetLineWidth(view_line);
+    /* pictures=smooth, scale2x: the menus' pictures filtered. */
+    PsyX_SetPictureFilter(menus ? view_pictures : 0);
     /* text=vector: the screen's text as the port's strokes (text.h). */
     alphaville_text_frame(flight ? ALPHAVILLE_TEXT_FLIGHT : menus ? ALPHAVILLE_TEXT_MENUS : ALPHAVILLE_TEXT_NONE);
     /* The HUD's ranges are the flight's: in other screens the memory holds

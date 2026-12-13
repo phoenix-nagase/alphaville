@@ -38,6 +38,9 @@ void alphaville_movie_close(void);
 
 /* The pictures' textures: square, of this many pixels. */
 #define ALPHAVILLE_MOVIE_TEXTURE 256
+/* The margin about a half in its texture: the half's first texel is at
+   (ALPHAVILLE_MOVIE_MARGIN, ALPHAVILLE_MOVIE_MARGIN). */
+#define ALPHAVILLE_MOVIE_MARGIN 2
 
 /* Puts a decoded picture of width by height, 24 bits a pixel (red, green,
    blue; rows of width), in two textures of the host's in true colour: its
