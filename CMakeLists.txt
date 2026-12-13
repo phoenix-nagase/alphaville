@@ -201,9 +201,14 @@ target_sources(alphaville PRIVATE
 target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
 # develop.c reads a development build's options, which the port's
 # development versions of game code (src/game/develop/, cmake/Game.cmake)
-# act on.
+# act on; glyph_sheet.c writes --glyph-sheet's page, its pictures PNGs by
+# miniz (libchdr's, with its compression: cmake/PsyCross.cmake).
 if(ALPHAVILLE_DEVELOPMENT)
-    target_sources(alphaville PRIVATE src/game/develop.c)
+    target_sources(alphaville PRIVATE src/game/develop.c src/game/glyph_sheet.c)
+    # miniz's header as libchdr's copy is built (linked through it)
+    get_target_property(_miniz_dir miniz SOURCE_DIR)
+    target_include_directories(alphaville PRIVATE ${_miniz_dir})
+    target_compile_definitions(alphaville PRIVATE $<TARGET_PROPERTY:miniz,INTERFACE_COMPILE_DEFINITIONS>)
     target_compile_definitions(alphaville PRIVATE ALPHAVILLE_DEVELOPMENT)
     if(NOT EMSCRIPTEN AND NOT ANDROID)
         enable_testing()
