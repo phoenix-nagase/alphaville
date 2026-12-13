@@ -22,7 +22,7 @@ import time
 import urllib.parse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from android_smoke import FIRST, PACKAGE, STAGE, adb, game_running, shell, wait  # noqa: E402
+from android_smoke import FIRST, PACKAGE, STAGE, adb, awake, game_running, shell, wait  # noqa: E402
 
 ROUNDS = 2
 LOADING = 45  # seconds from PsyCross's start
@@ -65,8 +65,8 @@ def main():
     shell("run-as %s cp %s/disc.xml shared_prefs/disc.xml" % (PACKAGE, STAGE))
 
     # the screen on and unlocked: an activity behind the lock screen is paused at once
-    shell("input keyevent KEYCODE_WAKEUP")
-    shell("wm dismiss-keyguard")
+    shell("svc power stayon true", check=False)
+    awake()
     shell("setprop debug.alphaville.losecontext 1")
     # room for the game's lines among the system's (a busy emulator fills the default in minutes)
     adb("logcat", "-G", "16M", check=False)
@@ -80,6 +80,7 @@ def main():
     for round in range(1, ROUNDS + 1):
         shell("input keyevent KEYCODE_HOME")
         time.sleep(5)
+        awake()
         shell("monkey -p %s -c android.intent.category.LAUNCHER 1" % PACKAGE)
         if not wait("the context deleted in the background (%d)" % round,
                     lambda: log().count("the GL context deleted in the background") >= round, 120):

@@ -146,6 +146,8 @@ public class DiscActivity extends Activity {
         shownText = text;
         shownTrouble = trouble;
         message.setText(text);
+        // in the log too (tests/android_smoke.py reads it where the screen cannot be read)
+        Log.i(TAG, "first screen: " + text.replace('\n', ' '));
         Disc disc = Disc.remembered(this);
         StringBuilder names = new StringBuilder();
         for (String n : disc.names)

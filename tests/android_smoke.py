@@ -71,6 +71,42 @@ def screen_text():
     return ""
 
 
+def awake():
+    """The screen on and unlocked: an activity behind a dark or locked screen is not resumed, and
+    the first screen is given the game's result only when it is (a slow emulator's screen can go
+    dark while the game starts)."""
+    shell("input keyevent KEYCODE_WAKEUP", check=False)
+    shell("wm dismiss-keyguard", check=False)
+
+
+def first_screen_says(text):
+    """The first screen shows text: in uiautomator's dump, or in the log, where DiscActivity says
+    what it shows (a dump of a slow emulator's screen is sometimes empty)."""
+    if text in screen_text():
+        return True
+    shown = adb("logcat", "-d", "-s", "alphaville:I", check=False)
+    return any("first screen: " in l and text in l for l in shown.splitlines())
+
+
+def first_screen(text, seconds):
+    """Waits for the first screen to show text, the screen kept awake; halfway, the first screen is
+    brought to the front (its task, as the launcher would), should the system have left it behind."""
+    end = time.time() + seconds
+    half = time.time() + seconds / 2
+    fronted = False
+    while time.time() < end:
+        awake()
+        if first_screen_says(text):
+            return True
+        if not fronted and time.time() > half:
+            shell("am start -n " + FIRST, check=False)
+            fronted = True
+        time.sleep(3)
+    print("android-smoke: waited %d s for the first screen to say: %s" % (seconds, text))
+    print(screen_text())
+    return False
+
+
 def game_running():
     return shell("pidof " + GAME, check=False).strip() != ""
 
@@ -91,11 +127,15 @@ def main():
     adb("wait-for-device")
     print(adb("install", "-r", "-t", apk, timeout=600).strip())
     shell("pm clear " + PACKAGE)
+    # the screen kept on while plugged in (an emulator is), and room in the log for the game's lines
+    shell("svc power stayon true", check=False)
+    adb("logcat", "-G", "16M", check=False)
+    awake()
 
     # 1. nothing chosen
+    adb("logcat", "-c")
     shell("am start -W -n " + FIRST)
-    if not wait("the first screen", lambda: "from your own disc image" in screen_text(), 60):
-        print(screen_text())
+    if not first_screen("from your own disc image", 120):
         failed += 1
     if game_running():
         print("android-smoke: the game started with no image chosen")
@@ -130,6 +170,7 @@ def main():
         shell("run-as %s cp %s/disc.xml shared_prefs/disc.xml" % (PACKAGE, STAGE))
 
     adb("logcat", "-c")
+    awake()
     shell("am start -W -n " + FIRST)
     want = 'is not Ace Combat 2: its volume is "%s"' % disc_refused.VOLUME
     log = []
@@ -146,8 +187,7 @@ def main():
         failed += 1
     if not wait("the game's process to end", lambda: not game_running(), 60):
         failed += 1
-    if not wait("the first screen to say why", lambda: want in screen_text(), 60):
-        print(screen_text())
+    if not first_screen(want, 180):
         failed += 1
     crash = adb("logcat", "-d", "-b", "crash", check=False)
     if PACKAGE in crash:

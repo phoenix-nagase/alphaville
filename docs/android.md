@@ -185,7 +185,12 @@ and not start the game; then, with an image that is not the game's
 remembered as chosen (a cue sheet and its `.bin` in the app's own folder),
 the game must start in its process, open both through its descriptors,
 refuse the image by its volume's name in its log, end, and the first screen
-must say why.
+must say why. The first screen writes what it shows to the log
+(`first screen: ...`), which the test reads where uiautomator's dump of a
+slow emulator's screen comes back empty; it keeps the screen on and
+unlocked, since Android gives the first screen the game's result only once
+it is in the foreground again, and brings it to the front if it has not
+said why after half its wait (three minutes).
 
 Runs with the disc are local only. On an emulator or a device with
 developer options, after `adb push`ing the image to `Download/` and choosing
