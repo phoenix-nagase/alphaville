@@ -407,8 +407,10 @@ drawn so far, which `--trace-motion` counts by:
   ground's cells and their faces, the map's objects, the aircraft, ground
   units and missiles, and the effects); the flight's frames, updates
   and logic steps so far (`framerate`, `logic`); and the whole model's
-  faces lit by the sun (`model=remastered`, `sunlit N`) and the corners
-  lit per pixel (`lit corners N`). A change during play prints
+  faces lit by the sun (`model=remastered`, `sunlit N`), the corners
+  lit per pixel (`lit corners N`), and the player's own model drawn for
+  the game's and its triangles (`replaced N triangles N`,
+  [models](models.md#your-own-model)). A change during play prints
   `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
   effect` when it is put in effect, before the frame it is drawn with.
 - `cost`: every frame drawn in the flight, its replay and the demo, what it

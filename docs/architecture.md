@@ -2127,7 +2127,11 @@ the aircraft's axes, as `obj_draw_all` sets it for the model seen from
 behind; the faces are then lit as that model's are (`model_light`), and
 where the game would draw the player's middle or far model
 (`mdl_draw_ft`) the near one is drawn at four times the place, its
-quarter units ([remastered models](models.md)). `hud_frame` (`hud_init.c`) is drawn from the game's
+quarter units ([remastered models](models.md)). A model of the
+player's own for the aircraft (`models/N.obj` in the player's folder,
+read by `src/game/models.c`) is drawn in place of any of these by the
+same function, `model_draw`, as one mesh fitted to the game model's box
+([your own model](models.md#your-own-model)). `hud_frame` (`hud_init.c`) is drawn from the game's
 camera, so that the HUD picks and keeps targets as the game would; the
 target boxes are projected again from the turned view
 (`hud_draw_markers`, `hud_targets.c`), with a box added, drawn only, for
