@@ -21,6 +21,9 @@
 #include "prefs.h"
 #include "settings.h"
 #include "log.h"
+#ifdef __ANDROID__
+#include "android.h"
+#endif
 
 /* What the disc must be (alphaville_disc_expect): the game's volume, and
    its release's program, which SYSTEM.CNF names. */
@@ -57,7 +60,11 @@ static void disc_usage(char *text, size_t len)
 static void disc_message(const char *text)
 {
     alphaville_error("%s", text);
-#ifndef __EMSCRIPTEN__
+#if defined(__ANDROID__)
+    /* Android: the activity's first screen says it, and asks for another
+       image (android.c). */
+    alphaville_android_refused(text);
+#elif !defined(__EMSCRIPTEN__)
     if (!PsyX_IsVirtualTime())
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Alphaville", text, NULL);
 #endif

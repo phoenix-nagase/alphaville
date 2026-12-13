@@ -58,12 +58,39 @@ add_subdirectory(${LIBCHDR_DIR} ${CMAKE_BINARY_DIR}/libchdr EXCLUDE_FROM_ALL)
 target_link_libraries(psycross PRIVATE chdr-static)
 target_compile_definitions(psycross PRIVATE USE_CHD)
 
+# OpenGL ES 3.0 (CMakeLists.txt, ALPHAVILLE_GLES; Android's): PsyCross's
+# renderer for it (PSYX_GLES3, include/PsyX/PsyX_render.h), its functions
+# from the system's library (libGLESv2 on Linux), WebGL 2 on the web.
+if(ALPHAVILLE_GLES)
+    target_compile_definitions(psycross PUBLIC PSYX_GLES3)
+endif()
+
 if(EMSCRIPTEN)
     # SDL2 from Emscripten's ports.
     target_compile_options(psycross PUBLIC "SHELL:-s USE_SDL=2")
+    if(ALPHAVILLE_GLES)
+        set(_webgl "SHELL:-s MIN_WEBGL_VERSION=2" "SHELL:-s MAX_WEBGL_VERSION=2" "SHELL:-s FULL_ES3=1")
+    else()
+        set(_webgl "SHELL:-s FULL_ES2=1")
+    endif()
     target_link_options(psycross PUBLIC
-        "SHELL:-s USE_SDL=2" "SHELL:-s FULL_ES2=1" "SHELL:-s ASYNCIFY=1"
+        "SHELL:-s USE_SDL=2" ${_webgl} "SHELL:-s ASYNCIFY=1"
         "SHELL:-s ALLOW_MEMORY_GROWTH=1")
+elseif(ANDROID)
+    # SDL2 built here, from its source (extern/SDL, a submodule only the
+    # Android build fetches: docs/android.md), as the shared library its
+    # Java activity loads; OpenGL ES 3 from the system, and its log.
+    # SDL_DIR may name another copy of the same release.
+    set(SDL_DIR ${PROJECT_SOURCE_DIR}/extern/SDL CACHE PATH "SDL2's source (Android)")
+    if(NOT EXISTS ${SDL_DIR}/CMakeLists.txt)
+        message(FATAL_ERROR "SDL2's source is not in ${SDL_DIR}: "
+            "git -c submodule.extern/SDL.update=checkout submodule update --init extern/SDL")
+    endif()
+    set(SDL_SHARED ON CACHE BOOL "" FORCE)
+    set(SDL_STATIC OFF CACHE BOOL "" FORCE)
+    set(SDL_TEST OFF CACHE BOOL "" FORCE)
+    add_subdirectory(${SDL_DIR} ${CMAKE_BINARY_DIR}/SDL EXCLUDE_FROM_ALL)
+    target_link_libraries(psycross PUBLIC SDL2::SDL2 GLESv3 log android ${CMAKE_DL_LIBS})
 else()
     find_package(SDL2 CONFIG REQUIRED)
     if(TARGET SDL2::SDL2)
@@ -76,6 +103,11 @@ else()
 
     find_package(Threads REQUIRED)
     target_link_libraries(psycross PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
+
+    if(ALPHAVILLE_GLES)
+        find_library(GLES_LIBRARY GLESv2 REQUIRED)
+        target_link_libraries(psycross PUBLIC ${GLES_LIBRARY})
+    endif()
 endif()
 
 if(WIN32)

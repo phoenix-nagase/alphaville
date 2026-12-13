@@ -15,7 +15,11 @@
 
 #include "PsyX/PsyX_public.h"
 #include "PsyX/PsyX_audio.h"
-#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+#if defined(PSYX_GLES3) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+/* OpenGL ES 3, as Android draws (ALPHAVILLE_GLES): its functions from its
+   library, not glad's, which PsyCross then does not load. */
+#include <GLES3/gl3.h>
+#elif !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 #include "PsyX/common/glad.h"
 #endif
 
