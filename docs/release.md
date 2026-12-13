@@ -122,6 +122,26 @@ the other platforms' packages and runs what needs no disc. The packages are
 played on their own systems after the release, and what turns up there is
 fixed in a patch release (`v0.2.1`), cut the same way.
 
+## CI caches
+
+`build.yml` keeps what a run would download or compile again, and only
+`main` writes them (a pull request reads main's):
+
+| Cache | What | Key |
+|---|---|---|
+| Gradle | setup-gradle's dependencies and wrapper distributions | its own |
+| Android SDK | platform 35, build-tools, NDK, CMake 3.22.1 | their versions (edit the key with the `sdkmanager` line) |
+| AVD | the emulator's AVD and its booted snapshot, for the smoke test | API level, ABI, target |
+| ccache | every CMake job: Linux x64 and x86, Checks, OpenGL ES, Windows (the Visual Studio generator, with ccache as `cl.exe` and the debug information in the objects, `/Z7`), macOS, web, and the Android NDK build | per job; the web's also by the emsdk version |
+| vcpkg | SDL2's binary packages on Windows | vcpkg's version and triplet |
+| emsdk | the SDK and Emscripten's own cache | the emsdk version |
+
+A release (a tag, `release.yml`) reads the dependency caches, whose
+contents are checked by hashes, and uses no compiler cache: every object
+of a package is compiled in that run, and Windows keeps `/Zi`. A tag does
+not write any cache. `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT` is set only by
+the caching jobs.
+
 ## Development builds
 
 `-DALPHAVILLE_DEVELOPMENT=ON` makes a development build: what only those

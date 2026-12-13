@@ -16,6 +16,20 @@ on:
         type: string
         required: true
 
+# Caches (docs/release.md, "CI caches"). Written only by main, so a pull
+# request reads main's and cannot fill the cache with its own; the one
+# exception is the branch named here while the caches are being measured.
+# A release (the version input is set) compiles every file anew, so what it
+# ships is never an object another build made; it still takes the
+# downloaded dependencies (Gradle's, the SDK's, vcpkg's, emsdk's), which are
+# checked by their hashes.
+env:
+  CACHE_SAVE: ${{ github.ref == 'refs/heads/main' || github.ref == 'refs/heads/ci-cache' }}
+  CCACHE_ON: ${{ !inputs.version }}
+  CCACHE_COMPILERCHECK: content
+  CCACHE_SLOPPINESS: include_file_mtime,include_file_ctime
+  LAUNCHER: ${{ !inputs.version && '-DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache' || '' }}
+
 jobs:
   linux:
     name: Linux ${{ matrix.arch }}
@@ -24,6 +38,9 @@ jobs:
     # i386 ones from installing. Ubuntu 22.04, so that the program runs with
     # the C library of 22.04 (glibc 2.35) and newer, Debian 12's included.
     container: ubuntu:22.04
+    env:
+      CCACHE_DIR: /tmp/ccache
+      CCACHE_MAXSIZE: 300M
     strategy:
       fail-fast: false
       matrix:
@@ -41,20 +58,39 @@ jobs:
         run: |
           if [ "${{ matrix.m32 }}" = ON ]; then dpkg --add-architecture i386; fi
           apt-get update
-          apt-get install -y git cmake ninja-build build-essential ${{ matrix.packages }}
+          apt-get install -y git cmake ninja-build build-essential ccache zstd ${{ matrix.packages }}
       - uses: actions/checkout@v4
         with:
           submodules: true
       # The checkout belongs to another user than the container's root.
       - run: git config --global --add safe.directory '*'
+      # ccache-action installs with sudo, which the container has not: the
+      # cache is restored and saved here
+      - name: Restore ccache
+        if: env.CCACHE_ON == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/ccache
+          key: ccache-linux-${{ matrix.arch }}-${{ github.run_id }}
+          restore-keys: ccache-linux-${{ matrix.arch }}-
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DALPHAVILLE_M32=${{ matrix.m32 }} -DALPHAVILLE_VERSION=${{ inputs.version }}
+          $LAUNCHER
       # The game compiles and links in every job; there is no disc here, so
       # it is built, not run.
       - name: Build
         run: cmake --build build
+      - name: ccache statistics
+        if: env.CCACHE_ON == 'true'
+        run: ccache -s
+      - name: Save ccache
+        if: ${{ !cancelled() && env.CCACHE_ON == 'true' && env.CACHE_SAVE == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/ccache
+          key: ccache-linux-${{ matrix.arch }}-${{ github.run_id }}
       - run: ./build/alphaville --version
       - name: Open the window
         if: matrix.arch == 'x64'
@@ -81,6 +117,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - uses: hendrikmuhs/ccache-action@v1.2
+        if: env.CCACHE_ON == 'true'
+        with:
+          key: checks
+          max-size: 300M
+          save: ${{ env.CACHE_SAVE == 'true' }}
       - name: Bellissima's tools
         run: git -C extern/bellissima submodule update --init tools
       - name: Configure
@@ -89,8 +131,12 @@ jobs:
           -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           -DALPHAVILLE_DEVELOPMENT=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
           -DALPHAVILLE_ASAN=ON -DALPHAVILLE_UBSAN=ON
+          $LAUNCHER
       - name: Build
         run: cmake --build build
+      - name: ccache statistics
+        if: env.CCACHE_ON == 'true'
+        run: ccache -s
       - name: hostlint
         run: python3 extern/bellissima/tools/hostlint.py --baseline tests/hostlint-baseline.txt build
       # Under both sanitizers: a report stops the unit test.
@@ -115,12 +161,22 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      - uses: hendrikmuhs/ccache-action@v1.2
+        if: env.CCACHE_ON == 'true'
+        with:
+          key: gles
+          max-size: 300M
+          save: ${{ env.CACHE_SAVE == 'true' }}
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_GLES=ON
+          $LAUNCHER
       - name: Build
         run: cmake --build build
+      - name: ccache statistics
+        if: env.CCACHE_ON == 'true'
+        run: ccache -s
       - name: Tests
         run: cd build && xvfb-run -a -s "-screen 0 1024x768x24" ctest --output-on-failure
       - name: mesh-gpu drew
@@ -140,16 +196,61 @@ jobs:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      # vcpkg's binary packages (SDL2), by vcpkg's version
+      - name: vcpkg's binary cache
+        run: |
+          $dir = "$env:RUNNER_TEMP\vcpkg-archives"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          "VCPKG_DEFAULT_BINARY_CACHE=$dir" >> $env:GITHUB_ENV
+          $version = ((vcpkg version | Select-Object -First 1) -replace '[^A-Za-z0-9.-]', '-')
+          "VCPKG_CACHE_KEY=vcpkg-checks-windows-$version-x64-windows" >> $env:GITHUB_ENV
+      - name: Restore vcpkg's binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-archives
+          key: ${{ env.VCPKG_CACHE_KEY }}
+      # ccache takes the place of cl.exe for the Visual Studio generator (the
+      # ccache wiki's way): the debug information goes into the objects
+      # (/Z7), where a .pdb shared by the compilers cannot be cached
+      - uses: hendrikmuhs/ccache-action@v1.2
+        if: env.CCACHE_ON == 'true'
+        with:
+          key: checks-windows
+          max-size: 300M
+          save: ${{ env.CACHE_SAVE == 'true' }}
+      - name: ccache as cl.exe
+        if: env.CCACHE_ON == 'true'
+        run: |
+          $dir = "$env:RUNNER_TEMP\ccache-cl"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item (Get-Command ccache).Source "$dir\cl.exe"
+          "CCACHE_CL_DIR=$($dir -replace '\\', '/')" >> $env:GITHUB_ENV
       - name: Install SDL2
         run: vcpkg install sdl2:x64-windows
+      - name: Save vcpkg's binary cache
+        if: ${{ !cancelled() && steps.vcpkg-cache.outputs.cache-hit != 'true' && env.CACHE_SAVE == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-archives
+          key: ${{ env.VCPKG_CACHE_KEY }}
       - name: Configure
-        run: >
-          cmake -S . -B build -A x64
-          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-          -DVCPKG_TARGET_TRIPLET=x64-windows
-          -DALPHAVILLE_DEVELOPMENT=ON
+        run: |
+          $cache = @()
+          if ($env:CCACHE_ON -eq 'true') {
+            $cache = @('-DCMAKE_POLICY_DEFAULT_CMP0141=NEW', '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded',
+              "-DCMAKE_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=$env:CCACHE_CL_DIR;TrackFileAccess=false;UseMultiToolTask=true;DebugInformationFormat=OldStyle")
+          }
+          cmake -S . -B build -A x64 `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows `
+            -DALPHAVILLE_DEVELOPMENT=ON @cache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build --config Release --parallel 4
+      - name: ccache statistics
+        if: env.CCACHE_ON == 'true'
+        run: ccache -s
       - name: Tests
         run: cd build; ctest -C Release --output-on-failure --timeout 600
       # A crash's dump (PsyCross's, as mesh.dmp), its stack by the .pdb
@@ -180,18 +281,63 @@ jobs:
           submodules: true
       # SDL2.dll and alphaville.exe on the static C runtime (cmake/triplets/):
       # a player needs no Visual C++ runtime installed.
+      # vcpkg's binary packages (SDL2), by vcpkg's version
+      - name: vcpkg's binary cache
+        run: |
+          $dir = "$env:RUNNER_TEMP\vcpkg-archives"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          "VCPKG_DEFAULT_BINARY_CACHE=$dir" >> $env:GITHUB_ENV
+          $version = ((vcpkg version | Select-Object -First 1) -replace '[^A-Za-z0-9.-]', '-')
+          "VCPKG_CACHE_KEY=vcpkg-windows-${{ matrix.arch }}-$version-${{ hashFiles('cmake/triplets/**') }}" >> $env:GITHUB_ENV
+      - name: Restore vcpkg's binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-archives
+          key: ${{ env.VCPKG_CACHE_KEY }}
+      # ccache takes the place of cl.exe for the Visual Studio generator (the
+      # ccache wiki's way): the debug information goes into the objects
+      # (/Z7), where a .pdb shared by the compilers cannot be cached
+      - uses: hendrikmuhs/ccache-action@v1.2
+        if: env.CCACHE_ON == 'true'
+        with:
+          key: windows-${{ matrix.arch }}
+          max-size: 300M
+          save: ${{ env.CACHE_SAVE == 'true' }}
+      - name: ccache as cl.exe
+        if: env.CCACHE_ON == 'true'
+        run: |
+          $dir = "$env:RUNNER_TEMP\ccache-cl"
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item (Get-Command ccache).Source "$dir\cl.exe"
+          "CCACHE_CL_DIR=$($dir -replace '\\', '/')" >> $env:GITHUB_ENV
       - name: Install SDL2
         run: vcpkg install sdl2:${{ matrix.triplet }} --overlay-triplets=cmake/triplets
+      - name: Save vcpkg's binary cache
+        if: ${{ !cancelled() && steps.vcpkg-cache.outputs.cache-hit != 'true' && env.CACHE_SAVE == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}\vcpkg-archives
+          key: ${{ env.VCPKG_CACHE_KEY }}
       - name: Configure
-        run: >
-          cmake -S . -B build -A ${{ matrix.platform }}
-          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
-          -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }}
-          -DVCPKG_OVERLAY_TRIPLETS=cmake/triplets
-          -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
-          -DALPHAVILLE_VERSION="${{ inputs.version }}"
+        run: |
+          $cache = @()
+          if ($env:CCACHE_ON -eq 'true') {
+            $cache = @('-DCMAKE_POLICY_DEFAULT_CMP0141=NEW', '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded',
+              "-DCMAKE_VS_GLOBALS=CLToolExe=cl.exe;CLToolPath=$env:CCACHE_CL_DIR;TrackFileAccess=false;UseMultiToolTask=true;DebugInformationFormat=OldStyle")
+          }
+          cmake -S . -B build -A ${{ matrix.platform }} `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=${{ matrix.triplet }} `
+            -DVCPKG_OVERLAY_TRIPLETS=cmake/triplets `
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `
+            "-DALPHAVILLE_VERSION=${{ inputs.version }}" @cache
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Build
-        run: cmake --build build --config Release
+        run: cmake --build build --config Release --parallel 4
+      - name: ccache statistics
+        if: env.CCACHE_ON == 'true'
+        run: ccache -s
       - name: Check the DLLs it needs
         run: |
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
@@ -231,12 +377,22 @@ jobs:
           submodules: true
       - name: Install packages
         run: brew install sdl2 ninja
+      - uses: hendrikmuhs/ccache-action@v1.2
+        if: env.CCACHE_ON == 'true'
+        with:
+          key: macos
+          max-size: 300M
+          save: ${{ env.CACHE_SAVE == 'true' }}
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DALPHAVILLE_VERSION=${{ inputs.version }}
+          $LAUNCHER
       - name: Build
         run: cmake --build build
+      - name: ccache statistics
+        if: env.CCACHE_ON == 'true'
+        run: ccache -s
       - run: ./build/alphaville --version
       - name: Package
         run: cd build && cpack && tar -tzvf package/*.tar.gz
@@ -249,21 +405,37 @@ jobs:
   web:
     name: Web
     runs-on: ubuntu-24.04
+    env:
+      EMSDK_VERSION: 7.0.2
+      # the compiler's version is in the cache's key, and stands for it
+      CCACHE_COMPILERCHECK: string:7.0.2
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
+      # the SDK, and Emscripten's cache of its libraries, kept in its folder
       - uses: mymindstorm/setup-emsdk@v14
         with:
-          version: 7.0.2
+          version: ${{ env.EMSDK_VERSION }}
+          actions-cache-folder: emsdk-cache
       - name: Install packages
         run: sudo apt-get update && sudo apt-get install -y ninja-build
+      - uses: hendrikmuhs/ccache-action@v1.2
+        if: env.CCACHE_ON == 'true'
+        with:
+          key: web-emsdk${{ env.EMSDK_VERSION }}
+          max-size: 300M
+          save: ${{ env.CACHE_SAVE == 'true' }}
       - name: Configure
         run: >
           emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DALPHAVILLE_VERSION=${{ inputs.version }}
+          $LAUNCHER
       - name: Build
         run: cmake --build build
+      - name: ccache statistics
+        if: env.CCACHE_ON == 'true'
+        run: ccache -s
       - name: Package
         run: cd build && cpack && unzip -l package/*.zip
       - uses: actions/upload-artifact@v4
@@ -295,16 +467,52 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Gradle's downloads, written by main and read by the rest
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.11.1
+          cache-read-only: ${{ env.CACHE_SAVE != 'true' }}
+      # The packages below, by their versions: change the key with the line
+      - name: Restore the SDK packages
+        id: sdk-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-35
+            /usr/local/lib/android/sdk/build-tools/35.0.0
+            /usr/local/lib/android/sdk/ndk/27.2.12479018
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: android-sdk-platform35-buildtools35.0.0-ndk27.2.12479018-cmake3.22.1
+      - uses: hendrikmuhs/ccache-action@v1.2
+        if: env.CCACHE_ON == 'true'
+        with:
+          key: android
+          max-size: 400M
+          save: ${{ env.CACHE_SAVE == 'true' }}
       - name: SDK packages
         run: >
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+      - name: Save the SDK packages
+        if: ${{ !cancelled() && steps.sdk-cache.outputs.cache-hit != 'true' && env.CACHE_SAVE == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /usr/local/lib/android/sdk/platforms/android-35
+            /usr/local/lib/android/sdk/build-tools/35.0.0
+            /usr/local/lib/android/sdk/ndk/27.2.12479018
+            /usr/local/lib/android/sdk/cmake/3.22.1
+          key: android-sdk-platform35-buildtools35.0.0-ndk27.2.12479018-cmake3.22.1
+      # CMake reads these two as its launchers' defaults (3.17 and newer)
       - name: Build
         working-directory: android
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ${{ env.CCACHE_ON == 'true' && 'ccache' || '' }}
+          CMAKE_CXX_COMPILER_LAUNCHER: ${{ env.CCACHE_ON == 'true' && 'ccache' || '' }}
         run: gradle --no-daemon assembleDebug -PalphavilleVersion=${{ inputs.version }}
+      - name: ccache statistics
+        if: env.CCACHE_ON == 'true'
+        run: ccache -s
       # alphaville-0.7.0-android-debug.apk; -dev- for a branch's build
       - name: Package
         env:
@@ -335,11 +543,41 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      # The AVD and its snapshot of a booted system, as the emulator
+      # runner's README keeps it: made by main, loaded by the rest
+      - name: Restore the AVD
+        id: avd-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api35-x86_64-google_apis
+      - name: Make the AVD's snapshot
+        if: ${{ steps.avd-cache.outputs.cache-hit != 'true' && env.CACHE_SAVE == 'true' }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          force-avd-creation: false
+          disable-animations: false
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: echo "The AVD's snapshot is made."
+      - name: Save the AVD
+        if: ${{ steps.avd-cache.outputs.cache-hit != 'true' && env.CACHE_SAVE == 'true' }}
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-api35-x86_64-google_apis
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
+          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect
           script: python3 tests/android_smoke.py alphaville-dev-android-debug.apk

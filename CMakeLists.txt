@@ -79,7 +79,9 @@ if(ALPHAVILLE_UBSAN)
 endif()
 # A release build's debug information, for a crash's stack in the log
 # (src/platform/log.c): MSVC's in a .pdb beside the program.
-if(MSVC)
+# CI's compiler cache sets CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded (/Z7,
+# in the objects), which a cache can store; /Zi shares one .pdb.
+if(MSVC AND NOT CMAKE_MSVC_DEBUG_INFORMATION_FORMAT)
     add_compile_options($<$<CONFIG:Release>:/Zi>)
 endif()
 # Clang links the sanitizers' runtime into a Linux executable, where its
