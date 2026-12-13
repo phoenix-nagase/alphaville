@@ -5,13 +5,18 @@ by the sun, on normals worked out from its faces as the game runs.
 A flight flown twice by one script, with model=remastered and with
 model=replay (the baseline: the same whole model with the game's fixed
 shades), both with --log state,settings. Named "look", the look test's
-flight, which looks about from behind the aircraft; named "replay", a
-mission won and its replay, whose cameras pass the aircraft close by.
+flight, which looks about from behind the aircraft; named "replay", 25
+seconds of mission 1 flown shooting (tests/scripts/combat.txt), won, and
+its replay, whose cameras see the aircraft from close by and from past
+1000 units, where the game changes to its middle model.
 
   - the setting only draws: the game's state, by its digests, is the
     baseline's;
   - the same faces are drawn: each frame has as many meshes as the
     baseline's frame (the light changes a face's colours, not the face);
+    in the replay, as many or more: seen from far, the near model is
+    drawn for the middle or the far one, which have fewer faces, and the
+    run counts those draws;
   - where the whole model is drawn near (behind the aircraft in the look
     test's flight, in the replay's close views), its faces are lit:
     between FEW and MOST a frame (the model's faces that face the camera),
@@ -51,7 +56,8 @@ def read(path):
         "text": text,
         "frames": [tuple(int(x) if "." not in x else float(x) for x in m.groups()) for m in FRAME.finditer(text)],
         "states": re.findall(r"state: frame \d+: \w+", text),
-        "summary": re.search(r"model=remastered: (\d+) faces of the whole model lit by the sun", text),
+        "summary": re.search(r"model=remastered: (\d+) faces of the whole model lit by the sun, the near model "
+                             r"drawn (\d+) times", text),
         "corner": re.search(r"a corner's colour ([\d.]+) at most from the coprocessor's", text),
     }
 
@@ -69,9 +75,18 @@ def main():
         sys.exit(1)
 
     same = sum(a[2] == b[2] for a, b in zip(lit["frames"], base["frames"]))
-    check(same == len(lit["frames"]), f"the same meshes a frame as with model=replay ({same} of {len(lit['frames'])})")
+    more = sum(a[2] > b[2] for a, b in zip(lit["frames"], base["frames"]))
+    nearer = int(lit["summary"].group(2)) if lit["summary"] else -1
+    if which == "look":
+        check(same == len(lit["frames"]) and nearer == 0,
+              f"the same meshes a frame as with model=replay ({same} of {len(lit['frames'])})")
+    else:
+        check(same + more == len(lit["frames"]) and more > 0 and nearer > 0,
+              f"the meshes a frame those of model=replay ({same} frames) or more ({more}): the near model drawn "
+              f"{nearer} times for the middle or the far one")
     check(all(f[4] == 0 and f[5] == 0 for f in base["frames"]) and base["summary"]
-          and base["summary"].group(1) == "0", "model=replay: no face lit by the sun")
+          and base["summary"].group(1) == "0" and base["summary"].group(2) == "0",
+          "model=replay: no face lit by the sun, no model drawn for another")
 
     sunlit = [f for f in lit["frames"] if f[4] > 0]
     faces = [f[4] for f in sunlit]

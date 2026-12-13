@@ -571,14 +571,15 @@ if(Python3_FOUND)
 
     # model=remastered (docs/models.md): the player's whole model lit by the
     # sun on normals worked out from its faces, against model=replay, the
-    # same model with the game's fixed shades: the look test's flight, and a
-    # mission won with its replay (tests/model_remastered.py).
+    # same model with the game's fixed shades: the look test's flight, and
+    # 25 seconds of mission 1 won with its replay, which sees the aircraft
+    # from far too (tests/model_remastered.py).
     foreach(_which look replay)
         if(_which STREQUAL "look")
             set(_remastered "--mission;1;--fly;--quit;27;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
             set(_expect "mission 1 flies")
         else()
-            set(_remastered "--mission;1;--fly;--finish;won:5;--quit;40;--log;state,settings")
+            set(_remastered "--mission;1;--fly;--finish;won:25;--quit;75;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
             set(_expect "mission 1 replays")
         endif()
         add_test(NAME model-remastered-${_which} COMMAND ${CMAKE_COMMAND}

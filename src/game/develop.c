@@ -707,6 +707,7 @@ extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
+extern unsigned int alphaville_model_nearer;                        /* and its near model drawn for a farther one */
 extern unsigned int alphaville_model_sunlit;                        /* model=remastered: the whole model's faces lit */
 /* distance=far (its flt_main.c): what was drawn past the console's distances. */
 extern unsigned int alphaville_distance_cells, alphaville_distance_objects, alphaville_distance_models,
@@ -930,8 +931,9 @@ void alphaville_develop_vsync(void)
             }
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
-            printf("alphaville: develop: model=remastered: %u faces of the whole model lit by the sun\n",
-                   alphaville_model_sunlit);
+            printf("alphaville: develop: model=remastered: %u faces of the whole model lit by the sun, the near "
+                   "model drawn %u times for the middle or the far one\n",
+                   alphaville_model_sunlit, alphaville_model_nearer);
             printf("alphaville: develop: past the console's distances: %u cells of the ground (%u the high "
                    "ground's), %u faces, %u map objects, %u models, %u effects; %u cells within the setting's\n",
                    alphaville_distance_cells, alphaville_distance_high, alphaville_distance_faces,
