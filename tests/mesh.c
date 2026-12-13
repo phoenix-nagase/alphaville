@@ -2287,6 +2287,141 @@ static int test_gpu(void)
             }
         }
         PsyX_SetSharp2D(0);
+
+        /* Vector shapes for 2D primitives (PsyX_Vector_Shape, PsyX_Vector_Map), at
+           four and a half times the console's resolution: a sprite of a part
+           of the page that has a shape is drawn as the shape, white (the
+           map's ink is none: the sprite's own colour) over the grey tile. A
+           filled box has its sides at whole pixels; a level line's pen is a
+           whole number of pixels, five, each of them white; a slanted line's
+           edge pixels are drawn by their shares, which along a row add up to
+           the pen's width across it. Without the setting the sprite is the
+           texture's. */
+        {
+            static const PsyX_VectorStroke box[] = { { 2, 2, 10, 10, PSYX_VECTOR_BOX } };
+            static const PsyX_VectorStroke level[] = { { 2, 8, 13, 8, PSYX_VECTOR_LINE } };
+            static const PsyX_VectorStroke slanted[] = { { 2, 2, 12, 12, PSYX_VECTOR_LINE } };
+            const int tpage = getTPage(2, 0, TEX_X, TEX_Y);
+            const int corner = (int)floor(AT_X * 4.5 + 0.5);
+            unsigned int drawn0, drawn1, missed1;
+            unsigned char *pic;
+            unsigned char tile[3];
+            int part, whites, others;
+            double shares;
+            float off, past;
+
+            PsyX_Vector_Clear();
+            PsyX_Vector_Map(tpage & 31, 0, 64, 16, 16, PsyX_Vector_Shape(box, 1, 1.0f), -1);
+            PsyX_Vector_Map(tpage & 31, 0, 64, 15, 15, PsyX_Vector_Shape(level, 1, 1.0f), -1);
+            PsyX_Vector_Map(tpage & 31, 0, 64, 14, 14, PsyX_Vector_Shape(slanted, 1, 1.0f), -1);
+            CHECK(PsyX_Vector_Mapped(tpage & 31, 0, 64, 15, 15) == 2 && PsyX_Vector_Mapped(tpage & 31, 0, 64, 13, 13) == -1);
+            for (part = 16; part >= 13; part--)
+            {
+                for (on = 1; on >= 0; on--)
+                {
+                    PsyX_SetVector2D(on);
+                    PsyX_Vector_Counts(&drawn0, NULL);
+                    ClearOTag(arena.ot[1], OT_SLOTS);
+                    setSprt(sprite);
+                    setSemiTrans(sprite, 0);
+                    setRGB0(sprite, 128, 128, 128);
+                    setXY0(sprite, AT_X, AT_Y);
+                    setWH(sprite, part, part);
+                    setUV0(sprite, 0, 64);
+                    sprite->clut = 0;
+                    addPrim(arena.ot[1], sprite);
+                    setDrawTPage(page, 1, 0, tpage);
+                    addPrim(arena.ot[1], page);
+                    setTile(ground);
+                    setRGB0(ground, 150, 140, 130);
+                    setXY0(ground, 0, 0);
+                    setWH(ground, SCREEN_W, SCREEN_H);
+                    addPrim(arena.ot[1], ground);
+                    frame(arena.ot[1]);
+                    pic = picture(&w, &h);
+                    PsyX_EndScene();
+                    PsyX_Vector_Counts(&drawn1, &missed1);
+                    CHECK(drawn1 - drawn0 == (unsigned int)(on && part > 13));
+                    if (!on)
+                    {
+                        /* the texture's blue and white checker, not the shape */
+                        const unsigned char *q = pic + ((size_t)(h - 1 - (corner + 30)) * w + corner + 30) * 4;
+
+                        CHECK(!(q[0] > 250 && q[1] > 250 && q[2] > 250 && part == 14));
+                        free(pic);
+                        continue;
+                    }
+                    whites = others = 0;
+                    shares = 0.0;
+                    /* the tile's colour as the target has it, left of the sprite */
+                    memcpy(tile, pic + ((size_t)(h - 1 - (corner + 31)) * w + corner - 8) * 4, 3);
+                    if (part == 16 || part == 14)
+                    {
+                        /* a row through the middle of the box, or across the slanted line */
+                        const int row = corner + 31;
+
+                        for (x = corner - 8; x < corner + 80; x++)
+                        {
+                            const unsigned char *q = pic + ((size_t)(h - 1 - row) * w + x) * 4;
+
+                            whites += q[0] == 255 && q[1] == 255 && q[2] == 255;
+                            others += !(q[0] == 255 && q[1] == 255 && q[2] == 255) && memcmp(q, tile, 3) != 0;
+                            shares += (q[0] - tile[0]) / (255.0 - tile[0]);
+                        }
+                    }
+                    else if (part == 15)
+                    {
+                        /* a column through the level line */
+                        const int column = corner + 34;
+
+                        for (y = corner - 8; y < corner + 80; y++)
+                        {
+                            const unsigned char *q = pic + ((size_t)(h - 1 - y) * w + column) * 4;
+
+                            whites += q[0] == 255 && q[1] == 255 && q[2] == 255;
+                            others += !(q[0] == 255 && q[1] == 255 && q[2] == 255) && memcmp(q, tile, 3) != 0;
+                        }
+                    }
+                    if (part == 16)
+                    {
+                        const unsigned char *q = pic + ((size_t)(h - 1 - (corner + 31)) * w + corner + 9) * 4;
+
+                        printf("mesh: gpu: a shape's box of 8 texels at 4.5 times: %d pixels wide, %d of them not whole\n",
+                               whites, others);
+                        /* from the 9th pixel to the 45th */
+                        CHECK(whites == 36 && others == 0 && q[0] == 255 && memcmp(q - 4, tile, 3) == 0);
+                    }
+                    else if (part == 15)
+                    {
+                        printf("mesh: gpu: a shape's level line, a pen of a texel at 4.5 times: %d pixels, %d of them not whole\n",
+                               whites, others);
+                        CHECK(whites == 5 && others == 0);
+                    }
+                    else if (part == 14)
+                    {
+                        printf("mesh: gpu: a shape's slanted line: its shares along a row %.2f pixels (the pen's 5 across it, "
+                               "7.07), %d pixels by their share\n",
+                               shares, others);
+                        CHECK(shares > 6.4 && shares < 7.8 && others >= 2);
+                    }
+                    else
+                    {
+                        /* no shape for these texels: the texture, counted as missed */
+                        const unsigned char *q = pic + ((size_t)(h - 1 - (corner + 30)) * w + corner + 30) * 4;
+
+                        CHECK(memcmp(q, tile, 3) != 0);
+                    }
+                    free(pic);
+                }
+            }
+            PsyX_Vector_Counts(NULL, &missed1);
+            PsyX_Vector_Placed(&off, &past);
+            printf("mesh: gpu: shapes at most %.3f of a console's pixel from their sprites, %u sprites without one\n", off,
+                   missed1);
+            CHECK(missed1 == 1 && off <= 0.5f / 4.5f + 0.001f && past == 0.0f);
+            PsyX_SetVector2D(0);
+            PsyX_Vector_Clear();
+        }
     }
     else
         printf("mesh: gpu: no sharp 2D here\n");

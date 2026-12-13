@@ -285,6 +285,12 @@ jobs:
       # SDL2's source, which only the Android build needs (.gitmodules)
       - name: SDL
         run: git -c submodule.extern/SDL.update=checkout submodule update --init extern/SDL
+      # SDL's own example project carries a Gradle wrapper jar that our build
+      # never runs (android/ is built by the installed Gradle below), and
+      # setup-gradle's wrapper validation refuses a jar it does not know:
+      # removed here, the validation kept on for every other.
+      - name: SDL's unused Gradle wrapper
+        run: rm extern/SDL/android-project/gradle/wrapper/gradle-wrapper.jar
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

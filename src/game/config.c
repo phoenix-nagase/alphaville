@@ -6,6 +6,7 @@
 
 #include "../platform/settings.h"
 #include "config.h"
+#include "text.h"
 #include "view.h"
 
 /* model=replay or remastered: the player's aircraft behind it from its
@@ -71,6 +72,9 @@ int alphaville_retarget_manual;
 static void apply_geometry(void);
 static void apply_view(void);
 static void apply_lines(void);
+static void apply_text(void);
+static void apply_pictures(void);
+static void apply_movies(void);
 static void apply_model(void);
 static void apply_framerate(void);
 static void apply_logic(void);
@@ -107,6 +111,18 @@ static const AlphavilleSettingInfo config_rows[] = {
       "The HUD's lines in the flight. thin: half a console's pixel wide, at the window's "
       "resolution. console: a console's pixel wide." },
     ALPHAVILLE_SETTING_PLATFORM("sprites"),
+    { "text", "Graphics", { "console", "vector" }, ALPHAVILLE_SETTING_FRAME, apply_text,
+      "The HUD's and the menus' text and numbers. console: the game's own, from its textures, a "
+      "texel a square. vector: redrawn as Alphaville's own letters, in strokes as sharp as the "
+      "window, where the game draws them." },
+    { "pictures", "Graphics", { "console", "smooth", "scale2x" }, ALPHAVILLE_SETTING_FRAME, apply_pictures,
+      "The menus' pictures (the title, the briefings, the hangar). console: their texels as squares "
+      "(as sprites draws them). smooth: the texels about each pixel blended. scale2x: each texel as "
+      "four quarters that fill the steps of diagonal edges, a pixel-art filter." },
+    { "movies", "Graphics", { "console", "smooth", "cubic" }, ALPHAVILLE_SETTING_FRAME, apply_movies,
+      "The movies' pictures, 320x160 on the disc. console: each pixel a square. smooth: the four "
+      "pixels about each of the window's blended (bilinear). cubic: the sixteen about it "
+      "(Catmull-Rom), crisper than smooth." },
     { "widescreen", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_view,
       "on: the flight fills the window, whatever its shape, with more of the world at the sides "
       "(or above and below). off: the console's 4:3, with black bars." },
@@ -178,6 +194,30 @@ static void apply_lines(void)
     /* lines=console: the HUD's lines a console's pixel wide; anything
        else, thin. */
     alphaville_view_lines(alphaville_setting_is("lines", "thin"));
+}
+
+static void apply_pictures(void)
+{
+    /* pictures=smooth or scale2x: the menus' pictures filtered (view.c
+       gives PsyCross the filter in the menus' screens); anything else, as
+       sprites draws them. */
+    alphaville_view_pictures(alphaville_setting_is("pictures", "smooth")    ? PSYX_PICTURE_SMOOTH
+                             : alphaville_setting_is("pictures", "scale2x") ? PSYX_PICTURE_SCALE2X
+                                                                            : 0);
+}
+
+static void apply_movies(void)
+{
+    /* movies=smooth or cubic: the movies' frames, which are the only
+       custom textures drawn, filtered; anything else, the nearest pixel. */
+    PsyX_SetRGBAFilter(alphaville_setting_is("movies", "smooth") ? 1 : alphaville_setting_is("movies", "cubic") ? 2 : 0);
+}
+
+static void apply_text(void)
+{
+    /* text=vector: the HUD's and the menus' text as the port's strokes;
+       anything else, the game's textures. */
+    alphaville_text_apply(alphaville_setting_is("text", "vector"));
 }
 
 static void apply_model(void)
