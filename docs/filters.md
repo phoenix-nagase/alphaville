@@ -71,8 +71,8 @@ about it by Catmull-Rom's cubic, crisper than the blend
 right; each has a margin of two texels of the frame's own about it, so the
 halves meet without a seam under either filter.
 
-At 1440x1080, with `text=scale2x`, a briefing's frame draws up to 259
-primitives filtered and a flight's up to 148.
+At 1440x1080, with `text=scale2x`, a frame of the menus draws up to 259
+primitives filtered and one of the flight up to 148.
 
 ## Tests
 
