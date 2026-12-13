@@ -267,7 +267,9 @@ and the test is skipped there; and with OpenGL ES 3.0, `-DALPHAVILLE_GLES=ON`,
 in the OpenGL ES 3.0 job, under a virtual X server with Mesa's software
 ES 3, where `mesh-gpu` must draw, not be skipped: the renderer Android
 uses), the APK on an emulator (the Android smoke test,
-`tests/android_smoke.py`: [Android](android.md#testing)), and
+`tests/android_smoke.py`: [Android](android.md#testing); with the
+disc, locally, `tests/android_context.py` loses the GL context in the
+background), and
 Bellissima's `tools/hostlint.py`, which lists the game's C that reaches into
 records by the console's offsets, strides or sizes, wrong on a 64-bit host.
 What it reported before and was found harmless is in

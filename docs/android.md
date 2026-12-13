@@ -146,11 +146,12 @@ into the video memory and not yet copied back is drawn again by the next
 frame.
 
 To try it on a device or the emulator, `adb shell setprop
-debug.alphaville.losecontext 1` has the game delete its context as it goes
-to the background, as such a device does; back in the foreground the log
+debug.alphaville.losecontext 1` has the game delete its context while it
+is in the background, as such a device does; back in the foreground the log
 says `the GL context made again (1), every object with it`, and the game
 goes on as it was. `adb shell setprop debug.alphaville.losecontext 0`
-turns it off. A development build's `--script` loses it on a desktop
+turns it off; `tests/android_context.py` does all of it (see Testing). A
+development build's `--script` loses it on a desktop
 (`SECONDS context lose`), which the `context` test does twice in a
 flight.
 
@@ -192,6 +193,14 @@ it in the first screen, the game's log is read with
 `adb logcat -s alphaville PsyX` or from the app's folder; a development
 build's switches (`--log`, `--frame-times`) are not reachable from the
 launcher yet.
+
+`tests/android_context.py APK CUE` tests the context lost in the
+background with the disc: it copies the image into the app's own folder
+(a debug APK), has the first screen remember it, sets
+`debug.alphaville.losecontext`, starts the game, and twice goes home and
+comes back from the launcher. The log must say each context deleted and
+made again, by PsyCross and the platform, and the game must still run with
+no crash; the app's data, the image with it, is cleared at the end.
 
 ## What is left
 
