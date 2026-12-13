@@ -131,6 +131,74 @@ jobs:
             & $cdb -z $_.FullName -y "build\tests\Release;build\Release" -c ".ecxr; kn 40; q"
           }
 
+  # TEMPORARY (win-cpu): PsyCross's frame on Mesa's llvmpipe, MSVC against GCC
+  measure-windows:
+    name: Measure (Windows, llvmpipe)
+    if: ${{ !inputs.version }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Install SDL2
+        run: vcpkg install sdl2:x64-windows
+      - name: Configure
+        run: >
+          cmake -S . -B build -A x64
+          -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=x64-windows
+          -DALPHAVILLE_DEVELOPMENT=ON
+      - name: Build
+        run: cmake --build build --config Release --target alphaville_mesh
+      - name: Mesa
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R pal1000/mesa-dist-win --pattern "*release-msvc.7z" -D mesa
+          $archive = (Get-ChildItem mesa/*.7z | Select-Object -First 1).FullName
+          Write-Output "mesa: $archive"
+          7z x $archive -omesa/x -y | Out-Null
+          Copy-Item mesa/x/x64/*.dll build/tests/Release/
+          Get-ChildItem build/tests/Release
+      - name: Run
+        env:
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          cd build/tests/Release
+          New-Item -ItemType Directory -Force work | Out-Null
+          Get-CimInstance Win32_Processor | Select-Object Name, NumberOfCores, MaxClockSpeed | Format-List
+          for ($i = 0; $i -lt 3; $i++) {
+            ./alphaville_mesh.exe work | Select-String "ms|thread|failed|passed"
+            ./alphaville_mesh.exe work --gpu | Select-String "ms|GL|failed|passed|skipped"
+          }
+
+  measure-linux:
+    name: Measure (Linux, llvmpipe)
+    if: ${{ !inputs.version }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install packages
+        run: sudo apt-get update && sudo apt-get install -y cmake ninja-build libsdl2-dev xvfb xauth libgl1-mesa-dri
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Configure
+        run: cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DALPHAVILLE_DEVELOPMENT=ON
+      - name: Build
+        run: cmake --build build --target alphaville_mesh
+      - name: Run
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          GALLIUM_DRIVER: llvmpipe
+        run: |
+          cd build/tests
+          mkdir -p work
+          lscpu | grep -E "Model name|^CPU\(s\)"
+          for i in 1 2 3; do
+            ./alphaville_mesh work | grep -E "ms|thread|failed|passed"
+            xvfb-run -a -s "-screen 0 1024x768x24" ./alphaville_mesh work --gpu | grep -E "ms|GL|failed|passed|skipped"
+          done
+
   windows:
     name: Windows ${{ matrix.arch }}
     runs-on: windows-latest
