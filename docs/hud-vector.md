@@ -29,6 +29,7 @@ game draws from it with textured rectangles, each a part of the page:
 | What | Where in the page | How the game chooses |
 |---|---|---|
 | the small digits (speed, altitude, the tapes' numbers, the ranges, the per cents) | 4 by 6 each, side by side from (0, 0); a blank after them | the digit times 4 across (`hud_fill_readout`, `hud_draw_small_text`) |
+| the small letters, A to M and N to Z | 4 by 6 each, two rows under the digits | the letter times 4 across (`hud_draw_small_text`) |
 | the tapes' decimals `.0` and `.5`, and `%` | 6 by 6 and 4 by 6 at row 18 | fixed places |
 | the pitch ladder's numbers, -90 to 90 by fives | 13 by 6 each with its minus, in two columns from (176, 196) and (190, 184); without the minus the same part from four texels on, 9 wide | fixed places by the angle |
 | the compass's sixteen points | 16 by 7 each, two rows from (18, 51) | by the heading |

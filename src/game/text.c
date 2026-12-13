@@ -169,6 +169,7 @@ static int text_part(int page, const TextPart *parts, int count, int first)
    is neither text given here nor one of these is counted as missed. */
 static const unsigned char hud_kept[][4] = {
     { 48, 0, 4, 6 },      /* a digit's blank */
+    { 40, 0, 4, 6 },      { 44, 0, 4, 6 },     /* an arrow's halves, the small text's signs */
     { 92, 0, 13, 13 },    { 106, 0, 23, 23 },  { 130, 0, 17, 17 },  { 148, 0, 17, 17 }, /* sights and rings */
     { 166, 0, 9, 17 },    { 176, 0, 9, 17 },   { 186, 0, 15, 15 },  { 202, 0, 15, 15 },
     { 218, 0, 15, 15 },   { 60, 15, 3, 3 },    { 64, 16, 21, 8 },   { 204, 18, 15, 15 },
@@ -238,6 +239,17 @@ static void text_hud(void)
         PsyX_Vector_Map(HUD_PAGE, d * 4, 0, 4, 6, PsyX_Vector_Shape(text_strokes, n, HUD_PEN), HUD_INK);
         text_shapes++;
     }
+    /* the small letters' two rows under the digits, A to M and N to Z, 4 by
+       6 each (the game's own small text, hud_draw_small_text) */
+    for (d = 0; d < 26; d++)
+    {
+        s[0] = (char)('A' + d);
+        n = alphaville_glyphs_fit(s, 0.0f, 0.0f, 4.0f, 6.0f, HUD_PEN, 1.0f, text_strokes, TEXT_STROKES);
+        PsyX_Vector_Map(HUD_PAGE, (d % 13) * 4, 6 + (d / 13) * 6, 4, 6, PsyX_Vector_Shape(text_strokes, n, HUD_PEN),
+                        HUD_INK);
+        text_shapes++;
+    }
+
     for (i = 0; i < HUD_PARTS;)
         i = text_part(HUD_PAGE, hud_parts, HUD_PARTS, i);
     text_hud_kept();

@@ -58,7 +58,7 @@ def main():
     base = open(os.path.join(work, "baseline.txt")).read()
 
     given = re.search(r"text: (\d+) shapes for the HUD", out)
-    check(given is not None and int(given.group(1)) >= 190,
+    check(given is not None and int(given.group(1)) >= 220,
           "the HUD's shapes given (%s)" % (given.group(1) if given else "none"))
     message = re.search(r"text: (\d+) shapes with the message line's", out)
     check(message is not None and given is not None and int(message.group(1)) >= int(given.group(1)) + 40,
