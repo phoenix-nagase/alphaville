@@ -1712,7 +1712,8 @@ static void develop_settings_frame(void)
 {
     static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0, sharp0, fills0;
     static unsigned int cells0, faces0, objects0, models0, effects0, sunlit0, lit0, replaced0, triangles0;
-    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp, fills;
+    static unsigned int shapes0;
+    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp, fills, shapes;
     int width, height, anchored, i;
     float line;
 
@@ -1723,6 +1724,7 @@ static void develop_settings_frame(void)
     PsyX_Subpixel_PerspectiveCounts(&persp, &ptotal);
     sharp = PsyX_Sharp2DCount();
     fills = PsyX_EnvFillCount();
+    PsyX_Vector_Counts(&shapes, NULL);
     alphaville_view_drawn(&width, &height, &anchored, &line);
     printf("alphaville: settings: frame %u at %.3f s:", frame++, develop_ms() / 1000.0);
     for (i = 0; i < alphaville_settings_count(); i++)
@@ -1734,7 +1736,7 @@ static void develop_settings_frame(void)
     printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u fogged %u view %dx%d "
            "anchored %d line %.2f sharp %u fills %u aircraft whole %d trace %d resample %d "
            "past cells %u faces %u objects %u models %u effects %u; frames %u updates %u logic %u; "
-           "sunlit %u lit corners %u; replaced %u triangles %u\n",
+           "sunlit %u lit corners %u; replaced %u triangles %u; shapes %u\n",
            meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
            PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, alphaville_shading_fogged - fogged0,
            width, height, anchored, line, sharp - sharp0, fills - fills0,
@@ -1745,7 +1747,8 @@ static void develop_settings_frame(void)
            alphaville_flight_frames,
            alphaville_flight_updates, alphaville_logic_steps, alphaville_model_sunlit - sunlit0,
            alphaville_shading_lit - lit0, alphaville_model_replaced - replaced0,
-           alphaville_model_replaced_triangles - triangles0);
+           alphaville_model_replaced_triangles - triangles0, shapes - shapes0);
+    shapes0 = shapes;
     replaced0 = alphaville_model_replaced;
     triangles0 = alphaville_model_replaced_triangles;
     sunlit0 = alphaville_model_sunlit;

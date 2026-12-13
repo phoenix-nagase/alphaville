@@ -16,7 +16,12 @@ static int text_vector;
 static int text_screen;  /* the screen whose shapes are given */
 static int text_shapes;  /* how many parts have one */
 static int text_found;   /* its textures are the ones the shapes are for */
-static unsigned int text_sum; /* of its textures when they were looked at last */
+static int text_message; /* the message line's letters are given */
+static int text_tries;   /* frames its textures were looked for */
+
+/* The frames a screen's textures are looked for from its first: the
+   flight's are loaded by its tenth. */
+#define TEXT_TRIES 300
 
 #define TEXT_STROKES 1024
 static PsyX_VectorStroke text_strokes[TEXT_STROKES];
@@ -55,6 +60,11 @@ static unsigned int text_page_sum(int x, int y, int w, int h)
     }
     return sum;
 }
+
+/* The page as the shapes were made for: its texels' sum on the USA disc,
+   the same in every mission and the demo. Another page there (another
+   release's) keeps the game's textures. */
+#define HUD_PAGE_SUM 0xEC28A56Bu
 
 /* How a part's text is drawn. */
 enum
@@ -154,28 +164,51 @@ static int text_part(int page, const TextPart *parts, int count, int first)
     return i;
 }
 
-static void text_hud(void)
+/* The page's pictures that stay the game's (the marks, the tapes, the
+   arrows, the map's scale): named so that a part of the page drawn that
+   is neither text given here nor one of these is counted as missed. */
+static const unsigned char hud_kept[][4] = {
+    { 48, 0, 4, 6 },      /* a digit's blank */
+    { 92, 0, 13, 13 },    { 106, 0, 23, 23 },  { 130, 0, 17, 17 },  { 148, 0, 17, 17 }, /* sights and rings */
+    { 166, 0, 9, 17 },    { 176, 0, 9, 17 },   { 186, 0, 15, 15 },  { 202, 0, 15, 15 },
+    { 218, 0, 15, 15 },   { 60, 15, 3, 3 },    { 64, 16, 21, 8 },   { 204, 18, 15, 15 },
+    { 220, 18, 15, 15 },  { 150, 50, 15, 15 }, { 166, 50, 15, 15 }, { 182, 50, 15, 15 },
+    { 240, 208, 15, 15 }, { 240, 223, 15, 15 },
+    { 130, 18, 73, 5 },   { 130, 23, 73, 5 },  { 130, 28, 73, 5 },  { 0, 38, 197, 6 }, /* scales and tapes */
+    { 0, 51, 5, 73 },     { 6, 51, 5, 73 },    { 12, 51, 5, 73 },   { 204, 108, 6, 148 },
+    { 222, 108, 6, 148 },
+    { 0, 125, 7, 20 },    /* a missile */
+    { 80, 158, 33, 6 },   { 114, 158, 33, 6 }, { 148, 158, 33, 6 }, /* the map's scale, S M L */
+    { 246, 121, 2, 1 },   /* the message line's blank */
+};
+
+static void text_hud_kept(void)
+{
+    int i;
+
+    for (i = 0; i < (int)(sizeof(hud_kept) / sizeof(hud_kept[0])); i++)
+        PsyX_Vector_Map(HUD_PAGE, hud_kept[i][0], hud_kept[i][1], hud_kept[i][2], hud_kept[i][3], 0, 0);
+    /* the arrows to a target, in 16 directions and three sizes */
+    for (i = 0; i < 16; i++)
+    {
+        PsyX_Vector_Map(HUD_PAGE, i * 6, 24, 6, 6, 0, 0);
+        PsyX_Vector_Map(HUD_PAGE, i * 8, 30, 8, 8, 0, 0);
+        PsyX_Vector_Map(HUD_PAGE, 128 + i * 4, 34, 4, 4, 0, 0);
+    }
+}
+
+/* The message line's letters, by the game's table, once it is there (the
+   HUD's start sets it): 1 when given. */
+static int text_hud_message(void)
 {
     const TextMsgGlyph *g = (const TextMsgGlyph *)hud_msg_glyphs;
     char s[2] = { 0, 0 };
-    int d, i, n;
+    int d, n;
 
-    /* the small digits: 4 by 6, side by side from the page's corner; the
-       blank after them is the game's own (nothing) */
-    for (d = 0; d < 10; d++)
-    {
-        s[0] = (char)('0' + d);
-        n = alphaville_glyphs_fit(s, 0.0f, 0.0f, 4.0f, 6.0f, HUD_PEN, 1.0f, text_strokes, TEXT_STROKES);
-        PsyX_Vector_Map(HUD_PAGE, d * 4, 0, 4, 6, PsyX_Vector_Shape(text_strokes, n, HUD_PEN), HUD_INK);
-        text_shapes++;
-    }
-    PsyX_Vector_Map(HUD_PAGE, 48, 0, 4, 6, 0, 0);
-
-    for (i = 0; i < HUD_PARTS;)
-        i = text_part(HUD_PAGE, hud_parts, HUD_PARTS, i);
-
-    /* the message line's letters, by the game's table */
-    for (d = 0x21; g && d < 0x7F; d++)
+    /* the table's capital A, as the page has it: 5 by 7 in its last columns */
+    if (!g || g['A' - 0x20].w != 5 || g['A' - 0x20].h != 7 || g['A' - 0x20].u < 200)
+        return 0;
+    for (d = 0x21; d < 0x7F; d++)
     {
         const TextMsgGlyph *c = &g[d - 0x20];
 
@@ -188,15 +221,40 @@ static void text_hud(void)
         PsyX_Vector_Map(HUD_PAGE, c->u, c->v, c->w, c->h, PsyX_Vector_Shape(text_strokes, n, HUD_PEN), HUD_MSG_INK);
         text_shapes++;
     }
+    return 1;
+}
+
+static void text_hud(void)
+{
+    char s[2] = { 0, 0 };
+    int d, i, n;
+
+    /* the small digits: 4 by 6, side by side from the page's corner; the
+       blank after them is the game's own (nothing) */
+    for (d = 0; d < 10; d++)
+    {
+        s[0] = (char)('0' + d);
+        n = alphaville_glyphs_fit(s, 0.0f, 0.0f, 4.0f, 6.0f, HUD_PEN, 1.0f, text_strokes, TEXT_STROKES);
+        PsyX_Vector_Map(HUD_PAGE, d * 4, 0, 4, 6, PsyX_Vector_Shape(text_strokes, n, HUD_PEN), HUD_INK);
+        text_shapes++;
+    }
+    for (i = 0; i < HUD_PARTS;)
+        i = text_part(HUD_PAGE, hud_parts, HUD_PARTS, i);
+    text_hud_kept();
 }
 
 void alphaville_text_report(void)
 {
     unsigned int drawn, missed;
 
+    float off, past;
+
     PsyX_Vector_Counts(&drawn, &missed);
-    printf("alphaville: text: %u primitives drawn as shapes, %u of a page with shapes drawn without one\n", drawn,
-           missed);
+    PsyX_Vector_Placed(&off, &past);
+    printf("alphaville: text: %u primitives drawn as shapes, %u of a page with shapes drawn without one; "
+           "a shape at most %.3f of a console's pixel from its primitive's place, its ink %.3f past its "
+           "rectangle\n",
+           drawn, missed, off, past);
 #ifdef ALPHAVILLE_DEVELOPMENT
     if (alphaville_develop_log & ALPHAVILLE_LOG_TEXT)
     {
@@ -228,24 +286,35 @@ void alphaville_text_frame(int screen)
         PsyX_Vector_Clear();
         text_shapes = 0;
         text_found = 0;
-        text_sum = 0;
+        text_message = 0;
+        text_tries = 0;
         text_screen = screen;
         if (screen != ALPHAVILLE_TEXT_NONE)
             printf("alphaville: text: screen %d\n", screen);
     }
-    if (screen == ALPHAVILLE_TEXT_FLIGHT && !text_found)
+    if (screen == ALPHAVILLE_TEXT_FLIGHT && !text_found && text_tries < TEXT_TRIES)
     {
-        /* the HUD's page as it is now: loaded a few frames into the flight */
+        /* the HUD's page as it is now: there once the flight's textures
+           are loaded, a few frames in */
         unsigned int sum = text_page_sum(HUD_PAGE_X, HUD_PAGE_Y, 64, 256);
 
-        if (sum != text_sum)
+        text_tries++;
+        if (sum == HUD_PAGE_SUM)
         {
-            text_sum = sum;
-            printf("alphaville: text: the HUD's page sums to %08x\n", sum);
+            text_found = 1;
+            text_hud();
+            printf("alphaville: text: %d shapes for the HUD\n", text_shapes);
         }
-        text_found = 1;
-        text_hud();
-        printf("alphaville: text: %d shapes for the HUD\n", text_shapes);
+        else if (text_tries == TEXT_TRIES)
+        {
+            printf("alphaville: text: the HUD's page is not the one the shapes are for (its sum %08x): "
+                   "the game's text kept\n", sum);
+        }
+    }
+    if (screen == ALPHAVILLE_TEXT_FLIGHT && text_found && !text_message && text_hud_message())
+    {
+        text_message = 1;
+        printf("alphaville: text: %d shapes with the message line's\n", text_shapes);
     }
     PsyX_SetVector2D(text_screen != ALPHAVILLE_TEXT_NONE && text_shapes > 0);
 #ifdef ALPHAVILLE_DEVELOPMENT

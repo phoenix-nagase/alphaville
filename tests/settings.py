@@ -9,7 +9,7 @@ settings) or the next step of the game's (framerate and logic), and each
 frame drawn after it shows what it changes, by --log settings: the meshes
 drawn, the vertices between the console's pixels, the polygons in
 perspective, the cells faded by the pixel, the render target's samples, the view's size, the HUD's
-corners and lines, the 2D primitives drawn sharp, the background's fills, the aircraft's whole model and its faces lit by the sun, the trace kept, the
+corners and lines, the 2D primitives drawn sharp and those drawn as the port's shapes (text), the background's fills, the aircraft's whole model and its faces lit by the sun, the trace kept, the
 ground drawn past the console's distance (distance), the frames
 for each update and the logic's steps, and the sound's resampling. The game's state, by --log state,
 is the one of the baseline's run, without the changes, and PsyCross's log
@@ -55,6 +55,9 @@ class Frame:
         (self.sharp, self.fills, self.aircraft, self.trace, self.resample, self.past_cells, self.past_faces,
          self.past_objects, self.past_models, self.past_effects, self.frames, self.updates,
          self.logic, self.sunlit, self.lit) = (int(x) for x in g[15:30])
+        # text=vector: the primitives drawn as the port's shapes (after the line's other numbers)
+        shapes = re.search(r"; shapes (\d+)$", m.string)
+        self.shapes = int(shapes.group(1)) if shapes else 0
 
 
 # What a frame drawn with each value shows (f: the frame, first: the
@@ -73,6 +76,8 @@ EFFECTS = {
     ("lines", "thin"): lambda f, first: f.line == 0.5,
     ("sprites", "console"): lambda f, first: f.sharp == 0,
     ("sprites", "sharp"): lambda f, first: f.sharp > 0,
+    ("text", "vector"): lambda f, first: f.shapes > 0,
+    ("text", "console"): lambda f, first: f.shapes == 0,
     ("widescreen", "off"): lambda f, first: f.width == 320 and f.height == 240,
     ("widescreen", "on"): lambda f, first: f.width > 320,
     ("hud", "edges"): lambda f, first: f.anchored == 1,
@@ -124,7 +129,7 @@ def settings_test(work, out):
                 if c[0] == m.group(1) and c[1] == m.group(2) and c[3] is None:
                     c[3] = len(frames)
     check(len(frames) > 600, f"--log settings has the frames drawn ({len(frames)})")
-    check(len(changes) == 44, f"every change of the script saved ({len(changes)} of 44)")
+    check(len(changes) == 46, f"every change of the script saved ({len(changes)} of 46)")
     first = next(f for f in frames if f.meshes > 0)
     # the flight's frames each begin with the background's fill (SetDrawEnv's
     # isbg, PsyCross's TILE after the mask setting)

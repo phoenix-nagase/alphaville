@@ -12,7 +12,8 @@ add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
     ${PROJECT_SOURCE_DIR}/src/game/clock.c
     ${PROJECT_SOURCE_DIR}/src/game/timed.c
     ${PROJECT_SOURCE_DIR}/src/game/fine.c
-    ${PROJECT_SOURCE_DIR}/src/game/turn.c)
+    ${PROJECT_SOURCE_DIR}/src/game/turn.c
+    ${PROJECT_SOURCE_DIR}/src/game/glyphs.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src/platform ${PROJECT_SOURCE_DIR}/src/game
     ${PROJECT_BINARY_DIR})
 if(MSVC)
@@ -293,6 +294,31 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # text=vector (tests/text.py): mission 1's combat flight in a 1440x1080
+    # window (four and a half times the console's) and mission 4's, where
+    # missiles home on the player, in 1920x1080 with hud=edges, with the
+    # setting and without: the HUD's text drawn as the port's shapes in every
+    # frame, no part of its page drawn that is neither a shape's nor named
+    # as kept, each shape within a pixel of its sprite, the game's state the
+    # same.
+    foreach(test vector:1:1440x1080:30:hud=center vector-wide:4:1920x1080:45:hud=edges)
+        string(REPLACE ":" ";" parts ${test})
+        list(GET parts 0 _name)
+        list(GET parts 1 _mission)
+        list(GET parts 2 _window)
+        list(GET parts 3 _quit)
+        list(GET parts 4 _hud)
+        set(_text "--mission;${_mission};--fly;--window;${_window};--quit;${_quit};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log")
+        add_test(NAME text-${_name} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/text-${_name}
+            "-DARGS=${_text};state,text"
+            "-DSETTINGS=text=vector;${_hud}"
+            "-DBASELINE=${_text};state"
+            "-DBASELINE_SETTINGS=${_hud}"
+            "-DEXPECT=mission ${_mission} flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/text.py"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
     # The draw distance (distance=far, farther; tests/distance.py): missions
     # 1 (an interception over the sea), 16 (the canyon) and 8 (the attack
     # on a mine: buildings and ground units), shooting (tests/scripts/combat.txt), with the setting
