@@ -38,8 +38,6 @@ REPLACES(sys_init_files)
 /* The unit's headers declared Bellissima's, under their other names. */
 void mov_play(intptr_t a, unsigned int end, short mask);
 
-void alphaville_custom_filter(int movie); /* src/game/config.c */
-
 /* The movie file's sectors, from main. */
 static int mov_port_sectors;
 
@@ -133,9 +131,6 @@ static void mov_port_show(int w, int h)
     }
 
     PutDrawEnv(&draw);
-    /* (the filter the movies' setting gives: the player's model's texture
-       has its own) */
-    alphaville_custom_filter(1);
     DrawOTag((u_long *)&mov_port_ot[1]);
     DrawSync(0);
     PutDispEnv(&disp);

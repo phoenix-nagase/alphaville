@@ -3,7 +3,7 @@
 #
 #   cmake -DALPHAVILLE=... -DWORK=... -DARGS="--mission;5;..." -DEXPECT=...
 #         [-DSEQUENCE=...] [-DCHECK=...] [-DSETTINGS=...] [-DBASELINE=...]
-#         [-DBASELINE_SETTINGS=...] [-DPREPARE=...]
+#         [-DBASELINE_SETTINGS=...]
 #         -P run.cmake
 #
 # The disc image is ALPHAVILLE_TEST_DISC's; without one the test is skipped.
@@ -12,9 +12,7 @@
 # start with, in that order. CHECK, if given, is a command run afterwards
 # with WORK as its last argument, which must succeed. SETTINGS, if given, is
 # the list of alphaville.cfg's lines ("widescreen=off") the game starts
-# with (docs/settings.md). PREPARE, if given, is a command run before the
-# game with the run's folder of settings as its last argument, to put
-# files of the test's there (not the baseline's). BASELINE, if given, is the arguments of a
+# with (docs/settings.md). BASELINE, if given, is the arguments of a
 # second run, for the check to compare with: its settings in a folder of
 # their own (the defaults, or BASELINE_SETTINGS' lines), its output in
 # WORK/baseline.txt, and
@@ -33,13 +31,6 @@ if(DEFINED SETTINGS)
     file(MAKE_DIRECTORY ${WORK}/prefs)
     list(JOIN SETTINGS "\n" lines)
     file(WRITE ${WORK}/prefs/alphaville.cfg "${lines}\n")
-endif()
-if(DEFINED PREPARE)
-    file(MAKE_DIRECTORY ${WORK}/prefs)
-    execute_process(COMMAND ${PREPARE} ${WORK}/prefs RESULT_VARIABLE prc)
-    if(NOT prc EQUAL 0)
-        message(FATAL_ERROR "the test's preparation failed (${prc})")
-    endif()
 endif()
 
 execute_process(
