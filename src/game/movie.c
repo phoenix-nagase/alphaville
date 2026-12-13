@@ -110,17 +110,22 @@ void alphaville_movie_picture(const unsigned char *rgb, int width, int height,
                                                        ALPHAVILLE_MOVIE_TEXTURE);
         tex[i] = movie_textures[i];
 
-        /* A column and a row more than the half: the edge of a quad may
-           sample the texel past its last, which is then the picture's next
-           (or its last again), not what the texture held before. */
-        if (w <= 0 || height <= 0 || w + 1 > ALPHAVILLE_MOVIE_TEXTURE ||
-            height + 1 > ALPHAVILLE_MOVIE_TEXTURE)
+        /* The half with a margin of ALPHAVILLE_MOVIE_MARGIN columns and
+           rows about it: the picture's own next to the half (the other
+           half's columns), its edge again past the picture's. A quad's
+           edge may sample the texel past its last, and a filter
+           (movies=smooth, cubic) takes the texels about each pixel, up to
+           two away: they are the picture's, not what the texture held
+           before, and the two halves meet without a seam. */
+        if (w <= 0 || height <= 0 || w + 2 * ALPHAVILLE_MOVIE_MARGIN > ALPHAVILLE_MOVIE_TEXTURE ||
+            height + 2 * ALPHAVILLE_MOVIE_MARGIN > ALPHAVILLE_MOVIE_TEXTURE)
             continue;
-        for (y = 0; y <= height; y++) {
-            const unsigned char *row = rgb + (y < height ? y : height - 1) * width * 3;
+        for (y = -ALPHAVILLE_MOVIE_MARGIN; y < height + ALPHAVILLE_MOVIE_MARGIN; y++) {
+            const unsigned char *row = rgb + (y < 0 ? 0 : y < height ? y : height - 1) * width * 3;
 
-            for (x = 0; x <= w; x++, out += 4) {
-                const unsigned char *in = row + (from + x < width ? from + x : width - 1) * 3;
+            for (x = -ALPHAVILLE_MOVIE_MARGIN; x < w + ALPHAVILLE_MOVIE_MARGIN; x++, out += 4) {
+                const int column = from + x;
+                const unsigned char *in = row + (column < 0 ? 0 : column < width ? column : width - 1) * 3;
 
                 out[0] = in[0];
                 out[1] = in[1];
@@ -128,7 +133,8 @@ void alphaville_movie_picture(const unsigned char *rgb, int width, int height,
                 out[3] = 255;
             }
         }
-        PsyX_UpdateRGBATexture(movie_textures[i], w + 1, height + 1, movie_rgba);
+        PsyX_UpdateRGBATexture(movie_textures[i], w + 2 * ALPHAVILLE_MOVIE_MARGIN, height + 2 * ALPHAVILLE_MOVIE_MARGIN,
+                               movie_rgba);
     }
 }
 

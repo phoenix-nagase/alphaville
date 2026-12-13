@@ -282,7 +282,7 @@ effect at the next frame or step of the game's.
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud,target` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud,target,text` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -400,6 +400,9 @@ drawn so far, which `--trace-motion` counts by:
   (`far`), the view's size in the console's pixels (`widescreen`), the
   HUD's corners at the window's (`hud`) and its lines' width (`lines`),
   the 2D primitives whose textures were drawn sharp (`sprites`),
+  those drawn as the port's shapes, the pictures and the movie's quads
+  drawn filtered (`text`, `pictures`, `movies`: `shapes N pictures N movie
+  N` at the line's end),
   the player's aircraft from its whole model (`model`), the frames the
   trace keeps (`trace`), the sound's resampling (`resample`: 0 the
   console's, 1 linear, 2 sinc), what was drawn past the console's distances
@@ -424,6 +427,16 @@ drawn so far, which `--trace-motion` counts by:
   moved, cleared), the pictures read back from the GPU, and the far
   ground's averaged copies made ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)).
   The `frame-cost` tests keep them within bounds ([testing](testing.md)).
+- `text`: with `text=vector`, every frame of a screen that has shapes,
+  `text: frame: screen 1|2 drawn N missed N` (the flight's HUD or the
+  menus: the primitives drawn as shapes, and those of a page with shapes
+  that had none); when a screen is left and at the end,
+  `text: missed: screen S page P u U v V w W h H: N`, each such part and
+  how many times; with `pictures` or `movies`, `filters: frame: pictures N
+  movie N` for each frame that draws any filtered. At the end, without
+  the option too: the primitives drawn as shapes in all, the furthest a
+  shape was drawn from its sprite's place and its ink past the sprite's
+  rectangle, in the console's pixels ([sharper 2D](hud-vector.md)).
 - `hud`: every frame drawn in the flight, the HUD's packets and where each
   is drawn: `hud: frame N: update|between share N turned 0|1 nose 0|1 X Y
   parts NAME.N X Y ...`, whether the view is turned and the HUD's middle

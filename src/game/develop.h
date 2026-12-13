@@ -118,7 +118,9 @@ enum
     ALPHAVILLE_LOG_DISPLAY = 4096,  /* each frame of the display's with logic=display: its time, as taken */
     ALPHAVILLE_LOG_COST = 8192,     /* each frame drawn: its draw calls, vertices, uploads (PsyX_FrameCost) */
     ALPHAVILLE_LOG_HUD = 16384,     /* each frame drawn in the flight: where the HUD's packets are drawn */
-    ALPHAVILLE_LOG_TARGET = 32768   /* each change of the player's target, and each press of its button */
+    ALPHAVILLE_LOG_TARGET = 32768,  /* each change of the player's target, and each press of its button */
+    ALPHAVILLE_LOG_TEXT = 65536     /* text=vector: each frame's primitives drawn as shapes, and when a screen is
+                                       left the parts of its pages drawn without one */
 };
 extern int alphaville_develop_log;
 

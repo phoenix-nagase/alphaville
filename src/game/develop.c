@@ -21,6 +21,7 @@
 
 #include "clock.h"
 #include "develop.h"
+#include "text.h"
 #include "frame.h"
 #include "frame_report.h"
 #include "memory.h"
@@ -957,6 +958,7 @@ void alphaville_develop_vsync(void)
             printf("alphaville: develop: shading per pixel: %u corners of the lit model, a corner's colour "
                    "%.2f at most from the coprocessor's; %u cells and map objects in the fog by the pixel\n",
                    alphaville_shading_lit, alphaville_shading_off, alphaville_shading_fogged);
+            alphaville_text_report();
             printf("alphaville: develop: effects given as meshes: %u rounds, %u sprites, %u exhausts' triangles, "
                    "%u debris, %u of the rain, %u stars; %u without a packet\n",
                    alphaville_effect_shapes[0], alphaville_effect_shapes[1], alphaville_effect_shapes[2],
@@ -1717,7 +1719,8 @@ static void develop_settings_frame(void)
 {
     static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0, sharp0, fills0;
     static unsigned int cells0, faces0, objects0, models0, effects0, sunlit0, lit0, replaced0, triangles0;
-    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp, fills;
+    static unsigned int shapes0, pictures0, movie0;
+    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp, fills, shapes;
     int width, height, anchored, i;
     float line;
 
@@ -1728,6 +1731,7 @@ static void develop_settings_frame(void)
     PsyX_Subpixel_PerspectiveCounts(&persp, &ptotal);
     sharp = PsyX_Sharp2DCount();
     fills = PsyX_EnvFillCount();
+    PsyX_Vector_Counts(&shapes, NULL);
     alphaville_view_drawn(&width, &height, &anchored, &line);
     printf("alphaville: settings: frame %u at %.3f s:", frame++, develop_ms() / 1000.0);
     for (i = 0; i < alphaville_settings_count(); i++)
@@ -1739,7 +1743,7 @@ static void develop_settings_frame(void)
     printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u fogged %u view %dx%d "
            "anchored %d line %.2f sharp %u fills %u aircraft whole %d trace %d resample %d "
            "past cells %u faces %u objects %u models %u effects %u; frames %u updates %u logic %u; "
-           "sunlit %u lit corners %u; replaced %u triangles %u\n",
+           "sunlit %u lit corners %u; replaced %u triangles %u; shapes %u pictures %u movie %u\n",
            meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
            PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, alphaville_shading_fogged - fogged0,
            width, height, anchored, line, sharp - sharp0, fills - fills0,
@@ -1750,7 +1754,11 @@ static void develop_settings_frame(void)
            alphaville_flight_frames,
            alphaville_flight_updates, alphaville_logic_steps, alphaville_model_sunlit - sunlit0,
            alphaville_shading_lit - lit0, alphaville_model_replaced - replaced0,
-           alphaville_model_replaced_triangles - triangles0);
+           alphaville_model_replaced_triangles - triangles0, shapes - shapes0,
+           PsyX_PictureFilterCount() - pictures0, PsyX_RGBAFilterCount() - movie0);
+    shapes0 = shapes;
+    pictures0 = PsyX_PictureFilterCount();
+    movie0 = PsyX_RGBAFilterCount();
     replaced0 = alphaville_model_replaced;
     triangles0 = alphaville_model_replaced_triangles;
     sunlit0 = alphaville_model_sunlit;
@@ -1960,10 +1968,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_HUD;
             else if (strcmp(name, "target") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_TARGET;
+            else if (strcmp(name, "text") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_TEXT;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay, aim, settings, display, cost, hud and target, comma-separated");
+                                 "others, replay, aim, settings, display, cost, hud, target and text, comma-separated");
                 return 0;
             }
         }
