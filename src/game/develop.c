@@ -142,6 +142,16 @@ static const char *develop_option(int argc, char **argv, const char *name)
 
 #if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 /* Whether the text is a number of seconds (--shots'). */
+/* Whether TEXT is a number of digits, up to the next colon or its end */
+static int develop_digits(const char *text)
+{
+    const char *c = text;
+
+    while (*c >= '0' && *c <= '9')
+        c++;
+    return c > text && (*c == 0 || *c == ':');
+}
+
 static int develop_timed_number(const char *text)
 {
     char *end;
@@ -2025,14 +2035,17 @@ int alphaville_develop_args(int argc, char **argv)
     if (value)
     {
         static char path[1024];
-        char *colon;
+        char *colon, *first;
 
         snprintf(path, sizeof path, "%s", value);
+        /* the last two colons, each before a number: a path on Windows has
+           its own after the drive's letter (C:/...) */
         colon = strrchr(path, ':');
-        if (colon && colon > path && strchr(path, ':') != colon)
+        first = colon && colon > path ? colon - 1 : NULL;
+        while (first && first > path && *first != ':')
+            first--;
+        if (first && first > path && *first == ':' && develop_digits(first + 1) && develop_digits(colon + 1))
         {
-            char *first = strchr(path, ':');
-
             *first = 0;
             motion_from = atoi(first + 1);
             motion_count = atoi(colon + 1);
