@@ -1966,6 +1966,29 @@ tall window) with `hud=edges`, left at the console's place with
 where it is placed, moved or not: neither widened to the margins nor cut
 at the display's edges (the `menus-wide-*` and `menus-bars-*` tests).
 
+**The targets.** The HUD's list of targets (Bellissima's
+`hud_update_targets`) takes a target whose projection is ahead and more
+than 15 pixels in from each side of the console's screen (within 0x91
+of its middle across and 0x69 up or down), and everything the HUD does
+with targets goes by that list: the boxes, the targets the button goes
+through, the player's target taken away after 0x1F frames off the
+screen while an enemy is on it, the nearest picked when there is none,
+the arrow toward a target off the screen, the "in range" message and the
+radio's calls of where the target is. In a wide view the port's
+`hud_update_targets` (`src/game/replace/dat00/hud_targets.c`) lists by
+the wide view's sides instead, 15 pixels in from the margins' edges, so
+a target in the margins is on the screen for all of these, with
+`retarget=auto` and `manual`; the arrow is left out for a target in
+sight there that is too far for a box (past 0x88B8), as the game leaves
+it out a few pixels inside the console's screen, the same angle inside
+the wide one's. The list still holds the game's 14 at most. One use stays
+the console's: the first enemy's distance from the screen's middle,
+which eases the player's steering while an enemy is near the sight, is
+measured over the console's 4:3 alone, so that the aircraft answers its
+controls as on the console. With the console's screen, a 4:3 window or
+`widescreen=off`, the game's function runs, and the game is the
+console's, state for state (the `retarget-wide` test).
+
 **The draw distance.** With `distance=far` or `farther` the meshes are
 given further out than the game draws ([draw distance](draw-distance.md)):
 the port's `map_draw_rows`, `map_draw_rows_high` and `map_draw_objs` hand

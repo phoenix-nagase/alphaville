@@ -514,6 +514,16 @@ void alphaville_develop_target(int frame, int before, int after, const char *why
                after, why);
 }
 
+void alphaville_develop_target_box(int frame, int target, int listed, int x, int y)
+{
+    if (!(alphaville_develop_log & ALPHAVILLE_LOG_TARGET))
+        return;
+    if (listed)
+        printf("alphaville: target box: frame %d: %d at %d %d\n", frame, target, x, y);
+    else
+        printf("alphaville: target box: frame %d: %d off\n", frame, target);
+}
+
 int alphaville_develop_fine_traced;
 static FILE *fine_file; /* --trace-fine's */
 
