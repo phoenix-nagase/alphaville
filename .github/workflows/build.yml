@@ -405,37 +405,21 @@ jobs:
   web:
     name: Web
     runs-on: ubuntu-24.04
-    env:
-      EMSDK_VERSION: 7.0.2
-      # the compiler's version is in the cache's key, and stands for it
-      CCACHE_COMPILERCHECK: string:7.0.2
     steps:
       - uses: actions/checkout@v4
         with:
           submodules: true
-      # the SDK, and Emscripten's cache of its libraries, kept in its folder
       - uses: mymindstorm/setup-emsdk@v14
         with:
-          version: ${{ env.EMSDK_VERSION }}
-          actions-cache-folder: emsdk-cache
+          version: 7.0.2
       - name: Install packages
         run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - uses: hendrikmuhs/ccache-action@v1.2
-        if: env.CCACHE_ON == 'true'
-        with:
-          key: web-emsdk${{ env.EMSDK_VERSION }}
-          max-size: 300M
-          save: ${{ env.CACHE_SAVE == 'true' }}
       - name: Configure
         run: >
           emcmake cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DALPHAVILLE_VERSION=${{ inputs.version }}
-          $LAUNCHER
       - name: Build
         run: cmake --build build
-      - name: ccache statistics
-        if: env.CCACHE_ON == 'true'
-        run: ccache -s
       - name: Package
         run: cd build && cpack && unzip -l package/*.zip
       - uses: actions/upload-artifact@v4
@@ -472,17 +456,6 @@ jobs:
         with:
           gradle-version: 8.11.1
           cache-read-only: ${{ env.CACHE_SAVE != 'true' }}
-      # The packages below, by their versions: change the key with the line
-      - name: Restore the SDK packages
-        id: sdk-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-35
-            /usr/local/lib/android/sdk/build-tools/35.0.0
-            /usr/local/lib/android/sdk/ndk/27.2.12479018
-            /usr/local/lib/android/sdk/cmake/3.22.1
-          key: android-sdk-platform35-buildtools35.0.0-ndk27.2.12479018-cmake3.22.1
       - uses: hendrikmuhs/ccache-action@v1.2
         if: env.CCACHE_ON == 'true'
         with:
@@ -493,16 +466,6 @@ jobs:
         run: >
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
-      - name: Save the SDK packages
-        if: ${{ !cancelled() && steps.sdk-cache.outputs.cache-hit != 'true' && env.CACHE_SAVE == 'true' }}
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            /usr/local/lib/android/sdk/platforms/android-35
-            /usr/local/lib/android/sdk/build-tools/35.0.0
-            /usr/local/lib/android/sdk/ndk/27.2.12479018
-            /usr/local/lib/android/sdk/cmake/3.22.1
-          key: android-sdk-platform35-buildtools35.0.0-ndk27.2.12479018-cmake3.22.1
       # CMake reads these two as its launchers' defaults (3.17 and newer)
       - name: Build
         working-directory: android
@@ -543,41 +506,11 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      # The AVD and its snapshot of a booted system, as the emulator
-      # runner's README keeps it: made by main, loaded by the rest
-      - name: Restore the AVD
-        id: avd-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api35-x86_64-google_apis
-      - name: Make the AVD's snapshot
-        if: ${{ steps.avd-cache.outputs.cache-hit != 'true' && env.CACHE_SAVE == 'true' }}
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 35
-          arch: x86_64
-          target: google_apis
-          force-avd-creation: false
-          disable-animations: false
-          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
-          script: echo "The AVD's snapshot is made."
-      - name: Save the AVD
-        if: ${{ steps.avd-cache.outputs.cache-hit != 'true' && env.CACHE_SAVE == 'true' }}
-        uses: actions/cache/save@v4
-        with:
-          path: |
-            ~/.android/avd/*
-            ~/.android/adb*
-          key: avd-api35-x86_64-google_apis
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35
           arch: x86_64
           target: google_apis
-          force-avd-creation: false
           disable-animations: true
-          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot-save -gpu swiftshader_indirect
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
           script: python3 tests/android_smoke.py alphaville-dev-android-debug.apk

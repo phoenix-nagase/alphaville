@@ -130,11 +130,13 @@ fixed in a patch release (`v0.2.1`), cut the same way.
 | Cache | What | Key |
 |---|---|---|
 | Gradle | setup-gradle's dependencies and wrapper distributions | its own |
-| Android SDK | platform 35, build-tools, NDK, CMake 3.22.1 | their versions (edit the key with the `sdkmanager` line) |
-| AVD | the emulator's AVD and its booted snapshot, for the smoke test | API level, ABI, target |
-| ccache | every CMake job: Linux x64 and x86, Checks, OpenGL ES, Windows (the Visual Studio generator, with ccache as `cl.exe` and the debug information in the objects, `/Z7`), macOS, web, and the Android NDK build | per job; the web's also by the emsdk version |
+| ccache | every CMake job: Linux x64 and x86, Checks, OpenGL ES, Windows (the Visual Studio generator, with ccache as `cl.exe` and the debug information in the objects, `/Z7`), macOS, and the Android NDK build | per job |
 | vcpkg | SDL2's binary packages on Windows | vcpkg's version and triplet |
-| emsdk | the SDK and Emscripten's own cache | the emsdk version |
+
+Measured and left out: the Android SDK packages and the emulator's AVD
+snapshot (restoring them took as long as what they saved), and the web
+job's ccache and emsdk cache (emcc's objects did not hit; setup-emsdk's
+cache gets a 400 from the cache service).
 
 A release (a tag, `release.yml`) reads the dependency caches, whose
 contents are checked by hashes, and uses no compiler cache: every object
