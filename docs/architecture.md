@@ -1704,7 +1704,10 @@ entry's colour, where the rectangle is and blended as it is
 game's code is not changed for it: it builds the same sprites. The shapes
 are given at the end of a frame (`alphaville_text_frame`, from
 `alphaville_view_frame`) once the screen's page is the one they were made
-for, by its texels' sum, and forgotten when the screen is left.
+for, by its texels' sum, and forgotten when the screen is left. A
+development build's `--glyph-sheet` shows each beside its sprite, from the
+fork's own rasteriser (`PsyX_Vector_Raster`; [checking the
+shapes](hud-vector.md#checking-the-shapes)).
 `pictures` and `movies` are filters of the fork's for the menus' larger 2D
 primitives and for the movies' textures (`PsyX_SetPictureFilter`,
 `PsyX_SetRGBAFilter`).
