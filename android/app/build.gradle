@@ -1,0 +1,86 @@
+// The APK (docs/android.md): DiscActivity and GameActivity, SDL2's Java activity from its source
+// (extern/SDL), and the native libraries from the repository's CMake build: libSDL2.so, libmain.so
+// (the loader) and libalphaville.so (the game).
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'io.github.phoenix_nagase.alphaville'
+    compileSdk 35
+    ndkVersion '27.2.12479018'
+
+    defaultConfig {
+        applicationId 'io.github.phoenix_nagase.alphaville'
+        minSdk 26
+        targetSdk 35
+        // -PalphavilleVersion=0.7.0 (CI from a tag, as -DALPHAVILLE_VERSION); the code from it
+        versionName project.findProperty('alphavilleVersion') ?: 'dev'
+        versionCode versionCodeOf(versionName)
+
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static',
+                    "-DALPHAVILLE_VERSION=${project.findProperty('alphavilleVersion') ?: ''}"
+                targets 'main', 'alphaville', 'SDL2'
+            }
+        }
+        ndk {
+            // phones and tablets (arm64-v8a), and the emulator on a PC (x86_64)
+            abiFilters 'arm64-v8a', 'x86_64'
+        }
+    }
+
+    buildTypes {
+        // a release's signing is its own (docs/android.md); a debug APK is signed with the debug key
+        release {
+            minifyEnabled false
+        }
+        debug {
+            // the native code as a release build's: the game is too slow without the compiler's work
+            externalNativeBuild {
+                cmake {
+                    arguments '-DCMAKE_BUILD_TYPE=Release'
+                }
+            }
+        }
+    }
+
+    externalNativeBuild {
+        cmake {
+            path '../../CMakeLists.txt'
+            version '3.22.1'
+        }
+    }
+
+    sourceSets {
+        main {
+            // SDL's activity, the release the native library is built from
+            java.srcDirs += '../../extern/SDL/android-project/app/src/main/java'
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    packaging {
+        jniLibs {
+            // the libraries kept unstripped in a debug APK, for a crash's stack in logcat
+            keepDebugSymbols += ['**/*.so']
+        }
+    }
+
+    lint {
+        abortOnError false
+    }
+}
+
+// 0.7.0 as 700, 1.2.3 as 10203; 1 for a build without a version
+static int versionCodeOf(String name) {
+    def m = name =~ /^(\d+)\.(\d+)\.(\d+)/
+    if (!m.find())
+        return 1
+    return (m.group(1) as int) * 10000 + (m.group(2) as int) * 100 + (m.group(3) as int)
+}

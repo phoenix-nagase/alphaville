@@ -64,6 +64,9 @@ void alphaville_android_init(int argc, char **argv)
     /* The back button opens the settings menu (input.c), rather than
        ending the activity, and so the game. */
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
+    /* Landscape, either way up: SDL otherwise asks for any orientation for a
+       resizable window, over the manifest's sensorLandscape. */
+    SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
 
     /* --disc-fd NAME=FD, one for each file of the image the player chose. */
     for (i = 1; i < argc - 1; i++)
