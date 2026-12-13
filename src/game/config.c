@@ -61,10 +61,14 @@ int alphaville_shading_pixel;
 int alphaville_distance_scale = 1;
 /* retarget=manual: the game never takes a live target from the player; it
    drops one only when it is destroyed or the HUD can no longer show it
-   (src/game/replace/dat00/hud_targets.c, hud_update_targets); auto (the
-   default): the game's own rule, which also drops a target off the screen
-   for a second while an enemy is on it. Read each time the HUD picks. */
+   (src/game/replace/dat00/hud_targets.c, hud_update_targets); original
+   (the default) and auto: the game's own rule, which also drops a target
+   off the screen for a second while an enemy is on it. The screen, in a
+   wide view: original, the console's share of the view (145/160 of its
+   half-width, 105/120 of its half-height); auto and manual, the whole
+   view but 15 pixels at each side. Read each time the HUD picks. */
 int alphaville_retarget_manual;
+int alphaville_retarget_original = 1;
 
 /* The game's rows of the settings' table (src/platform/settings.h), in the
    menu's order, the platform's placed among them. */
@@ -146,11 +150,13 @@ static const AlphavilleSettingInfo config_rows[] = {
       "ground to 17 cells and aircraft to half that. far: twice as far, the haze moved back with "
       "it. farther: four times. You see targets sooner, so it changes the game's balance; farther "
       "takes a faster computer." },
-    { "retarget", "Gameplay", { "auto", "manual" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
-      "How the target changes without a press of the target button. auto: as the game does, "
-      "which also takes a target that is off the screen for a second while an enemy is on it, "
-      "and picks that enemy. manual: as later Ace Combat games, the target is yours until it is "
-      "destroyed; then the nearest enemy ahead is picked." },
+    { "retarget", "Gameplay", { "original", "auto", "manual" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
+      "How the target changes without a press of the target button. The game takes a target "
+      "that is off the screen for a second while an enemy is on it, and picks that enemy. "
+      "original: the screen is the console's share of the view, so a target is dropped as far "
+      "from the edge, in proportion, as on the console. auto: the screen is the whole view. "
+      "manual: as later Ace Combat games, the target is yours until it is destroyed; then the "
+      "nearest enemy ahead is picked." },
     ALPHAVILLE_SETTING_PLATFORM("resample"),
     ALPHAVILLE_SETTING_PLATFORM("touch"),
     ALPHAVILLE_SETTING_PLATFORM("touchlayout"),
@@ -265,4 +271,5 @@ static void apply_filtering(void)
 static void apply_retarget(void)
 {
     alphaville_retarget_manual = alphaville_setting_is("retarget", "manual");
+    alphaville_retarget_original = alphaville_setting_is("retarget", "original");
 }
