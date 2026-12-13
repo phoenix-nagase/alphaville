@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """The player's own model for an aircraft (docs/models.md): a file
-models/N.obj in the player's folder, drawn for the game's model.
+models/N.obj, N.gltf or N.glb in the player's folder, drawn for the game's
+model.
 
-    tests/model_file.py write PREFS      before the run: writes PREFS/models/0.obj
-    tests/model_file.py look|replay WORK after it: checks the run
+    tests/model_file.py write [KIND] PREFS      before the run: writes PREFS/models/0.KIND
+    tests/model_file.py look|replay [KIND] WORK after it: checks the run
 
+KIND is obj (the default), gltf (with its data in a .bin beside it), glb,
+or textured: a .glb whose dart has no colours but a texture, a picture of
+PICTURE pixels a side made here, each triangle with it.
 The file is made here, not taken from anything: a dart of TRIANGLES
 triangles, a square pyramid 1 long whose base, SPAN wide and HEIGHT high,
 is its tail and whose apex its nose, coloured by the vertex, without
@@ -35,16 +39,20 @@ models.
   - without the file, nothing is replaced.
 """
 
+import json
 import os
 import re
+import struct
 import sys
+import zlib
 
 SPAN, HEIGHT = 0.65, 0.3   # of its length: about an aircraft's
 TRIANGLES = 6
+PICTURE = 8
 APART = 0.02               # the two boxes' middles are fitted together
 SIZE = (0.8, 1.25)         # the dart's box against an aircraft's, fitted by length
 FRAME = re.compile(r"settings: frame (\d+) at [\d.]+ s: .*?; meshes (\d+) .*? aircraft whole (\d) .*?"
-                   r"; sunlit (\d+) lit corners (\d+); replaced (\d+) triangles (\d+)")
+                   r"; sunlit (\d+) lit corners (\d+); replaced (\d+) triangles (\d+) textured (\d+) pixel (\d+)")
 
 failures = []
 
@@ -55,25 +63,124 @@ def check(ok, what):
         failures.append(what)
 
 
-def write(prefs):
-    os.makedirs(os.path.join(prefs, "models"), exist_ok=True)
+def dart():
+    """The dart in an OBJ's axes (x right, y up, z to the tail): its five
+    vertices (the nose first) with their colours, and its faces, their
+    corners anti-clockwise seen from outside."""
     w, h = SPAN / 2, HEIGHT / 2
-    with open(os.path.join(prefs, "models", "0.obj"), "w") as f:
+    vertices = [((0, 0, 0), (0.9, 0.2, 0.2))]
+    for x, y in ((-w, -h), (w, -h), (w, h), (-w, h)):
+        vertices.append(((x, y, 1), (0.6, 0.6, 0.7)))
+    faces = [(0, 2, 1), (0, 3, 2), (0, 4, 3), (0, 1, 4), (1, 2, 3, 4)]
+    return vertices, faces
+
+
+def write_obj(path):
+    vertices, faces = dart()
+    with open(path, "w") as f:
         f.write("# a test's dart: x to the right, y up, z to the tail\n")
-        f.write("v 0 0 0 0.9 0.2 0.2\n")           # the nose
-        for x, y in ((-w, -h), (w, -h), (w, h), (-w, h)):
-            f.write(f"v {x} {y} 1 0.6 0.6 0.7\n")  # the tail's corners
-        # the sides, anti-clockwise from outside, and the tail as a quad
-        f.write("f 1 3 2\nf 1 4 3\nf 1 5 4\nf 1 2 5\nf 2 3 4 5\n")
+        for (x, y, z), (r, g, b) in vertices:
+            f.write(f"v {x} {y} {z} {r} {g} {b}\n")
+        for face in faces:
+            f.write("f " + " ".join(str(i + 1) for i in face) + "\n")
 
 
-def read(path):
+def picture():
+    """A PNG of PICTURE by PICTURE pixels, RGB, a pattern of four colours."""
+    rows = b"".join(b"\0" + b"".join(bytes(((x * 32) & 255, (y * 32) & 255, 255 if (x ^ y) & 4 else 64))
+                                      for x in range(PICTURE)) for y in range(PICTURE))
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", PICTURE, PICTURE, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
+def write_gltf(path, kind):
+    """The same dart as glTF 2.0: in the format's axes (x to the left, y up,
+    z forward), its colours linear, the tail's quad as two triangles; or
+    textured, without colours, each vertex a place in the picture."""
+    vertices, faces = dart()
+
+    def linear(c):
+        return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+    data = b"".join(struct.pack("<3f", -x, y, -z) for (x, y, z), _ in vertices)
+    if kind == "textured":
+        # the nose at the picture's top, the tail's corners about its foot
+        data += b"".join(struct.pack("<2f", u, v) for u, v in ((0.5, 0), (0, 1), (1, 1), (1, 0.6), (0, 0.6)))
+        data += b"\0" * 20
+    else:
+        data += b"".join(struct.pack("<3f", *(linear(c) for c in rgb)) for _, rgb in vertices)
+    triangles = [t for face in faces for t in ([face] if len(face) == 3 else [face[:3], (face[0],) + face[2:]])]
+    data += b"".join(struct.pack("<3H", *t) for t in triangles)
+    data += b"\0" * (-len(data) % 4)
+    image = len(data)
+    if kind == "textured":
+        data += picture()
+        data += b"\0" * (-len(data) % 4)
+    xs = [-p[0] for p, _ in vertices]
+    ys = [p[1] for p, _ in vertices]
+    zs = [-p[2] for p, _ in vertices]
+    doc = {
+        "asset": {"version": "2.0", "generator": "tests/model_file.py"},
+        "scene": 0, "scenes": [{"nodes": [0]}], "nodes": [{"mesh": 0, "name": "dart"}],
+        "meshes": [{"primitives": [{"attributes": {"POSITION": 0, "COLOR_0": 1}, "indices": 2}]}],
+        "buffers": [{"byteLength": len(data)}],
+        "bufferViews": [{"buffer": 0, "byteOffset": 0, "byteLength": 60},
+                        {"buffer": 0, "byteOffset": 60, "byteLength": 60},
+                        {"buffer": 0, "byteOffset": 120, "byteLength": 6 * len(triangles)}],
+        "accessors": [{"bufferView": 0, "componentType": 5126, "count": 5, "type": "VEC3",
+                       "min": [min(xs), min(ys), min(zs)], "max": [max(xs), max(ys), max(zs)]},
+                      {"bufferView": 1, "componentType": 5126, "count": 5, "type": "VEC3"},
+                      {"bufferView": 2, "componentType": 5123, "count": 3 * len(triangles), "type": "SCALAR"}],
+    }
+    if kind == "textured":
+        primitive = doc["meshes"][0]["primitives"][0]
+        primitive["attributes"] = {"POSITION": 0, "TEXCOORD_0": 1}
+        primitive["material"] = 0
+        doc["accessors"][1]["type"] = "VEC2"
+        doc["bufferViews"].append({"buffer": 0, "byteOffset": image, "byteLength": len(picture())})
+        doc["materials"] = [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]
+        doc["textures"] = [{"source": 0}]
+        doc["images"] = [{"bufferView": 3, "mimeType": "image/png"}]
+    if kind == "gltf":
+        doc["buffers"][0]["uri"] = "0.bin"
+        with open(os.path.join(os.path.dirname(path), "0.bin"), "wb") as f:
+            f.write(data)
+        with open(path, "w") as f:
+            json.dump(doc, f)
+        return
+    text = json.dumps(doc).encode()
+    text += b" " * (-len(text) % 4)
+    with open(path, "wb") as f:
+        f.write(struct.pack("<4sII", b"glTF", 2, 12 + 8 + len(text) + 8 + len(data)))
+        f.write(struct.pack("<I4s", len(text), b"JSON") + text)
+        f.write(struct.pack("<I4s", len(data), b"BIN\0") + data)
+
+
+def extension(kind):
+    return "glb" if kind == "textured" else kind
+
+
+def write(prefs, kind):
+    os.makedirs(os.path.join(prefs, "models"), exist_ok=True)
+    path = os.path.join(prefs, "models", "0." + extension(kind))
+    if kind == "obj":
+        write_obj(path)
+    else:
+        write_gltf(path, kind)
+
+
+def read(path, kind):
     text = open(path).read()
     return {
         "text": text,
         "frames": [tuple(int(x) for x in m.groups()) for m in FRAME.finditer(text)],
         "states": re.findall(r"state: frame \d+: \w+", text),
-        "said": re.search(r"models: models/0.obj: aircraft 0 from the player's file, (\d+) vertices, (\d+) triangles",
+        "said": re.search(r"models: models/0\." + extension(kind) + r": aircraft 0 from the player's file, "
+                          r"(\d+) vertices, (\d+) triangles(?:, (\d+) of them textured by a picture of (\d+)x(\d+))?",
                           text),
         "summary": re.search(r"the player's own model drawn (\d+) times for the game's, (\d+) triangles; in the "
                              r"camera's space its box's middle ([\d.]+) of the game model's box at most from that "
@@ -82,12 +189,13 @@ def read(path):
 
 
 def main():
+    kind = sys.argv[2] if len(sys.argv) > 3 else "obj"
     if sys.argv[1] == "write":
-        write(sys.argv[2])
+        write(sys.argv[-1], kind)
         return
-    which, work = sys.argv[1], sys.argv[2]
-    own = read(os.path.join(work, "output.txt"))
-    base = read(os.path.join(work, "baseline.txt"))
+    which, work = sys.argv[1], sys.argv[-1]
+    own = read(os.path.join(work, "output.txt"), kind)
+    base = read(os.path.join(work, "baseline.txt"), kind)
 
     check(own["said"] is not None and int(own["said"].group(2)) == TRIANGLES and base["said"] is None,
           f"the file read: {own['said'].group(1) if own['said'] else '?'} vertices, "
@@ -126,6 +234,18 @@ def main():
           f"its box {s.group(4)} to {s.group(5)} of the game model's (within {SIZE[0]} to {SIZE[1]})")
     check(base["summary"].group(1) == "0" and all(b[5] == 0 for b in base["frames"]),
           "without the file, nothing replaced")
+
+    # the texture: every triangle drawn with it, and lit per pixel (where
+    # the game lights the model, shading=pixel); none without one
+    if kind == "textured":
+        said = own["said"]
+        check(said.group(3) == str(TRIANGLES) and said.group(4) == said.group(5) == str(PICTURE),
+              f"its texture read: {said.group(3)} triangles with a picture of {said.group(4)}x{said.group(5)}")
+        check(all(o[7] == o[6] for o, b in there) and all(o[7] == 0 for o, b, d in pairs if not d),
+              f"each of its triangles drawn with it ({sum(o[7] for o, b in there)} over the frames)")
+        check(all(o[8] == o[7] for o, b in there), f"and lit per pixel ({sum(o[8] for o, b in there)})")
+    else:
+        check(all(o[7] == 0 and o[8] == 0 for o in own["frames"]), "no texture, none lit per pixel")
 
     if failures:
         sys.exit(1)

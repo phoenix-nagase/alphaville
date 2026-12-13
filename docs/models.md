@@ -174,10 +174,12 @@ game's look. A player who has a model of their own can use it, below.
 
 ## Your own model
 
-A file `models/N.obj` in the folder of `alphaville.cfg` (the
-[README](../README.md) lists it for each system) is drawn for the model
-of the player's aircraft number N; the port ships none, and without a
-file the game's model is drawn. N is the game's number of the aircraft:
+A file `models/N.gltf`, `models/N.glb` or `models/N.obj` in the folder
+of `alphaville.cfg` (the [README](../README.md) lists it for each system)
+is drawn for the model of the player's aircraft number N; the port ships
+none, and without a file the game's model is drawn. Where there are two
+for one aircraft, the first of that order is read. N is the game's number
+of the aircraft:
 
 | N | | N | | N | | N | |
 |---|---|---|---|---|---|---|---|
@@ -188,8 +190,52 @@ file the game's model is drawn. N is the game's number of the aircraft:
 | 4 | F-16 | 10 | R-M01 | 16 | MiG-21 | 22 | F-15S |
 | 5 | X-29 | 11 | EF-2000 | 17 | SF-35 | 23 | XFA-27 |
 
-**The format** is Wavefront OBJ, a text format every 3D program writes.
-What is read:
+**glTF 2.0** (`.gltf`, its data in the file or in a `.bin` beside it,
+or `.glb`, all in one), the format Blender and most 3D programs export.
+What is read: the triangles of the file's scene (its default scene, else
+its first), each node's meshes placed by the node's transform and its
+parents' (a mirroring transform too); of each triangle list, strip or fan,
+the positions, the normals and the colour: the vertices' (`COLOR_0`)
+times the material's base colour factor, turned from glTF's linear
+colours into the game's (sRGB). A mesh with neither colours nor a
+material is light grey, as an OBJ's. The rest of the materials, skins,
+morph targets and animations (the model is read as it stands), points
+and lines, cameras and lights are passed over, and a file compressed
+with Draco or meshopt is refused. Blender's exporter, with its default
+"+Y Up", writes what is needed; vertex colours only where its options
+include them.
+
+**A texture.** The material's base colour texture is drawn on the
+triangles that have it, by their texture coordinates (the set the
+material names, moved, turned and scaled by `KHR_texture_transform` if
+it has one), multiplied by their colour and lit as the rest of the
+model:
+
+- the picture is a PNG (any of its colour types and depths; not
+  interlaced), in the file, in a data URI or a file beside it; a JPEG,
+  WebP or KTX2 picture is not read, and the model is drawn without it;
+- it is made 256 by 256 texels, whatever its size, a texture page of
+  the console's (a larger picture averaged down, a smaller one each
+  pixel repeated, so that its pixels stay squares): a place in it is a
+  byte, as on the console;
+- it is opaque (its alpha is passed over), and not repeated: a place
+  past 0 to 1 is drawn at its edge;
+- one texture a model: triangles whose material has another are drawn
+  without one, in their colour;
+- drawn by the nearest texel, as the game's textures, or blended with
+  `filtering=smooth` ([settings](settings.md));
+- lit per pixel with `shading=pixel` where the game lights the model it
+  stands for (seen from behind, and `model=remastered`), on the triangles
+  whose colour is white (no `COLOR_0`, the base colour factor 1, as most
+  textured models are); others, and with a fixed light, by their corners.
+
+A picture that is not read, triangles with another texture and places
+past its edge are said in `Alphaville.log` (`models: models/0.gltf: its
+texture is a JPEG, which is not read (PNG is)`); the game's output gives
+the picture's size and the triangles drawn with it.
+
+**Wavefront OBJ** (`.obj`), a text format every 3D program writes. What
+is read:
 
 - `v x y z`, a vertex, with an optional colour after it, `r g b` from 0
   to 1 (Blender's "vertex colours" on export); without one the vertex is
@@ -200,39 +246,52 @@ What is read:
   its corners anti-clockwise seen from outside.
 
 Textures, materials, groups and lines are passed over: a model is its
-shape and its vertices' colours. A file without normals is given smooth
-ones. At most 21,845 triangles and 32,768 vertices.
+shape and its vertices' colours.
 
-**Axes and size.** x to the right wing, y up, z to the tail (the nose
-towards -z). Any unit: the model is scaled, the same on its three axes,
-so that its length is the game model's, and placed so that the middle of
-its box is the middle of the game model's. It turns with the aircraft
-about the game model's own centre.
+**Both**: a file without normals is given smooth ones (each vertex the
+sum of the faces about its place, each as large as its face). At most
+21,845 triangles and 32,768 vertices.
+
+**Axes and size.** An OBJ's: x to the right wing, y up, z to the tail
+(the nose towards -z). A glTF's are the format's own: y up, the nose
+towards +z (glTF's forward), the right wing towards -x; Blender's
+exporter makes them from Blender's (the nose towards -y, z up). Any
+unit: the model is scaled, the same on its three axes, so that its
+length is the game model's, and placed so that the middle of its box is
+the middle of the game model's. It turns with the aircraft about the
+game model's own centre.
 
 **Where it is drawn**: for the player's aircraft in the flight, seen
 from behind (`model=original`: for the body, lit by the sun; the game's
 moving parts are then not drawn) and as the whole model (`model=replay`
 with a fixed light, `model=remastered` lit by the sun), and in the
 replays, at every distance. It needs `vertices=native`. Not yet: the
-hangar, the other aircraft, moving parts of its own, textures. The game's
+hangar, the other aircraft, moving parts of its own, an OBJ's texture.
+The game's
 exhaust, shadow and missiles are drawn as with the game's model, at the
 game model's places.
 
 A file that cannot be used is named in `Alphaville.log`, with why
-(`models: models/0.obj is not used: no faces (lines "f") in it`); one
-that is read is named on the game's output, with its vertices and
-triangles.
+(`models: models/0.obj is not used: no faces (lines "f") in it`,
+`models: models/0.gltf is not used: a file of its data (.bin) is not
+there`); one that is read is named on the game's output, with its
+vertices and triangles.
 
 **One drawer.** The game's model, the game's whole model with its
 normals worked out, and a file's model go through one place
 (`model_draw`, `flt_main_models.inc`): it asks whether the model about to
 be drawn is one of the player's aircraft's and has a file
-(`model_replacement`; `src/game/models.c` reads it), and draws that
-(`model_replace`), fitted to the box of the game model it stands for and
-placed by the same rotation and translation, as one mesh by its depths;
-else the game's faces, lit by the sun or not. glTF would be read into the
-same structure; it needs a loader vendored (cgltf, MIT), which is not
-done.
+(`model_replacement`; `src/game/models.c` reads it, an OBJ by its own
+reader and glTF through [cgltf](https://github.com/jkuhlmann/cgltf), a
+single header vendored in `extern/cgltf`, both into one structure), and
+draws that (`model_replace`), fitted to the box of the game model it
+stands for and placed by the same rotation and translation, as one mesh
+by its depths; else the game's faces, lit by the sun or not. A texture
+is not put in the console's video memory, which the game fills, but kept
+as a texture of PsyCross's own in true colour (`PsyX_CreateRGBATexture`,
+as the movies' frames are), named for the mesh's textured triangles by a
+packet before it (`DR_PSYX_TEX`) and let go by one after it; its PNG is
+read by `src/game/png.c`, inflated by miniz (libchdr's).
 
 ## Adding an aircraft
 
@@ -277,7 +336,7 @@ missiles=64 rails=2 gun=0                                plr_ac_flags_tbl's bits
 stats=a,b,c,d,e,f,g                                      the hangar's bars
 price=...
 place=15            the place of the line-ups it takes, or "free" (below)
-model.obj           its model (the format above)
+model.gltf          its model (a format above)
 ```
 
 and the steps, in the order they can be built and tested:

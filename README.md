@@ -88,7 +88,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Settings](docs/settings.md): `alphaville.cfg`.
 - [Extras](docs/extras.md): the level select and the model viewer.
 - [Aircraft models](docs/models.md): `model=remastered`, and a model of
-  your own for an aircraft.
+  your own for an aircraft (glTF or OBJ).
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
 - [Android](docs/android.md): the APK, and what is left to do.
 - [Releases and development builds](docs/release.md): the packages, and
@@ -108,5 +108,6 @@ owners, and you need your own copy to play.
 ## Acknowledgements
 
 Built on [Bellissima](https://github.com/phoenix-nagase/bellissima),
-[PsyCross](https://github.com/OpenDriver2/PsyCross), [SDL](https://libsdl.org/)
-and [libchdr](https://github.com/rtissera/libchdr).
+[PsyCross](https://github.com/OpenDriver2/PsyCross), [SDL](https://libsdl.org/),
+[libchdr](https://github.com/rtissera/libchdr) and
+[cgltf](https://github.com/jkuhlmann/cgltf).
