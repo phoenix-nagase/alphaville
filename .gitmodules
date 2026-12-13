@@ -11,3 +11,9 @@
 [submodule "extern/imgui"]
 	path = extern/imgui
 	url = https://github.com/ocornut/imgui.git
+[submodule "extern/SDL"]
+	path = extern/SDL
+	url = https://github.com/libsdl-org/SDL.git
+	# SDL2's release, for the Android build alone (docs/android.md), which
+	# fetches it: git -c submodule.extern/SDL.update=checkout submodule update --init extern/SDL
+	update = none

@@ -15,6 +15,15 @@ project(Alphaville C CXX)
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_CXX_STANDARD 11)
 
+# Android: everything goes into shared libraries (the game is one,
+# CMakeLists.txt below), so position-independent code throughout, and only
+# the names they are entered by exported.
+if(ANDROID)
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+    set(CMAKE_C_VISIBILITY_PRESET hidden)
+    set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+endif()
+
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
@@ -93,6 +102,11 @@ if((ALPHAVILLE_ASAN OR ALPHAVILLE_UBSAN) AND CMAKE_SYSTEM_NAME STREQUAL "Linux"
     add_link_options(-shared-libsan "-Wl,-rpath,${sanitizer_runtime_dir}")
 endif()
 
+# OpenGL ES 3.0, which Android draws with, on Linux (Mesa's) or the web
+# (WebGL 2): PsyCross's renderer for it, and the tests' run of it, where
+# there is no phone (docs/android.md). Android draws so without it.
+option(ALPHAVILLE_GLES "Draw with OpenGL ES 3.0, as Android does (Linux, web)" OFF)
+
 include(cmake/PsyCross.cmake)
 
 include(cmake/ImGui.cmake)
@@ -129,13 +143,30 @@ add_library(alphaville_platform OBJECT
     src/platform/main.c src/platform/log.c src/platform/bios.c src/platform/disc.c src/platform/prefs.c
     src/platform/settings.c src/platform/input.c src/platform/card.c src/platform/trace.c
     src/platform/overlay.cpp)
+# Android's part (android.c): the image's files as the activity gives them.
+if(ANDROID)
+    target_sources(alphaville_platform PRIVATE src/platform/android.c)
+endif()
 target_include_directories(alphaville_platform PRIVATE src/platform ${PROJECT_BINARY_DIR})
 target_link_libraries(alphaville_platform PRIVATE psycross imgui)
 if(ALPHAVILLE_DEVELOPMENT)
     target_compile_definitions(alphaville_platform PRIVATE ALPHAVILLE_DEVELOPMENT)
 endif()
 
-add_executable(alphaville)
+# On Android the game is a shared library, libalphaville.so, which
+# libmain.so (android_loader.c), the library SDL's activity starts, loads
+# at an address of its choosing (docs/android.md).
+if(ANDROID)
+    add_library(alphaville SHARED)
+    # its own names only, not those of the static libraries in it (libc++)
+    target_link_options(alphaville PRIVATE -Wl,--exclude-libs,ALL)
+    add_library(main SHARED src/platform/android_loader.c)
+    target_link_libraries(main PRIVATE log ${CMAKE_DL_LIBS})
+    # libmain.so loads it by name: built with it, and packed beside it.
+    add_dependencies(main alphaville)
+else()
+    add_executable(alphaville)
+endif()
 target_include_directories(alphaville PRIVATE src/game ${GAME_BINARY_DIR} ${PROJECT_BINARY_DIR})
 target_link_libraries(alphaville PRIVATE alphaville_platform psycross imgui)
 alphaville_fixed_address(alphaville)
@@ -179,7 +210,7 @@ if(ALPHAVILLE_DEVELOPMENT)
     target_include_directories(alphaville PRIVATE ${_miniz_dir})
     target_compile_definitions(alphaville PRIVATE $<TARGET_PROPERTY:miniz,INTERFACE_COMPILE_DEFINITIONS>)
     target_compile_definitions(alphaville PRIVATE ALPHAVILLE_DEVELOPMENT)
-    if(NOT EMSCRIPTEN)
+    if(NOT EMSCRIPTEN AND NOT ANDROID)
         enable_testing()
         add_subdirectory(tests)
     endif()
@@ -197,8 +228,11 @@ if(EMSCRIPTEN)
     target_link_options(alphaville PRIVATE -lidbfs.js)
 endif()
 
-# What a player downloads: install rules and the archive (cmake/Package.cmake).
-include(cmake/Package.cmake)
+# What a player downloads: install rules and the archive (cmake/Package.cmake);
+# on Android the APK, which Gradle makes (android/).
+if(NOT ANDROID)
+    include(cmake/Package.cmake)
+endif()
 
 # Not built by default: Bellissima's C against PsyCross's headers, to measure
 # what stands between the two (survey/CMakeLists.txt).

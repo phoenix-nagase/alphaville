@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Alphaville</string>
+    <string name="choose_first">Alphaville plays Ace Combat 2 (USA) from your own disc image. Choose it: its .cue and .bin together, or its .bin, .iso or .chd alone. It is read where it is, never copied, and remembered for the next starts.</string>
+    <string name="choose">Choose the disc image</string>
+    <string name="play">Play</string>
+    <string name="chosen">The image: %1$s</string>
+    <string name="refused">%1$s\n\nChoose the image again: a .cue together with its .bin, or a .bin, .iso or .chd alone.</string>
+    <string name="stopped">The game stopped unexpectedly. Its log says where: sending it with a report helps.</string>
+    <string name="share_log">Send the log</string>
+    <string name="no_picker">This device has no document picker to choose the image with.</string>
+</resources>

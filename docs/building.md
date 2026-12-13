@@ -60,3 +60,40 @@ the camera (`--log`), run as fast as the computer can (`--fast`), and has the te
 ([testing](testing.md)); `cpack`, in the build folder, makes the archive a
 player downloads. See [Releases and development builds](release.md).
 
+`-DALPHAVILLE_GLES=ON` makes the build draw with OpenGL ES 3.0, as Android
+does, instead of OpenGL 3.3: on Linux through the system's ES libraries
+(`sudo apt install libgles-dev libegl-dev`), on the web with WebGL 2. It is
+for testing the Android renderer on a desktop ([Android](android.md#drawing-opengl-es-30)).
+
+## Android
+
+The APK is built by Gradle from `android/`, its native libraries by this
+repository's CMake through the NDK ([Android](android.md)). It needs:
+
+- a JDK 17 and Gradle 8.9 or newer (or Android Studio, which has both);
+- the Android SDK with the packages `platforms;android-35`,
+  `build-tools;35.0.0`, `ndk;27.2.12479018` and `cmake;3.22.1`
+  (`sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"`),
+  `ANDROID_HOME` set to it;
+- SDL2's source, which desktop builds do not fetch:
+  `git -c submodule.extern/SDL.update=checkout submodule update --init extern/SDL`.
+
+Then, in `android/`:
+
+```
+gradle assembleDebug
+```
+
+makes `app/build/outputs/apk/debug/app-debug.apk` for `arm64-v8a` and
+`x86_64`; `adb install app/build/outputs/apk/debug/app-debug.apk` installs
+it on a device or an emulator. Android Studio opens `android/` as a
+project. The native libraries alone, without Gradle, build with the NDK's
+CMake toolchain:
+
+```
+cmake -S . -B build-android -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=$ANDROID_HOME/ndk/27.2.12479018/build/cmake/android.toolchain.cmake \
+  -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 -DCMAKE_BUILD_TYPE=Release
+cmake --build build-android --target main alphaville SDL2
+```
+

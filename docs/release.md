@@ -12,6 +12,7 @@ with one folder:
 | Linux (`linux-x86`, `linux-x64`) | `.tar.gz` | `alphaville`, which takes SDL2 and OpenGL from the system; built on Ubuntu 22.04, so it needs glibc 2.35 or newer. Not stripped, so a crash's addresses in the log are found in it ([the log](#the-log)) |
 | macOS (`macos-arm64`) | `.tar.gz` | `alphaville` for Apple silicon, which takes SDL2 from Homebrew; not signed. Made only when the build workflow is run by hand (Actions, build, Run workflow), so releases do not carry it; on a Mac the game is built from source ([building](building.md)) |
 | Web (`web`) | `.zip` | `index.html`, `alphaville.js` and `alphaville.wasm`, to serve from a web server (browsers do not run it from `file://`); no particular headers needed |
+| Android (`android`) | `alphaville-<version>-android-debug.apk` | the APK itself, not an archive, built by Gradle (the Android job), for `arm64-v8a` and `x86_64`, Android 8.0 (API 26) and newer; signed with a debug key, so it installs from a file manager or `adb install`; each CI run's key is its own, so a newer APK installs only after the old one is uninstalled, which removes the app's folder, saves included (copy `Android/data/io.github.phoenix_nagase.alphaville/files/` first). The disc image is chosen on the device ([Android](android.md)). No `README.txt` or `licenses/` beside it yet |
 
 Beside the program in each: `LICENSE.txt` (Alphaville's), `README.txt`
 (for players: the disc image, starting it on each platform, the controls,

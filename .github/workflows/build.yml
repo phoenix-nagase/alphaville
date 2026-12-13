@@ -99,6 +99,36 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
         run: cd build && ctest --output-on-failure
 
+  # The renderer Android draws with, OpenGL ES 3.0 (PSYX_GLES3), on a
+  # desktop: a development build drawing with Mesa's ES 3 (llvmpipe) in a
+  # virtual X server, and its tests run: mesh-gpu draws in a window, and
+  # must not be skipped (docs/android.md).
+  gles:
+    name: OpenGL ES 3.0
+    if: ${{ !inputs.version }}
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install packages
+        run: >
+          sudo apt-get update && sudo apt-get install -y cmake ninja-build libsdl2-dev
+          libgles-dev libegl-dev xvfb xauth libgl1-mesa-dri
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Configure
+        run: >
+          cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_GLES=ON
+      - name: Build
+        run: cmake --build build
+      - name: Tests
+        run: cd build && xvfb-run -a -s "-screen 0 1024x768x24" ctest --output-on-failure
+      - name: mesh-gpu drew
+        run: >
+          cd build && xvfb-run -a -s "-screen 0 1024x768x24" ctest -R '^mesh-gpu$' -V
+          | tee mesh-gpu.txt && grep -q "OpenGL ES 3" mesh-gpu.txt
+          && ! grep -q "alphaville-test: skipped" mesh-gpu.txt
+
   # The same development build with MSVC, whose C differs (no M_PI, long of
   # 32 bits on 64-bit Windows), and its tests run by ctest on Windows: the
   # unit and boundary tests; the game's runs are skipped without a disc.
@@ -240,3 +270,76 @@ jobs:
         with:
           name: alphaville-web
           path: build/package/*.zip
+
+  # The APK (docs/android.md): Gradle's project in android/, its native
+  # libraries built by this repository's CMake for arm64-v8a (phones and
+  # tablets) and x86_64 (the emulator), SDL2's Java from extern/SDL. A debug
+  # APK, signed with the debug key: a release's signing is the maintainer's.
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      # SDL2's source, which only the Android build needs (.gitmodules)
+      - name: SDL
+        run: git -c submodule.extern/SDL.update=checkout submodule update --init extern/SDL
+      # SDL's own example project carries a Gradle wrapper jar that our build
+      # never runs (android/ is built by the installed Gradle below), and
+      # setup-gradle's wrapper validation refuses a jar it does not know:
+      # removed here, the validation kept on for every other.
+      - name: SDL's unused Gradle wrapper
+        run: rm extern/SDL/android-project/gradle/wrapper/gradle-wrapper.jar
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.11.1
+      - name: SDK packages
+        run: >
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1" > /dev/null
+      - name: Build
+        working-directory: android
+        run: gradle --no-daemon assembleDebug -PalphavilleVersion=${{ inputs.version }}
+      # alphaville-0.7.0-android-debug.apk; -dev- for a branch's build
+      - name: Package
+        env:
+          VERSION: ${{ inputs.version || 'dev' }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk "alphaville-$VERSION-android-debug.apk"
+          unzip -l alphaville-*-android-debug.apk | grep -E "classes|lib/"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alphaville-android
+          path: alphaville-*-android-debug.apk
+          if-no-files-found: error
+
+  # The APK on the emulator (tests/android_smoke.py), which needs no disc:
+  # it starts, asks for the image, and refuses one that is not the game's.
+  android-smoke:
+    name: Android smoke test
+    needs: android
+    if: ${{ !inputs.version }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: alphaville-android
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          script: python3 tests/android_smoke.py alphaville-dev-android-debug.apk

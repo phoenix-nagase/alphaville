@@ -104,9 +104,9 @@ test).
 | Part | What for | License |
 |---|---|---|
 | [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound (its SPU in software, on SDL's audio), the movie decoder, CD, pads | MIT |
-| [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
+| [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross); on Android built from its source, the submodule `extern/SDL` at a release (2.32.10), Java activity included | zlib |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz, zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
-| [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 2 on the web); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
+| [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 3 on Android and with `ALPHAVILLE_GLES`, OpenGL ES 2 on the web otherwise); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
 
 The submodule follows the `present` branch of a fork of PsyCross
@@ -391,7 +391,10 @@ differs is handled where it lives:
   address there (`-no-pie`, `/DYNAMICBASE:NO`; `alphaville_fixed_address`
   in `CMakeLists.txt`), for its unit tests too. macOS moves its executables
   by less than 4 GB from 0x100000000 (measured under 80 MB) and the web's
-  memory starts at 0, so they need nothing. Wherever it is, the game checks
+  memory starts at 0, so they need nothing. Android loads the game as a
+  library where the system chooses, so a small loader (`libmain.so`,
+  `src/platform/android_loader.c`) reserves room whose low 32 bits are
+  clear and loads it there ([Android](android.md#the-project)). Wherever it is, the game checks
   at start (`alphaville_memory_clashes`, `src/game/memory.c`) and stops with
   a message rather than run with ambiguous addresses.
 - **`u_long`** is 32 bits for the game (`src/game/prelude.h`), as the
