@@ -15,6 +15,7 @@ void alphaville_config_register(void);
 
 /* What the settings set, for the game's code (config.c says each). */
 extern int alphaville_model_replay;
+extern int alphaville_model_remastered;
 extern int alphaville_framerate_display;
 extern int alphaville_logic_display;
 extern int alphaville_vertices_native;
