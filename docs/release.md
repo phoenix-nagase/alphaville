@@ -405,8 +405,10 @@ drawn so far, which `--trace-motion` counts by:
   console's, 1 linear, 2 sinc), what was drawn past the console's distances
   (`distance`: `past cells N faces N objects N models N effects N`, the
   ground's cells and their faces, the map's objects, the aircraft, ground
-  units and missiles, and the effects); and the flight's frames, updates
-  and logic steps so far (`framerate`, `logic`). A change during play prints
+  units and missiles, and the effects); the flight's frames, updates
+  and logic steps so far (`framerate`, `logic`); and the whole model's
+  faces lit by the sun (`model=remastered`, `sunlit N`) and the corners
+  lit per pixel (`lit corners N`). A change during play prints
   `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
   effect` when it is put in effect, before the frame it is drawn with.
 - `cost`: every frame drawn in the flight, its replay and the demo, what it
