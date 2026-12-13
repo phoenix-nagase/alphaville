@@ -948,6 +948,28 @@ static int test_gpu(void)
     free(a);
     free(b);
 
+    /* The GL context lost and made again (PsyX_LoseContext, as Android's
+       when the device does not keep it): the meshes drawn again in the new
+       one are the same picture, VRAM's texture uploaded again from the
+       CPU's copy; and every check after this one is made in the new
+       context, with what PsyCross made again. */
+    build(arena.ot[0], arena.ot[1], tpage);
+    frame(arena.ot[1]);
+    a = picture(&w, &h);
+    PsyX_EndScene();
+    CHECK(PsyX_LoseContext() == 1 && PsyX_ContextsMade() == 1);
+    build(arena.ot[0], arena.ot[1], tpage);
+    frame(arena.ot[1]);
+    b = picture(&wb, &hb);
+    PsyX_EndScene();
+    differ = 0;
+    for (i = 0; i < w * h && w == wb && h == hb; i++)
+        differ += memcmp(a + i * 4, b + i * 4, 3) != 0;
+    printf("mesh: gpu: the GL context lost and made again: %ld pixels of the meshes' picture differ\n", differ);
+    CHECK(w == wb && h == hb && differ == 0);
+    free(a);
+    free(b);
+
     /* The ground from 4000 ahead to 500 behind, 100 below the camera: the
        screen from its far edge's row down, clipped at the near plane. The
        coprocessor cannot project the corners behind. */

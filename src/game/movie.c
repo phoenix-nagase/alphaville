@@ -81,6 +81,19 @@ int alphaville_movie_ended(void)
 static unsigned int movie_textures[2];
 static unsigned char movie_rgba[ALPHAVILLE_MOVIE_TEXTURE * ALPHAVILLE_MOVIE_TEXTURE * 4];
 
+/* The GL context they were made in (PsyX_ContextsMade): one lost took
+   them with it, and their names are forgotten, not deleted (the new
+   context may have given them to objects of its own). */
+static unsigned int movie_context;
+
+static void movie_context_check(void)
+{
+    if (movie_context == PsyX_ContextsMade())
+        return;
+    movie_context = PsyX_ContextsMade();
+    movie_textures[0] = movie_textures[1] = 0;
+}
+
 void alphaville_movie_close(void)
 {
     int i;
@@ -88,6 +101,7 @@ void alphaville_movie_close(void)
     movie_sectors = 0;
     PsyX_SPU_CDAudioClear();
 
+    movie_context_check();
     for (i = 0; i < 2; i++) {
         if (movie_textures[i])
             PsyX_DestroyRGBATexture(movie_textures[i]);
@@ -100,6 +114,7 @@ void alphaville_movie_picture(const unsigned char *rgb, int width, int height,
 {
     int i, x, y;
 
+    movie_context_check();
     for (i = 0; i < 2; i++) {
         int from = i == 0 ? 0 : half;
         int w = i == 0 ? half : width - half;

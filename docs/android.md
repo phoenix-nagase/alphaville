@@ -115,10 +115,12 @@ A game controller is the way to play: SDL maps Android's controllers
 desktop, `controls.cfg` included, and a keyboard works as on a desktop.
 The game's vibration goes to the controller through SDL, as on a desktop.
 
-Touch controls are not made yet. The plan: a translucent pad drawn by the
-port over the game (a stick for pitch and roll, the throttle, the
-buttons), shown while no controller is connected and hidden as soon as one
-is, and laid out in `controls.cfg`.
+Without a controller, the touch controls are the way to play: a stick
+and the controller's buttons, the port's own shapes drawn over the game,
+shown while no controller is connected and hidden as soon as one is
+([controls](controls.md#touch)). Their place, size and opacity are
+settings (`touchlayout`, `touchsize`, `touchopacity`), in the settings
+menu, which their small button at the top opens.
 
 ## The lifecycle
 
@@ -131,10 +133,27 @@ When the game goes to the background (the home button, a call), SDL pauses
 its thread at the next event pump and stops its audio, and PsyCross stops
 counting vblanks, so the game does not run on behind the player's back;
 back in the foreground, all three resume where they were. On Android the
-GL context survives this (SDL keeps it, and recreates only the surface),
-which the emulator confirms. A device that loses the context anyway (rare
-on current Android) would need the textures and video memory uploaded
-again, which is not done yet.
+GL context usually survives this (SDL keeps it, and recreates only the
+surface). A device that loses it anyway (rare on current Android) has SDL
+make another as the game comes back (`SDL_RENDER_DEVICE_RESET`), and
+PsyCross makes every object of the old one again in it: its textures (the
+video memory's, uploaded again from its copy on the CPU, the colour
+table, the far ground's copies, the vector shapes' masks), its shaders,
+framebuffers, render targets and buffers, and its timer queries; the
+overlay makes Dear ImGui's again, and the movies' pictures are made again
+at their next frame. The game's state is untouched; what the GPU had drawn
+into the video memory and not yet copied back is drawn again by the next
+frame.
+
+To try it on a device or the emulator, `adb shell setprop
+debug.alphaville.losecontext 1` has the game delete its context while it
+is in the background, as such a device does; back in the foreground the log
+says `the GL context made again (1), every object with it`, and the game
+goes on as it was. `adb shell setprop debug.alphaville.losecontext 0`
+turns it off; `tests/android_context.py` does all of it (see Testing). A
+development build's `--script` loses it on a desktop
+(`SECONDS context lose`), which the `context` test does twice in a
+flight.
 
 The back button opens and closes the port's settings menu, as F1 does on a
 desktop, rather than ending the game. The game has no quit of its own (on a
@@ -166,7 +185,12 @@ and not start the game; then, with an image that is not the game's
 remembered as chosen (a cue sheet and its `.bin` in the app's own folder),
 the game must start in its process, open both through its descriptors,
 refuse the image by its volume's name in its log, end, and the first screen
-must say why.
+must say why. The first screen writes what it shows to the log
+(`first screen: ...`), which the test reads where uiautomator's dump of a
+slow emulator's screen comes back empty; it keeps the screen on and
+unlocked, since Android gives the first screen the game's result only once
+it is in the foreground again, and brings it to the front if it has not
+said why after half its wait (three minutes).
 
 Runs with the disc are local only. On an emulator or a device with
 developer options, after `adb push`ing the image to `Download/` and choosing
@@ -175,10 +199,16 @@ it in the first screen, the game's log is read with
 build's switches (`--log`, `--frame-times`) are not reachable from the
 launcher yet.
 
+`tests/android_context.py APK CUE` tests the context lost in the
+background with the disc: it copies the image into the app's own folder
+(a debug APK), has the first screen remember it, sets
+`debug.alphaville.losecontext`, starts the game, and twice goes home and
+comes back from the launcher. The log must say each context deleted and
+made again, by PsyCross and the platform, and the game must still run with
+no crash; the app's data, the image with it, is cleared at the end.
+
 ## What is left
 
-- touch controls, shown when no controller is connected;
-- the GL context restored after a loss;
 - a release signing configuration and a release APK;
 - testing on devices: the refresh rates above 60 Hz, controllers,
   performance with antialiasing at the screen's size.

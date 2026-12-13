@@ -6,7 +6,8 @@ console's controller. Both work at once: the game sees an analog pad,
 flown with the left stick, while the game controller is the one played
 with (it was used last, or was just connected), and a digital pad while
 the keyboard is. A controller can be connected and disconnected while
-the game runs.
+the game runs. On a touch screen, a stick and the controller's buttons are
+drawn over the game while no controller is connected ([below](#touch)).
 
 ## Presets
 
@@ -149,3 +150,36 @@ have the defaults back.
   `pad.menu`: the keys and controller buttons that open and close the
   settings menu (`F1`; `guide, misc1`). Those are the port's, written
   out commented with the others.
+
+## Touch
+
+On a touch screen (an Android phone or tablet, or a computer's touch
+screen) the port draws its own controls over the game while no game
+controller is connected: on Android from the start, on a computer once
+the screen is touched (a trackpad's fingers are not the screen's). They
+are hidden as soon as a game controller is connected, and while the
+settings menu is open.
+
+- **The stick**, on the left: a finger put down anywhere on that side,
+  below the top fifth and not on a button, is the stick's middle, and
+  moving it pushes the stick, all the way at the edge of its ring. It is
+  the controller's left stick: the game sees an analog pad while the touch
+  controls are the ones played with, as with a game controller, and flies
+  on it (in the menus it moves the cursor, as a game controller's stick
+  does).
+- **The buttons**: ✕ ○ △ □ in a diamond on the right, L1 and L2 at the top
+  left, R1 and R2 at the top right (the throttle and the rudder in the
+  game's default KEY CONFIG), SELECT and START at the bottom in the
+  middle. A finger slid from one button onto another presses the other;
+  slid off a button, it lets it go. Several fingers press several
+  buttons.
+- **The menu's button**, the small one at the top in the middle, opens the
+  settings menu, where the touch works as a pointer; Android's back
+  gesture opens it too.
+
+Four settings of `alphaville.cfg` lay them out ([settings](settings.md)):
+`touch` (`auto`, or `off` to never show them), `touchlayout` (`right`, the
+buttons on the right; `left`, the stick on the right, L and R keeping
+their sides), `touchsize` (`medium`, `small`, `large`) and `touchopacity`
+(`50`, `25`, `75`, `100` percent). They take effect at once.
+

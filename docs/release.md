@@ -303,6 +303,26 @@ changes a setting as its key or the settings menu does (`6 set vertices
 precise`; [settings](settings.md#changed-during-play)): saved, and in
 effect at the next frame or step of the game's.
 
+A line `SECONDS touch FINGER X Y` puts a finger (a number) on the screen
+at `X`, `Y`, fractions of the window's width and height from its top
+left, or moves it there if it is down; `SECONDS touch FINGER CONTROL` puts
+it in the middle of a touch control (`cross`, `l1`, `start`, `menu`;
+[controls](controls.md#touch)), and `SECONDS touch FINGER up` lifts it.
+The game sees a finger when it sees a pad line of the same time. The touch
+controls log what the fingers do (`alphaville: touch: down on cross`).
+`SECONDS context lose` deletes the GL context and makes another, as an
+Android device that does not keep it while the game is in the background
+does: every object of PsyCross's and the overlay's is made again in the
+new one ([android](android.md#the-lifecycle)).
+
+```
+0.5 touch 1 0.2 0.75   # a finger on the stick's side: the stick
+5 touch 1 0.2 0.45     # pushed up, past its ring
+6 touch 1 up
+7 touch 2 cross        # ✕ held half a second
+7.5 touch 2 up
+```
+
 ### Logs of the flight: `--log`
 
 `--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud,target,text` (any of them) prints a line once a frame

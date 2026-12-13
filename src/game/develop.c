@@ -33,6 +33,7 @@
 #include "../platform/input.h"
 #include "../platform/log.h"
 #include "../platform/settings.h"
+#include "../platform/touch.h"
 #include "../platform/trace.h"
 #include "view.h"
 
@@ -1091,6 +1092,11 @@ typedef struct
     int key;          /* "key": SDL's scancode of the key pressed, or 0 */
     char *set;        /* "set": "KEY=VALUE", a setting changed as during play, or NULL */
     int steer;        /* "steer": 1 on, 2 off (below) */
+    int touch;        /* "touch": 1 a finger down or moved, 2 lifted, 0 none */
+    int touch_id;     /* the finger */
+    float touch_x, touch_y; /* where, as fractions of the window, or */
+    char *touch_name; /* the middle of the touch control of that name (touch.h) */
+    int lose;         /* "context lose": the GL context lost and made again */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -1139,6 +1145,47 @@ unsigned int alphaville_develop_pressed(void)
 static int script_pad;         /* the script has "pad" lines */
 static int script_pad_next;    /* the next one to apply */
 static SDL_Joystick *pad_joystick;
+
+/* A script's "touch" lines: the finger as a touch screen tells it, at the
+   time a "pad" line's is (develop_pad): the event pushed at the read the
+   line's time falls before, and seen by the game from the next frame's
+   events on. */
+static void develop_touch_lines(double now)
+{
+    static int next;
+    SDL_Window *window = SDL_GL_GetCurrentWindow();
+    SDL_Event e;
+
+    for (; next < script_count && script[next].at <= now; next++)
+    {
+        static unsigned int down; /* the fingers down, by their numbers' bits */
+        const ScriptLine *l = &script[next];
+        const unsigned int bit = 1u << (l->touch_id & 31);
+        float x = l->touch_x, y = l->touch_y;
+
+        if (!l->touch)
+            continue;
+
+        if (l->touch_name && !alphaville_touch_place(l->touch_name, &x, &y))
+        {
+            alphaville_error("--script: no touch control is called \"%s\"", l->touch_name);
+            continue;
+        }
+        SDL_zero(e);
+        e.type = l->touch == 2 ? SDL_FINGERUP : down & bit ? SDL_FINGERMOTION : SDL_FINGERDOWN;
+        e.tfinger.touchId = ALPHAVILLE_TOUCH_SCRIPT;
+        e.tfinger.fingerId = l->touch_id;
+        e.tfinger.x = x;
+        e.tfinger.y = y;
+        e.tfinger.pressure = l->touch == 2 ? 0.0f : 1.0f;
+        e.tfinger.windowID = window ? SDL_GetWindowID(window) : 0;
+        if (l->touch == 2)
+            down &= ~bit;
+        else
+            down |= bit;
+        SDL_PushEvent(&e);
+    }
+}
 
 /* A script's "steer on" and "steer off" lines: from one to the other the
    script's left stick turns the player's aircraft toward its target
@@ -1232,6 +1279,7 @@ int alphaville_develop_pad(void)
     else if (step_parts)
         now = develop_step_ms() - 1000.0 / 30;
 
+    develop_touch_lines(now);
     if (!script_pad || !SDL_WasInit(SDL_INIT_GAMECONTROLLER))
         return -1;
     if (!pad_joystick)
@@ -1368,7 +1416,13 @@ static int develop_press_args(const char *list)
 /* A script's lines: "SECONDS BUTTON" presses the button once, so many
    seconds after the start; "SECONDS every BUTTON:S,..." (or "every off")
    puts those in the place of --press from then on; "SECONDS pad NAME
-   VALUE" sets a button or an axis of the script's game controller (above).
+   VALUE" sets a button or an axis of the script's game controller (above);
+   "SECONDS touch FINGER X Y" puts a finger (a number) on the screen at X, Y
+   (fractions of the window's width and height from its top left), or moves
+   it there, "SECONDS touch FINGER CONTROL" to the middle of a touch control
+   (touch.h: cross, start, menu...), and "SECONDS touch FINGER up" lifts it;
+   "SECONDS context lose" deletes the GL context and makes another, every
+   GPU object made again in it.
    # starts a comment; the times go up. */
 static int develop_script_args(const char *path)
 {
@@ -1399,7 +1453,40 @@ static int develop_script_args(const char *path)
         if (script_count == SCRIPT_MAX || words < 2 || seconds < 0 || (Uint32)(seconds * 1000) < last)
             goto bad;
         l->at = last = (Uint32)(seconds * 1000);
-        if (strcmp(word, "pad") == 0)
+        if (strcmp(word, "touch") == 0)
+        {
+            char where[64], y[64], extra[2];
+            int n = sscanf(line, "%*f %*s %d %63s %63s %1s", &l->touch_id, where, y, extra);
+            char *end;
+
+            if (n == 2 && strcmp(where, "up") == 0)
+                l->touch = 2;
+            else if (n == 2)
+            {
+                l->touch = 1;
+                l->touch_name = (char *)malloc(strlen(where) + 1);
+                strcpy(l->touch_name, where);
+            }
+            else if (n == 3)
+            {
+                l->touch = 1;
+                l->touch_x = strtof(where, &end);
+                if (*end)
+                    goto bad;
+                l->touch_y = strtof(y, &end);
+                if (*end || l->touch_x < 0 || l->touch_x > 1 || l->touch_y < 0 || l->touch_y > 1)
+                    goto bad;
+            }
+            else
+                goto bad;
+        }
+        else if (strcmp(word, "context") == 0)
+        {
+            if (words != 3 || strcmp(list, "lose") != 0)
+                goto bad;
+            l->lose = 1;
+        }
+        else if (strcmp(word, "pad") == 0)
         {
 #if SDL_VERSION_ATLEAST(2, 24, 0)
             if (words != 4 || !develop_pad_line(l, list, value))
@@ -1478,8 +1565,9 @@ static int develop_script_args(const char *path)
 
 bad:
     alphaville_error("--script: %s, line %d: not \"SECONDS BUTTON\", "
-            "\"SECONDS every BUTTON:SECONDS,...\", \"SECONDS pad NAME VALUE\" or "
-            "\"SECONDS window WxH\", \"SECONDS key NAME\" or \"SECONDS set KEY VALUE\", in order",
+            "\"SECONDS every BUTTON:SECONDS,...\", \"SECONDS pad NAME VALUE\", "
+            "\"SECONDS window WxH\", \"SECONDS key NAME\", \"SECONDS set KEY VALUE\" or "
+            "\"SECONDS touch FINGER X Y|CONTROL|up\" or \"SECONDS context lose\", in order",
             path, number);
     fclose(f);
     return 0;
@@ -1673,7 +1761,8 @@ static int shots_count;
 
 /* A script's "window" lines: the window resized as a player resizes it,
    the renderer told as by the window system. Its "key" lines: the key
-   pressed and let go, as the window system tells it. */
+   pressed and let go, as the window system tells it; its "touch" lines, a
+   finger as a touch screen tells it. */
 static void develop_window_lines(void)
 {
     static int next;
@@ -1693,6 +1782,16 @@ static void develop_window_lines(void)
                                                    ? (size_t)(eq - script[next].set) + 1
                                                    : sizeof key);
             alphaville_setting_change(key, eq + 1);
+            continue;
+        }
+        if (script[next].touch)
+            continue; /* develop_touch_lines */
+        if (script[next].lose)
+        {
+            /* the GL context deleted and another made, as a device that
+               loses it does: every object made again (PsyX_LoseContext) */
+            if (!PsyX_LoseContext())
+                alphaville_error("--script: the GL context could not be lost and made again");
             continue;
         }
         if (script[next].key)

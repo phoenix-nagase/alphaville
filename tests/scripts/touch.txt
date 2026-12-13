@@ -1,0 +1,15 @@
+# The touch controls by a script's fingers (the touch test, tests/touch.py):
+# mission 1's flight, the stick pushed all the way up for a second and the
+# cross button pressed, then the opacity changed and the settings menu opened
+# by its touch button. tests/scripts/touch-baseline.txt does the same with
+# the script's game controller, which the game must see alike.
+0.5 touch 1 0.2 0.75     # a finger on the stick's side: the stick, at rest
+5 touch 1 0.2 0.45       # pushed up, past its ring
+6 touch 1 0.2 0.75       # back to the middle
+6.5 touch 1 up
+7 touch 2 cross          # the machine gun
+7.6 touch 2 0.5 0.5      # slid off it, onto nothing
+8 touch 2 up
+9 set touchopacity 75
+9.5 touch 3 menu         # the settings menu
+10 touch 3 up

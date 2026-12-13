@@ -5,6 +5,7 @@
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 
+#include <float.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -17,6 +18,7 @@
 #include "input.h"
 #include "overlay.h"
 #include "settings.h"
+#include "touch.h"
 
 /* How long a note is shown, and the last part of it over which it fades,
    in ms. */
@@ -137,6 +139,7 @@ void alphaville_overlay_menu(int open)
     menu_open = open;
     menu_opening = open;
     alphaville_input_block(open);
+    alphaville_touch_menu(open);
     /* ImGui sees nothing while the menu is closed: what it had held is let
        go, so that the key that closed it is not held at the next opening. */
     if (overlay_ready && !open)
@@ -184,6 +187,22 @@ static int overlay_event(const void *event)
     }
     if (!menu_open)
     {
+        /* the touch controls' fingers, and their button for the menu; the
+           mouse's moves SDL makes of the fingers go no further while they
+           are shown (the model viewer turns with the mouse) */
+        switch (alphaville_touch_event(e))
+        {
+        case 2:
+            alphaville_overlay_menu(1);
+            return 1;
+        case 1:
+            return 1;
+        }
+        if (alphaville_touch_shown() &&
+            ((e->type == SDL_MOUSEMOTION && e->motion.which == SDL_TOUCH_MOUSEID) ||
+             ((e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) && e->button.which == SDL_TOUCH_MOUSEID) ||
+             (e->type == SDL_MOUSEWHEEL && e->wheel.which == SDL_TOUCH_MOUSEID)))
+            return 1;
         /* the game's own (the mouse turns the model viewer) */
         if (overlay_hook && overlay_hook(e))
             return 1;
@@ -374,14 +393,114 @@ static void menu_draw(void)
         alphaville_overlay_menu(0);
 }
 
+/* The touch controls (touch.h): outlines and see-through fills, brighter
+   where a finger holds them, the face buttons with the console's symbols
+   drawn as lines, the others with their names. */
+static void touch_label(ImDrawList *list, const AlphavilleTouchControl *c, ImU32 col)
+{
+    const float cx = c->x + c->w * 0.5f, cy = c->y + c->h * 0.5f;
+    const float s = c->w * 0.24f;           /* a symbol's half size */
+    const float t = c->w * 0.05f;           /* its lines' width */
+    const char *text = NULL;
+
+    if (strcmp(c->name, "cross") == 0)
+    {
+        list->AddLine(ImVec2(cx - s, cy - s), ImVec2(cx + s, cy + s), col, t);
+        list->AddLine(ImVec2(cx - s, cy + s), ImVec2(cx + s, cy - s), col, t);
+    }
+    else if (strcmp(c->name, "circle") == 0)
+        list->AddCircle(ImVec2(cx, cy), s, col, 0, t);
+    else if (strcmp(c->name, "triangle") == 0)
+        list->AddTriangle(ImVec2(cx, cy - s * 1.05f), ImVec2(cx + s * 1.1f, cy + s * 0.75f),
+                          ImVec2(cx - s * 1.1f, cy + s * 0.75f), col, t);
+    else if (strcmp(c->name, "square") == 0)
+        list->AddRect(ImVec2(cx - s * 0.85f, cy - s * 0.85f), ImVec2(cx + s * 0.85f, cy + s * 0.85f), col, 0, 0, t);
+    else if (strcmp(c->name, "menu") == 0)
+    {
+        /* three lines */
+        for (int i = -1; i <= 1; i++)
+            list->AddLine(ImVec2(cx - s * 1.3f, cy + i * s * 0.8f), ImVec2(cx + s * 1.3f, cy + i * s * 0.8f), col,
+                          t * 0.8f);
+    }
+    else if (strcmp(c->name, "l1") == 0)
+        text = "L1";
+    else if (strcmp(c->name, "l2") == 0)
+        text = "L2";
+    else if (strcmp(c->name, "r1") == 0)
+        text = "R1";
+    else if (strcmp(c->name, "r2") == 0)
+        text = "R2";
+    else if (strcmp(c->name, "select") == 0)
+        text = "SELECT";
+    else if (strcmp(c->name, "start") == 0)
+        text = "START";
+    if (text)
+    {
+        float size = c->h * 0.5f;
+        ImVec2 extent = ImGui::GetFont()->CalcTextSizeA(size, FLT_MAX, 0.0f, text);
+
+        list->AddText(ImGui::GetFont(), size, ImVec2(cx - extent.x * 0.5f, cy - extent.y * 0.5f), col, text);
+    }
+}
+
+static void touch_draw(void)
+{
+    const ImGuiViewport *view = ImGui::GetMainViewport();
+    ImDrawList *list = ImGui::GetBackgroundDrawList();
+    AlphavilleTouchView touch;
+    int n = alphaville_touch_view(&touch, view->Size.x, view->Size.y);
+    const float a = touch.opacity;
+    const float line = view->Size.y / 360.0f;
+
+    for (int i = 0; i < n; i++)
+    {
+        const AlphavilleTouchControl *c = &touch.controls[i];
+        const int held = touch.held[i];
+        const ImU32 fill = IM_COL32(255, 255, 255, (int)(255 * a * (held ? 0.45f : 0.15f)));
+        const ImU32 edge = IM_COL32(255, 255, 255, (int)(255 * a * (held ? 1.0f : 0.7f)));
+        const ImVec2 lo(view->Pos.x + c->x, view->Pos.y + c->y), hi(lo.x + c->w, lo.y + c->h);
+        const ImVec2 mid((lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f);
+
+        switch (c->shape)
+        {
+        case ALPHAVILLE_TOUCH_STICK:
+        {
+            /* the ring where the finger came down while it is held; the
+               knob where it is */
+            const float r = touch.stick_radius;
+            const ImVec2 at = touch.stick_held ? ImVec2(view->Pos.x + touch.stick_x, view->Pos.y + touch.stick_y) : mid;
+            const ImVec2 knob =
+                touch.stick_held ? ImVec2(view->Pos.x + touch.knob_x, view->Pos.y + touch.knob_y) : at;
+
+            list->AddCircleFilled(at, r, IM_COL32(255, 255, 255, (int)(255 * a * 0.1f)));
+            list->AddCircle(at, r, edge, 0, line);
+            list->AddCircleFilled(knob, r * 0.42f, fill);
+            list->AddCircle(knob, r * 0.42f, edge, 0, line);
+            break;
+        }
+        case ALPHAVILLE_TOUCH_ROUND:
+            list->AddCircleFilled(mid, c->w * 0.5f, fill);
+            list->AddCircle(mid, c->w * 0.5f, edge, 0, line);
+            touch_label(list, c, edge);
+            break;
+        default:
+            list->AddRectFilled(lo, hi, fill, c->h * 0.5f);
+            list->AddRect(lo, hi, edge, c->h * 0.5f, 0, line);
+            touch_label(list, c, edge);
+            break;
+        }
+    }
+}
+
 /* PsyCross's overlay: after each frame, before it is shown. */
 static void overlay_draw(void)
 {
     Uint32 now = SDL_GetTicks();
     int note = note_text[0] && (int)(note_until - now) > 0;
+    int touch = alphaville_touch_shown();
     ImGuiIO *io;
 
-    if (!menu_open && !note)
+    if (!menu_open && !note && !touch)
         return;
     overlay_start();
     if (!overlay_ready)
@@ -398,12 +517,26 @@ static void overlay_draw(void)
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();
     ImGui::NewFrame();
+    if (touch)
+        touch_draw();
     if (note)
         overlay_note_draw(now);
     if (menu_open)
         menu_draw();
     ImGui::Render();
     ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+}
+
+void alphaville_overlay_context(int made)
+{
+    if (!overlay_ready)
+        return;
+    /* the renderer's objects, deleted before anything is made in the new
+       context (which ignores their names), made again at the next frame */
+    if (!made)
+        ImGui_ImplOpenGL3_Shutdown();
+    else
+        ImGui_ImplOpenGL3_Init(NULL);
 }
 
 void alphaville_overlay_init(void)

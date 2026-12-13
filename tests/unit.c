@@ -27,6 +27,7 @@
 #define input_looky (*input_axis_setting("looky"))
 
 #include "card.h"
+#include "touch.h"
 #include "clock.h"
 #include "fine.h"
 #include "glyphs.h"
@@ -1394,6 +1395,77 @@ static void test_glyphs(void)
     }
 }
 
+/* The touch controls' layout (touch.h), in a phone's, a tablet's, a
+   desktop's and a narrow window, at each size and on each side: every
+   control inside the window, none on another (their boxes apart), each
+   one's middle hitting it, the stick's side of the screen holding the
+   stick and no button, and the left layout the right one mirrored, but
+   for the shoulder buttons. */
+static void test_touch(void)
+{
+    static const float windows[][2] = { { 2400, 1080 }, { 2048, 1536 }, { 1280, 960 }, { 1920, 1080 }, { 1080, 1080 } };
+    static const float sizes[] = { 0.8f, 1.0f, 1.2f };
+    AlphavilleTouchControl c[ALPHAVILLE_TOUCH_CONTROLS], m[ALPHAVILLE_TOUCH_CONTROLS];
+    int wi, si, left, i, j;
+
+    for (wi = 0; wi < (int)(sizeof windows / sizeof windows[0]); wi++)
+    {
+        const float w = windows[wi][0], h = windows[wi][1];
+
+        for (si = 0; si < 3; si++)
+        {
+            for (left = 0; left < 2; left++)
+            {
+                int n = alphaville_touch_layout(w, h, left, sizes[si], c);
+                int bad = 0;
+
+                CHECK(n == 12);
+                for (i = 0; i < n; i++)
+                {
+                    const float cx = c[i].x + c[i].w * 0.5f, cy = c[i].y + c[i].h * 0.5f;
+
+                    if (c[i].x < 0 || c[i].y < 0 || c[i].x + c[i].w > w || c[i].y + c[i].h > h)
+                        bad |= 1;
+                    for (j = 0; j < i; j++)
+                        if (c[i].x < c[j].x + c[j].w && c[j].x < c[i].x + c[i].w && c[i].y < c[j].y + c[j].h &&
+                            c[j].y < c[i].y + c[i].h)
+                            bad |= 2;
+                    if (c[i].shape == ALPHAVILLE_TOUCH_STICK)
+                    {
+                        if (!alphaville_touch_stick_side(w, h, left, cx, cy) || alphaville_touch_hit(c, n, cx, cy) >= 0)
+                            bad |= 4;
+                    }
+                    else if (alphaville_touch_hit(c, n, cx, cy) != i)
+                        bad |= 8;
+                }
+                if (bad)
+                    printf("touch layout %gx%g size %g %s: %s%s%s%s\n", w, h, sizes[si], left ? "left" : "right",
+                           bad & 1 ? "outside the window; " : "", bad & 2 ? "two overlap; " : "",
+                           bad & 4 ? "the stick's middle not the stick's; " : "",
+                           bad & 8 ? "a middle not its control's" : "");
+                CHECK(!bad);
+            }
+            /* mirrored */
+            alphaville_touch_layout(w, h, 0, sizes[si], c);
+            alphaville_touch_layout(w, h, 1, sizes[si], m);
+            for (i = 0; i < 12; i++)
+            {
+                const int lr = c[i].name[0] == 'l' || c[i].name[0] == 'r';
+
+                CHECK(strcmp(c[i].name, m[i].name) == 0);
+                CHECK(fabsf((lr ? c[i].x : w - c[i].x - c[i].w) - m[i].x) < 0.01f && c[i].y == m[i].y);
+            }
+        }
+    }
+    /* a finger beside a button, within a quarter of it, presses it; further
+       out, nothing */
+    alphaville_touch_layout(1280, 960, 0, 1.0f, c);
+    for (i = 0; i < 12 && strcmp(c[i].name, "cross") != 0; i++)
+        ;
+    CHECK(i < 12 && alphaville_touch_hit(c, 12, c[i].x + c[i].w * 0.5f, c[i].y + c[i].h * 1.2f) == i);
+    CHECK(i < 12 && alphaville_touch_hit(c, 12, c[i].x + c[i].w * 0.5f, c[i].y + c[i].h * 1.4f) != i);
+}
+
 /* --- PNG pictures (src/game/png.c), written here: the image data in
    deflate's stored blocks (no compression), each row with one of the five
    filters in turn. */
@@ -2100,6 +2172,7 @@ int main(int argc, char **argv)
     test_draw_env();
     test_spu();
     test_glyphs();
+    test_touch();
     test_png();
     test_models(argv[1]);
 

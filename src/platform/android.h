@@ -18,6 +18,15 @@ void alphaville_android_init(int argc, char **argv);
    then shows, asking for another. */
 void alphaville_android_refused(const char *why);
 
+/* The GL context, current on the game's thread, kept when it is made (1;
+   0 when it is lost): with the system property debug.alphaville.losecontext
+   set to 1 (adb shell setprop) as the application goes to the background,
+   it is deleted while there, as a device that does not keep it does, so
+   that SDL makes another as it comes back (SDL_RENDER_DEVICE_RESET) and
+   PsyCross makes every object again: a test of that on any device or
+   emulator. */
+void alphaville_android_context(int made);
+
 #ifdef __cplusplus
 }
 #endif

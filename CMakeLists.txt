@@ -144,7 +144,7 @@ endfunction()
 add_library(alphaville_platform OBJECT
     src/platform/main.c src/platform/log.c src/platform/bios.c src/platform/disc.c src/platform/prefs.c
     src/platform/settings.c src/platform/input.c src/platform/card.c src/platform/trace.c
-    src/platform/overlay.cpp)
+    src/platform/overlay.cpp src/platform/touch.c)
 # Android's part (android.c): the image's files as the activity gives them.
 if(ANDROID)
     target_sources(alphaville_platform PRIVATE src/platform/android.c)
