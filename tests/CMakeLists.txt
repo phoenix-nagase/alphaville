@@ -8,6 +8,7 @@
 add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
     ${PROJECT_SOURCE_DIR}/src/platform/prefs.c ${PROJECT_SOURCE_DIR}/src/platform/log.c
     ${PROJECT_SOURCE_DIR}/src/platform/settings.c ${PROJECT_SOURCE_DIR}/src/platform/trace.c
+    ${PROJECT_SOURCE_DIR}/src/platform/touch.c
     ${PROJECT_SOURCE_DIR}/src/game/controls.c ${PROJECT_SOURCE_DIR}/src/game/memory.c
     ${PROJECT_SOURCE_DIR}/src/game/clock.c
     ${PROJECT_SOURCE_DIR}/src/game/timed.c
@@ -250,6 +251,17 @@ if(Python3_FOUND)
         "-DARGS=--mission;1;--fly;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/pad-pitch.txt;--log;state,camera;--quit;9"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/pad_script.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # The touch controls by the script's fingers, against the same moves of
+    # the script's game controller (tests/touch.py).
+    set(_touch "--mission;1;--fly;--log;state,camera;--quit;11;--script")
+    add_test(NAME touch COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/touch
+        "-DARGS=${_touch};${CMAKE_CURRENT_SOURCE_DIR}/scripts/touch.txt"
+        "-DBASELINE=${_touch};${CMAKE_CURRENT_SOURCE_DIR}/scripts/touch-baseline.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/touch.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # The analog throttle, in the modern preset: the speed rises as fast as

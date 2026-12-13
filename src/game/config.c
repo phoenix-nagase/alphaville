@@ -152,6 +152,10 @@ static const AlphavilleSettingInfo config_rows[] = {
       "and picks that enemy. manual: as later Ace Combat games, the target is yours until it is "
       "destroyed; then the nearest enemy ahead is picked." },
     ALPHAVILLE_SETTING_PLATFORM("resample"),
+    ALPHAVILLE_SETTING_PLATFORM("touch"),
+    ALPHAVILLE_SETTING_PLATFORM("touchlayout"),
+    ALPHAVILLE_SETTING_PLATFORM("touchsize"),
+    ALPHAVILLE_SETTING_PLATFORM("touchopacity"),
     ALPHAVILLE_SETTING_PLATFORM("trace"),
 };
 

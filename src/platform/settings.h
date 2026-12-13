@@ -4,7 +4,8 @@
 
    The table of the settings a player chooses is the game's rows
    (alphaville_settings_register) and the platform's own: edges, dither,
-   sprites, resample and trace, which change only what the platform and
+   sprites, resample, trace and the touch controls' (touch, touchlayout,
+   touchsize, touchopacity), which change only what the platform and
    PsyCross do. The platform reads, saves and changes them, and the menu
    (overlay.h) and the keys (input.h) list them. */
 #ifndef ALPHAVILLE_SETTINGS_H

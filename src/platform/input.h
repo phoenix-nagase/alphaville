@@ -133,6 +133,10 @@ unsigned int alphaville_input_held(void);
    registered. */
 double alphaville_input_number(const char *name);
 
+/* Whether a game controller is connected (at the last read): the touch
+   controls are hidden while one is (touch.h). */
+int alphaville_input_connected(void);
+
 /* The controller's vibration motor on (1) or off (0), as the game sets it;
    the game controller rumbles with it. */
 void alphaville_input_rumble(int on);

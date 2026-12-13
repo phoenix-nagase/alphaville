@@ -15,6 +15,7 @@
 #include "prefs.h"
 #include "settings.h"
 #include "log.h"
+#include "touch.h"
 
 #define INPUT_CONFIG "controls.cfg"
 
@@ -75,6 +76,11 @@ static SDL_GameController *input_pad;
 static int input_pad_used;
 static unsigned int input_keys_prev;
 static unsigned int input_pad_prev;
+
+/* In auto: the touch controls were played with last (touch.h), so the
+   game sees an analog controller with their stick. */
+static int input_touch_used;
+static unsigned int input_touch_prev;
 
 /* An analog input made of the controller's axes, added: each one's value
    times its sign (1 or -1). */
@@ -754,6 +760,11 @@ static SDL_GameController *input_controller(void)
     return input_pad;
 }
 
+int alphaville_input_connected(void)
+{
+    return input_pad != NULL;
+}
+
 static int input_pad_pressed(SDL_GameController *pad, const InputPadBind *bind)
 {
     if (!bind->axis)
@@ -895,6 +906,8 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
     unsigned int pad_held = 0;
     int analog;
     unsigned char lx = 128, ly = 128, rx = 128, ry = 128;
+    int touch_shown, touch_stick, touch_x, touch_y;
+    unsigned int touch_held;
     int i, j;
 
     for (i = 0; i < INPUT_BUTTONS; i++)
@@ -908,7 +921,12 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
             if (input_pad_pressed(pad, &b->padbind[j]))
                 pad_held |= b->bit;
     }
-    held = key_held | pad_held;
+    /* The touch controls' buttons and stick, while they are shown (they
+       are hidden while a game controller is connected). */
+    touch_shown = alphaville_touch_shown();
+    touch_held = alphaville_touch_buttons();
+    touch_stick = alphaville_touch_stick(&touch_x, &touch_y);
+    held = key_held | pad_held | touch_held;
     /* A development build's --press and --script: buttons pressed by the
        clock. */
     if (input_script_pressed)
@@ -935,9 +953,24 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
     }
     if (key_held & ~input_keys_prev)
         input_pad_used = 0;
+    /* the touch controls: a button pressed, or the stick taken; a key
+       pressed or the game controller used after them takes their place */
+    {
+        unsigned int touched = touch_held | (touch_stick ? 0x80000000u : 0);
+
+        if (touched & ~input_touch_prev)
+        {
+            input_touch_used = 1;
+            input_pad_used = 0;
+        }
+        else if ((key_held & ~input_keys_prev) || (pad && input_pad_used) || !touch_shown)
+            input_touch_used = 0;
+        input_touch_prev = touched;
+    }
     input_keys_prev = key_held;
 
-    analog = input_mode == INPUT_ANALOG || (input_mode == INPUT_AUTO && pad && input_pad_used);
+    analog = input_mode == INPUT_ANALOG ||
+             (input_mode == INPUT_AUTO && ((pad && input_pad_used) || input_touch_used));
     input_rumble_update(pad);
 
     if (pad)
@@ -947,17 +980,24 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
         rx = input_axis(pad, SDL_CONTROLLER_AXIS_RIGHTX);
         ry = input_axis(pad, SDL_CONTROLLER_AXIS_RIGHTY);
 
-        if (!analog)
-        {
-            if (ly < 64)
-                held |= 0x0010;
-            if (ly > 192)
-                held |= 0x0040;
-            if (lx < 64)
-                held |= 0x0080;
-            if (lx > 192)
-                held |= 0x0020;
-        }
+    }
+    /* The touch controls' stick is the left stick, as a game controller's;
+       in digital it moves the direction pad, as a game controller's. */
+    if (touch_stick)
+    {
+        lx = (unsigned char)((touch_x + 32768) >> 8);
+        ly = (unsigned char)((touch_y + 32768) >> 8);
+    }
+    if ((pad || touch_stick) && !analog)
+    {
+        if (ly < 64)
+            held |= 0x0010;
+        if (ly > 192)
+            held |= 0x0040;
+        if (lx < 64)
+            held |= 0x0080;
+        if (lx > 192)
+            held |= 0x0020;
     }
 
     /* A menu of the port's has the controls: the game is given nothing,

@@ -9,6 +9,7 @@
 
 #include "prefs.h"
 #include "settings.h"
+#include "touch.h"
 #include "trace.h"
 
 #define SETTINGS_FILE "alphaville.cfg"
@@ -143,6 +144,7 @@ static void apply_dither(void);
 static void apply_sprites(void);
 static void apply_resample(void);
 static void apply_trace(void);
+static void apply_touch(void);
 
 static const AlphavilleSettingInfo platform_rows[] = {
     { "edges", "Graphics", { "smooth", "console" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
@@ -161,6 +163,18 @@ static const AlphavilleSettingInfo platform_rows[] = {
       "(aliasing) on high sounds." },
     { "trace", "Extras", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
       "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
+    { "touch", "Controls", { "auto", "off" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+      "A stick and the controller's buttons drawn over the game for a touch screen. auto: shown "
+      "while no game controller is connected, on a touch screen (on a computer, once it is "
+      "touched). off: never shown." },
+    { "touchlayout", "Controls", { "right", "left" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+      "Where the touch controls' buttons are. right: the buttons on the right, the stick on the "
+      "left. left: the other way about. L1, L2, R1 and R2 keep their sides." },
+    { "touchsize", "Controls", { "medium", "small", "large" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+      "How large the touch controls are: small is four fifths of medium, large a fifth more." },
+    { "touchopacity", "Controls", { "50", "25", "75", "100" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+      "How much the touch controls cover the game, in percent: 25 faint, 100 their outlines "
+      "solid." },
 };
 
 #define PLATFORM_ROWS ((int)(sizeof(platform_rows) / sizeof(platform_rows[0])))
@@ -405,6 +419,19 @@ static void apply_trace(void)
 {
     /* trace=on: the last frames drawn kept for F9 (trace.c). */
     alphaville_trace_apply(alphaville_setting_is("trace", "on"));
+}
+
+static void apply_touch(void)
+{
+    /* the touch controls (touch.h): their four settings at once */
+    alphaville_touch_settings(!alphaville_setting_is("touch", "off"), alphaville_setting_is("touchlayout", "left"),
+                              alphaville_setting_is("touchsize", "small")   ? 0.8f
+                              : alphaville_setting_is("touchsize", "large") ? 1.2f
+                                                                            : 1.0f,
+                              alphaville_setting_is("touchopacity", "25")    ? 0.25f
+                              : alphaville_setting_is("touchopacity", "75")  ? 0.75f
+                              : alphaville_setting_is("touchopacity", "100") ? 1.0f
+                                                                             : 0.5f);
 }
 
 void alphaville_settings_apply(void)

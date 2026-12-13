@@ -1,0 +1,17 @@
+# The touch test's baseline (tests/touch.py): tests/scripts/touch.txt's moves
+# made by the script's game controller, and its fingers too, which the touch
+# controls must not take while a game controller is connected.
+0.5 touch 1 0.2 0.75
+5 pad lefty -1
+5 touch 1 0.2 0.45
+6 pad lefty 0
+6 touch 1 0.2 0.75
+6.5 touch 1 up
+7 pad a 1
+7 touch 2 cross
+7.6 pad a 0
+7.6 touch 2 0.5 0.5
+8 touch 2 up
+9 set touchopacity 75
+9.5 touch 3 menu
+10 touch 3 up
