@@ -32,7 +32,7 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
 - Sharp HUD and text at any window size.
 - Every setting changed during play, from a menu (F1).
 
-## 0.6: delta time
+## 0.6: delta time (released 2026-12-13)
 
 - The game's logic at the display's rate.
 - The menus, the hangar and the briefing in widescreen and at the
@@ -45,6 +45,8 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
 ## 0.7
 
 - Wingman orders in flight.
+- Automatic target switching as a setting: on, as the game does, or off,
+  as most later games are.
 - Sharper 2D: the HUD, the menus and the movies upscaled.
 - Remastered aircraft models, worked out from the game's own as it runs
   ([started](models.md): the player's whole model lit by the sun).
