@@ -250,8 +250,23 @@ float alphaville_glyphs_measure(const char *text, float unit, float pen, float g
     return units * unit + (float)inked * pen + (float)gaps * gap;
 }
 
-int alphaville_glyphs_set(const char *text, float x, float y, float unit, float h, float pen, float gap,
-                          PsyX_VectorStroke *out, int max)
+/* Where a small letter's grid height lies, the capitals' height being 1:
+   the grid's third from the top moved to `small`, and what is below the
+   line to `tail` below it. */
+static float glyph_small_y(float gy, float small, float tail)
+{
+    const float third = ALPHAVILLE_GLYPH_SMALL / ALPHAVILLE_GLYPH_CAP;
+    float t = gy / ALPHAVILLE_GLYPH_CAP;
+
+    if (t <= third)
+        return t / third * small;
+    if (t <= 1.0f)
+        return small + (t - third) / (1.0f - third) * (1.0f - small);
+    return 1.0f + (t - 1.0f) / third * tail;
+}
+
+static int glyphs_place(const char *text, float x, float y, float unit, float h, float pen, float gap, float small,
+                        float tail, PsyX_VectorStroke *out, int max)
 {
     const float uy = (h - pen) / ALPHAVILLE_GLYPH_CAP;
     const float half = pen * 0.5f;
@@ -281,9 +296,17 @@ int alphaville_glyphs_set(const char *text, float x, float y, float unit, float 
             if (!out || count >= max)
                 continue;
             out[count].x0 = x + half + l[0] * unit;
-            out[count].y0 = y + half + l[1] * uy;
             out[count].x1 = x + half + l[2] * unit;
-            out[count].y1 = y + half + l[3] * uy;
+            if ((glyphs[i].c >= 'a' && glyphs[i].c <= 'z') || glyphs[i].c == ',' || glyphs[i].c == ';')
+            {
+                out[count].y0 = y + half + glyph_small_y(l[1], small, tail) * (h - pen);
+                out[count].y1 = y + half + glyph_small_y(l[3], small, tail) * (h - pen);
+            }
+            else
+            {
+                out[count].y0 = y + half + l[1] * uy;
+                out[count].y1 = y + half + l[3] * uy;
+            }
             out[count].kind = PSYX_VECTOR_LINE;
         }
         x += (float)glyphs[i].width * unit + pen;
@@ -291,8 +314,22 @@ int alphaville_glyphs_set(const char *text, float x, float y, float unit, float 
     return count;
 }
 
+#define GLYPH_THIRD (ALPHAVILLE_GLYPH_SMALL / ALPHAVILLE_GLYPH_CAP)
+
+int alphaville_glyphs_set(const char *text, float x, float y, float unit, float h, float pen, float gap,
+                          PsyX_VectorStroke *out, int max)
+{
+    return glyphs_place(text, x, y, unit, h, pen, gap, GLYPH_THIRD, GLYPH_THIRD, out, max);
+}
+
 int alphaville_glyphs_fit(const char *text, float x, float y, float w, float h, float pen, float gap,
                           PsyX_VectorStroke *out, int max)
+{
+    return alphaville_glyphs_fit_lines(text, x, y, w, h, pen, gap, GLYPH_THIRD, GLYPH_THIRD, out, max);
+}
+
+int alphaville_glyphs_fit_lines(const char *text, float x, float y, float w, float h, float pen, float gap,
+                                float small, float tail, PsyX_VectorStroke *out, int max)
 {
     float units;
     int inked, gaps;
@@ -302,5 +339,5 @@ int alphaville_glyphs_fit(const char *text, float x, float y, float w, float h, 
     unit = units > 0.0f ? (w - (float)inked * pen - (float)gaps * gap) / units : 0.0f;
     if (unit < 0.0f)
         unit = 0.0f;
-    return alphaville_glyphs_set(text, x, y, unit, h, pen, gap, out, max);
+    return glyphs_place(text, x, y, unit, h, pen, gap, small, tail, out, max);
 }

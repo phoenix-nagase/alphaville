@@ -40,6 +40,14 @@ float alphaville_glyphs_measure(const char *text, float unit, float pen, float g
 int alphaville_glyphs_fit(const char *text, float x, float y, float w, float h, float pen, float gap,
                           PsyX_VectorStroke *out, int max);
 
+/* The same with the lines of the small letters given: where their tops
+   are below the capitals' (small) and how far tails reach below the line
+   the letters stand on (tail), both as parts of the capitals' height; the
+   grid's are a third each. Only small letters and marks with tails are
+   drawn by them: a capital's shape is not bent. */
+int alphaville_glyphs_fit_lines(const char *text, float x, float y, float w, float h, float pen, float gap,
+                                float small, float tail, PsyX_VectorStroke *out, int max);
+
 /* The same with the grid's unit across given, not fitted: the ink starts
    at x and is as wide as alphaville_glyphs_measure says. */
 int alphaville_glyphs_set(const char *text, float x, float y, float unit, float h, float pen, float gap,

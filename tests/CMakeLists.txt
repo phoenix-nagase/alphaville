@@ -319,6 +319,17 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/text.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # The same from mission 1's briefing, through the hangar, the flight won
+    # five seconds in and the debriefing: the menus' text as shapes too.
+    set(_text "--mission;1;--window;1440x1080;--finish;won:5;--press;cross:3,start:5;--quit;75;--log")
+    add_test(NAME text-menus COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/text-menus
+        "-DARGS=${_text};state,text"
+        "-DSETTINGS=text=vector"
+        "-DBASELINE=${_text};state"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/text.py;menus"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The draw distance (distance=far, farther; tests/distance.py): missions
     # 1 (an interception over the sea), 16 (the canyon) and 8 (the attack
     # on a mine: buildings and ground units), shooting (tests/scripts/combat.txt), with the setting

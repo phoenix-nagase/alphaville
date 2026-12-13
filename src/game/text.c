@@ -243,6 +243,172 @@ static void text_hud(void)
     text_hud_kept();
 }
 
+/* --- The menus' text ---------------------------------------------------------
+
+   The title's and the briefings' screens print with fonts of one page, 256
+   by 256 texels of 16 colours at (448, 0): page 7. A font is three rows of
+   32 cells, a character a cell from '!' on, 8 texels apart across; the game
+   draws a character as a sprite of its cell (Bellissima's menu_print). The
+   fonts' rows in the page, and their cells: */
+#define MENU_PAGE 7
+#define MENU_PAGE_X 448
+#define MENU_PAGE_Y 0
+#define MENU_INK 15
+
+static const struct
+{
+    unsigned char v, w, h;
+} menu_fonts[] = {
+    { 0, 8, 14 }, { 42, 8, 20 }, { 192, 8, 16 }, { 102, 8, 16 }, { 134, 6, 12 },
+};
+
+#define MENU_FONTS ((int)(sizeof(menu_fonts) / sizeof(menu_fonts[0])))
+
+/* The page's texels, as they are now. */
+static u_long menu_words[64 * 256 / 2];
+
+static int menu_texel(int u, int v)
+{
+    const unsigned short *w = (const unsigned short *)menu_words;
+
+    return (w[v * 64 + (u >> 2)] >> ((u & 3) * 4)) & 15;
+}
+
+/* Where a cell's ink is (texels of the brighter half of the palette: a
+   font's soft edges are not its strokes): 0 without any. */
+static int menu_ink(int u, int v, int w, int h, int *x0, int *y0, int *x1, int *y1)
+{
+    int i, j;
+
+    *x0 = *y0 = 256;
+    *x1 = *y1 = -1;
+    for (j = 0; j < h; j++)
+    {
+        for (i = 0; i < w; i++)
+        {
+            if (menu_texel(u + i, v + j) < 8)
+                continue;
+            *x0 = i < *x0 ? i : *x0;
+            *x1 = i > *x1 ? i : *x1;
+            *y0 = j < *y0 ? j : *y0;
+            *y1 = j > *y1 ? j : *y1;
+        }
+    }
+    return *x1 >= 0;
+}
+
+static void menu_cell(int font, int c, int *u, int *v)
+{
+    const int k = (c - 0x21) * 8;
+
+    *u = k & 255;
+    *v = menu_fonts[font].v + (k >> 8) * menu_fonts[font].h;
+}
+
+/* A font's glyphs: each character the port has a glyph for, fitted across
+   to where the game's own has its ink in the cell (so that the widths the
+   game spaces its text by hold), and down between the lines the font's
+   capitals stand between, found from its H, its small letters as high
+   as its x. Returns the shapes
+   given; none for rows of the page that are not a font's (another screen's
+   pictures). */
+static int text_menu_font(int font)
+{
+    const int w = menu_fonts[font].w, h = menu_fonts[font].h;
+    int u, v, x0, y0, x1, y1, top, bottom, c;
+    int given = 0;
+    float pen, cap, small, tail, fx, fw;
+    char s[2] = { 0, 0 };
+
+    menu_cell(font, 'H', &u, &v);
+    if (!menu_ink(u, v, w, h, &x0, &y0, &x1, &y1) || y1 - y0 < 4 || x1 - x0 < 2)
+        return 0;
+    top = y0;
+    bottom = y1 + 1;
+    /* the capitals of a font stand between the same lines */
+    menu_cell(font, 'E', &u, &v);
+    if (!menu_ink(u, v, w, h, &x0, &y0, &x1, &y1) || y0 != top || y1 + 1 != bottom)
+        return 0;
+    cap = (float)(bottom - top);
+    /* its small letters' tops, from its x; its tails as deep as the cell
+       has room below the line, a third of the capitals' height at most */
+    small = 1.0f / 3.0f;
+    menu_cell(font, 'x', &u, &v);
+    if (menu_ink(u, v, w, h, &x0, &y0, &x1, &y1) && y0 > top && y0 < bottom - 2)
+        small = (float)(y0 - top) / cap;
+    tail = (float)(h - bottom) / cap;
+    if (tail > 1.0f / 3.0f)
+        tail = 1.0f / 3.0f;
+    /* the pen a tenth of the capitals' height, between 0.8 and 1.6 texels:
+       half as wide again for a bold font, whose exclamation mark is three
+       texels wide or more */
+    pen = cap / 10.0f;
+    pen = pen < 0.8f ? 0.8f : pen > 1.6f ? 1.6f : pen;
+    menu_cell(font, '!', &u, &v);
+    if (menu_ink(u, v, w, h, &x0, &y0, &x1, &y1) && x1 - x0 >= 2)
+        pen *= 1.5f;
+
+    for (c = 0x21; c < 0x7F; c++)
+    {
+        int n;
+
+        if (!alphaville_glyph_has(c))
+            continue;
+        menu_cell(font, c, &u, &v);
+        if (v + h > 256 || !menu_ink(u, v, w, h, &x0, &y0, &x1, &y1))
+            continue;
+        s[0] = (char)c;
+        /* a glyph narrower than the pen is the pen wide, about its middle */
+        if ((float)(x1 + 1 - x0) < pen)
+        {
+            fx = ((float)(x0 + x1 + 1) - pen) * 0.5f;
+            fw = pen;
+        }
+        else
+        {
+            fx = (float)x0;
+            fw = (float)(x1 + 1 - x0);
+        }
+        n = alphaville_glyphs_fit_lines(s, fx, (float)top, fw, cap, pen, 1.0f, small, tail, text_strokes,
+                                        TEXT_STROKES);
+        if (n <= 0 || n > TEXT_STROKES)
+            continue;
+        PsyX_Vector_Map(MENU_PAGE, u, v, w, h, PsyX_Vector_Shape(text_strokes, n, pen), MENU_INK);
+        given++;
+    }
+    return given;
+}
+
+static void text_menus(void)
+{
+    RECT rect;
+    int f;
+
+    rect.x = MENU_PAGE_X;
+    rect.y = MENU_PAGE_Y;
+    rect.w = 64;
+    rect.h = 256;
+    StoreImage(&rect, menu_words);
+    for (f = 0; f < MENU_FONTS; f++)
+        text_shapes += text_menu_font(f);
+}
+
+/* The menus' pages the fonts are in as text_menus takes them: their
+   texels' sums on the USA disc. Another page keeps the game's text. */
+static unsigned int text_menu_sum;
+#define MENU_LOOK 15
+
+static int text_menu_known(unsigned int sum)
+{
+    static const unsigned int known[] = { 0xE3D0B78Au };
+    int i;
+
+    for (i = 0; i < (int)(sizeof(known) / sizeof(known[0])); i++)
+        if (known[i] == sum)
+            return 1;
+    return 0;
+}
+
 void alphaville_text_report(void)
 {
     unsigned int drawn, missed;
@@ -288,6 +454,7 @@ void alphaville_text_frame(int screen)
         text_found = 0;
         text_message = 0;
         text_tries = 0;
+        text_menu_sum = 0;
         text_screen = screen;
         if (screen != ALPHAVILLE_TEXT_NONE)
             printf("alphaville: text: screen %d\n", screen);
@@ -315,6 +482,30 @@ void alphaville_text_frame(int screen)
     {
         text_message = 1;
         printf("alphaville: text: %d shapes with the message line's\n", text_shapes);
+    }
+    if (screen == ALPHAVILLE_TEXT_MENUS && (text_tries++ % MENU_LOOK) == 0)
+    {
+        /* the menus' page as it is now: looked at four times a second, a
+           screen's textures being loaded while another's are shown */
+        unsigned int sum = text_page_sum(MENU_PAGE_X, MENU_PAGE_Y, 64, 256);
+
+        if (sum != text_menu_sum)
+        {
+            text_menu_sum = sum;
+            PsyX_Vector_Clear();
+            text_shapes = 0;
+            text_found = 0;
+#ifdef ALPHAVILLE_DEVELOPMENT
+            if (alphaville_develop_log & ALPHAVILLE_LOG_TEXT)
+                printf("alphaville: text: the menus' page sums to %08x\n", sum);
+#endif
+            if (text_menu_known(sum))
+            {
+                text_found = 1;
+                text_menus();
+                printf("alphaville: text: %d shapes for the menus\n", text_shapes);
+            }
+        }
     }
     PsyX_SetVector2D(text_screen != ALPHAVILLE_TEXT_NONE && text_shapes > 0);
 #ifdef ALPHAVILLE_DEVELOPMENT
