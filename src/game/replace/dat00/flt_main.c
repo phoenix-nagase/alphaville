@@ -850,6 +850,7 @@ extern int alphaville_develop_dt_num, alphaville_develop_dt_den, alphaville_deve
 #include <math.h>
 #include <stddef.h>
 #include "clock.h"
+#include "frame_report.h"
 #include "memory.h"
 #include "timed.h"
 #include "dat00/hud.h"
@@ -2734,6 +2735,7 @@ static void poses_draw(void (*draw)(void), int flight)
 #ifdef ALPHAVILLE_DEVELOPMENT
     develop_draw_begin();
 #endif
+    alphaville_frame_cost_game(1);
     if (!alphaville_drawing_between)
     {
         /* with the player's aircraft on the clock the look goes on by the
@@ -2795,6 +2797,7 @@ static void poses_draw(void (*draw)(void), int flight)
 #endif
     if (placed)
         poses_restore();
+    alphaville_frame_cost_game(0);
 #ifdef ALPHAVILLE_DEVELOPMENT
     develop_draw_end();
 #endif

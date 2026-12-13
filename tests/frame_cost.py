@@ -32,7 +32,11 @@ console's distance, each frame timed (--frame-times, printed, no limit:
 the times are the host's) and counted. Besides the bounds above, the
 averaged polygons with farther drawn from the copies: before them each
 pixel of the far ground looked up to 64 texels, which grows with the
-distance and the window (docs/draw-distance.md).
+distance and the window (docs/draw-distance.md); and the main thread's work
+for a frame, its parts but the swap (the game's drawing to the draw calls,
+--frame-times' "frame parts"), within CPU_PER_THOUSAND milliseconds for
+each thousand vertices at the median, or a millisecond in all (the frame's
+fixed work, with the console's few), with farther and without.
 """
 
 import os
@@ -57,6 +61,12 @@ FRAMES = 1000
 FAR_MOST = MOST["farcopies"]
 FAR_MEDIAN = 40
 FAR_SHARE = 0.95
+# the main thread's milliseconds a frame for each thousand vertices drawn, its
+# parts but the swap, at the median: some 0.08 on an M1 with farther; the
+# 0.6 release's frames on Windows took 1.0 a thousand in all (docs/native-3d.md)
+CPU_PER_THOUSAND = 0.25
+PARTS = re.compile(r"frame parts: (.*)")
+PART = re.compile(r"(\w+) median ([\d.]+) 90% ([\d.]+) mean ([\d.]+)")
 
 
 def frames(path):
@@ -85,6 +95,15 @@ def frame_times(path):
             m = TIMES.search(line)
             if m:
                 return m.group(1), int(m.group(2)), m.group(3).strip()
+    return None
+
+
+def frame_parts(path):
+    with open(path) as f:
+        for line in f:
+            m = PARTS.search(line)
+            if m:
+                return {p[0]: float(p[1]) for p in PART.findall(m.group(1))}
     return None
 
 
@@ -137,6 +156,20 @@ def main():
                 print("frame-cost: %s: over %d far copies made in most frames" % (name, FAR_MEDIAN))
                 ok = False
         medians[name] = median([r["draws"] for r in rows])
+        if horizon:
+            parts = frame_parts(path)
+            vertices = median([r["vertices"] for r in rows])
+            if not parts or "upload" not in parts:
+                print("frame-cost: %s: no frame parts" % name)
+                ok = False
+            elif vertices:
+                busy = sum(v for k, v in parts.items() if k != "swap")
+                print("frame-cost: %s: the main thread's parts but the swap %.2f ms at the median, %.3f a "
+                      "thousand vertices of %d (at most %.2f)" % (name, busy, busy * 1000 / vertices, vertices,
+                                                                 CPU_PER_THOUSAND))
+                # a frame of few vertices has its fixed work: a millisecond lets it be
+                if busy * 1000 / vertices > CPU_PER_THOUSAND and busy > 1.0:
+                    ok = False
     if len(medians) == 2:
         more = medians["farther"] - medians["console"]
         print("frame-cost: draw calls' median with farther %d, without %d" % (medians["farther"], medians["console"]))

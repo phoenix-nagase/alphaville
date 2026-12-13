@@ -20,6 +20,18 @@
 static double report_every; /* seconds; 0 off */
 static double *report_wall, *report_cpu, *report_gpu, *report_draws, *report_vertices;
 static int report_wall_n, report_cpu_n, report_gpu_n, report_counts_n;
+
+/* a frame's parts on the main thread, in milliseconds (PsyX_FrameCost and
+   the game's drawing), named as in the line */
+enum
+{
+    PART_GAME, PART_PARSE, PART_FAR, PART_UPLOAD, PART_DRAW, PART_VRAM, PART_READBACK, PART_SWAP, PARTS
+};
+static const char *const part_names[PARTS] = { "game", "parse", "far", "upload", "draw", "vram", "readback", "swap" };
+static double *report_parts[PARTS];
+
+/* the game's drawing in the frame being drawn, and in the last shown */
+static double game_ms, game_from, game_last;
 static unsigned int report_far, report_menus;
 static Uint64 report_start, report_before;
 static double report_cpu_before;
@@ -55,6 +67,16 @@ int alphaville_frame_report_args(int argc, char **argv)
             report_every = 0;
             return 0;
         }
+        {
+            int k;
+
+            for (k = 0; k < PARTS; k++)
+                if (!(report_parts[k] = (double *)malloc(REPORT_MOST * sizeof(double))))
+                {
+                    report_every = 0;
+                    return 0;
+                }
+        }
     }
     return 1;
 }
@@ -86,7 +108,7 @@ static int report_values(char *out, size_t size, const char *name, double *t, in
 
 static void report_line(double seconds)
 {
-    char line[1024];
+    char line[2048];
     size_t at = 0;
     int w = 0, h = 0;
     unsigned int i;
@@ -111,6 +133,9 @@ static void report_line(double seconds)
         at += (size_t)report_values(line + at, sizeof line - at, "cpu", report_cpu, report_cpu_n, "%.2f");
     if (at < sizeof line)
         at += (size_t)report_values(line + at, sizeof line - at, "gpu", report_gpu, report_gpu_n, "%.2f");
+    for (i = 0; i < PARTS && at < sizeof line; i++)
+        at += (size_t)report_values(line + at, sizeof line - at, part_names[i], report_parts[i], report_counts_n,
+                                    "%.2f");
     if (at < sizeof line)
         at += (size_t)report_values(line + at, sizeof line - at, "draws", report_draws, report_counts_n, "%.0f");
     if (at < sizeof line)
@@ -120,12 +145,32 @@ static void report_line(double seconds)
     alphaville_error("%s", line);
 }
 
+void alphaville_frame_cost_game(int begin)
+{
+    double now = (double)SDL_GetPerformanceCounter() * 1000 / SDL_GetPerformanceFrequency();
+
+    if (begin)
+        game_from = now;
+    else if (game_from > 0)
+    {
+        game_ms += now - game_from;
+        game_from = 0;
+    }
+}
+
+double alphaville_frame_cost_game_last(void)
+{
+    return game_last;
+}
+
 void alphaville_frame_report_frame(void)
 {
     Uint64 now;
     double cpu_now, gpu, seconds;
     PsyX_FrameCost cost;
 
+    game_last = game_ms;
+    game_ms = 0;
     if (report_every <= 0)
         return;
     now = SDL_GetPerformanceCounter();
@@ -142,6 +187,14 @@ void alphaville_frame_report_frame(void)
     {
         report_wall[report_wall_n++] = (double)(now - report_before) * 1000 / SDL_GetPerformanceFrequency();
         report_cpu[report_cpu_n++] = (cpu_now - report_cpu_before) * 1000;
+        report_parts[PART_GAME][report_counts_n] = game_last;
+        report_parts[PART_PARSE][report_counts_n] = cost.parseMs;
+        report_parts[PART_FAR][report_counts_n] = cost.farMs;
+        report_parts[PART_UPLOAD][report_counts_n] = cost.uploadMs;
+        report_parts[PART_DRAW][report_counts_n] = cost.drawMs;
+        report_parts[PART_VRAM][report_counts_n] = cost.vramMs;
+        report_parts[PART_READBACK][report_counts_n] = cost.readbackMs;
+        report_parts[PART_SWAP][report_counts_n] = cost.swapMs;
         report_draws[report_counts_n] = cost.draws;
         report_vertices[report_counts_n++] = cost.vertices;
     }

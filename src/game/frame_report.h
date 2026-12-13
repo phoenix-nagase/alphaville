@@ -5,8 +5,11 @@
    and frames a second, and the medians and 90th percentiles in
    milliseconds of a frame's time (from the last frame to it), of the main
    thread's CPU time and of the GPU's (a timer query about the frame's GL
-   commands), the GL's draw calls and vertices a frame, and the far
-   ground's averaged copies made (PsyX_Mesh_FarCounts). */
+   commands), of the frame's parts on the main thread (the game's drawing,
+   PsyCross's parsing, the far ground's copies, the vertices' upload, the
+   draw calls, VRAM's uploads, pictures read back, the swap), the GL's draw
+   calls and vertices a frame, and the far ground's averaged copies made
+   (PsyX_Mesh_FarCounts). */
 #ifndef ALPHAVILLE_FRAME_REPORT_H
 #define ALPHAVILLE_FRAME_REPORT_H
 
@@ -18,5 +21,12 @@ int alphaville_frame_report_on(void);
 
 /* Each frame, after it is shown */
 void alphaville_frame_report_frame(void);
+
+/* The game's drawing of a frame (flt_draw, the demo's) begun (1) and ended
+   (0), in every frame */
+void alphaville_frame_cost_game(int begin);
+
+/* The milliseconds of it in the last frame shown */
+double alphaville_frame_cost_game_last(void);
 
 #endif

@@ -33,8 +33,9 @@ a display of RATE frames a second (--logic-dt display:RATE): a logic step and
 a frame drawn for each of its frames, rather than the game's 30 a second.
 --parts adds a second table: the medians of the frame's parts, in
 milliseconds of the main thread (the game's drawing, PsyCross's parsing of
-its tables, its draw calls, VRAM's uploads, the pictures read back, and the
-frame shown, the swap, which waits for the GPU), and the counts a frame
+its tables, the far ground's copies made, the vertices uploaded, the draw
+calls, VRAM's uploads, the pictures read back, and the frame shown, the
+swap, which waits for the GPU), and the counts a frame
 (the GL's draw calls, the vertices, the state changes, the uniforms set,
 VRAM's uploads, the read-backs and the far ground's averaged copies made:
 their medians, and the most).
@@ -71,7 +72,7 @@ PART = re.compile(r"(\w+) median ([\d.]+) 90% ([\d.]+) mean ([\d.]+)")
 PARTS = re.compile(r"frame parts: (.*)")
 COUNTS = re.compile(r"frame counts: (.*)")
 COUNT = re.compile(r"(\w+) median (\d+) max (\d+)")
-PART_NAMES = ["game", "parse", "draw", "vram", "readback", "swap"]
+PART_NAMES = ["game", "parse", "far", "upload", "draw", "vram", "readback", "swap"]
 COUNT_NAMES = ["draws", "vertices", "states", "uniforms", "uploads", "readbacks", "farcopies"]
 
 

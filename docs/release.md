@@ -76,7 +76,7 @@ log (and the standard error) for every `SECONDS` of the frames drawn,
 wherever they are (the title, the menus, a flight; `src/game/frame_report.c`):
 
 ```
-alphaville: frame report: 2560x1080, distance=farther far=smooth edges=smooth vertices=native filtering=console shading=pixel depth=on framerate=display logic=display widescreen=on; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.43; cpu median 1.87 90% 2.66; gpu median 5.68 90% 5.84; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2724
+alphaville: frame report: 2560x1080, distance=farther far=smooth edges=smooth vertices=native filtering=console shading=pixel depth=on framerate=display logic=display widescreen=on; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
 ```
 
 The window's drawing size in pixels; the settings that change what a frame
@@ -84,9 +84,16 @@ costs, as they are in effect at the line's end (`alphaville.cfg`'s names); the f
 frames a second and how many of them were the title's or the menus'
 screens; then the median and the 90th percentile, in milliseconds, of a
 frame's time (from the frame before to it: what a display shows), the main
-thread's CPU time, and the GPU's (a timer query about the frame's GL
-commands; none where the GL has none); the GL's draw calls and vertices a
-frame; and the far ground's averaged copies made in those seconds
+thread's CPU time (to a microsecond or so on every system: on Windows from
+the thread's cycles, where the system's thread times count in steps of
+15.6 ms), and the GPU's (a timer query about the frame's GL commands; none
+where the GL has none); the same of the frame's parts on the main thread,
+as [`--frame-times`](#what-a-frame-costs---frame-times) names them (`game`
+to `swap`: what the game's drawing, PsyCross's parsing, the far copies, the
+vertices' upload, the draw calls, VRAM's uploads, the read-backs and the
+swap each took, which says where a slow frame's time goes); the GL's draw
+calls and vertices a frame; and the far ground's averaged copies made in
+those seconds
 ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)). A player who
 finds a setting slow flies with it, looking where it is slow, for a line's
 seconds or more, changes the setting (F1) and flies again, and sends the
@@ -648,11 +655,12 @@ timer query around the frame's GL commands (none where the GL has no
 timer queries, as on the web). Two lines follow: the frame's parts, the
 same three numbers of each, in milliseconds of the main thread's time
 (`game`, the game's drawing, which builds its ordering tables and the
-meshes; `parse`, PsyCross turning the tables into vertices; `draw`, the
-vertices uploaded and the draw calls given the GL; `vram`, VRAM's texture
-uploaded; `readback`, pictures read back from the GPU; `swap`, the frame
-shown, which waits for the GPU to be done with the frame before), what is
-left being the game's logic and the rest; and the frame's counts, as
+meshes; `parse`, PsyCross turning the tables into vertices; `far`, the far
+ground's averaged copies made and uploaded; `upload`, the vertices given the
+GL; `draw`, the draw calls; `vram`, VRAM's texture uploaded; `readback`,
+pictures read back from the GPU; `swap`, the frame shown, which waits for
+the GPU to be done with the frame before), what is left being the game's
+logic and the rest; and the frame's counts, as
 `--log cost` has them, their medians and the most of a frame.
 `tools/frametime.py GAME DISC` runs a development build so in two heavy
 scenes (the title's demo over its city, mission 16's canyon), at two window

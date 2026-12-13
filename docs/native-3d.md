@@ -478,6 +478,46 @@ is left of a frame is the GPU's (the swap waits for it): the far ground's
 averaged textures most of all, which were later drawn from averaged
 copies ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)).
 
+### The frame's CPU on Windows
+
+A playtest of 0.6 on Windows (an RTX 5080, `distance=farther`, a display
+of 240 frames a second) had frames of about a microsecond of the main
+thread for each vertex drawn, 23 ms at 24,000 vertices with the GPU's part
+1 ms, where an M1 takes 0.08 µs a vertex. The report's CPU time could not
+say where: Windows' thread times count in the system clock's 15.6 ms, and
+a frame read 0, 15.6 or 31.2. `PsyX_ThreadSeconds` now counts the thread's
+cycles there (`QueryThreadCycleTime`, at the time-stamp counter's rate,
+measured once against the performance counter): a thread kept busy 2 ms
+reads 1.99 ms on Windows, as on Linux and macOS. `--frame-report` has the
+frame's parts in every build, the game's drawing to the swap, so a
+player's log says which part takes the time.
+
+PsyCross's part, measured by `tests/mesh.c` on CI's runners on the same
+processor (an AMD EPYC 9V45), Mesa's software GL (llvmpipe) on both,
+medians of three runs in milliseconds, for a frame of 4,000 quads (24,000
+vertices):
+
+| | Windows, MSVC | Linux, GCC | M1, Clang |
+|---|---|---|---|
+| built and parsed, projected into packets | 1.43 to 1.64 | 1.26 to 1.32 | 1.36 to 1.59 |
+| built and parsed, as meshes | 0.32 to 0.34 | 0.23 to 0.26 | 0.29 |
+| vertices uploaded, before | 0.51 to 0.54 | 0.12 | 0.04 to 0.09 |
+| vertices uploaded, after | 0.05 to 0.06 | 0.12 | 0.04 to 0.08 |
+
+MSVC's code costs a sixth to a third more than GCC's, not ten times. The
+upload did cost Windows more: each table gave up the buffer's whole room
+(3.4 MB, the 65,536 vertices it holds) and then wrote its vertices into
+the new storage, a fresh 3.4 MB from the system each time; the vertices
+are now given in one call of their own size (`glBufferData` with the
+data), a tenth of the time there. And the frame no longer asks the GL
+which framebuffer is bound (`glGetIntegerv`, twice a frame and more):
+PsyCross keeps the bindings it makes. A GL that runs the commands on a
+thread of its own, as NVIDIA's does with its "threaded optimization",
+answers such a question only after that thread has run every command
+before it, the game's thread waiting. The game's drawing compiled by
+MSVC, and NVIDIA's GL itself, cannot be measured without the disc and the
+GPU; the frame report's parts show them.
+
 ### The render target the window's size, and smooth edges on
 
 The screen was drawn to a render target of all of VRAM and the wide
