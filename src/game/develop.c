@@ -28,6 +28,7 @@
 #include "text.h"
 #include "frame.h"
 #include "frame_report.h"
+#include "glyph_sheet.h"
 #include "memory.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
@@ -841,11 +842,17 @@ void alphaville_develop_draw_end(const void *reference)
 
 static double quit_after; /* --quit: the game's seconds, or 0 */
 
+void alphaville_develop_quit_soon(void)
+{
+    quit_after = develop_ms() / 1000.0 + 0.001;
+}
+
 void alphaville_develop_vsync(void)
 {
     develop_gpudump();
     if (quit_after > 0 && develop_ms() >= quit_after * 1000)
     {
+        alphaville_glyph_sheet_end();
         unsigned int exact, total;
         PsyX_Subpixel_Counts(&exact, &total);
         printf("alphaville: develop: %u of %u polygon vertices drawn sub-pixel\n", exact, total);
@@ -2265,6 +2272,26 @@ int alphaville_develop_args(int argc, char **argv)
         }
         audio_header();
         PsyX_SPU_SetTap(audio_tap, NULL);
+    }
+
+    /* --glyph-sheet FILE: the page written once the menus' fonts and the
+       HUD have been given their shapes, mission 1's briefing and flight
+       reached as the text-menus test reaches them unless told otherwise
+       (glyph_sheet.c) */
+    value = develop_option(argc, argv, "glyph-sheet");
+    if (value)
+    {
+        if (!alphaville_glyph_sheet_open(value))
+        {
+            alphaville_error("--glyph-sheet: could not write %s", value);
+            return 0;
+        }
+        if (!alphaville_develop_mission)
+            alphaville_develop_mission = 1;
+        if (!develop_option(argc, argv, "press") && !develop_option(argc, argv, "script"))
+            develop_press_args("cross:3,start:5");
+        if (!develop_option(argc, argv, "quit"))
+            quit_after = 120;
     }
 
     value = develop_option(argc, argv, "quit");

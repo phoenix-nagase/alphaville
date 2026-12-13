@@ -115,6 +115,53 @@ window from its sprite's place, and its ink within a console's pixel of the
 sprite's rectangle (0.44 measured in the flight; the pen is rounded to
 whole pixels of the window).
 
+## Checking the shapes
+
+A development build's `--glyph-sheet FILE.html` writes one page with every
+shape beside the game's sprite it stands for, to look over by eye: 286 of
+the HUD and 446 of the menus' fonts, from the player's own disc. The option
+drives the game itself, unless given `--mission`, `--press` or `--script`:
+mission 1's briefing (the menus' fonts are given their shapes) and its
+flight (the HUD's, the message line's letters with them), with the shapes
+given whatever `text=vector` says. The page is written once both have been,
+some 14 seconds of the game's time (five on the clock with `--fast`), and the program
+quits; a run that ends first says what was not given
+(`src/game/glyph_sheet.c`).
+
+The rows are grouped as the page has them: the HUD's small digits, small
+letters, words (the names, the target boxes' labels, the calls), the tapes'
+decimals, the ladder's numbers, the compass, the large digits, the labels,
+the warnings and the radio's letters; then the menus' fonts 0 to 4. Each
+row shows, side by side at one whole scale for its group (2 to 8, the
+tallest part some 96 pixels high), drawn pixel for pixel:
+
+- the game's sprite: its texels as video memory has them when the shapes
+  are given, through the palette (the HUD's green, `0x7880`; the menus'
+  plain text, `0x7A88`);
+- the shape, as PsyCross rasterises it at that scale
+  (`PsyX_Vector_Raster`, the masks' own code), in the palette's entry the
+  map names;
+- the two over one another, the game's magenta, ours green, both white.
+
+The part's rectangle is black in a margin of a texel a shade lighter, so
+that ink past it shows. Each row has its id, `hud:GROUP:TEXT` or
+`menu:FONT:CHARACTER` (a character other than a letter or a digit by its
+code, `x2E`; a space in a text as `_`; the same text twice in a group the
+second with `@U,V`), and its numbers, in texels: the part of the page; the
+game's ink (its texels at least half as bright as the shape's colour) and
+ours (the pixels at least half covered); the place offset, ours less the
+game's at each side; and the ink overhang, how far any of our ink reaches
+past the rectangle. A checkbox and a note mark a row (a note marks it too);
+**Copy marked** puts the marked rows' ids and notes on the clipboard as
+plain text, a line a row (`id | note`), and shows them in a box to copy by
+hand where a sandboxed frame allows neither the clipboard nor the older
+copy command.
+
+The page is one file, its pictures PNGs in `data:` URIs and its script in
+it, asking for nothing from elsewhere; it reads in light and dark. It holds
+the disc's pictures: it is never committed, put in a test's artifacts or
+published with the port.
+
 ## The filters
 
 `pictures` is for the menus' pictures: 2D primitives of 16 texels or more
@@ -143,7 +190,8 @@ pages missed, each shape within a pixel of its sprite, the game's state as
 without the setting. `filters-pictures` and `filters-movies` count the
 primitives drawn filtered, in the menus and not in the flight, and the
 movie's two halves in each of its frames. The `settings` test changes all
-three during a flight; the `unit` test checks the glyphs
+three during a flight; the `unit` test checks the glyphs; `glyph-sheet`
+writes the page above in its own folder and counts its rows and pictures
 ([testing](testing.md)).
 
 ## What is left
