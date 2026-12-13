@@ -94,8 +94,9 @@ commands (Windows, 32-bit Linux, the web) and the development build.
   the development build's switches for testing.
 - [Testing](docs/testing.md): the tests, with your disc and without.
 - [Roadmap](docs/roadmap.md): what each release holds.
-- [High refresh rate](docs/refresh-rate.md), [native 3D](docs/native-3d.md)
-  and [draw distance](docs/draw-distance.md): how each works.
+- [High refresh rate](docs/refresh-rate.md), [native 3D](docs/native-3d.md),
+  [draw distance](docs/draw-distance.md) and [sharper 2D](docs/hud-vector.md):
+  how each works.
 
 ## License
 

@@ -61,8 +61,8 @@ release), `input.c` (`controls.cfg`, the controller's record, the rumble),
 `prefs.c` (the player's folder), `log.c`, `trace.c` (the motion trace and
 F9) and `bios.c` (the BIOS calls PsyCross cannot name). `src/game/` is
 Ace Combat 2's: the replaced units, the memory map, the programs, the
-clock, the wide view, the sound and the movies, and what it gives the
-platform.
+clock, the wide view, the port's glyphs and the text drawn with them, the
+sound and the movies, and what it gives the platform.
 
 The rule: nothing in `src/platform/` includes a header of `src/game/` or
 of Bellissima. The platform is compiled apart (the `alphaville_platform`
@@ -89,7 +89,8 @@ the platform keeps the mechanism:
 What stays the game's: the settings whose apply sets what the game's
 replaced code reads (`vertices` and the other drawing settings,
 `framerate`, `logic`, `distance`, `widescreen`, `hud`, `lines`, `model`,
-`filtering`, whose meshes are drawn only with `vertices=native`), the look,
+`filtering`, whose meshes are drawn only with `vertices=native`; `text`,
+`pictures` and `movies`, which are for the game's pages and screens), the look,
 the throttle and the target view, which the game's replaced code asks for
 by name (`alphaville_input_axis`, `alphaville_input_held`,
 `alphaville_input_number`), and the development build's options
@@ -1299,7 +1300,8 @@ and draws it centred, as the console showed it. Video memory, which
 PsyCross draws from at 15 bits a pixel, is not used for the pictures:
 `src/game/movie.c` puts each in two textures of the host's in true colour
 (`PsyX_CreateRGBATexture`, `PsyX_UpdateRGBATexture` on the fork), a half
-each since texture coordinates are bytes, which the loop draws with
+each since texture coordinates are bytes, with a margin of two texels of
+the picture's own about each half for the `movies` filters, which the loop draws with
 PsyCross's texture packet (`DR_PSYX_TEX`) in front of its two quads. What
 ends a movie is the game's: its last frame, the watchdog's time limit, or
 Start.
@@ -1689,6 +1691,23 @@ of it), against the inside of the shape, its ends too, so that a box's
 corners meet and its sides still touch what fills it (the radar's dark
 square). The places of the lines are the game's; with `lines=console` they
 are drawn as before.
+
+**Vector text.** With `text=vector` the game gives the fork a shape for
+each part of a texture page that is text (`src/game/text.c`: the HUD's
+page from a table, `text_hud.inc`, and the game's table of the message
+line's letters; the menus' fonts cell by cell), strokes of the port's own
+glyphs (`src/game/glyphs.c`) in the part's texels. The fork draws a
+textured rectangle of exactly such a part as the shape's mask, the strokes
+rasterised at the scale of the screen's render target, in the palette
+entry's colour, where the rectangle is and blended as it is
+(`PsyX_Vector_Shape`, `PsyX_Vector_Map`; [sharper 2D](hud-vector.md)). The
+game's code is not changed for it: it builds the same sprites. The shapes
+are given at the end of a frame (`alphaville_text_frame`, from
+`alphaville_view_frame`) once the screen's page is the one they were made
+for, by its texels' sum, and forgotten when the screen is left.
+`pictures` and `movies` are filters of the fork's for the menus' larger 2D
+primitives and for the movies' textures (`PsyX_SetPictureFilter`,
+`PsyX_SetRGBAFilter`).
 
 **Sharp 2D.** `PsyX_SetSharp2D(1)` (`sprites=sharp`) is for the scales
 that are not whole ([what it does](native-3d.md#the-2d-sharp-at-every-window-size)).

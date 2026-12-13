@@ -158,7 +158,8 @@ endif()
 # (src/platform/game.h), config.c its settings, controls.c its controls;
 # memory.c has the console's memory the game reaches by address, cd.c the
 # CD calls the port adapts, frame.c what it does once a frame, view.c the
-# flight's wide view, assets.c what the game's C takes from the disc,
+# flight's wide view, glyphs.c the port's own letters and text.c the text
+# drawn with them (text=vector), assets.c what the game's C takes from the disc,
 # extras.c the level select's and the model viewer's requests and what the
 # game says of them, extras_menu.cpp their rows in the settings menu.
 target_sources(alphaville PRIVATE
