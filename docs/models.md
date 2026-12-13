@@ -218,8 +218,10 @@ hangar, the other aircraft, moving parts of its own, textures. The game's
 exhaust, shadow and missiles are drawn as with the game's model, at the
 game model's places.
 
-The game's log says the file read (`models: models/0.obj: aircraft 0
-from the player's file, N vertices, N triangles`) or why it is not used.
+A file that cannot be used is named in `Alphaville.log`, with why
+(`models: models/0.obj is not used: no faces (lines "f") in it`); one
+that is read is named on the game's output, with its vertices and
+triangles.
 
 **One drawer.** The game's model, the game's whole model with its
 normals worked out, and a file's model go through one place

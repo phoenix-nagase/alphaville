@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include "models.h"
+#include "../platform/log.h"
 #include "../platform/prefs.h"
 
 static void cross(const float a[3], const float b[3], float out[3])
@@ -376,7 +377,7 @@ const AlphavilleModel *alphaville_model(int aircraft)
                aircraft, loaded[aircraft]->vertex_count, loaded[aircraft]->triangle_count);
     }
     else
-        printf("alphaville: models: %s is not used: %s\n", name, error);
+        alphaville_error("models: %s is not used: %s", name, error);
     return loaded[aircraft];
 }
 
