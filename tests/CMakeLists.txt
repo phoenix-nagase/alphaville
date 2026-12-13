@@ -4,7 +4,7 @@
 
 # The port's own code, without the game or a disc: the player's folder, the
 # memory card's files, the console's addresses, controls.cfg, the logic's
-# clock and the times it opens.
+# clock and the times it opens, the readers of the player's models.
 add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
     ${PROJECT_SOURCE_DIR}/src/platform/prefs.c ${PROJECT_SOURCE_DIR}/src/platform/log.c
     ${PROJECT_SOURCE_DIR}/src/platform/settings.c ${PROJECT_SOURCE_DIR}/src/platform/trace.c
@@ -14,13 +14,15 @@ add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
     ${PROJECT_SOURCE_DIR}/src/game/timed.c
     ${PROJECT_SOURCE_DIR}/src/game/fine.c
     ${PROJECT_SOURCE_DIR}/src/game/turn.c
-    ${PROJECT_SOURCE_DIR}/src/game/glyphs.c)
+    ${PROJECT_SOURCE_DIR}/src/game/glyphs.c
+    ${PROJECT_SOURCE_DIR}/src/game/models.c ${PROJECT_SOURCE_DIR}/src/game/cgltf.c
+    ${PROJECT_SOURCE_DIR}/src/game/png.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src/platform ${PROJECT_SOURCE_DIR}/src/game
-    ${PROJECT_BINARY_DIR})
+    ${PROJECT_BINARY_DIR} ${PROJECT_SOURCE_DIR}/extern/cgltf ${MINIZ_DIR})
 if(MSVC)
     target_link_libraries(alphaville_unit PRIVATE dbghelp)
 endif()
-target_link_libraries(alphaville_unit PRIVATE psycross)
+target_link_libraries(alphaville_unit PRIVATE psycross miniz)
 alphaville_fixed_address(alphaville_unit)
 add_test(NAME unit-clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
 add_test(NAME unit COMMAND alphaville_unit ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
@@ -726,8 +728,17 @@ if(Python3_FOUND)
     # test writes, models/0.obj, drawn for the A-4's model seen from behind
     # (the look test's flight) and for its whole models (a mission won and
     # its replay, model=remastered), against the same without the file
-    # (tests/model_file.py).
-    foreach(_which look replay)
+    # (tests/model_file.py); and the same dart as glTF, a .gltf with its
+    # data in a .bin beside it in the look test's flight and a .glb in the
+    # replay, and a .glb with a texture in the replay.
+    foreach(_test look replay gltf-look glb-replay textured-replay)
+        if(_test MATCHES "^(gltf|glb|textured)-(.*)$")
+            set(_kind ${CMAKE_MATCH_1})
+            set(_which ${CMAKE_MATCH_2})
+        else()
+            set(_kind obj)
+            set(_which ${_test})
+        endif()
         if(_which STREQUAL "look")
             set(_file "--mission;1;--fly;--quit;27;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
             set(_expect "mission 1 flies")
@@ -737,14 +748,14 @@ if(Python3_FOUND)
             set(_expect "mission 1 replays")
             set(_model "model=remastered")
         endif()
-        add_test(NAME model-file-${_which} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/model-file-${_which}
+        add_test(NAME model-file-${_test} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/model-file-${_test}
             "-DARGS=${_file}"
             "-DBASELINE=${_file}"
             "-DSETTINGS=${_model}" "-DBASELINE_SETTINGS=${_model}"
-            "-DPREPARE=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_file.py;write"
+            "-DPREPARE=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_file.py;write;${_kind}"
             "-DEXPECT=${_expect}"
-            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_file.py;${_which}"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_file.py;${_which};${_kind}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 

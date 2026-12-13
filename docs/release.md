@@ -21,10 +21,10 @@ where the settings and saves go; from `packaging/README.txt.in`) and
 font (ProggyForever) and the list of kanji in its source (CC BY 4.0,
 `imgui-kanji.txt`: compiled in though unused, and ImGui has no switch to
 leave it out), libchdr and what it bundles (the LZMA SDK, miniz, zstd,
-dr_flac), SDL2 where it is in the package (Windows, the web), and on the
+dr_flac), cgltf and the jsmn it carries, SDL2 where it is in the package (Windows, the web), and on the
 web Emscripten's runtime, musl, libc++ and libc++abi. Those the sources
 carry come from the sources and the toolchain; `packaging/licenses/` has
-the five that live inside a source file or outside the bundled copy.
+the six that live inside a source file or outside the bundled copy.
 
 An AppImage for Linux is not made: the 32-bit program would need a 32-bit
 AppImage runtime, and the system's SDL2 and OpenGL are what a desktop has

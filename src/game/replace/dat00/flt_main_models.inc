@@ -82,10 +82,13 @@ static int models_native(void)
     return alphaville_vertices_native;
 }
 
+static int replaced_count;
+
 static void models_begin(void)
 {
     model_count = 0;
     model_backs = 0;
+    replaced_count = 0;
 }
 
 /* The vertices of the n at s (SVECTORs) into model_at and model_sz. The
@@ -467,25 +470,52 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
 /* --- The player's own model (docs/models.md; src/game/models.h)
 
    Where the player's folder has a model for the player's aircraft
-   (models/N.obj), it is drawn for the game's: for the body seen from
-   behind (the other parts are then not drawn), and for its whole models,
-   near, middle and far. One drawer for the three: the model is fitted to
+   (models/N.gltf, N.glb or N.obj), it is drawn for the game's: for the
+   body seen from behind (the other parts are then not drawn), and for its
+   whole models, near, middle and far. One drawer for the three: the model is fitted to
    the box of the game's model it stands for, in that model's units (one
    scale, the lengths made equal, the boxes' middles together), and its
    vertices are placed as the game model's are (model_frame). It is one
    mesh, its triangles that face the camera from the farthest to the
    nearest (the order the console's way, for depth=off), by their depths
-   with depth=on, linked at the table's entry of the model's middle. It
-   has no texture: a vertex's colour is the file's times the light, worked
-   out at each vertex: the game's light as the coprocessor has it, where
-   the game lights the model it stands for (seen from behind, or
-   model=remastered: model_draw_sun), else a fixed light, as the game's
-   whole models carry fixed shades. */
+   with depth=on, linked at the table's entry of the model's middle. A
+   vertex's colour is the file's times the light, worked out at each
+   vertex: the game's light as the coprocessor has it, where the game
+   lights the model it stands for (seen from behind, or model=remastered:
+   model_draw_sun), else a fixed light, as the game's whole models carry
+   fixed shades.
+
+   A model with a texture (a glTF's base colour) has it as a texture of
+   PsyCross's own, RGBA, 256 by 256 (PsyX_CreateRGBATexture: not in the
+   console's video memory, which the game fills), made the first time the
+   model is drawn; the mesh is linked between two DR_PSYX_TEX packets, the
+   first naming the texture for the textured polygons that follow and
+   the second back to video memory, and its textured triangles are the
+   console's POLY_GT3, their colours half the light's (128 leaves the
+   texel as it is), their corners' places in it bytes, as the game's. The
+   texture is drawn by the nearest texel, or blended with
+   filtering=smooth (PsyCross has one filter for its own textures, set
+   here before each draw and by the movies before theirs:
+   alphaville_custom_filter). Where the game lights the model and
+   shading=pixel, a textured triangle whose corners are white (the file's
+   colours, which the light per pixel would leave out) is lit per pixel
+   as the game's lit model is (PsyX_Mesh_Normals). */
 #include "../../models.h"
+
+unsigned int PsyX_CreateRGBATexture(int width, int height);
+void PsyX_UpdateRGBATexture(unsigned int texture, int width, int height, const unsigned char *rgba);
+void alphaville_custom_filter(int movie); /* src/game/config.c */
 
 static float (*replaced_at)[3];
 static unsigned char (*replaced_rgb)[3];
 static unsigned short *replaced_order;
+
+/* The textures made, by aircraft (0: not yet, or none to be had), and a
+   frame's packets that name them, two a draw, for each display buffer. */
+#define REPLACED_MAX 16
+static unsigned int replaced_texture[ALPHAVILLE_MODEL_AIRCRAFT];
+static char replaced_texture_tried[ALPHAVILLE_MODEL_AIRCRAFT];
+static DR_PSYX_TEX replaced_tex[2][REPLACED_MAX][2]; /* replaced_count of them used (models_begin) */
 
 /* Since the start: the player's model drawn for the game's, and its
    triangles; and, for the tests, how the two lie over those draws: the
@@ -495,6 +525,26 @@ static unsigned short *replaced_order;
    the game's. */
 unsigned int alphaville_model_replaced, alphaville_model_replaced_triangles;
 double alphaville_model_replaced_apart, alphaville_model_replaced_least = 1e9, alphaville_model_replaced_most;
+/* Of those triangles, the ones drawn with the model's texture, and those
+   lit per pixel. */
+unsigned int alphaville_model_replaced_textured, alphaville_model_replaced_pixel;
+
+/* The texture of the model m, made the first time it is asked for; 0
+   without one. */
+static unsigned int model_texture(const AlphavilleModel *m)
+{
+    if (!m->texture || m->aircraft < 0 || m->aircraft >= ALPHAVILLE_MODEL_AIRCRAFT)
+        return 0;
+    if (!replaced_texture_tried[m->aircraft])
+    {
+        replaced_texture_tried[m->aircraft] = 1;
+        replaced_texture[m->aircraft] = PsyX_CreateRGBATexture(ALPHAVILLE_MODEL_TEXTURE, ALPHAVILLE_MODEL_TEXTURE);
+        if (replaced_texture[m->aircraft])
+            PsyX_UpdateRGBATexture(replaced_texture[m->aircraft], ALPHAVILLE_MODEL_TEXTURE, ALPHAVILLE_MODEL_TEXTURE,
+                                   m->texture);
+    }
+    return replaced_texture[m->aircraft];
+}
 
 /* The player's model for the aircraft the model a belongs to: one of the
    player's own, the body seen from behind or a whole one. NULL for any
@@ -531,6 +581,8 @@ static void model_replace(const AlphavilleModel *m, const unsigned char *a, Scra
     float low[3], high[3], add[3], scale, middle[3];
     double d = 0, e = 0, apart = 0;
     DR_PSYX_MESH *packet;
+    unsigned int texture = model_texture(m);
+    const int lit = kind == MODEL_LIT || model_sun, pixel = lit && shading_pixel();
     int i, j, n, sz, entry;
 
     if (!replaced_at)
@@ -604,10 +656,10 @@ static void model_replace(const AlphavilleModel *m, const unsigned char *a, Scra
             }
             light.back[i] = l.t[i] / (16.0f * 255.0f);
         }
-        alphaville_model_colours(m, &light, replaced_rgb);
+        alphaville_model_colours(m, &light, texture ? 0.5f : 1.0f, replaced_rgb);
     }
     else
-        alphaville_model_colours(m, NULL, replaced_rgb);
+        alphaville_model_colours(m, NULL, texture ? 0.5f : 1.0f, replaced_rgb);
 
     /* the table's entry: the depth of the game model's box's middle, as a
        face's (model_faces) */
@@ -618,24 +670,71 @@ static void model_replace(const AlphavilleModel *m, const unsigned char *a, Scra
     if (entry >= (kind == MODEL_FT ? distance_entries() : 0x880))
         return;
     n = alphaville_model_facing(m, (const float (*)[3])replaced_at, replaced_order);
+    if (texture && replaced_count >= REPLACED_MAX)
+        texture = 0; /* (drawn without it, its colours halved) */
     packet = &model_packets[disp_buf][model_count++];
     ground_depth_mode(GROUND_DEPTH_WRITTEN, 0.0f);
     PsyX_Mesh_Begin(packet);
     for (i = 0; i < n; i++)
     {
         const unsigned short *t = &m->triangles[replaced_order[i] * 3];
+        const int textured = texture && m->textured[replaced_order[i]];
         PsyX_MeshVertex v[3];
+        int white = 1;
 
         for (j = 0; j < 3; j++)
         {
+            const AlphavilleModelVertex *mv = &m->vertices[t[j]];
             const unsigned char *c = replaced_rgb[t[j]];
+            u32 col = c[0] | c[1] << 8 | c[2] << 16, uv = 0;
 
-            ground_corner(&v[j], replaced_at[t[j]], 0, c[0] | c[1] << 8 | c[2] << 16, t[j]);
+            if (textured)
+                uv = (u32)(mv->uv[0] * (ALPHAVILLE_MODEL_TEXTURE - 1) + 0.5f) |
+                     (u32)(mv->uv[1] * (ALPHAVILLE_MODEL_TEXTURE - 1) + 0.5f) << 8;
+            else if (m->texture)
+            {
+                /* the colours were halved for the texture: whole again */
+                const int r = c[0] * 2, g = c[1] * 2, b = c[2] * 2;
+
+                col = (r > 255 ? 255 : r) | (g > 255 ? 255 : g) << 8 | (b > 255 ? 255 : b) << 16;
+            }
+            ground_corner(&v[j], replaced_at[t[j]], uv, col, t[j]);
+            white &= mv->rgb[0] == 255 && mv->rgb[1] == 255 && mv->rgb[2] == 255;
         }
-        PsyX_Mesh_Add(0x30, 0, 0, v);
+        if (textured && pixel && white)
+        {
+            short normal[4][3];
+
+            for (j = 0; j < 4; j++)
+            {
+                const float *nv = m->vertices[t[j < 3 ? j : 2]].normal;
+
+                normal[j][0] = (short)floorf(nv[0] * 4096.0f + 0.5f);
+                normal[j][1] = (short)floorf(nv[1] * 4096.0f + 0.5f);
+                normal[j][2] = (short)floorf(nv[2] * 4096.0f + 0.5f);
+            }
+            PsyX_Mesh_Normals(&normal[0][0]);
+            alphaville_model_replaced_pixel++;
+        }
+        PsyX_Mesh_Add(textured ? 0x34 : 0x30, 0, 0, v);
+        alphaville_model_replaced_textured += textured;
     }
     PsyX_Mesh_End();
-    addPrim(distance_entry(w, entry), packet);
+    if (texture)
+    {
+        /* drawn after the texture's packet and before the one back to
+           video memory: the last linked is drawn first */
+        DR_PSYX_TEX *tex = replaced_tex[disp_buf][replaced_count++];
+
+        alphaville_custom_filter(0);
+        SetPsyXTexture(&tex[1], 0, 0, 0);
+        addPrim(distance_entry(w, entry), &tex[1]);
+        addPrim(distance_entry(w, entry), packet);
+        SetPsyXTexture(&tex[0], texture, ALPHAVILLE_MODEL_TEXTURE, ALPHAVILLE_MODEL_TEXTURE);
+        addPrim(distance_entry(w, entry), &tex[0]);
+    }
+    else
+        addPrim(distance_entry(w, entry), packet);
     alphaville_model_replaced++;
     alphaville_model_replaced_triangles += n;
 }
