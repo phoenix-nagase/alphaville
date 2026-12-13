@@ -693,6 +693,18 @@ in every build ([the log](#the-log)).
 `--window WxH` opens the window at that size (in the screen's points)
 instead of 640x480: what each size draws can then be tested.
 
+### The shapes beside the sprites: `--glyph-sheet`
+
+`--glyph-sheet FILE.html` writes a page of every shape `text=vector` gives
+(the HUD's 286, the menus' fonts' 446) beside the game's sprite it stands
+for and over it, with each shape's numbers, a checkbox and a note a row and
+a button that copies the marked rows as text, then quits
+([sharper 2D](hud-vector.md#checking-the-shapes)). It reaches mission 1's
+briefing and flight itself (`--mission 1`, `--press cross:3,start:5`, and
+`--quit 120` should it not get there), each of which the command line may
+give otherwise, and gives the shapes whatever the setting. The page has the
+disc's pictures in it: it stays with the player.
+
 ### What a frame costs: `--frame-times`
 
 `--frame-times FROM:SECONDS` times each frame drawn while the game's time

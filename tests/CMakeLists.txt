@@ -330,6 +330,17 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/text.py;menus"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # --glyph-sheet (tests/glyph_sheet.py): the page of every shape beside
+    # its sprite, written in the test's folder (never anywhere else: it
+    # holds the disc's pictures), from the option alone, without the
+    # setting: a row for each of the HUD's 286 shapes and the menus' 446,
+    # each with its three pictures.
+    add_test(NAME glyph-sheet COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/glyph-sheet
+        "-DARGS=--glyph-sheet;${_work}/glyph-sheet/glyph-sheet.html"
+        "-DEXPECT=glyph sheet: .* written"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/glyph_sheet.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The picture filters (tests/filters.py): the menus' pictures with
     # pictures=scale2x through mission 1's briefing, flight and debriefing
     # (filtered in the menus, not in the flight; the state the same), and
