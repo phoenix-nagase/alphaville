@@ -214,10 +214,10 @@ model:
 - the picture is a PNG (any of its colour types and depths; not
   interlaced), in the file, in a data URI or a file beside it; a JPEG,
   WebP or KTX2 picture is not read, and the model is drawn without it;
-- it is made 256 by 256 texels, whatever its size, as the game's
-  aircraft have theirs (a larger picture averaged down, a smaller one
-  each pixel repeated, so that its pixels stay squares): a place in it
-  is a byte, as on the console;
+- it is made 256 by 256 texels, whatever its size, a texture page of
+  the console's (a larger picture averaged down, a smaller one each
+  pixel repeated, so that its pixels stay squares): a place in it is a
+  byte, as on the console;
 - it is opaque (its alpha is passed over), and not repeated: a place
   past 0 to 1 is drawn at its edge;
 - one texture a model: triangles whose material has another are drawn
@@ -229,9 +229,10 @@ model:
   whose colour is white (no `COLOR_0`, the base colour factor 1, as most
   textured models are); others, and with a fixed light, by their corners.
 
-Each of these that a file runs into is said in `Alphaville.log`
-(`models: models/0.gltf: its texture is a JPEG, which is not read (PNG
-is)`).
+A picture that is not read, triangles with another texture and places
+past its edge are said in `Alphaville.log` (`models: models/0.gltf: its
+texture is a JPEG, which is not read (PNG is)`); the game's output gives
+the picture's size and the triangles drawn with it.
 
 **Wavefront OBJ** (`.obj`), a text format every 3D program writes. What
 is read:
