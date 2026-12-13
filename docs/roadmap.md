@@ -45,8 +45,9 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
 ## 0.7
 
 - Wingman orders in flight.
-- Automatic target switching as a setting: on, as the game does, or off,
-  as most later games are.
+- Automatic target switching as a setting: as the game does, or the
+  target kept until a press, as in later games (done: `retarget`,
+  [settings](settings.md)).
 - Sharper 2D: the HUD, the menus and the movies upscaled.
 - Remastered aircraft models, worked out from the game's own as it runs
   ([started](models.md): the player's whole model lit by the sun).
