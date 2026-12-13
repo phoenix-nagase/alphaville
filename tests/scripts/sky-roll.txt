@@ -1,0 +1,9 @@
+# A hard roll right and back (the sky-wide tests, tests/sky_wide.py):
+# mission 1's flight, which starts at about 3.5 seconds; the left stick
+# pressed (L3), then pushed right for a second, held, and left again.
+4.0 pad leftstick 1
+4.1 pad leftstick 0
+5.0 pad leftx 1
+6.0 pad leftx 0
+7.0 pad leftx -1
+8.0 pad leftx 0

@@ -3248,6 +3248,9 @@ void alphaville_demo_frames(void (*frame)(void), void (*between)(void))
    as before): the packets keep the console's pixels. */
 
 void PsyX_Subpixel_Place(short sx, short sy, float x, float y); /* PsyCross */
+void PsyX_Subpixel_PlaceWide(short sx, short sy, float x, float y);
+int PsyX_GetWideMargin(void);
+int PsyX_GetTallMargin(void);
 
 static MATRIX sky_turn;
 static double sky_m[2][2]; /* the same, without its rounding (sky_turn_precise) */
@@ -3268,6 +3271,60 @@ static void sky_at(int vx, double x_part, int vy, double y_part, int dx, int dy)
     PsyX_Subpixel_Place((short)(o.vx + dx), (short)(o.vy + dy),
                         (float)(sky_m[0][0] * fx + sky_m[0][1] * fy + dx),
                         (float)(sky_m[1][0] * fx + sky_m[1][1] * fy + dy));
+}
+
+/* The shaded band's and the fog's rows reach 0xCD to either side of the
+   middle, turned by the roll: past the console's corners at any roll. A
+   wide view moved a flat shape's corners past the display straight out by
+   the margins, which turns a turned band's edges toward level (more the
+   wider the window: at 3:1 to half their slope), and a corner the roll had
+   brought inside the display stayed there, the band's end showing in the
+   margin. In a wide view each row's
+   ends are placed on along its own slope as far as the view's corners
+   (sky_reach, PsyX_Subpixel_PlaceWide), which the wide view leaves as they
+   are. */
+static double sky_reach; /* from the middle, in the console's pixels: 0 without a wide view */
+
+static void sky_reach_begin(void)
+{
+    int m = PsyX_GetWideMargin(), r = PsyX_GetTallMargin();
+    double half_x = 0xA0 + m, half_y = 0x78 + r;
+
+    sky_reach = 0;
+    if (m || r)
+    {
+        sky_reach = sqrt(half_x * half_x + half_y * half_y) + 4;
+        if (sky_reach < 0xCD)
+            sky_reach = 0xCD;
+    }
+}
+
+/* A row's two ends (-0xCD and 0xCD across, vy and y_part up and down) */
+static void sky_row(int vy, double y_part)
+{
+    int k;
+
+    if (!sky_reach)
+    {
+        sky_at(-0xCD, 0, vy, y_part, 0xA0, 0x78);
+        sky_at(0xCD, 0, vy, y_part, 0xA0, 0x78);
+        return;
+    }
+    for (k = 0; k < 2; k++)
+    {
+        int vx = k ? 0xCD : -0xCD;
+        double fx = k ? sky_reach : -sky_reach, fy = vy + y_part;
+        SVECTOR v;
+        VECTOR o;
+
+        v.vx = (short)vx;
+        v.vy = (short)vy;
+        v.vz = 0;
+        ApplyRotMatrix(&v, &o);
+        PsyX_Subpixel_PlaceWide((short)(o.vx + 0xA0), (short)(o.vy + 0x78),
+                                (float)(sky_m[0][0] * fx + sky_m[0][1] * fy + 0xA0),
+                                (float)(sky_m[1][0] * fx + sky_m[1][1] * fy + 0x78));
+    }
 }
 
 /* sky_draw's turn by the roll, with the roll's fraction (cam_roll_part):
@@ -3317,11 +3374,11 @@ static void sky_precise(void)
     /* sky_draw leaves the GTE with its turn by the roll */
     gte_ReadRotMatrix(&sky_turn);
     sky_turn_precise(cam_obj.m.rot.roll);
+    sky_reach_begin();
     side = abs(pitch) < 0x400 ? 1 : -1;
     /* x[0], x[1]: the top of the shaded band (p4) */
     sky_part(SKY_TOP);
-    sky_at(-0xCD, 0, -side * 0x78 + b + c, bf + cf, 0xA0, 0x78);
-    sky_at(0xCD, 0, -side * 0x78 + b + c, bf + cf, 0xA0, 0x78);
+    sky_row(-side * 0x78 + b + c, bf + cf);
     if (lim < pitch && pitch < 0x800 - lim)
     {
         if (map_high)
@@ -3360,21 +3417,18 @@ static void sky_precise(void)
     else
     {
         sky_part(SKY_LOW);
-        sky_at(-0xCD, 0, -side * 0x190 + b + c, bf + cf, 0xA0, 0x78);
-        sky_at(0xCD, 0, -side * 0x190 + b + c, bf + cf, 0xA0, 0x78);
+        sky_row(-side * 0x190 + b + c, bf + cf);
     }
     /* the bottom of the shaded band, and of the fog's (pf) */
     sky_part(SKY_BOTTOM);
-    sky_at(-0xCD, 0, b + c, bf + cf, 0xA0, 0x78);
-    sky_at(0xCD, 0, b + c, bf + cf, 0xA0, 0x78);
+    sky_row(b + c, bf + cf);
     {
         int fog = SKY_FOG_DEPTH(h / 0xB8000 - 4);
 
         if (abs(pitch) < 0x400)
             fog = -fog;
         sky_part(SKY_FOG);
-        sky_at(-0xCD, 0, fog + b + c, bf + cf, 0xA0, 0x78);
-        sky_at(0xCD, 0, fog + b + c, bf + cf, 0xA0, 0x78);
+        sky_row(fog + b + c, bf + cf);
     }
     if ((flt_mission_flags & 0x8000) || map_high)
         return;
