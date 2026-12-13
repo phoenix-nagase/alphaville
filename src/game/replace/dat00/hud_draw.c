@@ -45,7 +45,16 @@ double cos(double);
 double sin(double);
 double fabs(double);
 
-#define MAIN_NUDGE_MOST 2.0 /* pixels: more is not the same place (a rung that went to the next) */
+#define MAIN_NUDGE_MOST 2.0 /* pixels: more is not the same place (a tape's strip gone a step on) */
+/* A rung's or a number's point is the game's to within this, as the game
+   rounds it: the pitch's part of a pixel (0 to 1), the angles' fractions
+   (half a unit each: a third of a pixel of the pitch, a fifth of the roll
+   at the ladder's ends) and the turn's cut toward minus infinity (up to a
+   pixel each way). With MAIN_NUDGE_MOST's 2 the sum went past it now and
+   then, about a place in a hundred: that corner or number was drawn at the
+   game's whole pixel for a frame, two pixels off the line. The rungs are
+   34 pixels apart: a rung gone to the next is far past this. */
+#define LADDER_NUDGE_MOST 4.0
 
 /* A tape's strip and its rows of numbers moved by dy (or dx) */
 static void main_tape(const SPRT *strip, const SPRT *nums, int count, double dx, double dy)
@@ -70,7 +79,7 @@ static int main_rung_corner(int x, int y, double f, double c, double s, const sh
 
     *dx = (float)(ex - at[0]);
     *dy = (float)(ey - at[1]);
-    return fabs(*dx) <= MAIN_NUDGE_MOST && fabs(*dy) <= MAIN_NUDGE_MOST;
+    return fabs(*dx) <= LADDER_NUDGE_MOST && fabs(*dy) <= LADDER_NUDGE_MOST;
 }
 
 static void main_ladder(HudPrims *b)
