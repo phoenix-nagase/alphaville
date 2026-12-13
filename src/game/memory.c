@@ -17,6 +17,8 @@ extern char __ImageBase;
 #elif defined(__APPLE__)
 #include <mach-o/getsect.h>
 #include <mach-o/ldsyms.h>
+#elif defined(__ANDROID__)
+#include <link.h>
 #elif defined(__linux__) && !defined(__EMSCRIPTEN__)
 extern char __data_start[];
 extern char _end[];
@@ -77,7 +79,44 @@ int alphaville_memory_clashes(unsigned long long start, unsigned long long size)
    found in it the same way (alphaville_ptr32). The web's memory starts at
    0, and the data is in its first 16 MB. Elsewhere, the start of the
    executable (Windows), of its data (Linux) or its data segment (macOS),
-   which are smaller than that. */
+   or the library's written segments (Android), which are smaller than
+   that. */
+#if defined(__ANDROID__)
+/* Android: the game is a shared library (docs/android.md), whose data has
+   no names of the linker's. Its loaded segments that are written, from the
+   first to the end of the last: the library's own, the one this file's
+   memory is in. */
+static int memory_library_data(struct dl_phdr_info *info, size_t size, void *data)
+{
+    uintptr_t *range = (uintptr_t *)data; /* in: an address of ours; out: the start and the end */
+    uintptr_t lo = UINTPTR_MAX, hi = 0;
+    int ours = 0;
+    int i;
+
+    (void)size;
+    for (i = 0; i < info->dlpi_phnum; i++)
+    {
+        const ElfW(Phdr) *ph = &info->dlpi_phdr[i];
+        uintptr_t start = info->dlpi_addr + ph->p_vaddr, end = start + ph->p_memsz;
+
+        if (ph->p_type != PT_LOAD)
+            continue;
+        if (range[0] >= start && range[0] < end)
+            ours = 1;
+        if (ph->p_flags & PF_W)
+        {
+            lo = start < lo ? start : lo;
+            hi = end > hi ? end : hi;
+        }
+    }
+    if (!ours || hi == 0)
+        return 0;
+    range[1] = lo;
+    range[2] = hi;
+    return 1;
+}
+#endif
+
 void alphaville_memory_arena(unsigned char **start, unsigned long *size)
 {
     *start = (unsigned char *)arena_start;
@@ -97,6 +136,12 @@ void alphaville_memory_init(void)
     unsigned long size;
     arena_start = (uintptr_t)getsegmentdata(&_mh_execute_header, "__DATA", &size);
     arena_size = size;
+#elif defined(__ANDROID__)
+    uintptr_t range[3] = { (uintptr_t)alphaville_ram, 0, 0 };
+
+    dl_iterate_phdr(memory_library_data, range);
+    arena_start = range[1];
+    arena_size = range[2] - range[1];
 #elif defined(__linux__) && !defined(__EMSCRIPTEN__)
     arena_start = (uintptr_t)__data_start;
     arena_size = (uintptr_t)_end - (uintptr_t)__data_start;

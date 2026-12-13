@@ -355,6 +355,9 @@ void alphaville_develop_shot(void);
 /* At each wait for a vblank (frame.c): --quit SECONDS ends the program,
    with status 0, once the game's time reaches SECONDS. */
 void alphaville_develop_vsync(void);
+/* The program ended at the next wait for a vblank, as --quit ends it (with
+   its lines): --glyph-sheet once written. */
+void alphaville_develop_quit_soon(void);
 
 /* Reads the options from the command line (on the web, from the page's
    address: ?mission=N, ?finish=won, ?press=cross:3). Returns 0, having

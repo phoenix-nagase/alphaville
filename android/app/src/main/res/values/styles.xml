@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The first screen: the system's own dark theme. -->
+    <style name="DiscTheme" parent="android:Theme.Material.NoActionBar" />
+    <!-- The game: the whole screen, black behind it while SDL's surface is made. -->
+    <style name="GameTheme" parent="android:Theme.Black.NoTitleBar.Fullscreen" />
+</resources>
