@@ -117,7 +117,8 @@ enum
     ALPHAVILLE_LOG_SETTINGS = 2048, /* the settings in effect in each frame drawn, and what they changed in it */
     ALPHAVILLE_LOG_DISPLAY = 4096,  /* each frame of the display's with logic=display: its time, as taken */
     ALPHAVILLE_LOG_COST = 8192,     /* each frame drawn: its draw calls, vertices, uploads (PsyX_FrameCost) */
-    ALPHAVILLE_LOG_HUD = 16384      /* each frame drawn in the flight: where the HUD's packets are drawn */
+    ALPHAVILLE_LOG_HUD = 16384,     /* each frame drawn in the flight: where the HUD's packets are drawn */
+    ALPHAVILLE_LOG_TARGET = 32768   /* each change of the player's target, and each press of its button */
 };
 extern int alphaville_develop_log;
 
@@ -292,6 +293,13 @@ void alphaville_develop_clock(const char *name, int set, int value, double time)
    The time is the logic step's start, or its end for the HUD's, which
    reads the counts the step has come to. */
 void alphaville_develop_event(const char *name, int value, const char *how);
+
+/* --log target (src/game/replace/dat00/hud_targets.c): the player's
+   target in game frame `frame` changed from `before` to `after` (-1 for
+   none), or its button was pressed; why: next or previous (a press),
+   picked, gone, lost, or gone,picked or lost,picked (the game, by
+   itself: docs/settings.md). */
+void alphaville_develop_target(int frame, int before, int after, const char *why);
 /* --trace-fine PATH: the things stepped by the logic's clock in finer
    units (src/game/fine.h; src/game/replace/dat00/plr_flight_fine.inc)
    written to PATH, a line a thing each logic step (tests/fine.py):

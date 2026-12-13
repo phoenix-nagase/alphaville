@@ -334,6 +334,27 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/distance.py;${_wants}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # retarget (tests/retarget.py): mission 4's flight, shooting, where the
+    # game takes an off-screen target away at 33 seconds, then the target
+    # button pressed (tests/scripts/retarget.txt). auto against no setting:
+    # the same game and the same changes; manual against auto: the target
+    # kept until the press, which changes it.
+    set(_retarget "--mission;4;--fly;--quit;45;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/retarget.txt")
+    foreach(_value auto manual)
+        if(_value STREQUAL "manual")
+            set(_against "-DBASELINE_SETTINGS=retarget=auto")
+        else()
+            unset(_against)
+        endif()
+        add_test(NAME retarget-${_value} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/retarget-${_value}
+            "-DARGS=${_retarget}"
+            "-DBASELINE=${_retarget}"
+            "-DSETTINGS=retarget=${_value}" ${_against}
+            "-DEXPECT=mission 4 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;${_value}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
     set(_menu "--mission;1;--fly;--log;state;--quit;13;--script")
     add_test(NAME settings-menu COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings-menu
@@ -568,6 +589,55 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # model=remastered (docs/models.md): the player's whole model lit by the
+    # sun on normals worked out from its faces, against model=replay, the
+    # same model with the game's fixed shades: the look test's flight, and
+    # 25 seconds of mission 1 won with its replay, which sees the aircraft
+    # from far too (tests/model_remastered.py).
+    foreach(_which look replay)
+        if(_which STREQUAL "look")
+            set(_remastered "--mission;1;--fly;--quit;27;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
+            set(_expect "mission 1 flies")
+        else()
+            set(_remastered "--mission;1;--fly;--finish;won:25;--quit;75;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+            set(_expect "mission 1 replays")
+        endif()
+        add_test(NAME model-remastered-${_which} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/model-remastered-${_which}
+            "-DARGS=${_remastered}"
+            "-DBASELINE=${_remastered}"
+            "-DSETTINGS=model=remastered" "-DBASELINE_SETTINGS=model=replay"
+            "-DEXPECT=${_expect}"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_remastered.py;${_which}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+
+    # The player's own model for an aircraft (docs/models.md): a file the
+    # test writes, models/0.obj, drawn for the A-4's model seen from behind
+    # (the look test's flight) and for its whole models (a mission won and
+    # its replay, model=remastered), against the same without the file
+    # (tests/model_file.py).
+    foreach(_which look replay)
+        if(_which STREQUAL "look")
+            set(_file "--mission;1;--fly;--quit;27;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
+            set(_expect "mission 1 flies")
+            set(_model "model=original")
+        else()
+            set(_file "--mission;1;--fly;--finish;won:5;--quit;40;--log;state,settings")
+            set(_expect "mission 1 replays")
+            set(_model "model=remastered")
+        endif()
+        add_test(NAME model-file-${_which} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/model-file-${_which}
+            "-DARGS=${_file}"
+            "-DBASELINE=${_file}"
+            "-DSETTINGS=${_model}" "-DBASELINE_SETTINGS=${_model}"
+            "-DPREPARE=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_file.py;write"
+            "-DEXPECT=${_expect}"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_file.py;${_which}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 
     # (These tests compare the meshes with the game's polygons, which the
     # game's camera places: their meshes are drawn with it too,

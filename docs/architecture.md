@@ -88,7 +88,7 @@ the platform keeps the mechanism:
 
 What stays the game's: the settings whose apply sets what the game's
 replaced code reads (`vertices` and the other drawing settings,
-`framerate`, `logic`, `distance`, `widescreen`, `hud`, `lines`, `model`,
+`framerate`, `logic`, `distance`, `retarget`, `widescreen`, `hud`, `lines`, `model`,
 `filtering`, whose meshes are drawn only with `vertices=native`), the look,
 the throttle and the target view, which the game's replaced code asks for
 by name (`alphaville_input_axis`, `alphaville_input_held`,
@@ -2122,7 +2122,19 @@ the aircraft behind it, turned or not, is drawn instead as the replays
 draw it and as every other aircraft is, from its whole model in the
 world, the camera taken for the game's own (`cam_mode` 0) for the call;
 its exhaust, drawn only with the model behind it, after, as the game
-draws it there. `hud_frame` (`hud_init.c`) is drawn from the game's
+draws it there. With `model=remastered` that whole model is also lit:
+each time the player's near model is drawn (`mdl_draw_gt`), normals are
+worked out from its faces (`sun_prepare`, `flt_main_models.inc`) and the
+GTE's light matrix is set, for the call, to the game's light turned into
+the aircraft's axes, as `obj_draw_all` sets it for the model seen from
+behind; the faces are then lit as that model's are (`model_light`), and
+where the game would draw the player's middle or far model
+(`mdl_draw_ft`) the near one is drawn at four times the place, its
+quarter units ([remastered models](models.md)). A model of the
+player's own for the aircraft (`models/N.obj` in the player's folder,
+read by `src/game/models.c`) is drawn in place of any of these by the
+same function, `model_draw`, as one mesh fitted to the game model's box
+([your own model](models.md#your-own-model)). `hud_frame` (`hud_init.c`) is drawn from the game's
 camera, so that the HUD picks and keeps targets as the game would; the
 target boxes are projected again from the turned view
 (`hud_draw_markers`, `hud_targets.c`), with a box added, drawn only, for
@@ -2171,8 +2183,8 @@ kind:
 
 - between two frames (`alphaville_settings_frame`, from
   `alphaville_PutDispEnv` once the frame is shown and before the next is
-  begun): all the graphics settings, `distance` and `trace`. What they set is read
-  while a frame is built or drawn (PsyCross's sub-pixel vertices, its
+  begun): all the graphics settings, `distance`, `retarget` and `trace`. What they set is read
+  while a frame is built or drawn (`retarget` as the HUD picks the target, hud_update_targets; PsyCross's sub-pixel vertices, its
   meshes' filtering and averaging, its sharp 2D, its dither, the screen's render target,
   made again with the samples `edges` asks for at the next frame; the
   view's width, the HUD's anchors and lines, worked out each frame by

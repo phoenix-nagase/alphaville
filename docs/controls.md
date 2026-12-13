@@ -81,6 +81,11 @@ aircraft, and nothing else: the game plays the same without them (the
   It is the game's next target button, whichever KEY CONFIG makes it, and
   the previous target button too.
 
+The game also changes the target by itself: a target off the screen for a
+second while an enemy is on it is replaced by the nearest on the screen.
+`retarget=manual` keeps it until the button is pressed or it is destroyed
+([settings](settings.md)); the button does the same with either.
+
 While the view is turned, the middle of the HUD (the heading, the speed
 and the altitude, the pitch lines, the sights) stays with the aircraft's
 nose: it moves across the screen as the view turns away from it, and is
@@ -95,7 +100,8 @@ gun's flash is not drawn. Behind the aircraft, seen from below or ahead,
 where the game's camera never is, the game's model of it has gaps: there
 each face is drawn from its back too, so the far side shows through
 rather than the sky. `model=replay` ([settings](settings.md)) draws its
-whole model instead, the one the replays use.
+whole model instead, the one the replays use. `model=remastered` draws that whole
+model lit by the sun ([remastered models](models.md)).
 
 The kill camera, the landing's camera and the replays are the game's.
 

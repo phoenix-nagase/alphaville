@@ -8,9 +8,14 @@
 #include "config.h"
 #include "view.h"
 
-/* model=replay: the player's aircraft behind it from its whole model
-   (src/game/replace/dat00/flt_main.c); anything else, the game's own. */
+/* model=replay or remastered: the player's aircraft behind it from its
+   whole model (src/game/replace/dat00/flt_main.c); anything else, the
+   game's own for that view. */
 int alphaville_model_replay;
+/* model=remastered: that whole model, wherever it is drawn, lit by the
+   sun as the game lights the model seen from behind, on normals worked
+   out from its faces (flt_main_models.inc; docs/models.md). */
+int alphaville_model_remastered;
 
 /* framerate=display: the flight drawn at the display's rate, frames between
    the game's (src/game/replace/dat00/flt_main.c); anything else, one frame
@@ -53,6 +58,12 @@ int alphaville_shading_pixel;
    (src/game/replace/dat00/flt_main_distance.inc); console (the default):
    1, the console's distances. Read once a scene drawn. */
 int alphaville_distance_scale = 1;
+/* retarget=manual: the game never takes a live target from the player; it
+   drops one only when it is destroyed or the HUD can no longer show it
+   (src/game/replace/dat00/hud_targets.c, hud_update_targets); auto (the
+   default): the game's own rule, which also drops a target off the screen
+   for a second while an enemy is on it. Read each time the HUD picks. */
+int alphaville_retarget_manual;
 
 /* The game's rows of the settings' table (src/platform/settings.h), in the
    menu's order, the platform's placed among them. */
@@ -64,6 +75,7 @@ static void apply_model(void);
 static void apply_framerate(void);
 static void apply_logic(void);
 static void apply_filtering(void);
+static void apply_retarget(void);
 
 static const AlphavilleSettingInfo config_rows[] = {
     { "vertices", "Graphics", { "native", "precise", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
@@ -102,10 +114,11 @@ static const AlphavilleSettingInfo config_rows[] = {
       "In a window that is not 4:3: edges puts the HUD's corners (fuel, radar, map, damage, "
       "missiles, time) in the window's corners; center keeps the whole HUD around the console's "
       "320x240." },
-    { "model", "Graphics", { "original", "replay" }, ALPHAVILLE_SETTING_FRAME, apply_model,
+    { "model", "Graphics", { "original", "replay", "remastered" }, ALPHAVILLE_SETTING_FRAME, apply_model,
       "The player's aircraft seen from behind it. original: the game's model for that view, with "
       "moving control surfaces, but no faces below or ahead of it. replay: its whole model, as the "
-      "replays draw it, complete from every side." },
+      "replays draw it, complete from every side. remastered: the whole model, lit by the sun as "
+      "the original is (with vertices=native), there and in the replays." },
     { "framerate", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_framerate,
       "The flight's frames. console: one for each of the game's, 30 a second. display: as many "
       "as the display shows, drawn between the game's, whose logic keeps its 30 a second." },
@@ -117,6 +130,11 @@ static const AlphavilleSettingInfo config_rows[] = {
       "ground to 17 cells and aircraft to half that. far: twice as far, the haze moved back with "
       "it. farther: four times. You see targets sooner, so it changes the game's balance; farther "
       "takes a faster computer." },
+    { "retarget", "Gameplay", { "auto", "manual" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
+      "How the target changes without a press of the target button. auto: as the game does, "
+      "which also takes a target that is off the screen for a second while an enemy is on it, "
+      "and picks that enemy. manual: as later Ace Combat games, the target is yours until it is "
+      "destroyed; then the nearest enemy ahead is picked." },
     ALPHAVILLE_SETTING_PLATFORM("resample"),
     ALPHAVILLE_SETTING_PLATFORM("trace"),
 };
@@ -164,7 +182,8 @@ static void apply_lines(void)
 
 static void apply_model(void)
 {
-    alphaville_model_replay = alphaville_setting_is("model", "replay");
+    alphaville_model_remastered = alphaville_setting_is("model", "remastered");
+    alphaville_model_replay = alphaville_model_remastered || alphaville_setting_is("model", "replay");
 }
 
 static void apply_framerate(void)
@@ -183,4 +202,9 @@ static void apply_filtering(void)
        polygon's part of the texture; anything else, the console's nearest
        texel. */
     PsyX_Mesh_SetFilter(alphaville_setting_is("filtering", "smooth"));
+}
+
+static void apply_retarget(void)
+{
+    alphaville_retarget_manual = alphaville_setting_is("retarget", "manual");
 }

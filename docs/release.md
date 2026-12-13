@@ -283,7 +283,7 @@ effect at the next frame or step of the game's.
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud,target` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -406,8 +406,12 @@ drawn so far, which `--trace-motion` counts by:
   console's, 1 linear, 2 sinc), what was drawn past the console's distances
   (`distance`: `past cells N faces N objects N models N effects N`, the
   ground's cells and their faces, the map's objects, the aircraft, ground
-  units and missiles, and the effects); and the flight's frames, updates
-  and logic steps so far (`framerate`, `logic`). A change during play prints
+  units and missiles, and the effects); the flight's frames, updates
+  and logic steps so far (`framerate`, `logic`); and the whole model's
+  faces lit by the sun (`model=remastered`, `sunlit N`), the corners
+  lit per pixel (`lit corners N`), and the player's own model drawn for
+  the game's and its triangles (`replaced N triangles N`,
+  [models](models.md#your-own-model)). A change during play prints
   `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
   effect` when it is put in effect, before the frame it is drawn with.
 - `cost`: every frame drawn in the flight, its replay and the demo, what it
@@ -430,6 +434,14 @@ drawn so far, which `--trace-motion` counts by:
   console's pixels, with what PsyCross adds to it (its moved set, its
   anchor, its nudges), those not drawn left out. The `hud-look` tests
   check it ([testing](testing.md)).
+- `target`: each change of the player's target, and each press of the
+  target button, in the frame of the game's step the HUD made it in:
+  `target: frame N at S s: BEFORE to AFTER: WHY`, the actors' slots (-1
+  for none) and why: `next` or `previous` (a press), or the game's own
+  change (`picked`, a target taken with none; `gone`, one no longer to
+  take, destroyed; `lost`, one off the screen for a second while an enemy
+  is on it; `gone,picked` and `lost,picked`, the next taken at once;
+  [settings](settings.md), `retarget`). The `retarget` tests check it.
 
 ### The logic's steps: `--logic-dt`
 
