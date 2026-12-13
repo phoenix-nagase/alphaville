@@ -14,13 +14,14 @@ add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
     ${PROJECT_SOURCE_DIR}/src/game/fine.c
     ${PROJECT_SOURCE_DIR}/src/game/turn.c
     ${PROJECT_SOURCE_DIR}/src/game/glyphs.c
-    ${PROJECT_SOURCE_DIR}/src/game/models.c ${PROJECT_SOURCE_DIR}/src/game/cgltf.c)
+    ${PROJECT_SOURCE_DIR}/src/game/models.c ${PROJECT_SOURCE_DIR}/src/game/cgltf.c
+    ${PROJECT_SOURCE_DIR}/src/game/png.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src/platform ${PROJECT_SOURCE_DIR}/src/game
-    ${PROJECT_BINARY_DIR} ${PROJECT_SOURCE_DIR}/extern/cgltf)
+    ${PROJECT_BINARY_DIR} ${PROJECT_SOURCE_DIR}/extern/cgltf ${MINIZ_DIR})
 if(MSVC)
     target_link_libraries(alphaville_unit PRIVATE dbghelp)
 endif()
-target_link_libraries(alphaville_unit PRIVATE psycross)
+target_link_libraries(alphaville_unit PRIVATE psycross miniz)
 alphaville_fixed_address(alphaville_unit)
 add_test(NAME unit-clean COMMAND ${CMAKE_COMMAND} -E rm -rf ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
 add_test(NAME unit COMMAND alphaville_unit ${CMAKE_CURRENT_BINARY_DIR}/work/unit)
@@ -679,9 +680,9 @@ if(Python3_FOUND)
     # its replay, model=remastered), against the same without the file
     # (tests/model_file.py); and the same dart as glTF, a .gltf with its
     # data in a .bin beside it in the look test's flight and a .glb in the
-    # replay.
-    foreach(_test look replay gltf-look glb-replay)
-        if(_test MATCHES "^(gltf|glb)-(.*)$")
+    # replay, and a .glb with a texture in the replay.
+    foreach(_test look replay gltf-look glb-replay textured-replay)
+        if(_test MATCHES "^(gltf|glb|textured)-(.*)$")
             set(_kind ${CMAKE_MATCH_1})
             set(_which ${CMAKE_MATCH_2})
         else()

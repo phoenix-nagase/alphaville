@@ -34,6 +34,7 @@
 #include "turn.h"
 #include "memory.h"
 #include "models.h"
+#include "png.h"
 #include "prefs.h"
 
 #ifdef _WIN32
@@ -1393,6 +1394,192 @@ static void test_glyphs(void)
     }
 }
 
+/* --- PNG pictures (src/game/png.c), written here: the image data in
+   deflate's stored blocks (no compression), each row with one of the five
+   filters in turn. */
+
+static unsigned long png_crc(const unsigned char *p, size_t n, unsigned long c)
+{
+    size_t i;
+    int k;
+
+    c ^= 0xFFFFFFFFul;
+    for (i = 0; i < n; i++)
+    {
+        c ^= p[i];
+        for (k = 0; k < 8; k++)
+            c = c & 1 ? 0xEDB88320ul ^ (c >> 1) : c >> 1;
+    }
+    return c ^ 0xFFFFFFFFul;
+}
+
+static size_t put32(unsigned char *p, unsigned long v)
+{
+    p[0] = (unsigned char)(v >> 24);
+    p[1] = (unsigned char)(v >> 16);
+    p[2] = (unsigned char)(v >> 8);
+    p[3] = (unsigned char)v;
+    return 4;
+}
+
+static size_t png_chunk(unsigned char *out, const char *kind, const unsigned char *body, size_t n)
+{
+    size_t at = put32(out, (unsigned long)n);
+
+    memcpy(out + at, kind, 4);
+    if (n)
+        memcpy(out + at + 4, body, n);
+    at += 4 + n;
+    return at + put32(out + at, png_crc(out + 4, n + 4, 0));
+}
+
+/* A PNG of the rows (stride bytes each, unfiltered) into out; returns its
+   size. plte: colours entries of RGB; trns: its bytes. */
+static size_t png_write(unsigned char *out, int w, int h, int depth, int type, const unsigned char *rows, size_t stride,
+                        const unsigned char *plte, int colours, const unsigned char *trns, int ntrns)
+{
+    static unsigned char filtered[1 << 20], z[(1 << 20) + 4096];
+    const int channels = type == 0 ? 1 : type == 2 ? 3 : type == 3 ? 1 : type == 4 ? 2 : 4;
+    const int bpp = channels * depth / 8 < 1 ? 1 : channels * depth / 8;
+    unsigned char head[13];
+    size_t n = 0, at = 0, zn = 0, i;
+    unsigned long a = 1, b = 0;
+    int x, y;
+
+    for (y = 0; y < h; y++)
+    {
+        const unsigned char *line = rows + (size_t)y * stride, *up = y ? line - stride : NULL;
+        const int filter = y % 5;
+
+        filtered[n++] = (unsigned char)filter;
+        for (x = 0; x < (int)stride; x++)
+        {
+            const int l = x >= bpp ? line[x - bpp] : 0, u = up ? up[x] : 0, c = up && x >= bpp ? up[x - bpp] : 0;
+            int p = l + u - c, pa = abs(p - l), pb = abs(p - u), pc = abs(p - c);
+            const int pred = filter == 1 ? l : filter == 2 ? u : filter == 3 ? (l + u) >> 1
+                             : filter == 4 ? (pa <= pb && pa <= pc ? l : pb <= pc ? u : c) : 0;
+
+            filtered[n++] = (unsigned char)(line[x] - pred);
+        }
+    }
+    z[zn++] = 0x78;
+    z[zn++] = 0x01;
+    for (i = 0; i < n || i == 0; i += 65535)
+    {
+        /* stored blocks of up to 65535 bytes, the last marked */
+        const size_t part = n - i > 65535 ? 65535 : n - i;
+
+        z[zn++] = i + part >= n ? 1 : 0;
+        z[zn++] = (unsigned char)(part & 0xFF);
+        z[zn++] = (unsigned char)(part >> 8);
+        z[zn++] = (unsigned char)(~part & 0xFF);
+        z[zn++] = (unsigned char)((~part >> 8) & 0xFF);
+        memcpy(z + zn, filtered + i, part);
+        zn += part;
+        if (part == 0)
+            break;
+    }
+    for (i = 0; i < n; i++)
+    {
+        a = (a + filtered[i]) % 65521;
+        b = (b + a) % 65521;
+    }
+    zn += put32(z + zn, b << 16 | a);
+
+    memcpy(out, "\x89PNG\r\n\x1a\n", 8);
+    at = 8;
+    put32(head, (unsigned long)w);
+    put32(head + 4, (unsigned long)h);
+    head[8] = (unsigned char)depth;
+    head[9] = (unsigned char)type;
+    head[10] = head[11] = head[12] = 0;
+    at += png_chunk(out + at, "IHDR", head, 13);
+    if (plte)
+        at += png_chunk(out + at, "PLTE", plte, (size_t)colours * 3);
+    if (trns)
+        at += png_chunk(out + at, "tRNS", trns, (size_t)ntrns);
+    at += png_chunk(out + at, "IDAT", z, zn);
+    at += png_chunk(out + at, "IEND", NULL, 0);
+    return at;
+}
+
+static void test_png(void)
+{
+    static unsigned char rows[65536], file[80000], want[4 * 64 * 64];
+    const unsigned char plte[] = { 255, 0, 0, 0, 255, 0, 0, 0, 255, 10, 20, 30 };
+    const unsigned char trns[] = { 255, 128, 0 };
+    char error[96];
+    unsigned char *got;
+    size_t n, stride;
+    int w = 13, h = 11, x, y, k, gw, gh, type, ok;
+
+    for (type = 0; type < 7; type++)
+    {
+        /* RGB 8 (2), RGBA 8 (6), grey and alpha 8 (4), grey 16 (0), and a
+           palette of 2 bits with transparency (3) */
+        static const int depths[7] = { 16, 0, 8, 2, 8, 0, 8 };
+        const int depth = depths[type], channels = type == 0 ? 1 : type == 2 ? 3 : type == 3 ? 1 : type == 4 ? 2 : 4;
+
+        if (!depth)
+            continue;
+        stride = ((size_t)w * channels * depth + 7) / 8;
+        memset(rows, 0, sizeof rows);
+        for (y = 0; y < h; y++)
+            for (x = 0; x < w; x++)
+            {
+                unsigned char *o = want + (y * w + x) * 4;
+                unsigned char *r = rows + (size_t)y * stride;
+                const int v = (x * 37 + y * 91) & 0xFF;
+
+                if (type == 3)
+                {
+                    const int i = (x + y) & 3;
+
+                    r[x * 2 / 8] |= (unsigned char)(i << (6 - (x * 2) % 8));
+                    memcpy(o, plte + i * 3, 3);
+                    o[3] = i < 3 ? trns[i] : 255;
+                    continue;
+                }
+                for (k = 0; k < channels; k++)
+                {
+                    const int c = (v + k * 50) & 0xFF;
+
+                    if (depth == 16)
+                    {
+                        r[(x * channels + k) * 2] = (unsigned char)c;
+                        r[(x * channels + k) * 2 + 1] = (unsigned char)(x * 3);
+                    }
+                    else
+                        r[x * channels + k] = (unsigned char)c;
+                }
+                if (type == 0 || type == 4)
+                {
+                    o[0] = o[1] = o[2] = (unsigned char)v;
+                    o[3] = type == 4 ? (unsigned char)((v + 50) & 0xFF) : 255;
+                }
+                else
+                {
+                    for (k = 0; k < 3; k++)
+                        o[k] = (unsigned char)((v + k * 50) & 0xFF);
+                    o[3] = type == 6 ? (unsigned char)((v + 150) & 0xFF) : 255;
+                }
+            }
+        n = png_write(file, w, h, depth, type, rows, stride, type == 3 ? plte : NULL, 4, type == 3 ? trns : NULL, 3);
+        got = alphaville_png_read(file, n, &gw, &gh, error, sizeof error);
+        ok = got && gw == w && gh == h && memcmp(got, want, (size_t)w * h * 4) == 0;
+        if (!ok)
+            printf("png: colour type %d, depth %d: %s\n", type, depth, got ? "other pixels" : error);
+        CHECK(ok);
+        free(got);
+    }
+    /* what is not read */
+    CHECK(alphaville_png_read((const unsigned char *)"GIF89a", 6, &gw, &gh, error, sizeof error) == NULL &&
+          strstr(error, "not a PNG"));
+    n = png_write(file, 4, 4, 8, 2, rows, 12, NULL, 0, NULL, 0);
+    file[8 + 8 + 12] = 1; /* interlaced */
+    CHECK(alphaville_png_read(file, n, &gw, &gh, error, sizeof error) == NULL && strstr(error, "interlaced"));
+}
+
 /* --- The player's models (src/game/models.c): one dart, a square pyramid
    1 long whose apex is its nose, read from an OBJ, a .gltf (its data within
    it, base64, or in a .bin beside it) and a .glb, all made here. */
@@ -1485,15 +1672,15 @@ static void dart_json(char *out, size_t size, const char *uri, const char *node,
              node, with_colours ? ",\"COLOR_0\":1" : "", buffer);
 }
 
-static size_t dart_glb(unsigned char *out)
+/* A .glb of the JSON and the data. */
+static size_t glb_of(unsigned char *out, const char *text, const unsigned char *bin, size_t nb)
 {
-    char json[4096];
-    unsigned char bin[256];
-    const size_t nb = dart_bin(bin), padded_bin = (nb + 3) & ~(size_t)3;
+    char json[8192];
+    const size_t padded_bin = (nb + 3) & ~(size_t)3;
     size_t nj, total;
     uint32_t w;
 
-    dart_json(json, sizeof json, NULL, "", 1);
+    snprintf(json, sizeof json, "%s", text);
     nj = strlen(json);
     while (nj % 4)
         json[nj++] = ' ';
@@ -1513,6 +1700,63 @@ static size_t dart_glb(unsigned char *out)
     memset(out + 28 + nj, 0, padded_bin);
     memcpy(out + 28 + nj, bin, nb);
     return total;
+}
+
+static size_t dart_glb(unsigned char *out)
+{
+    char json[4096];
+    unsigned char bin[256];
+    const size_t nb = dart_bin(bin);
+
+    dart_json(json, sizeof json, NULL, "", 1);
+    return glb_of(out, json, bin, nb);
+}
+
+/* The dart textured: its data (dart_bin's, then a place in the texture
+   for each vertex, then the picture's bytes if within, at 196), and its
+   JSON: the image a file or a data URI (image), else the data's view 3. */
+static const float dart_uv[5][2] = { { 0.5f, 0 }, { 0, 1 }, { 1, 1 }, { 1, 0.5f }, { 0, 0.5f } };
+
+static size_t dart_textured_bin(unsigned char *out, const unsigned char *png, size_t npng)
+{
+    size_t n = dart_bin(out);
+
+    memcpy(out + n, dart_uv, sizeof dart_uv);
+    n += sizeof dart_uv;
+    memcpy(out + n, png, npng);
+    return n + npng;
+}
+
+static void dart_textured_json(char *out, size_t size, const char *buffer_uri, size_t nb, size_t npng,
+                               const char *image, const char *transform)
+{
+    char buffer[2048], picture[2048];
+
+    if (buffer_uri)
+        snprintf(buffer, sizeof buffer, "{\"byteLength\":%u,\"uri\":\"%s\"}", (unsigned)nb, buffer_uri);
+    else
+        snprintf(buffer, sizeof buffer, "{\"byteLength\":%u}", (unsigned)nb);
+    if (image)
+        snprintf(picture, sizeof picture, "{\"uri\":\"%s\"}", image);
+    else
+        snprintf(picture, sizeof picture, "{\"bufferView\":4,\"mimeType\":\"image/png\"}");
+    snprintf(out, size,
+             "{\"asset\":{\"version\":\"2.0\"},\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],"
+             "\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"TEXCOORD_0\":3},\"indices\":2,"
+             "\"material\":0}]}],"
+             "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorTexture\":{\"index\":0%s}}}],"
+             "\"textures\":[{\"source\":0}],\"images\":[%s],"
+             "\"buffers\":[%s],"
+             "\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":60},"
+             "{\"buffer\":0,\"byteOffset\":60,\"byteLength\":60},{\"buffer\":0,\"byteOffset\":120,\"byteLength\":36},"
+             "{\"buffer\":0,\"byteOffset\":156,\"byteLength\":40},"
+             "{\"buffer\":0,\"byteOffset\":196,\"byteLength\":%u}],"
+             "\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":5,\"type\":\"VEC3\","
+             "\"min\":[-0.325,-0.15,-1],\"max\":[0.325,0.15,0]},"
+             "{\"bufferView\":1,\"componentType\":5126,\"count\":5,\"type\":\"VEC3\"},"
+             "{\"bufferView\":2,\"componentType\":5123,\"count\":18,\"type\":\"SCALAR\"},"
+             "{\"bufferView\":3,\"componentType\":5126,\"count\":5,\"type\":\"VEC2\"}]}",
+             transform, picture, buffer, (unsigned)npng);
 }
 
 static void write_bytes(const char *dir, const char *name, const void *data, size_t n)
@@ -1649,6 +1893,141 @@ static void test_models(const char *work)
     CHECK(same_dart(m, obj, 1.0f, none));
     alphaville_model_free(m);
 
+
+    /* textured: a picture of 2 by 2 (red, green; blue, white), each pixel
+       a square of 128 texels; one of 512 by 512, a checkerboard, averaged */
+    {
+        static unsigned char png[300000], tbin[300000], tglb[310000], rows2[600 * 1600];
+        static char tjson[8192], uri[400000];
+        const unsigned char quad[2][6] = { { 255, 0, 0, 0, 255, 0 }, { 0, 0, 255, 255, 255, 255 } };
+        size_t np, nt, ng;
+        const unsigned char *t;
+        int x, y;
+
+        memcpy(rows2, quad, sizeof quad);
+        np = png_write(png, 2, 2, 8, 2, rows2, 6, NULL, 0, NULL, 0);
+        nt = dart_textured_bin(tbin, png, np);
+        dart_textured_json(tjson, sizeof tjson, NULL, nt, np, NULL, "");
+        ng = glb_of(tglb, tjson, tbin, nt);
+        m = alphaville_model_read_gltf(tglb, ng, NULL, error, sizeof error);
+        CHECK(m && m->texture && m->texture_width == 2 && m->texture_height == 2 && m->note[0] == 0);
+        if (m && m->texture)
+        {
+            t = m->texture;
+            CHECK(memcmp(t, "\xff\x00\x00\xff", 4) == 0 && memcmp(t + 255 * 4, "\x00\xff\x00\xff", 4) == 0);
+            CHECK(memcmp(t + 255 * 256 * 4, "\x00\x00\xff\xff", 4) == 0 &&
+                  memcmp(t + (255 * 256 + 255) * 4, "\xff\xff\xff\xff", 4) == 0);
+            CHECK(memcmp(t + 127 * 4, "\xff\x00\x00\xff", 4) == 0 && memcmp(t + 128 * 4, "\x00\xff\x00\xff", 4) == 0);
+            for (i = 0; i < m->triangle_count; i++)
+                CHECK(m->textured[i] == 1);
+            /* each vertex its place in it; white (no factor, no colours) */
+            for (i = 0; i < m->vertex_count; i++)
+            {
+                const AlphavilleModelVertex *v = &m->vertices[i];
+                int j, found = 0;
+
+                for (j = 0; j < 5; j++)
+                    if (fabsf(v->at[0] - dart_at[j][0]) < 1e-5f && fabsf(v->at[1] + dart_at[j][1]) < 1e-5f &&
+                        fabsf(v->at[2] + dart_at[j][2]) < 1e-5f)
+                        found = v->uv[0] == dart_uv[j][0] && v->uv[1] == dart_uv[j][1];
+                CHECK(found && v->rgb[0] == 255 && v->rgb[1] == 255 && v->rgb[2] == 255);
+            }
+        }
+        alphaville_model_free(m);
+
+        /* every part of it from the start, and 4000 copies with a byte
+           changed: read or refused, never read outside (an
+           AddressSanitizer build: ALPHAVILLE_ASAN) */
+        {
+            static unsigned char broken[4096];
+            unsigned int seed = 12345;
+            int kept = 0;
+
+            for (i = 0; i < (int)ng; i++)
+            {
+                memcpy(broken, tglb, (size_t)i);
+                m = alphaville_model_read_gltf(broken, (size_t)i, NULL, error, sizeof error);
+                alphaville_model_free(m);
+            }
+            for (i = 0; i < 4000; i++)
+            {
+                memcpy(broken, tglb, ng);
+                seed = seed * 1103515245u + 12345u;
+                broken[(seed >> 8) % ng] ^= (unsigned char)(1 + (seed >> 24) % 255);
+                m = alphaville_model_read_gltf(broken, ng, NULL, error, sizeof error);
+                kept += m != NULL;
+                alphaville_model_free(m);
+            }
+            CHECK(kept > 0 && kept < 4000);
+        }
+
+        /* moved by KHR_texture_transform past the texture's edge: drawn at
+           the edge, and said */
+        dart_textured_json(tjson, sizeof tjson, NULL, nt, np, NULL,
+                           ",\"extensions\":{\"KHR_texture_transform\":{\"offset\":[0.25,0],\"scale\":[2,1]}}");
+        ng = glb_of(tglb, tjson, tbin, nt);
+        m = alphaville_model_read_gltf(tglb, ng, NULL, error, sizeof error);
+        CHECK(m && m->texture && strstr(m->note, "past 0 to 1"));
+        for (i = 0; m && i < m->vertex_count; i++)
+            if (m->vertices[i].at[2] == 0.0f) /* the nose: 0.5 * 2 + 0.25, at the edge */
+                CHECK(m->vertices[i].uv[0] == 1.0f && m->vertices[i].uv[1] == 0.0f);
+        alphaville_model_free(m);
+
+        /* a .gltf whose picture is a file beside it, and one in a data URI */
+        nt = dart_textured_bin(tbin, (const unsigned char *)"\0\0\0\0", 4); /* (view 4 unused) */
+        dart_textured_json(tjson, sizeof tjson, "dart%20data.bin", nt, 4, "pictures/dart%20skin.png", "");
+        snprintf(dir, sizeof dir, "%s/textured", work);
+        make_dir(dir);
+        write_file(dir, "dart.gltf", tjson);
+        write_bytes(dir, "dart data.bin", tbin, nt);
+        snprintf(dir, sizeof dir, "%s/textured/pictures", work);
+        make_dir(dir);
+        write_bytes(dir, "dart skin.png", png, np);
+        snprintf(dir, sizeof dir, "%s/textured/dart.gltf", work);
+        m = alphaville_model_read_gltf(tjson, strlen(tjson), dir, error, sizeof error);
+        CHECK(m && m->texture && m->texture_width == 2 && memcmp(m->texture + 255 * 4, "\x00\xff\x00\xff", 4) == 0);
+        alphaville_model_free(m);
+        snprintf(uri, sizeof uri, "data:image/png;base64,");
+        base64(png, np, uri + strlen(uri));
+        dart_textured_json(tjson, sizeof tjson, "dart%20data.bin", nt, 4, uri, "");
+        m = alphaville_model_read_gltf(tjson, strlen(tjson), dir, error, sizeof error);
+        CHECK(m && m->texture && m->texture_width == 2);
+        alphaville_model_free(m);
+
+        /* a picture not there, and a JPEG: drawn without, and why */
+        dart_textured_json(tjson, sizeof tjson, "dart%20data.bin", nt, 4, "nothing.png", "");
+        m = alphaville_model_read_gltf(tjson, strlen(tjson), dir, error, sizeof error);
+        CHECK(m && !m->texture && strstr(m->note, "not there") && m->textured[0] == 0);
+        alphaville_model_free(m);
+        nt = dart_textured_bin(tbin, (const unsigned char *)"\xff\xd8\xff\xe0", 4);
+        dart_textured_json(tjson, sizeof tjson, NULL, nt, 4, NULL, "");
+        ng = glb_of(tglb, tjson, tbin, nt);
+        m = alphaville_model_read_gltf(tglb, ng, NULL, error, sizeof error);
+        CHECK(m && !m->texture && strstr(m->note, "JPEG"));
+        alphaville_model_free(m);
+
+        /* larger than the texture: each texel the mean of the four pixels it covers */
+        for (y = 0; y < 512; y++)
+            for (x = 0; x < 512; x++)
+                rows2[(size_t)y * 512 + x] = (x + y) & 1 ? 255 : 0;
+        /* (grey, its 262,656 bytes in five stored blocks) */
+        np = png_write(png, 512, 512, 8, 0, rows2, 512, NULL, 0, NULL, 0);
+        nt = dart_textured_bin(tbin, png, np);
+        dart_textured_json(tjson, sizeof tjson, NULL, nt, np, NULL, "");
+        ng = glb_of(tglb, tjson, tbin, nt);
+        m = alphaville_model_read_gltf(tglb, ng, NULL, error, sizeof error);
+        CHECK(m && m->texture && m->texture_width == 512);
+        if (m && m->texture)
+        {
+            int even = 1;
+
+            for (i = 0; i < 256 * 256; i++)
+                even &= m->texture[i * 4] == 128 && m->texture[i * 4 + 3] == 255;
+            CHECK(even);
+        }
+        alphaville_model_free(m);
+    }
+
     /* what cannot be used, and why */
     m = alphaville_model_read_gltf("{\"asset\":", 9, NULL, error, sizeof error);
     CHECK(!m && strstr(error, "not glTF"));
@@ -1709,6 +2088,7 @@ int main(int argc, char **argv)
     test_draw_env();
     test_spu();
     test_glyphs();
+    test_png();
     test_models(argv[1]);
 
     if (failed)

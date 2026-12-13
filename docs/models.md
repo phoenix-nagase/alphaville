@@ -197,13 +197,41 @@ its first), each node's meshes placed by the node's transform and its
 parents' (a mirroring transform too); of each triangle list, strip or fan,
 the positions, the normals and the colour: the vertices' (`COLOR_0`)
 times the material's base colour factor, turned from glTF's linear
-colours into the game's (sRGB). A mesh with neither colours
-nor a material is light grey, as an OBJ's. Points and lines, textures, the
-rest of the materials, skins, morph targets and animations (the model is
-read as it stands), cameras and lights are passed over, and a file
-compressed with Draco or meshopt is refused. Blender's exporter, with
-its default "+Y Up", writes what is needed; vertex colours only where its
-options include them.
+colours into the game's (sRGB). A mesh with neither colours nor a
+material is light grey, as an OBJ's. The rest of the materials, skins,
+morph targets and animations (the model is read as it stands), points
+and lines, cameras and lights are passed over, and a file compressed
+with Draco or meshopt is refused. Blender's exporter, with its default
+"+Y Up", writes what is needed; vertex colours only where its options
+include them.
+
+**A texture.** The material's base colour texture is drawn on the
+triangles that have it, by their texture coordinates (the set the
+material names, moved, turned and scaled by `KHR_texture_transform` if
+it has one), multiplied by their colour and lit as the rest of the
+model:
+
+- the picture is a PNG (any of its colour types and depths; not
+  interlaced), in the file, in a data URI or a file beside it; a JPEG,
+  WebP or KTX2 picture is not read, and the model is drawn without it;
+- it is made 256 by 256 texels, whatever its size, as the game's
+  aircraft have theirs (a larger picture averaged down, a smaller one
+  each pixel repeated, so that its pixels stay squares): a place in it
+  is a byte, as on the console;
+- it is opaque (its alpha is passed over), and not repeated: a place
+  past 0 to 1 is drawn at its edge;
+- one texture a model: triangles whose material has another are drawn
+  without one, in their colour;
+- drawn by the nearest texel, as the game's textures, or blended with
+  `filtering=smooth` ([settings](settings.md));
+- lit per pixel with `shading=pixel` where the game lights the model it
+  stands for (seen from behind, and `model=remastered`), on the triangles
+  whose colour is white (no `COLOR_0`, the base colour factor 1, as most
+  textured models are); others, and with a fixed light, by their corners.
+
+Each of these that a file runs into is said in `Alphaville.log`
+(`models: models/0.gltf: its texture is a JPEG, which is not read (PNG
+is)`).
 
 **Wavefront OBJ** (`.obj`), a text format every 3D program writes. What
 is read:
@@ -237,7 +265,8 @@ from behind (`model=original`: for the body, lit by the sun; the game's
 moving parts are then not drawn) and as the whole model (`model=replay`
 with a fixed light, `model=remastered` lit by the sun), and in the
 replays, at every distance. It needs `vertices=native`. Not yet: the
-hangar, the other aircraft, moving parts of its own, textures. The game's
+hangar, the other aircraft, moving parts of its own, an OBJ's texture.
+The game's
 exhaust, shadow and missiles are drawn as with the game's model, at the
 game model's places.
 
@@ -256,7 +285,12 @@ reader and glTF through [cgltf](https://github.com/jkuhlmann/cgltf), a
 single header vendored in `extern/cgltf`, both into one structure), and
 draws that (`model_replace`), fitted to the box of the game model it
 stands for and placed by the same rotation and translation, as one mesh
-by its depths; else the game's faces, lit by the sun or not.
+by its depths; else the game's faces, lit by the sun or not. A texture
+is not put in the console's video memory, which the game fills, but kept
+as a texture of PsyCross's own in true colour (`PsyX_CreateRGBATexture`,
+as the movies' frames are), named for the mesh's textured triangles by a
+packet before it (`DR_PSYX_TEX`) and let go by one after it; its PNG is
+read by `src/game/png.c`, inflated by miniz (libchdr's).
 
 ## Adding an aircraft
 

@@ -6,7 +6,9 @@ model.
     tests/model_file.py write [KIND] PREFS      before the run: writes PREFS/models/0.KIND
     tests/model_file.py look|replay [KIND] WORK after it: checks the run
 
-KIND is obj (the default), gltf (with its data in a .bin beside it) or glb.
+KIND is obj (the default), gltf (with its data in a .bin beside it), glb,
+or textured: a .glb whose dart has no colours but a texture, a picture of
+PICTURE pixels a side made here, each triangle with it.
 The file is made here, not taken from anything: a dart of TRIANGLES
 triangles, a square pyramid 1 long whose base, SPAN wide and HEIGHT high,
 is its tail and whose apex its nose, coloured by the vertex, without
@@ -42,13 +44,15 @@ import os
 import re
 import struct
 import sys
+import zlib
 
 SPAN, HEIGHT = 0.65, 0.3   # of its length: about an aircraft's
 TRIANGLES = 6
+PICTURE = 8
 APART = 0.02               # the two boxes' middles are fitted together
 SIZE = (0.8, 1.25)         # the dart's box against an aircraft's, fitted by length
 FRAME = re.compile(r"settings: frame (\d+) at [\d.]+ s: .*?; meshes (\d+) .*? aircraft whole (\d) .*?"
-                   r"; sunlit (\d+) lit corners (\d+); replaced (\d+) triangles (\d+)")
+                   r"; sunlit (\d+) lit corners (\d+); replaced (\d+) triangles (\d+) textured (\d+) pixel (\d+)")
 
 failures = []
 
@@ -81,19 +85,41 @@ def write_obj(path):
             f.write("f " + " ".join(str(i + 1) for i in face) + "\n")
 
 
+def picture():
+    """A PNG of PICTURE by PICTURE pixels, RGB, a pattern of four colours."""
+    rows = b"".join(b"\0" + b"".join(bytes(((x * 32) & 255, (y * 32) & 255, 255 if (x ^ y) & 4 else 64))
+                                      for x in range(PICTURE)) for y in range(PICTURE))
+
+    def chunk(kind, body):
+        return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
+
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", PICTURE, PICTURE, 8, 2, 0, 0, 0)) +
+            chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b""))
+
+
 def write_gltf(path, kind):
     """The same dart as glTF 2.0: in the format's axes (x to the left, y up,
-    z forward), its colours linear, the tail's quad as two triangles."""
+    z forward), its colours linear, the tail's quad as two triangles; or
+    textured, without colours, each vertex a place in the picture."""
     vertices, faces = dart()
 
     def linear(c):
         return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
     data = b"".join(struct.pack("<3f", -x, y, -z) for (x, y, z), _ in vertices)
-    data += b"".join(struct.pack("<3f", *(linear(c) for c in rgb)) for _, rgb in vertices)
+    if kind == "textured":
+        # the nose at the picture's top, the tail's corners about its foot
+        data += b"".join(struct.pack("<2f", u, v) for u, v in ((0.5, 0), (0, 1), (1, 1), (1, 0.6), (0, 0.6)))
+        data += b"\0" * 20
+    else:
+        data += b"".join(struct.pack("<3f", *(linear(c) for c in rgb)) for _, rgb in vertices)
     triangles = [t for face in faces for t in ([face] if len(face) == 3 else [face[:3], (face[0],) + face[2:]])]
     data += b"".join(struct.pack("<3H", *t) for t in triangles)
     data += b"\0" * (-len(data) % 4)
+    image = len(data)
+    if kind == "textured":
+        data += picture()
+        data += b"\0" * (-len(data) % 4)
     xs = [-p[0] for p, _ in vertices]
     ys = [p[1] for p, _ in vertices]
     zs = [-p[2] for p, _ in vertices]
@@ -110,6 +136,15 @@ def write_gltf(path, kind):
                       {"bufferView": 1, "componentType": 5126, "count": 5, "type": "VEC3"},
                       {"bufferView": 2, "componentType": 5123, "count": 3 * len(triangles), "type": "SCALAR"}],
     }
+    if kind == "textured":
+        primitive = doc["meshes"][0]["primitives"][0]
+        primitive["attributes"] = {"POSITION": 0, "TEXCOORD_0": 1}
+        primitive["material"] = 0
+        doc["accessors"][1]["type"] = "VEC2"
+        doc["bufferViews"].append({"buffer": 0, "byteOffset": image, "byteLength": len(picture())})
+        doc["materials"] = [{"pbrMetallicRoughness": {"baseColorTexture": {"index": 0}}}]
+        doc["textures"] = [{"source": 0}]
+        doc["images"] = [{"bufferView": 3, "mimeType": "image/png"}]
     if kind == "gltf":
         doc["buffers"][0]["uri"] = "0.bin"
         with open(os.path.join(os.path.dirname(path), "0.bin"), "wb") as f:
@@ -125,9 +160,13 @@ def write_gltf(path, kind):
         f.write(struct.pack("<I4s", len(data), b"BIN\0") + data)
 
 
+def extension(kind):
+    return "glb" if kind == "textured" else kind
+
+
 def write(prefs, kind):
     os.makedirs(os.path.join(prefs, "models"), exist_ok=True)
-    path = os.path.join(prefs, "models", "0." + kind)
+    path = os.path.join(prefs, "models", "0." + extension(kind))
     if kind == "obj":
         write_obj(path)
     else:
@@ -140,8 +179,9 @@ def read(path, kind):
         "text": text,
         "frames": [tuple(int(x) for x in m.groups()) for m in FRAME.finditer(text)],
         "states": re.findall(r"state: frame \d+: \w+", text),
-        "said": re.search(r"models: models/0\." + kind + r": aircraft 0 from the player's file, (\d+) vertices, "
-                          r"(\d+) triangles", text),
+        "said": re.search(r"models: models/0\." + extension(kind) + r": aircraft 0 from the player's file, "
+                          r"(\d+) vertices, (\d+) triangles(?:, (\d+) of them textured by a picture of (\d+)x(\d+))?",
+                          text),
         "summary": re.search(r"the player's own model drawn (\d+) times for the game's, (\d+) triangles; in the "
                              r"camera's space its box's middle ([\d.]+) of the game model's box at most from that "
                              r"one's, its size ([\d.]+) to ([\d.]+) of it", text),
@@ -194,6 +234,18 @@ def main():
           f"its box {s.group(4)} to {s.group(5)} of the game model's (within {SIZE[0]} to {SIZE[1]})")
     check(base["summary"].group(1) == "0" and all(b[5] == 0 for b in base["frames"]),
           "without the file, nothing replaced")
+
+    # the texture: every triangle drawn with it, and lit per pixel (where
+    # the game lights the model, shading=pixel); none without one
+    if kind == "textured":
+        said = own["said"]
+        check(said.group(3) == str(TRIANGLES) and said.group(4) == said.group(5) == str(PICTURE),
+              f"its texture read: {said.group(3)} triangles with a picture of {said.group(4)}x{said.group(5)}")
+        check(all(o[7] == o[6] for o, b in there) and all(o[7] == 0 for o, b, d in pairs if not d),
+              f"each of its triangles drawn with it ({sum(o[7] for o, b in there)} over the frames)")
+        check(all(o[8] == o[7] for o, b in there), f"and lit per pixel ({sum(o[8] for o, b in there)})")
+    else:
+        check(all(o[7] == 0 and o[8] == 0 for o in own["frames"]), "no texture, none lit per pixel")
 
     if failures:
         sys.exit(1)

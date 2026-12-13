@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include "models.h"
+#include "png.h"
 #include "cgltf.h"
 #include "../platform/log.h"
 #include "../platform/prefs.h"
@@ -28,6 +29,7 @@ typedef struct
     AlphavilleModel model;
     AlphavilleModelVertex *v;
     unsigned short *t;
+    unsigned char *texture, *textured;
 } Read;
 
 static void fail(char *error, int size, const char *why)
@@ -307,6 +309,7 @@ AlphavilleModel *alphaville_model_read(const char *text, char *error, int error_
 
                     v->rgb[k] = (unsigned char)(x * 255.0f + 0.5f);
                 }
+                v->uv[0] = v->uv[1] = 0;
                 v->pad = 0;
                 normal_of[at] = c->n;
                 next[at] = by_place[c->v];
@@ -368,18 +371,42 @@ typedef struct
     int vertices, indices; /* made so far */
     unsigned char *own_normal; /* by vertex: the file gave it */
     const char *why;           /* the first reason to refuse */
+    /* the texture: the first base colour texture's picture of a triangle
+       met; the triangles with another, and the places in it past 0 to 1 */
+    const cgltf_image *image;
+    int others, clamped;
 } GltfRead;
+
+/* The texture view of the material's base colour, NULL without one. */
+static const cgltf_texture_view *base_texture(const cgltf_material *mat)
+{
+    if (!mat || !mat->has_pbr_metallic_roughness)
+        return NULL;
+    if (!mat->pbr_metallic_roughness.base_color_texture.texture ||
+        !mat->pbr_metallic_roughness.base_color_texture.texture->image)
+        return NULL;
+    return &mat->pbr_metallic_roughness.base_color_texture;
+}
+
+/* How many triangles a list, strip or fan of triangles makes. */
+static int triangles_of(const cgltf_primitive *p)
+{
+    const int n = p->indices ? (int)p->indices->count : p->attributes_count ? (int)p->attributes[0].data->count : 0;
+
+    return p->type == cgltf_primitive_type_triangles ? n / 3 : n >= 3 ? n - 2 : 0;
+}
 
 /* The triangles of the primitive p of a node whose transform is m (the
    format's 4x4, by columns) into g; counting only while g->r is NULL. */
 static void gltf_primitive(GltfRead *g, const cgltf_primitive *p, const float *m)
 {
-    const cgltf_accessor *pos = NULL, *nor = NULL, *col = NULL;
+    const cgltf_accessor *pos = NULL, *nor = NULL, *col = NULL, *tex = NULL;
     const cgltf_material *mat = p->material;
+    const cgltf_texture_view *view = base_texture(mat);
     const int base = g->vertices;
-    float *pf = NULL, *nf = NULL, *cf = NULL;
+    float *pf = NULL, *nf = NULL, *cf = NULL, *tf = NULL;
     float normal_m[9], det, factor[3];
-    int count, triangles, i, j, k, n, colours = 0;
+    int count, triangles, i, j, k, n, colours = 0, set;
 
     if (p->type != cgltf_primitive_type_triangles && p->type != cgltf_primitive_type_triangle_strip &&
         p->type != cgltf_primitive_type_triangle_fan)
@@ -389,10 +416,14 @@ static void gltf_primitive(GltfRead *g, const cgltf_primitive *p, const float *m
         g->why = "it is compressed with Draco, which is not read";
         return;
     }
+    /* the texture's coordinates: the set its view names */
+    set = view ? (view->has_transform && view->transform.has_texcoord ? view->transform.texcoord : view->texcoord) : -1;
     for (i = 0; i < (int)p->attributes_count; i++)
     {
         const cgltf_attribute *a = &p->attributes[i];
 
+        if (a->type == cgltf_attribute_type_texcoord && a->index == set && a->data->type == cgltf_type_vec2)
+            tex = a->data;
         if (a->type == cgltf_attribute_type_position && a->index == 0)
             pos = a->data;
         else if (a->type == cgltf_attribute_type_normal && a->index == 0)
@@ -406,6 +437,17 @@ static void gltf_primitive(GltfRead *g, const cgltf_primitive *p, const float *m
         nor = NULL;
     if (col && ((col->type != cgltf_type_vec3 && col->type != cgltf_type_vec4) || col->count != pos->count))
         col = NULL;
+    if (tex && tex->count != pos->count)
+        tex = NULL;
+    /* one texture a model: the first met */
+    if (view && tex && !g->image)
+        g->image = view->texture->image;
+    if (view && tex && view->texture->image != g->image)
+    {
+        if (g->r)
+            g->others += triangles_of(p);
+        tex = NULL;
+    }
     count = (int)pos->count;
     n = p->indices ? (int)p->indices->count : count;
     triangles = p->type == cgltf_primitive_type_triangles ? n / 3 : n >= 3 ? n - 2 : 0;
@@ -425,6 +467,7 @@ static void gltf_primitive(GltfRead *g, const cgltf_primitive *p, const float *m
 
     pf = (float *)malloc(sizeof(float) * 3 * (size_t)count);
     nf = nor ? (float *)malloc(sizeof(float) * 3 * (size_t)count) : NULL;
+    tf = tex ? (float *)malloc(sizeof(float) * 2 * (size_t)count) : NULL;
     if (col)
     {
         colours = (int)cgltf_num_components(col->type);
@@ -432,7 +475,9 @@ static void gltf_primitive(GltfRead *g, const cgltf_primitive *p, const float *m
     }
     if (cgltf_accessor_unpack_floats(pos, pf, 3 * (size_t)count) != 3 * (size_t)count ||
         (nf && cgltf_accessor_unpack_floats(nor, nf, 3 * (size_t)count) != 3 * (size_t)count) ||
-        (cf && cgltf_accessor_unpack_floats(col, cf, (size_t)colours * (size_t)count) != (size_t)colours * (size_t)count))
+        (cf && cgltf_accessor_unpack_floats(col, cf, (size_t)colours * (size_t)count) !=
+                   (size_t)colours * (size_t)count) ||
+        (tf && cgltf_accessor_unpack_floats(tex, tf, 2 * (size_t)count) != 2 * (size_t)count))
     {
         g->why = "its vertices cannot be read";
         goto done;
@@ -482,6 +527,26 @@ static void gltf_primitive(GltfRead *g, const cgltf_primitive *p, const float *m
 
             v->rgb[k] = !cf && !mat ? 191 : shown(c * (mat ? factor[k] : 1.0f));
         }
+        v->uv[0] = v->uv[1] = 0;
+        if (tf)
+        {
+            /* KHR_texture_transform: scaled, turned, then moved */
+            float u = tf[i * 2], w = tf[i * 2 + 1];
+
+            if (view->has_transform)
+            {
+                const cgltf_texture_transform *x = &view->transform;
+                const float cs = cosf(x->rotation), sn = sinf(x->rotation);
+                const float su = u * x->scale[0], sw = w * x->scale[1];
+
+                u = cs * su + sn * sw + x->offset[0];
+                w = -sn * su + cs * sw + x->offset[1];
+            }
+            if (u < 0 || u > 1 || w < 0 || w > 1)
+                g->clamped++;
+            v->uv[0] = u < 0 ? 0 : u > 1 ? 1 : u;
+            v->uv[1] = w < 0 ? 0 : w > 1 ? 1 : w;
+        }
         v->pad = 0;
     }
     for (i = 0; i < triangles; i++)
@@ -523,6 +588,7 @@ static void gltf_primitive(GltfRead *g, const cgltf_primitive *p, const float *m
             corner[1] = corner[2];
             corner[2] = k;
         }
+        g->r->textured[g->indices / 3] = tf != NULL;
         for (k = 0; k < 3; k++)
             g->r->t[g->indices++] = (unsigned short)(base + corner[k]);
     }
@@ -531,6 +597,7 @@ done:
     free(pf);
     free(nf);
     free(cf);
+    free(tf);
 }
 
 static void gltf_node(GltfRead *g, const cgltf_node *node)
@@ -633,6 +700,173 @@ static void gltf_normals(GltfRead *g)
     free(sum);
 }
 
+/* The file's picture made the model's texture: ALPHAVILLE_MODEL_TEXTURE
+   texels a side, each the mean of the picture's pixels it covers where
+   the picture is larger, the pixel it falls on where it is smaller (so
+   that a small picture's texels stay squares); opaque. */
+static unsigned char *texture_from(const unsigned char *rgba, int w, int h)
+{
+    const int side = ALPHAVILLE_MODEL_TEXTURE;
+    unsigned char *t = (unsigned char *)malloc((size_t)side * side * 4);
+    int x, y, k;
+
+    for (y = 0; y < side; y++)
+    {
+        const int y0 = h >= side ? (int)((long)y * h / side) : (int)(((long)y * 2 + 1) * h / (side * 2));
+        const int y1 = h >= side ? (int)((long)(y + 1) * h / side) : y0 + 1;
+
+        for (x = 0; x < side; x++)
+        {
+            const int x0 = w >= side ? (int)((long)x * w / side) : (int)(((long)x * 2 + 1) * w / (side * 2));
+            const int x1 = w >= side ? (int)((long)(x + 1) * w / side) : x0 + 1;
+            const unsigned long count = (unsigned long)((x1 - x0) * (y1 - y0));
+            unsigned long sum[3] = { 0, 0, 0 };
+            int i, j;
+
+            for (j = y0; j < y1; j++)
+                for (i = x0; i < x1; i++)
+                    for (k = 0; k < 3; k++)
+                        sum[k] += rgba[((size_t)j * w + i) * 4 + k];
+            for (k = 0; k < 3; k++)
+                t[((size_t)y * side + x) * 4 + k] = (unsigned char)((sum[k] + count / 2) / count);
+            t[((size_t)y * side + x) * 4 + 3] = 255;
+        }
+    }
+    return t;
+}
+
+/* The bytes of a glTF image: within the file (a buffer view, or a data
+   URI's base64) or a file beside it. *owned: the caller frees them. NULL,
+   and why, when they cannot be had. */
+static const unsigned char *gltf_image_bytes(const cgltf_image *im, const char *path, size_t *size, int *owned,
+                                             const char **why)
+{
+    *owned = 0;
+    if (im->buffer_view)
+    {
+        const unsigned char *d = cgltf_buffer_view_data(im->buffer_view);
+
+        *size = im->buffer_view->size;
+        if (!d)
+            *why = "its texture's data cannot be read";
+        return d;
+    }
+    if (!im->uri)
+    {
+        *why = "its texture has no picture";
+        return NULL;
+    }
+    if (strncmp(im->uri, "data:", 5) == 0)
+    {
+        const char *comma = strchr(im->uri, ',');
+        cgltf_options options;
+        void *out = NULL;
+        size_t n;
+
+        if (!comma || comma - im->uri < 7 || strncmp(comma - 7, ";base64", 7) != 0)
+        {
+            *why = "its texture's data URI is not base64";
+            return NULL;
+        }
+        n = strlen(comma + 1);
+        *size = n / 4 * 3 - (n >= 1 && comma[n] == '=') - (n >= 2 && comma[n - 1] == '=');
+        memset(&options, 0, sizeof options);
+        if (n % 4 != 0 || cgltf_load_buffer_base64(&options, *size, comma + 1, &out) != cgltf_result_success)
+        {
+            *why = "its texture's data URI is broken";
+            return NULL;
+        }
+        *owned = 1;
+        return (const unsigned char *)out;
+    }
+    if (strstr(im->uri, "://") || !path)
+    {
+        *why = "its texture's picture is not a file beside it";
+        return NULL;
+    }
+    {
+        /* the file named, from the folder of the model's */
+        const char *slash = strrchr(path, '/'), *back = strrchr(path, '\\');
+        const char *last = back && (!slash || back > slash) ? back : slash;
+        const size_t folder = last ? (size_t)(last - path) + 1 : 0;
+        char *name = (char *)malloc(folder + strlen(im->uri) + 1);
+        unsigned char *bytes = NULL;
+        FILE *f;
+        long length;
+
+        memcpy(name, path, folder);
+        strcpy(name + folder, im->uri);
+        cgltf_decode_uri(name + folder);
+        f = fopen(name, "rb");
+        free(name);
+        if (!f)
+        {
+            *why = "its texture's picture is not there";
+            return NULL;
+        }
+        if (fseek(f, 0, SEEK_END) == 0 && (length = ftell(f)) > 0 && length < (64L << 20) &&
+            fseek(f, 0, SEEK_SET) == 0 && (bytes = (unsigned char *)malloc((size_t)length)) != NULL &&
+            fread(bytes, 1, (size_t)length, f) == (size_t)length)
+        {
+            *size = (size_t)length;
+            *owned = 1;
+        }
+        else
+        {
+            free(bytes);
+            bytes = NULL;
+            *why = "its texture's picture cannot be read";
+        }
+        fclose(f);
+        return bytes;
+    }
+}
+
+/* The model's texture from the image the reader chose; without it, why in
+   the model's note and no triangle textured. */
+static void gltf_texture(GltfRead *g, const char *path)
+{
+    Read *r = g->r;
+    const char *why = NULL;
+    char error[96] = "";
+    size_t size = 0;
+    int owned = 0, w = 0, h = 0, i;
+    const unsigned char *bytes = gltf_image_bytes(g->image, path, &size, &owned, &why);
+    unsigned char *rgba = NULL;
+
+    if (bytes)
+    {
+        if (size >= 3 && bytes[0] == 0xFF && bytes[1] == 0xD8 && bytes[2] == 0xFF)
+            why = "its texture is a JPEG, which is not read (PNG is)";
+        else if ((rgba = alphaville_png_read(bytes, size, &w, &h, error, sizeof error)) == NULL)
+            why = "";
+    }
+    if (owned)
+        free((void *)bytes);
+    if (rgba)
+    {
+        r->texture = texture_from(rgba, w, h);
+        free(rgba);
+        r->model.texture = r->texture;
+        r->model.texture_width = w;
+        r->model.texture_height = h;
+        if (g->others)
+            snprintf(r->model.note, sizeof r->model.note,
+                     "%d triangles with another texture are drawn without it (one texture a model)", g->others);
+        else if (g->clamped)
+            snprintf(r->model.note, sizeof r->model.note,
+                     "%d places in its texture past 0 to 1 are drawn at its edge (a texture is not repeated)",
+                     g->clamped);
+        return;
+    }
+    if (why && *why)
+        snprintf(r->model.note, sizeof r->model.note, "%s", why);
+    else
+        snprintf(r->model.note, sizeof r->model.note, "its texture: %s", error);
+    for (i = 0; i < r->model.triangle_count; i++)
+        r->textured[i] = 0;
+}
+
 AlphavilleModel *alphaville_model_read_gltf(const void *data, size_t size, const char *path, char *error,
                                             int error_size)
 {
@@ -693,6 +927,7 @@ AlphavilleModel *alphaville_model_read_gltf(const void *data, size_t size, const
     g.r = (Read *)calloc(1, sizeof(*g.r));
     g.r->v = (AlphavilleModelVertex *)malloc(sizeof(*g.r->v) * (size_t)g.vertices);
     g.r->t = (unsigned short *)malloc(sizeof(*g.r->t) * (size_t)g.indices);
+    g.r->textured = (unsigned char *)calloc((size_t)g.indices / 3, 1);
     g.own_normal = (unsigned char *)malloc((size_t)g.vertices);
     gltf_scene(&g, d);
     if (g.why)
@@ -720,7 +955,10 @@ AlphavilleModel *alphaville_model_read_gltf(const void *data, size_t size, const
     g.r->model.vertex_count = g.vertices;
     g.r->model.triangles = g.r->t;
     g.r->model.triangle_count = g.indices / 3;
+    g.r->model.textured = g.r->textured;
     gltf_normals(&g);
+    if (g.image)
+        gltf_texture(&g, path);
     if (!model_finish(g.r, error, error_size))
         g.r = NULL;
 done:
@@ -737,6 +975,8 @@ void alphaville_model_free(AlphavilleModel *m)
         return;
     free(r->v);
     free(r->t);
+    free(r->texture);
+    free(r->textured);
     free(r);
 }
 
@@ -790,9 +1030,21 @@ const AlphavilleModel *alphaville_model(int aircraft)
     free(path);
     if (loaded[aircraft])
     {
+        const AlphavilleModel *m = loaded[aircraft];
+        int textured = 0, i;
+
         loaded[aircraft]->aircraft = aircraft;
-        printf("alphaville: models: %s: aircraft %d from the player's file, %d vertices, %d triangles\n", name,
-               aircraft, loaded[aircraft]->vertex_count, loaded[aircraft]->triangle_count);
+        for (i = 0; m->texture && i < m->triangle_count; i++)
+            textured += m->textured[i];
+        if (m->texture)
+            printf("alphaville: models: %s: aircraft %d from the player's file, %d vertices, %d triangles, %d of "
+                   "them textured by a picture of %dx%d\n",
+                   name, aircraft, m->vertex_count, m->triangle_count, textured, m->texture_width, m->texture_height);
+        else
+            printf("alphaville: models: %s: aircraft %d from the player's file, %d vertices, %d triangles\n", name,
+                   aircraft, m->vertex_count, m->triangle_count);
+        if (m->note[0])
+            alphaville_error("models: %s: %s", name, m->note);
     }
     else
         alphaville_error("models: %s is not used: %s", name, error);
@@ -812,7 +1064,8 @@ void alphaville_model_fit(const AlphavilleModel *m, const float low[3], const fl
         add[j] = (low[j] + high[j]) * 0.5f - *scale * (m->low[j] + m->high[j]) * 0.5f;
 }
 
-void alphaville_model_colours(const AlphavilleModel *m, const AlphavilleModelLight *light, unsigned char (*rgb)[3])
+void alphaville_model_colours(const AlphavilleModel *m, const AlphavilleModelLight *light, float gain,
+                              unsigned char (*rgb)[3])
 {
     /* the fixed light: towards it, up and a little ahead and aside */
     static const float sun[3] = { 0.2526f, -0.9093f, 0.3317f };
@@ -843,7 +1096,7 @@ void alphaville_model_colours(const AlphavilleModel *m, const AlphavilleModelLig
         }
         for (c = 0; c < 3; c++)
         {
-            const float x = v->rgb[c] * (shade[c] < 0 ? 0 : shade[c]);
+            const float x = v->rgb[c] * (shade[c] < 0 ? 0 : shade[c]) * gain;
 
             rgb[i][c] = (unsigned char)(x > 255 ? 255 : x + 0.5f);
         }

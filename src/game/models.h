@@ -21,8 +21,14 @@ typedef struct
 {
     float at[3];     /* the place */
     float normal[3]; /* outward, of length 1 */
+    float uv[2];     /* the place in the texture, 0 to 1 across, 0 to 1 down; 0 without one */
     unsigned char rgb[3], pad;
 } AlphavilleModelVertex;
+
+/* A model's texture: ALPHAVILLE_MODEL_TEXTURE texels a side, whatever the
+   file's picture was (a larger one averaged, a smaller one each texel
+   repeated), so that a place in it is a byte, as the game's are. */
+#define ALPHAVILLE_MODEL_TEXTURE 256
 
 typedef struct
 {
@@ -34,6 +40,15 @@ typedef struct
     const unsigned short *triangles;
     int triangle_count;
     float low[3], high[3]; /* the box of its vertices */
+    /* its texture, or NULL: RGBA, rows from the top, opaque; with it, by
+       triangle, 1 for those drawn with it (their vertices' colours
+       multiply it), 0 for the others; and the file's picture's size */
+    const unsigned char *texture;
+    const unsigned char *textured;
+    int texture_width, texture_height;
+    /* why the file's texture is not drawn, or "" (the model is drawn
+       without it, and the log says so) */
+    char note[128];
 } AlphavilleModel;
 
 /* The most a file's model may have (a larger one is refused, and said). */
@@ -81,8 +96,11 @@ typedef struct
     float light[3][3], colour[3][3], back[3];
 } AlphavilleModelLight;
 
-/* Each vertex's colour by the light: rgb[vertex_count][3]. */
-void alphaville_model_colours(const AlphavilleModel *m, const AlphavilleModelLight *light, unsigned char (*rgb)[3]);
+/* Each vertex's colour by the light: rgb[vertex_count][3]; with gain 0.5,
+   half of it, as a textured polygon's colour is (128 leaves the texel as
+   it is, and up to twice it can be drawn). */
+void alphaville_model_colours(const AlphavilleModel *m, const AlphavilleModelLight *light, float gain,
+                              unsigned char (*rgb)[3]);
 
 /* The triangles that face the camera, the farthest first: at is each
    vertex's place in the camera's space (x right, y down, z forward, the

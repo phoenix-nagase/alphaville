@@ -88,7 +88,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Settings](docs/settings.md): `alphaville.cfg`.
 - [Extras](docs/extras.md): the level select and the model viewer.
 - [Aircraft models](docs/models.md): `model=remastered`, and a model of
-  your own for an aircraft.
+  your own for an aircraft (glTF or OBJ).
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
 - [Releases and development builds](docs/release.md): the packages, and
   the development build's switches for testing.
