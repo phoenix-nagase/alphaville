@@ -1770,9 +1770,15 @@ void alphaville_develop_shot(void)
     shot = SDL_CreateRGBSurfaceWithFormat(0, w, h, 32, SDL_PIXELFORMAT_ABGR8888);
     if (pixels && shot)
     {
+        /* PsyCross keeps the framebuffer it bound, not asking the GL: it is
+           bound again after */
+        GLint bound = 0;
+
+        glGetIntegerv(GL_FRAMEBUFFER_BINDING, &bound);
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glPixelStorei(GL_PACK_ALIGNMENT, 4);
         glReadPixels(0, 0, w, h, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+        glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)bound);
         /* The GL's rows from the bottom up. */
         for (y = 0; y < h; y++)
             memcpy((unsigned char *)shot->pixels + (size_t)y * shot->pitch,
