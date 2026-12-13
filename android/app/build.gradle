@@ -67,8 +67,8 @@ android {
 
     packaging {
         jniLibs {
-            // the libraries kept unstripped in a debug APK, for a crash's stack in logcat
-            keepDebugSymbols += ['**/*.so']
+            // the libraries kept unstripped, for a crash's stack in logcat to be named
+            keepDebugSymbols.add('**/*.so')
         }
     }
 
