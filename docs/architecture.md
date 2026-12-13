@@ -1903,7 +1903,14 @@ the console's view, and Bellissima names those choices too (its
   horizon (`SKY_FOG_DEPTH`), deepened with the margin, takes the ground's
   place at the far sides, as distance does on the console;
 - the band of clouds along the horizon has as many quads as the screen's
-  diagonal needs, of 16 (`SKY_BAND_QUADS`; the console draws 4).
+  diagonal needs, of 16 (`SKY_BAND_QUADS`; the console draws 4);
+- the shaded band's and the haze's rows, which reach 205 of the console's
+  pixels from the middle, are placed on along their own slope as far as
+  the view's corners (`sky_row`, `PsyX_Subpixel_PlaceWide`), and the wide
+  view leaves them there: moved straight out by the margins as other flat
+  shapes are, a rolled band's rows turned toward level, off the clouds at
+  the window's sides, and a row's end the roll brought inside the display
+  showed in the margin.
 
 **The HUD at the edges.** With `hud=edges`, the HUD's corners keep to the
 window's: the fuel at the top left, the radar and the map at the bottom
