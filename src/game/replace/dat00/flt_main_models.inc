@@ -237,6 +237,109 @@ static void model_light(const unsigned char *u, u32 nv, int n, int back, u32 col
     }
 }
 
+/* --- The whole model lit by the sun (model=remastered; docs/models.md)
+
+   The game lights one model, the player's aircraft seen from behind
+   (mdl_draw_lit), whose data has a normal for each corner; its whole
+   model, which the replays and model=replay draw, has a fixed shade a
+   corner and no normals. Here the normals are worked out from the whole
+   model's own faces, each time it is drawn, and it is lit as the other
+   is: by the same light (model_light), per pixel with shading=pixel.
+
+   A face's normal is across its first three corners, away from the side
+   they run clockwise from (a quad's the sum over its two triangles). A
+   corner's normal is the sum of the normals of the faces about its place,
+   each as large as its face (vertices at one place count as one: the
+   model repeats a place where the texture changes), so a curved skin is
+   lit smoothly; where that is more than SUN_CREASE from the face's own (a
+   wing's edge, the fin's root) the corner keeps its face's normal, and
+   the edge stays an edge. */
+#define SUN_FACES 512
+#define SUN_CREASE 0.5 /* the cosine of 60 degrees */
+static short sun_normals[SUN_FACES][4][4];
+static int model_sun; /* the model being drawn is lit so */
+
+/* Its faces lit so since the start (the settings' log). */
+unsigned int alphaville_model_sunlit;
+
+static void sun_cross(const short *a, const short *b, const short *c, double sign, double out[3])
+{
+    const double u[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, v[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
+
+    out[0] += sign * (u[1] * v[2] - u[2] * v[1]);
+    out[1] += sign * (u[2] * v[0] - u[0] * v[2]);
+    out[2] += sign * (u[0] * v[1] - u[1] * v[0]);
+}
+
+/* The normals of the near model a's faces' corners into sun_normals, of
+   the GTE's length (4096); 0 when it has more faces than the table. */
+static int sun_prepare(const unsigned char *a)
+{
+    static double face[SUN_FACES][3], sum[0xA0][3];
+    static unsigned char place[0xA0];
+    const MdlHead *p = (const MdlHead *)a;
+    const short *s = (const short *)(a + sizeof(MdlHead));
+    const u32 *rec = (const u32 *)(a + p->faces);
+    const int faces = p->ntri + p->nquad;
+    int f, i, j, k;
+
+    if (faces > SUN_FACES || p->nvert >= 0xA0)
+        return 0;
+    for (i = 0; i < p->nvert; i++)
+    {
+        /* the first vertex at its place */
+        for (j = 0; j < i; j++)
+            if (s[j * 4] == s[i * 4] && s[j * 4 + 1] == s[i * 4 + 1] && s[j * 4 + 2] == s[i * 4 + 2])
+                break;
+        place[i] = (unsigned char)j;
+        sum[i][0] = sum[i][1] = sum[i][2] = 0;
+    }
+    for (f = 0; f < faces; f++)
+    {
+        const int corners = f < p->ntri ? 3 : 4;
+        const u32 idx = rec[f < p->ntri ? f * 7 : p->ntri * 7 + (f - p->ntri) * 9];
+        int n[4];
+
+        face[f][0] = face[f][1] = face[f][2] = 0;
+        for (k = 0; k < corners; k++)
+            n[k] = (idx >> (k * 8)) & 0xFF;
+        for (k = 0; k < corners; k++)
+            if (n[k] >= p->nvert)
+                break;
+        if (k < corners)
+            continue;
+        sun_cross(s + n[0] * 4, s + n[1] * 4, s + n[2] * 4, -1.0, face[f]);
+        if (corners == 4)
+            sun_cross(s + n[1] * 4, s + n[2] * 4, s + n[3] * 4, 1.0, face[f]);
+        for (k = 0; k < corners; k++)
+            for (j = 0; j < 3; j++)
+                sum[place[n[k]]][j] += face[f][j];
+    }
+    for (f = 0; f < faces; f++)
+    {
+        const int corners = f < p->ntri ? 3 : 4;
+        const u32 idx = rec[f < p->ntri ? f * 7 : p->ntri * 7 + (f - p->ntri) * 9];
+        const double fl = sqrt(face[f][0] * face[f][0] + face[f][1] * face[f][1] + face[f][2] * face[f][2]);
+
+        for (k = 0; k < 4; k++)
+        {
+            const int n = (idx >> (k * 8)) & 0xFF;
+            const double *v = k < corners && n < p->nvert ? sum[place[n]] : face[f];
+            double l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+
+            if (fl > 0 && (l == 0 || (v[0] * face[f][0] + v[1] * face[f][1] + v[2] * face[f][2]) < SUN_CREASE * l * fl))
+            {
+                v = face[f];
+                l = fl;
+            }
+            for (j = 0; j < 3; j++)
+                sun_normals[f][k][j] = l > 0 ? (short)floor(v[j] / l * 4096.0 + 0.5) : 0;
+            sun_normals[f][k][3] = 0;
+        }
+    }
+    return 1;
+}
+
 /* The faces of the model a of the kind, its vertices in model_at: the
    triangles' records, then the quads', as the game adds them; back: the
    lit model's faces that face away, from their backs. */
@@ -306,6 +409,9 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
             code = cols[0] >> 24;
             for (k = 0; k < corners; k++)
                 col[k] = cols[kind == MODEL_GT ? k : 0];
+            /* the whole model lit by the sun: the light's colours for the
+               record's fixed shades */
+            lit = model_sun && (code & 0x24) == 0x24 && !(code & 1);
         }
         if (model_count >= MODEL_MAX)
         {
@@ -314,7 +420,12 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
         }
         /* (the normals are for the polygon added next: lit once it is sure
            to be added) */
-        if (lit)
+        if (lit && model_sun)
+        {
+            model_light((const unsigned char *)sun_normals[f], 0x03020100, corners, 0, col, pixel);
+            alphaville_model_sunlit++;
+        }
+        else if (lit)
             model_light(normals, cols[0], corners, back, col, pixel);
         for (k = 0; k < corners; k++)
             ground_corner(&v[k], c[k], uv[k], col[k], n[k]);
@@ -349,6 +460,8 @@ static void model_draw(const unsigned char *a, Scratch3F24 *w, int kind, const d
         dbg_error = 1;
         return;
     }
+    if (model_sun && !(kind == MODEL_GT && sun_prepare(a)))
+        model_sun = 0;
     model_vertices((const short *)(a + (kind == MODEL_LIT ? sizeof(MdlHeadLit) : sizeof(MdlHead))), p->nvert, place,
                    turned, kind == MODEL_FT ? 1.0f : 0.25f, kind == MODEL_LIT);
     model_faces(a, w, kind, 0);

@@ -8,9 +8,14 @@
 #include "config.h"
 #include "view.h"
 
-/* model=replay: the player's aircraft behind it from its whole model
-   (src/game/replace/dat00/flt_main.c); anything else, the game's own. */
+/* model=replay or remastered: the player's aircraft behind it from its
+   whole model (src/game/replace/dat00/flt_main.c); anything else, the
+   game's own for that view. */
 int alphaville_model_replay;
+/* model=remastered: that whole model, wherever it is drawn, lit by the
+   sun as the game lights the model seen from behind, on normals worked
+   out from its faces (flt_main_models.inc; docs/models.md). */
+int alphaville_model_remastered;
 
 /* framerate=display: the flight drawn at the display's rate, frames between
    the game's (src/game/replace/dat00/flt_main.c); anything else, one frame
@@ -102,10 +107,11 @@ static const AlphavilleSettingInfo config_rows[] = {
       "In a window that is not 4:3: edges puts the HUD's corners (fuel, radar, map, damage, "
       "missiles, time) in the window's corners; center keeps the whole HUD around the console's "
       "320x240." },
-    { "model", "Graphics", { "original", "replay" }, ALPHAVILLE_SETTING_FRAME, apply_model,
+    { "model", "Graphics", { "original", "replay", "remastered" }, ALPHAVILLE_SETTING_FRAME, apply_model,
       "The player's aircraft seen from behind it. original: the game's model for that view, with "
       "moving control surfaces, but no faces below or ahead of it. replay: its whole model, as the "
-      "replays draw it, complete from every side." },
+      "replays draw it, complete from every side. remastered: the whole model, lit by the sun as "
+      "the original is (with vertices=native), there and in the replays." },
     { "framerate", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_framerate,
       "The flight's frames. console: one for each of the game's, 30 a second. display: as many "
       "as the display shows, drawn between the game's, whose logic keeps its 30 a second." },
@@ -164,7 +170,8 @@ static void apply_lines(void)
 
 static void apply_model(void)
 {
-    alphaville_model_replay = alphaville_setting_is("model", "replay");
+    alphaville_model_remastered = alphaville_setting_is("model", "remastered");
+    alphaville_model_replay = alphaville_model_remastered || alphaville_setting_is("model", "replay");
 }
 
 static void apply_framerate(void)
