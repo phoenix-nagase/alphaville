@@ -12,6 +12,7 @@ with one folder:
 | Linux (`linux-x86`, `linux-x64`) | `.tar.gz` | `alphaville`, which takes SDL2 and OpenGL from the system; built on Ubuntu 22.04, so it needs glibc 2.35 or newer. Not stripped, so a crash's addresses in the log are found in it ([the log](#the-log)) |
 | macOS (`macos-arm64`) | `.tar.gz` | `alphaville` for Apple silicon, which takes SDL2 from Homebrew; not signed. Made only when the build workflow is run by hand (Actions, build, Run workflow), so releases do not carry it; on a Mac the game is built from source ([building](building.md)) |
 | Web (`web`) | `.zip` | `index.html`, `alphaville.js` and `alphaville.wasm`, to serve from a web server (browsers do not run it from `file://`); no particular headers needed |
+| Android (`android`) | `alphaville-<version>-android-debug.apk` | the APK itself, not an archive, built by Gradle (the Android job), for `arm64-v8a` and `x86_64`, Android 8.0 (API 26) and newer; signed with a debug key, so it installs from a file manager or `adb install`; each CI run's key is its own, so a newer APK installs only after the old one is uninstalled, which removes the app's folder, saves included (copy `Android/data/io.github.phoenix_nagase.alphaville/files/` first). The disc image is chosen on the device ([Android](android.md)). No `README.txt` or `licenses/` beside it yet |
 
 Beside the program in each: `LICENSE.txt` (Alphaville's), `README.txt`
 (for players: the disc image, starting it on each platform, the controls,
@@ -120,6 +121,28 @@ The suite with the disc runs on macOS ([testing](testing.md)); CI builds
 the other platforms' packages and runs what needs no disc. The packages are
 played on their own systems after the release, and what turns up there is
 fixed in a patch release (`v0.2.1`), cut the same way.
+
+## CI caches
+
+`build.yml` keeps what a run would download or compile again, and only
+`main` writes them (a pull request reads main's):
+
+| Cache | What | Key |
+|---|---|---|
+| Gradle | setup-gradle's dependencies and wrapper distributions | its own |
+| ccache | every CMake job: Linux x64 and x86, Checks, OpenGL ES, Windows (the Visual Studio generator, with ccache as `cl.exe` and the debug information in the objects, `/Z7`), macOS, and the Android NDK build | per job |
+| vcpkg | SDL2's binary packages on Windows | vcpkg's version and triplet |
+
+Measured and left out: the Android SDK packages and the emulator's AVD
+snapshot (restoring them took as long as what they saved), and the web
+job's ccache and emsdk cache (emcc's objects did not hit; setup-emsdk's
+cache gets a 400 from the cache service).
+
+A release (a tag, `release.yml`) reads the dependency caches, whose
+contents are checked by hashes, and uses no compiler cache: every object
+of a package is compiled in that run, and Windows keeps `/Zi`. A tag does
+not write any cache. `CMAKE_MSVC_DEBUG_INFORMATION_FORMAT` is set only by
+the caching jobs.
 
 ## Development builds
 
@@ -453,7 +476,10 @@ drawn so far, which `--trace-motion` counts by:
   change (`picked`, a target taken with none; `gone`, one no longer to
   take, destroyed; `lost`, one off the screen for a second while an enemy
   is on it; `gone,picked` and `lost,picked`, the next taken at once;
-  [settings](settings.md), `retarget`). The `retarget` tests check it.
+  [settings](settings.md), `retarget`); and in each game step's frame with
+  a target, where its box's middle is in the console's pixels (past 0 and
+  320, 240 in a wide view's margins): `target box: frame N: T at X Y`, or
+  `T off` when it has none (it is not on the screen). The `retarget` tests check it.
 
 ### The logic's steps: `--logic-dt`
 
@@ -669,6 +695,18 @@ in every build ([the log](#the-log)).
 
 `--window WxH` opens the window at that size (in the screen's points)
 instead of 640x480: what each size draws can then be tested.
+
+### The shapes beside the sprites: `--glyph-sheet`
+
+`--glyph-sheet FILE.html` writes a page of every shape `text=vector` gives
+(the HUD's 286, the menus' fonts' 446) beside the game's sprite it stands
+for and over it, with each shape's numbers, a checkbox and a note a row and
+a button that copies the marked rows as text, then quits
+([sharper 2D](hud-vector.md#checking-the-shapes)). It reaches mission 1's
+briefing and flight itself (`--mission 1`, `--press cross:3,start:5`, and
+`--quit 120` should it not get there), each of which the command line may
+give otherwise, and gives the shapes whatever the setting. The page has the
+disc's pictures in it: it stays with the player.
 
 ### What a frame costs: `--frame-times`
 

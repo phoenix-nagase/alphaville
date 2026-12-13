@@ -18,7 +18,10 @@ target_link_libraries(imgui PUBLIC psycross)
 # notice in packaging/licenses/proggyforever.txt).
 target_compile_definitions(imgui PUBLIC IMGUI_DISABLE_DEMO_WINDOWS IMGUI_DISABLE_DEBUG_TOOLS
     IMGUI_DISABLE_DEFAULT_FONT_BITMAP)
-if(EMSCRIPTEN)
+if(ALPHAVILLE_GLES)
+    # OpenGL ES 3 (CMakeLists.txt), as on Android, where ImGui finds it itself
+    target_compile_definitions(imgui PUBLIC IMGUI_IMPL_OPENGL_ES3)
+elseif(EMSCRIPTEN)
     target_compile_definitions(imgui PUBLIC IMGUI_IMPL_OPENGL_ES2)
 endif()
 if(NOT MSVC)

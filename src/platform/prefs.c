@@ -15,6 +15,10 @@
 #include <emscripten.h>
 #endif
 
+#ifdef __ANDROID__
+#include <SDL_system.h>
+#endif
+
 #include "prefs.h"
 
 static char *prefs_dir;
@@ -87,6 +91,27 @@ int alphaville_prefs_init(void)
     }
 #else
     (void)other;
+#endif
+
+#ifdef __ANDROID__
+    /* Android: the app's own folder in the shared storage
+       (Android/data/<app>/files), which a computer reaches over USB, so
+       that the log and the save can be copied; else its private one, which
+       is what SDL's is there. */
+    {
+        const char *external = SDL_AndroidGetExternalStoragePath();
+
+        if (external && *external)
+        {
+            prefs_dir = (char *)SDL_malloc(strlen(external) + 2);
+            if (prefs_dir)
+            {
+                strcpy(prefs_dir, external);
+                strcat(prefs_dir, "/");
+                return 1;
+            }
+        }
+    }
 #endif
 
     prefs_dir = SDL_GetPrefPath("", "Alphaville");

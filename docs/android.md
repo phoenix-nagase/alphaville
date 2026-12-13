@@ -1,0 +1,184 @@
+# Android
+
+Alphaville on Android phones, tablets and handhelds: the same game as on a
+desktop, built by the same CMake into native libraries, with a small Java
+front around SDL2's own Android activity. This page is the plan, with what
+is done and what is left. Building the APK is in
+[building](building.md#android); the package in [releases](release.md).
+
+## The project
+
+`android/` is a Gradle project with one application module, `app/`. Its
+native code is the repository's own `CMakeLists.txt`, which Gradle runs
+through the NDK's CMake for two ABIs: `arm64-v8a`, which every current
+phone, tablet and handheld runs, and `x86_64`, which the emulator on a PC
+runs. 32-bit ARM is left out: Android devices sold in the last years are
+64-bit, and the game's 32-bit addresses are already handled on 64-bit hosts
+([architecture](architecture.md#64-bit-hosts)).
+
+SDL2 comes from its source, the release the desktops use (2.32.10), as the
+submodule `extern/SDL`. Desktop builds take SDL2 from the system or vcpkg,
+so the submodule is not fetched with the others (`update = none` in
+`.gitmodules`); the Android build fetches it with
+`git -c submodule.extern/SDL.update=checkout submodule update --init extern/SDL`.
+Its Java activity (`SDLActivity`) is compiled from that source too, so the
+Java and the native library are always the same release.
+
+The APK holds three native libraries:
+
+- `libSDL2.so`, SDL itself;
+- `libmain.so`, a loader (`src/platform/android_loader.c`), which SDL's
+  activity starts;
+- `libalphaville.so`, the game, the port and PsyCross, which the loader
+  loads.
+
+The loader exists for the game's addresses. The game keeps some addresses
+in 32-bit words, which `alphaville_ptr32` gets back from their low 32 bits;
+that is unambiguous only while the low 32 bits of the arena (the library's
+own data, the primitives and the copy of the console's memory) do not fall
+among the console's main memory's, 0x80000000 to 0x80200000. A desktop
+build links the program at a fixed address for that; an Android library is
+loaded wherever the system chooses. So the loader reserves address space of
+the library's size, checks the reservation's low 32 bits, tries again
+elsewhere if they clash, and loads the library into the reservation
+(`android_dlopen_ext` with `ANDROID_DLEXT_RESERVED_ADDRESS`). The game
+still checks at start, as on every host, and stops with a message rather
+than run with ambiguous addresses. On Android the arena is the library's
+writable segments, found with `dl_iterate_phdr` (`src/game/memory.c`).
+
+## Drawing: OpenGL ES 3.0
+
+PsyCross draws with OpenGL 3.3 on a desktop and OpenGL ES 3.0 on Android,
+from the same code: the shaders are written once, with a header for each
+(`#version 330` or `#version 300 es`), and the few calls ES lacks have
+their ES form beside them. What differs:
+
+- the far copies (the textures the GPU averages for distant ground) are
+  half floats (`GL_RGBA16F`), as ES 3.0 does not render to 16-bit
+  normalized textures;
+- reading the screen back (pictures, the frame report) is a plain
+  `glReadPixels`, without pixel buffers;
+- the frame report's GPU times use `GL_EXT_disjoint_timer_query` where the
+  driver has it, and are left out where not.
+
+Any desktop build can draw the Android way: `-DALPHAVILLE_GLES=ON` makes a
+Linux build draw with OpenGL ES 3.0 (through EGL or GLX's ES profile), and
+a web build with WebGL 2. CI's OpenGL ES 3.0 job builds the development
+build so on Linux and runs its tests with Mesa's software ES 3, where
+`mesh-gpu` draws its pictures and must not be skipped. The same build on a
+desktop is how a renderer change is tested for Android without a device.
+
+Antialiasing (the `edges` setting) is multisampling, which every ES 3.0
+GPU has; on a phone four samples at the screen's size cost more than on a
+desktop, and `edges = console` turns it off.
+
+## The disc
+
+Android gives an application no path to the player's files: they are
+chosen through the system's document picker (the Storage Access Framework)
+and read through the content URIs it returns. The first screen
+(`DiscActivity`) has the player choose the image once, with the picker set
+to take several files: a `.cue` together with its `.bin`, or a `.bin`,
+`.iso` or `.chd` alone. It keeps the permission to read them for good
+(`takePersistableUriPermission`) and remembers the URIs, so later starts go
+straight to the game.
+
+The game (`GameActivity`) opens each file as a file descriptor and passes
+them on the command line: `--disc NAME` names the file to open (the cue
+sheet if there is one) and `--disc-fd NAME=FD` gives each file's
+descriptor under its name. PsyCross opens the image's files through a
+function the host gives it (`PsyX_CDFS_SetOpener`), which on Android maps a
+name to its descriptor (`src/platform/android.c`): the cue sheet's `FILE`
+line names the `.bin` as the player's files do, so the pair is found as on
+a desktop. Nothing is copied: the image is read where it is.
+
+An image the game refuses (another game, another release, a `.cue` without
+its `.bin`) ends the game with its reason, which the first screen shows
+with a request to choose again; the remembered image is forgotten.
+
+## Settings, saves and the log
+
+`alphaville.cfg`, `controls.cfg`, the memory cards and `Alphaville.log` are
+in the application's own folder on the shared storage,
+`Android/data/io.github.phoenix_nagase.alphaville/files/`, which needs no
+permission and can be reached from a computer over USB to edit the
+settings or copy the saves. Uninstalling the app removes it. The cards are
+written as on a desktop: a new file, then renamed over the old one.
+
+When the game stops unexpectedly, the first screen offers the log's last
+part to send (Android's share sheet: a mail, a message, a note).
+
+## Controls
+
+A game controller is the way to play: SDL maps Android's controllers
+(Xbox, PlayStation, Switch Pro, the handhelds' built-in ones) as on a
+desktop, `controls.cfg` included, and a keyboard works as on a desktop.
+The game's vibration goes to the controller through SDL, as on a desktop.
+
+Touch controls are not made yet. The plan: a translucent pad drawn by the
+port over the game (a stick for pitch and roll, the throttle, the
+buttons), shown while no controller is connected and hidden as soon as one
+is, and laid out in `controls.cfg`.
+
+## The lifecycle
+
+The game runs in a process of its own (`android:process=":game"`), which
+ends with it: the game's C keeps its state in its own memory, and a second
+run in the same process would find it as the first left it. The first
+screen's process stays, to show why the game ended.
+
+When the game goes to the background (the home button, a call), SDL pauses
+its thread at the next event pump and stops its audio, and PsyCross stops
+counting vblanks, so the game does not run on behind the player's back;
+back in the foreground, all three resume where they were. On Android the
+GL context survives this (SDL keeps it, and recreates only the surface),
+which the emulator confirms. A device that loses the context anyway (rare
+on current Android) would need the textures and video memory uploaded
+again, which is not done yet.
+
+The back button opens and closes the port's settings menu, as F1 does on a
+desktop, rather than ending the game. The game has no quit of its own (on a
+desktop the window is closed); on Android it is closed from the recent
+apps, as other games are.
+
+## The display
+
+The game is full screen and immersive (no status or navigation bar), in
+landscape either way up. GameActivity asks for the display's fastest
+refresh rate at its size (90 or 120 Hz where the display has them), and
+the game's display rate follows it as on a desktop
+([refresh rate](refresh-rate.md)).
+
+## Packaging
+
+CI builds a debug APK for both ABIs on every push (the Android job) and
+uploads it as the artifact `alphaville-android`. It is signed with the
+debug key, so it installs with `adb install` or from a file manager after
+allowing unknown sources. A release APK signed with the maintainer's key
+is for later; so is a store listing. The APK contains no game data: the
+disc image is chosen on the device.
+
+## Testing
+
+CI's Android smoke test (`tests/android_smoke.py`) runs the debug APK on an
+x86_64 emulator without a disc: the first screen must ask for the image
+and not start the game; then, with an image that is not the game's
+remembered as chosen (a cue sheet and its `.bin` in the app's own folder),
+the game must start in its process, open both through its descriptors,
+refuse the image by its volume's name in its log, end, and the first screen
+must say why.
+
+Runs with the disc are local only. On an emulator or a device with
+developer options, after `adb push`ing the image to `Download/` and choosing
+it in the first screen, the game's log is read with
+`adb logcat -s alphaville PsyX` or from the app's folder; a development
+build's switches (`--log`, `--frame-times`) are not reachable from the
+launcher yet.
+
+## What is left
+
+- touch controls, shown when no controller is connected;
+- the GL context restored after a loss;
+- a release signing configuration and a release APK;
+- testing on devices: the refresh rates above 60 Hz, controllers,
+  performance with antialiasing at the screen's size.

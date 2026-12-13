@@ -10,6 +10,7 @@
 #include "text.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
+#include "glyph_sheet.h"
 #endif
 
 static int text_vector;
@@ -26,6 +27,25 @@ static int text_tries;   /* frames its textures were looked for */
 #define TEXT_STROKES 1024
 static PsyX_VectorStroke text_strokes[TEXT_STROKES];
 
+/* A shape given, for a development build's --glyph-sheet (glyph_sheet.h):
+   its group, its text and the part of the page it stands for. */
+static void text_sheet(const char *group, const char *id, int page, int u, int v, int w, int h, int shape, int ink)
+{
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_glyph_sheet_add(group, id, page, u, v, w, h, shape, ink);
+#else
+    (void)group, (void)id, (void)page, (void)u, (void)v, (void)w, (void)h, (void)shape, (void)ink;
+#endif
+}
+
+static void text_clear(void)
+{
+    PsyX_Vector_Clear();
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_glyph_sheet_clear();
+#endif
+}
+
 /* --- The flight's HUD ------------------------------------------------------
 
    The HUD's texture is one page of video memory, 256 by 256 texels of 16
@@ -36,6 +56,10 @@ static PsyX_VectorStroke text_strokes[TEXT_STROKES];
 /* The palette's brightest entry: the HUD's pictures are drawn in entries
    2 to 15, dark to bright, of palettes that are one colour. */
 #define HUD_INK 15
+/* The HUD's palette in the usual case, green (hud_clut as hud_update sets
+   it from the colour it picks outside the band of the mission's sky where
+   the HUD blends otherwise; its 0x78C0 is red): --glyph-sheet's colour */
+#define HUD_CLUT 0x7880
 
 /* A page's texels summed (FNV-1a over its words), to know the texture the
    shapes are for. */
@@ -119,6 +143,25 @@ static void text_strokes_add(int *n, float x0, float y0, float x1, float y1, int
     (*n)++;
 }
 
+/* The kind of text a part of the HUD's page is, by where it is and how it
+   is drawn (for --glyph-sheet's groups) */
+static const char *text_hud_group(const TextPart *p)
+{
+    if (p->style == TEXT_FRAMED && p->h == 16)
+        return "warnings";
+    if (p->style != TEXT_PLAIN)
+        return "labels";
+    if (p->h == 12)
+        return "large";
+    if (p->h == 7)
+        return "compass";
+    if (p->v == 18)
+        return "decimals";
+    if (p->u >= 176 && p->v >= 184)
+        return "ladder";
+    return "words";
+}
+
 /* The shape of the table's rows from `first` that are one part's, given to
    PsyCross; returns the row after them. */
 static int text_part(int page, const TextPart *parts, int count, int first)
@@ -127,6 +170,7 @@ static int text_part(int page, const TextPart *parts, int count, int first)
     int n = 0;
     int i = first;
     int shape;
+    char id[48] = "";
 
     if (p->style == TEXT_INVERSE)
         text_strokes_add(&n, 0.0f, 0.0f, (float)p->w, (float)p->h, PSYX_VECTOR_BOX);
@@ -146,6 +190,10 @@ static int text_part(int page, const TextPart *parts, int count, int first)
         int before = n;
         int k;
 
+        /* its texts one after another, a space as _ */
+        for (k = 0; q->text[k] && strlen(id) + 1 < sizeof id; k++)
+            strncat(id, q->text[k] == ' ' ? "_" : &q->text[k], 1);
+
         n += alphaville_glyphs_fit(q->text, q->x0, q->y0, q->x1 - q->x0, q->y1 - q->y0, q->pen, 1.0f,
                                    n < TEXT_STROKES ? text_strokes + n : NULL, TEXT_STROKES - n);
         if (p->style == TEXT_INVERSE)
@@ -158,6 +206,7 @@ static int text_part(int page, const TextPart *parts, int count, int first)
         if (shape)
         {
             PsyX_Vector_Map(page, p->u, p->v, p->w, p->h, shape, p->ink);
+            text_sheet(text_hud_group(p), id, page, p->u, p->v, p->w, p->h, shape, p->ink);
             text_shapes++;
         }
     }
@@ -204,7 +253,7 @@ static int text_hud_message(void)
 {
     const TextMsgGlyph *g = (const TextMsgGlyph *)hud_msg_glyphs;
     char s[2] = { 0, 0 };
-    int d, n;
+    int d, n, shape;
 
     /* the table's capital A, as the page has it: 5 by 7 in its last columns */
     if (!g || g['A' - 0x20].w != 5 || g['A' - 0x20].h != 7 || g['A' - 0x20].u < 200)
@@ -219,7 +268,9 @@ static int text_hud_message(void)
         n = alphaville_glyphs_fit(s, 0.0f, 0.0f, (float)c->w, HUD_MSG_CAP, HUD_PEN, 1.0f, text_strokes, TEXT_STROKES);
         if (n <= 0 || PsyX_Vector_Mapped(HUD_PAGE, c->u, c->v, c->w, c->h) >= 0)
             continue;
-        PsyX_Vector_Map(HUD_PAGE, c->u, c->v, c->w, c->h, PsyX_Vector_Shape(text_strokes, n, HUD_PEN), HUD_MSG_INK);
+        shape = PsyX_Vector_Shape(text_strokes, n, HUD_PEN);
+        PsyX_Vector_Map(HUD_PAGE, c->u, c->v, c->w, c->h, shape, HUD_MSG_INK);
+        text_sheet("radio", s, HUD_PAGE, c->u, c->v, c->w, c->h, shape, HUD_MSG_INK);
         text_shapes++;
     }
     return 1;
@@ -228,7 +279,7 @@ static int text_hud_message(void)
 static void text_hud(void)
 {
     char s[2] = { 0, 0 };
-    int d, i, n;
+    int d, i, n, shape;
 
     /* the small digits: 4 by 6, side by side from the page's corner; the
        blank after them is the game's own (nothing) */
@@ -236,7 +287,9 @@ static void text_hud(void)
     {
         s[0] = (char)('0' + d);
         n = alphaville_glyphs_fit(s, 0.0f, 0.0f, 4.0f, 6.0f, HUD_PEN, 1.0f, text_strokes, TEXT_STROKES);
-        PsyX_Vector_Map(HUD_PAGE, d * 4, 0, 4, 6, PsyX_Vector_Shape(text_strokes, n, HUD_PEN), HUD_INK);
+        shape = PsyX_Vector_Shape(text_strokes, n, HUD_PEN);
+        PsyX_Vector_Map(HUD_PAGE, d * 4, 0, 4, 6, shape, HUD_INK);
+        text_sheet("digits", s, HUD_PAGE, d * 4, 0, 4, 6, shape, HUD_INK);
         text_shapes++;
     }
     /* the small letters' two rows under the digits, A to M and N to Z, 4 by
@@ -245,8 +298,9 @@ static void text_hud(void)
     {
         s[0] = (char)('A' + d);
         n = alphaville_glyphs_fit(s, 0.0f, 0.0f, 4.0f, 6.0f, HUD_PEN, 1.0f, text_strokes, TEXT_STROKES);
-        PsyX_Vector_Map(HUD_PAGE, (d % 13) * 4, 6 + (d / 13) * 6, 4, 6, PsyX_Vector_Shape(text_strokes, n, HUD_PEN),
-                        HUD_INK);
+        shape = PsyX_Vector_Shape(text_strokes, n, HUD_PEN);
+        PsyX_Vector_Map(HUD_PAGE, (d % 13) * 4, 6 + (d / 13) * 6, 4, 6, shape, HUD_INK);
+        text_sheet("letters", s, HUD_PAGE, (d % 13) * 4, 6 + (d / 13) * 6, 4, 6, shape, HUD_INK);
         text_shapes++;
     }
 
@@ -266,6 +320,8 @@ static void text_hud(void)
 #define MENU_PAGE_X 448
 #define MENU_PAGE_Y 0
 #define MENU_INK 15
+/* menu_print's palette for a font's plain text: --glyph-sheet's colour */
+#define MENU_CLUT 0x7A88
 
 static const struct
 {
@@ -385,7 +441,14 @@ static int text_menu_font(int font)
                                         TEXT_STROKES);
         if (n <= 0 || n > TEXT_STROKES)
             continue;
-        PsyX_Vector_Map(MENU_PAGE, u, v, w, h, PsyX_Vector_Shape(text_strokes, n, pen), MENU_INK);
+        {
+            const int shape = PsyX_Vector_Shape(text_strokes, n, pen);
+            char group[4];
+
+            PsyX_Vector_Map(MENU_PAGE, u, v, w, h, shape, MENU_INK);
+            snprintf(group, sizeof group, "%d", font);
+            text_sheet(group, s, MENU_PAGE, u, v, w, h, shape, MENU_INK);
+        }
         given++;
     }
     return given;
@@ -470,14 +533,19 @@ void alphaville_text_frame(int screen)
 #endif
 
     if (!text_vector)
-        screen = ALPHAVILLE_TEXT_NONE;
+    {
+#ifdef ALPHAVILLE_DEVELOPMENT
+        if (!alphaville_glyph_sheet_wanted())
+#endif
+            screen = ALPHAVILLE_TEXT_NONE;
+    }
     if (screen != text_screen)
     {
 #ifdef ALPHAVILLE_DEVELOPMENT
         if (text_screen != ALPHAVILLE_TEXT_NONE && (alphaville_develop_log & ALPHAVILLE_LOG_TEXT))
             alphaville_text_report();
 #endif
-        PsyX_Vector_Clear();
+        text_clear();
         text_shapes = 0;
         text_found = 0;
         text_message = 0;
@@ -510,6 +578,9 @@ void alphaville_text_frame(int screen)
     {
         text_message = 1;
         printf("alphaville: text: %d shapes with the message line's\n", text_shapes);
+#ifdef ALPHAVILLE_DEVELOPMENT
+        alphaville_glyph_sheet_done(ALPHAVILLE_TEXT_FLIGHT, HUD_PAGE_X, HUD_PAGE_Y, HUD_CLUT);
+#endif
     }
     if (screen == ALPHAVILLE_TEXT_MENUS && (text_tries++ % MENU_LOOK) == 0)
     {
@@ -520,7 +591,7 @@ void alphaville_text_frame(int screen)
         if (sum != text_menu_sum)
         {
             text_menu_sum = sum;
-            PsyX_Vector_Clear();
+            text_clear();
             text_shapes = 0;
             text_found = 0;
 #ifdef ALPHAVILLE_DEVELOPMENT
@@ -532,6 +603,9 @@ void alphaville_text_frame(int screen)
                 text_found = 1;
                 text_menus();
                 printf("alphaville: text: %d shapes for the menus\n", text_shapes);
+#ifdef ALPHAVILLE_DEVELOPMENT
+                alphaville_glyph_sheet_done(ALPHAVILLE_TEXT_MENUS, MENU_PAGE_X, MENU_PAGE_Y, MENU_CLUT);
+#endif
             }
         }
     }

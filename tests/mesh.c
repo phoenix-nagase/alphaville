@@ -28,7 +28,14 @@
 #include <libetc.h>
 
 #include "PsyX/PsyX_public.h"
-#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+#if defined(PSYX_GLES3) && !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+/* OpenGL ES 3.0, as Android draws (ALPHAVILLE_GLES): the system's library,
+   no loader */
+#include <GLES3/gl3.h>
+#ifndef APIENTRY
+#define APIENTRY GL_APIENTRY
+#endif
+#elif !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
 #include "PsyX/common/glad.h"
 #endif
 
@@ -851,6 +858,14 @@ static int test_gpu(void)
         const char *version = NULL;
         int minor;
 
+#ifdef PSYX_GLES3
+        /* OpenGL ES 3.0, whose version reads "OpenGL ES 3.x" */
+        (void)minor;
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+        SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+        context = SDL_GL_CreateContext(probe);
+#else
         for (minor = 3; minor >= 0 && !context; minor--)
         {
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
@@ -858,9 +873,14 @@ static int test_gpu(void)
             SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
             context = SDL_GL_CreateContext(probe);
         }
+#endif
         get_string = context ? (GetString)SDL_GL_GetProcAddress("glGetString") : NULL;
         if (get_string)
             version = (const char *)get_string(GL_VERSION);
+#ifdef PSYX_GLES3
+        if (version && strncmp(version, "OpenGL ES ", 10) == 0)
+            version += 10;
+#endif
         if (!context || !version || atoi(version) < 3)
         {
             printf("alphaville-test: skipped: no OpenGL 3 context (%s)\n",

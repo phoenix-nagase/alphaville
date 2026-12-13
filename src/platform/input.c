@@ -1003,6 +1003,10 @@ int alphaville_input_menu_event(const void *event)
     const InputButton *b = input_button("menu");
     int i;
 
+    /* Android's back button, always (android.c keeps it from ending the
+       game). */
+    if (e->type == SDL_KEYDOWN && !e->key.repeat && e->key.keysym.scancode == SDL_SCANCODE_AC_BACK)
+        return 1;
     if (!b)
         return 0;
     if (e->type == SDL_KEYDOWN && !e->key.repeat)

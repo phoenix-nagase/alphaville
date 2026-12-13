@@ -104,9 +104,9 @@ test).
 | Part | What for | License |
 |---|---|---|
 | [PsyCross](https://github.com/OpenDriver2/PsyCross) | the SDK on SDL and OpenGL: graphics, geometry (with precision correction), sound (its SPU in software, on SDL's audio), the movie decoder, CD, pads | MIT |
-| [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross) | zlib |
+| [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross); on Android built from its source, the submodule `extern/SDL` at a release (2.32.10), Java activity included | zlib |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz (which also inflates the PNG textures of the players' own models), zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
-| [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 2 on the web); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
+| [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 3 on Android and with `ALPHAVILLE_GLES`, OpenGL ES 2 on the web otherwise); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
 | [cgltf](https://github.com/jkuhlmann/cgltf) | reading glTF 2.0, the players' own aircraft models ([your own model](models.md#your-own-model)); one header of its release 1.15, vendored unchanged in `extern/cgltf` with its licence; it bundles jsmn, a JSON parser | MIT; MIT |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
 
@@ -392,7 +392,10 @@ differs is handled where it lives:
   address there (`-no-pie`, `/DYNAMICBASE:NO`; `alphaville_fixed_address`
   in `CMakeLists.txt`), for its unit tests too. macOS moves its executables
   by less than 4 GB from 0x100000000 (measured under 80 MB) and the web's
-  memory starts at 0, so they need nothing. Wherever it is, the game checks
+  memory starts at 0, so they need nothing. Android loads the game as a
+  library where the system chooses, so a small loader (`libmain.so`,
+  `src/platform/android_loader.c`) reserves room whose low 32 bits are
+  clear and loads it there ([Android](android.md#the-project)). Wherever it is, the game checks
   at start (`alphaville_memory_clashes`, `src/game/memory.c`) and stops with
   a message rather than run with ambiguous addresses.
 - **`u_long`** is 32 bits for the game (`src/game/prelude.h`), as the
@@ -1705,7 +1708,10 @@ entry's colour, where the rectangle is and blended as it is
 game's code is not changed for it: it builds the same sprites. The shapes
 are given at the end of a frame (`alphaville_text_frame`, from
 `alphaville_view_frame`) once the screen's page is the one they were made
-for, by its texels' sum, and forgotten when the screen is left.
+for, by its texels' sum, and forgotten when the screen is left. A
+development build's `--glyph-sheet` shows each beside its sprite, from the
+fork's own rasteriser (`PsyX_Vector_Raster`; [checking the
+shapes](hud-vector.md#checking-the-shapes)).
 `pictures` and `movies` are filters of the fork's for the menus' larger 2D
 primitives and for the movies' textures (`PsyX_SetPictureFilter`,
 `PsyX_SetRGBAFilter`).
@@ -1960,6 +1966,29 @@ tall window) with `hud=edges`, left at the console's place with
 `hud=center`. A packet in the moved set or an anchor's range is drawn
 where it is placed, moved or not: neither widened to the margins nor cut
 at the display's edges (the `menus-wide-*` and `menus-bars-*` tests).
+
+**The targets.** The HUD's list of targets (Bellissima's
+`hud_update_targets`) takes a target whose projection is ahead and more
+than 15 pixels in from each side of the console's screen (within 0x91
+of its middle across and 0x69 up or down), and everything the HUD does
+with targets goes by that list: the boxes, the targets the button goes
+through, the player's target taken away after 0x1F frames off the
+screen while an enemy is on it, the nearest picked when there is none,
+the arrow toward a target off the screen, the "in range" message and the
+radio's calls of where the target is. In a wide view the port's
+`hud_update_targets` (`src/game/replace/dat00/hud_targets.c`) lists by
+the wide view's sides instead, 15 pixels in from the margins' edges, so
+a target in the margins is on the screen for all of these, with
+`retarget=auto` and `manual`; the arrow is left out for a target in
+sight there that is too far for a box (past 0x88B8), as the game leaves
+it out a few pixels inside the console's screen, the same angle inside
+the wide one's. The list still holds the game's 14 at most. One use stays
+the console's: the first enemy's distance from the screen's middle,
+which eases the player's steering while an enemy is near the sight, is
+measured over the console's 4:3 alone, so that the aircraft answers its
+controls as on the console. With the console's screen, a 4:3 window or
+`widescreen=off`, the game's function runs, and the game is the
+console's, state for state (the `retarget-wide` test).
 
 **The draw distance.** With `distance=far` or `farther` the meshes are
 given further out than the game draws ([draw distance](draw-distance.md)):
