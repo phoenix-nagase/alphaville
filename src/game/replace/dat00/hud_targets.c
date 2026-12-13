@@ -1,13 +1,13 @@
 /* The target boxes, drawn wherever the view shows their targets.
    hud_update_targets picks the targets and places their boxes from the
-   camera the game put, within the console's 4:3 screen; the game's
-   targeting goes by that list alone, untouched. The boxes drawn are
+   camera the game put, within the screen: the console's 4:3, or the wide
+   view's whole width and height (targets_wide, below); the game's
+   targeting goes by that list alone. The boxes drawn are
    those of the view: while the look turns it (fx_spawn.c, hud_init.c), each box
    the game listed is put where the turned camera shows its target, the
    game's projection the same; and each target it would list that the
-   game's camera does not show, or shows past the console's sides in the
-   wide view (view.h), gets a box too, drawn only: never the lock's, whose
-   timer the drawing steps. The boxes keep their place when the rest of the
+   game's camera does not show gets a box too, drawn only: never the
+   lock's, whose timer the drawing steps. The boxes keep their place when the rest of the
    HUD moves with the aircraft's nose (hud_init.c).
 
    A box is a mark at the whole pixel its target's place lands on, while
@@ -417,6 +417,28 @@ static int arrow_target(const int *a1)
     return -1;
 }
 
+static int targets_wide_view(void); /* below */
+
+/* The arrow is left out while the target's bearing, as the game scales
+   it (a1[1] and -a1[0] times 0.618, near enough a pixel each), is within
+   0x8D across and 0x5B up or down of the middle: a few pixels inside the
+   console's screen, whose sides are at 0x91 and 0x69 (atan(0x91 / 384),
+   the flight's projection, is 7 angle units past 0x8D / 0.618). In a wide
+   view (targets_wide, below) the box is as far inside the wide screen's
+   sides by angle: a target there, too far for a box (0x88B8), is in sight
+   and has none. */
+static int arrow_in_sight(const int *a1)
+{
+    const double scale = 0.618 * 4096.0 / 6.283185307179586;
+    int across = 0x8D + (int)floor(scale * (atan2(0x91 - alphaville_view_left, 384.0) - atan2(0x91, 384.0)) + 0.5);
+    int up = 0x5B + (int)floor(scale * (atan2(0x69 - alphaville_view_top, 384.0) - atan2(0x69, 384.0)) + 0.5);
+    short v[2];
+
+    v[0] = a1[1] * 618 / 1000;
+    v[1] = -a1[0] * 618 / 1000;
+    return abs(v[0]) < across && abs(v[1]) < up;
+}
+
 void hud_draw_target_arrow(int *a1)
 {
     HudMarkerPrims *obj = hud_marker_prims[disp_buf];
@@ -424,6 +446,8 @@ void hud_draw_target_arrow(int *a1)
     const CamObj *c = alphaville_cam_turned ? &alphaville_cam_view : &cam_obj;
     double d[3], v[3], r, a;
 
+    if (targets_wide_view() && arrow_in_sight(a1))
+        return;
     BELLISSIMA(hud_draw_target_arrow)(a1);
     if (!alphaville_vertices_between || !(hud_data->flags & 2))
         return;
@@ -550,6 +574,9 @@ void hud_draw_ring_pointer(int a0)
      an enemy on the screen, the nearest on the screen the player may pick
      is taken, as a press of the next target button takes it.
 
+   The screen is the console's 4:3, or in a wide view the whole of it
+   (targets_wide, below), with both settings.
+
    retarget=manual (config.c) holds the timer at 0 while the target can be
    taken and the HUD shows it, on the screen or by its arrow, so that it is
    never lost: it stays until the player presses the button or it is gone,
@@ -583,6 +610,708 @@ static int retarget_shown(int i)
 #include "develop.h"
 #endif
 
+/* --- The target list over the wide view
+
+   hud_update_targets lists a target when its projection is ahead and
+   within 0x91 pixels of the screen's middle across and 0x69 up or down:
+   more than 15 pixels in from each side of the console's 320 by 240. In
+   a wide view (widescreen=on in a window that is not 4:3, view.h) the
+   screen is wider, or taller, and a target drawn in the margins was no
+   target: no box of the game's, the player's own taken away after 0x1F
+   frames as off the screen, the nearest picked among those in the 4:3
+   middle alone. targets_wide is the function with the screen's sides the
+   wide view's, each limit the same 15 pixels in from them, in both
+   retarget modes:
+
+   - the list: the boxes drawn, the targets the button goes through (as
+     many as the console's, 14 in all);
+   - lost: a target in the margins is on the screen, so its timer stays at
+     0; and the enemy on the screen that lets the timer count may be there;
+   - picked: the nearest of the list, the margins' included;
+   - what follows from the target being on the screen or not: no arrow to
+     it (hud_draw_target_arrow, below, for one past 0x88B8 away), the "in
+     range" message, the radio's calls of where it is, the radio's
+     messages for enemies seen and not.
+
+   One use is kept the console's: hud_target_screen_dist, the first
+   enemy's distance from the screen's middle, which eases the player's
+   steering while an enemy is near the sight (plr_flight.c), is measured
+   over the 4:3 middle alone, so that the aircraft answers its controls as
+   on the console whatever the window's shape (unless the margins hold
+   enough targets to fill the list of 14 first, where the console's would
+   have looked at further ones).
+
+   With the console's screen (4:3, or widescreen=off) the game's own
+   function runs, untouched. targets_wide is Bellissima's
+   hud_update_targets as it compiles for a host but for the screen's
+   limits and that measure. */
+#define TARGETS_EDGE 15 /* the console's: 0xA0 - 0x91, 0x78 - 0x69 */
+
+/* Whether the screen is wider or taller than the console's. */
+static int targets_wide_view(void)
+{
+    return alphaville_view_left < 0 || alphaville_view_right > 320 || alphaville_view_top < 0 ||
+           alphaville_view_bottom > 240;
+}
+
+static int targets_wide(int mode, int *outIdx, int *outFlag)
+{
+    const int left = alphaville_view_left + TARGETS_EDGE, right = alphaville_view_right - TARGETS_EDGE;
+    const int top = alphaville_view_top + TARGETS_EDGE, bottom = alphaville_view_bottom - TARGETS_EDGE;
+    short ang[4];
+    int mat[8];
+    HudTargetProj a;
+    HudTargetProj b;
+    short sv[4];
+    short sxy[2];
+    long pf[2];
+    short r[2];
+    HudWarnMsgs tbl;
+    int nOther;
+    int lock;
+    int minD;
+    int best;
+    int alt;
+    int found;
+    int side;
+    int side2;
+    int n118;
+    int n120;
+    int n128;
+    int best2;
+    int dx;
+    int dy;
+    int min2;
+    int n;
+    int i;
+    int *o;
+    HudTargetNode *sel;
+    HudTargetNode *nd;
+    HudTargetNode *pv;
+    HudTargetNode *nx;
+    HudMarker *out;
+    SPRT *p;
+    int x, y, z;
+
+    n = 0;
+    minD = 0x7FFFFFFF;
+    best = -1;
+    alt = -1;
+    side = 1;
+    side2 = 1;
+    sel = hud_target_nodes;
+    nOther = 0;
+    lock = 0;
+    found = 0;
+    n118 = 0;
+    n120 = 0;
+    n128 = 0;
+    best2 = -1;
+    dx = 0;
+    dy = 0;
+    min2 = 0x7FFFFFFF;
+    hud_seek_tone = 0;
+    sel->prev = sel;
+    sel->next = sel;
+    sel->key = 0;
+    sel->idx = -1;
+    ang[2] = -cam_obj.m.rot.roll;
+    ang[0] = -cam_obj.m.rot.pitch;
+    ang[1] = -cam_obj.m.rot.yaw;
+    gte_matrix_yxz(ang, (Blk32 *)mat);
+    SetRotMatrix((MATRIX *)mat);
+    nd = sel + 1;
+    SetTransMatrix((MATRIX *)hud_targets_zero_trans_matrix);
+
+    for (i = 2; i < flt_placement_count + 1; i++)
+    {
+        int f;
+        int d;
+        int rr;
+
+        if (n + nOther >= 0xE)
+            break;
+        o = (int *)obj_table[i];
+        f = o[0];
+        if ((f & 0x180) != 0x180)
+            continue;
+        if (o[6] <= 0)
+            continue;
+        if ((f & 0x10020) == 0x20 && o[3] > tgt_detect_range)
+            continue;
+        if ((f & 0x40) && (f & 0x60000))
+        {
+            if (o[3] < minD && !(f & 0x20))
+            {
+                if (f & 0x10)
+                {
+                    minD = o[3];
+                    best = i;
+                    side2 = f & 1;
+                }
+                else
+                {
+                    alt = i;
+                }
+            }
+            if (o[3] <= 0xFFFF && (o[0] & 0x20021) == 0x20001)
+                n118++;
+        }
+        d = o[3];
+        if (d > 0x88B8)
+            continue;
+        x = (o[9] - cam_obj.m.pos.vx) >> 11;
+        y = (o[10] - cam_obj.m.pos.vy) >> 11;
+        z = (o[11] - cam_obj_pos_z[0]) >> 11;
+        if (cam_mode == 1 || cam_mode == 5)
+            rr = d;
+        else if (abs(x) + abs(y) + abs(z) <= 0xAFFF)
+            rr = SquareRoot0(x * x + y * y + z * z);
+        else
+            rr = 0x100000;
+        if (rr > 0x7FFF)
+        {
+            sv[0] = x >> 2;
+            sv[1] = y >> 2;
+            sv[2] = z >> 2;
+        }
+        else
+        {
+            sv[0] = x;
+            sv[1] = y;
+            sv[2] = z;
+        }
+        if (RotTransPers((SVECTOR *)sv, (int *)sxy, &pf[0], &pf[1]) <= 0)
+            continue;
+        /* the wide view's screen, where the game has
+           ABS(sxy[0] - 0xA0) >= 0x91 and ABS(sxy[1] - 0x78) >= 0x69 */
+        if (sxy[0] <= left || sxy[0] >= right)
+            continue;
+        if (sxy[1] <= top || sxy[1] >= bottom)
+            continue;
+        f = o[0];
+        if (f & 0x10)
+        {
+            int k;
+
+            if ((f & 0x20040) == 0x20040)
+                lock = 1;
+            if (i == hud_target)
+            {
+                found = 1;
+                sel = nd;
+                hud_target_lost_timer = 0;
+            }
+            pv = hud_target_nodes;
+            nx = pv->next;
+            for (k = 0; k < n; k++)
+            {
+                if (nx->key >= o[3])
+                    break;
+                pv = nx;
+                nx = nx->next;
+            }
+            nd->prev = pv;
+            nd->next = nx;
+            pv->next = nd;
+            nx->prev = nd;
+            nd->key = o[3];
+            nd->idx = i;
+            nd->sx = sxy[0] - 7;
+            nd->sy = sxy[1] - 7;
+            nd++;
+            n++;
+        }
+        else
+        {
+            nd->key = o[3];
+            nd->idx = i;
+            nd->sx = sxy[0] - 7;
+            nd->sy = sxy[1] - 7;
+            nd++;
+            nOther++;
+        }
+        if (o[0] & 0x20000)
+        {
+            int ex = sxy[0] - 0xA0;
+            int ey = sxy[1] - 0x78;
+            int s = abs(dx) + abs(dy);
+
+            /* the steering's measure over the console's screen alone */
+            if (s < min2 && abs(ex) < 0xA0 - TARGETS_EDGE && abs(ey) < 0x78 - TARGETS_EDGE)
+            {
+                min2 = s;
+                best2 = i;
+                dx = ex;
+                dy = ey;
+            }
+            n120++;
+            if (o[0] & 1)
+                n128++;
+        }
+    }
+
+    if (mode == 0 && hud_target >= 0 && found == 0)
+    {
+        int *t = (int *)obj_table[hud_target];
+        int f = t[0];
+
+        if ((f & 0x1D0) == 0x1D0 && (f & 0x60000) && t[6] > 0)
+        {
+            sel = hud_target_nodes;
+            sel->key = t[3];
+            sel->idx = hud_target;
+            if (lock != 0 && sys_paused == 0)
+                hud_target_lost_timer++;
+            if (hud_target_lost_timer >= 0x1F)
+            {
+                hud_target = -1;
+                hud_lock_target = -1;
+                hud_seeker.x = 0;
+                hud_seeker.y = 0;
+                hud_target_lost_timer = 0;
+            }
+        }
+        else
+        {
+            hud_target = -1;
+            hud_lock_target = -1;
+            hud_seeker.x = 0;
+            hud_seeker.y = 0;
+        }
+    }
+
+    if (n != 0)
+    {
+        HudTargetNode *h = hud_target_nodes;
+
+        if (h->idx < 0)
+        {
+            nx = h->next;
+            pv = h->prev;
+            nx->prev = pv;
+            pv->next = nx;
+        }
+        if (mode == 0 && hud_target < 0 && lock != 0)
+            mode = 1;
+        switch (mode)
+        {
+        case 1:
+            nx = sel->next;
+            hud_target = nx->idx;
+            found = 1;
+            tgt_records->flags &= ~1;
+            if (hud_target != hud_lock_target)
+                hud_lock_target = -1;
+            break;
+        case 2:
+            pv = sel->prev;
+            hud_target = pv->idx;
+            found = 1;
+            tgt_records->flags &= ~1;
+            if (hud_target != hud_lock_target)
+                hud_lock_target = -1;
+            break;
+        }
+        if (n >= 2 && mode != 0)
+        {
+            hud_seeker.x = 0;
+            hud_seeker.y = 0;
+        }
+    }
+    else if (hud_target >= 0 && hud_target != best && mode == 1)
+    {
+        hud_target = best;
+        hud_seeker.x = 0;
+        hud_seeker.y = 0;
+    }
+    if (hud_target >= 0)
+        side = obj_table[hud_target]->flags & 1;
+
+    out = hud_markers;
+    nx = hud_target_nodes + 1;
+    for (i = 0; i < n + nOther; i++, out++, nx++)
+    {
+        int k = nx->idx;
+        int *t = (int *)obj_table[k];
+
+        out->x = nx->sx;
+        out->y = nx->sy;
+        out->type = *(short *)((char *)t + 0x90);
+        out->icon = t[2];
+        out->flags = 0;
+        if (t[0] & 0x10000)
+            out->flags = 0x40;
+        if (t[0] & 4)
+        {
+            int g = out->flags;
+
+            out->flags = g | 0x20;
+            if (hud_data->gun_range * 0x6E / 100 >= t[3])
+                out->flags = g | 0x28;
+        }
+        else
+        {
+            int v;
+
+            if (t[0] & 2)
+            {
+                out->flags |= 0x10;
+                v = hud_data->fAC;
+            }
+            else
+            {
+                v = hud_data->fA8;
+            }
+            if (v * 0x78 / 100 >= t[3])
+                out->flags |= 8;
+        }
+        if (k == hud_lock_target)
+            out->flags |= 1;
+        if (t[0] & 0x800)
+            out->flags |= 4;
+        if (k == hud_target)
+        {
+            out->flags |= 2;
+            out->num = t[3];
+        }
+    }
+    hud_draw_markers(hud_markers, n + nOther);
+
+    if (hud_target >= 0)
+    {
+        int *pl = (int *)obj_table[0];
+        int *t = (int *)obj_table[hud_target];
+        int lim;
+        int *q;
+
+        if (side != 0)
+            lim = hud_data->fA8;
+        else
+            lim = hud_data->fAC;
+        q = t + 9;
+        vec_bearing(&obj_table[0]->m.pos.vx, q, &a);
+        if (cam_mode == 1 || cam_mode == 5)
+            b = a;
+        else
+            vec_bearing(&cam_obj.m.pos.vx, q, &b);
+        if (side != 0 && (cam_mode == 1 || cam_mode == 5))
+        {
+            int dd = t[3];
+
+            if (dd <= 0xFFFF && (hud_data->flags & 2) && (tgt_records->flags & 1) &&
+                (!(t[0] & 0x20) || dd < tgt_detect_range))
+                hud_draw_ring_pointer(tgt_records->hdg_diff);
+        }
+        if (found == 0 && side != 0)
+        {
+            int dd = t[3];
+
+            if (dd <= 0xFFFE && (hud_data->flags & 2) && (!(t[0] & 0x20) || dd < tgt_detect_range))
+                hud_draw_target_arrow(b.w);
+        }
+        if (hud_lock_target < 0)
+        {
+            int lm = hud_data->seeker_half;
+            int ok = a.w[4] >= 0xB && a.w[4] < lim && abs(a.w[0]) < lm && abs(a.w[1]) < lm;
+
+            if (ok != 0 && pl[0x138 / 4] != 0 && !(t[0] & 4))
+            {
+                if (hud_draw_seeker(hud_target, a.w, (intptr_t)(b.w), hud_data->f78, side) != 0)
+                {
+                    hud_lock_timer = 0x14;
+                    hud_lock_target = hud_target;
+                }
+            }
+            else
+            {
+                hud_seeker.x = 0;
+                hud_seeker.y = 0;
+            }
+        }
+        else
+        {
+            hud_seeker.x = 0;
+            hud_seeker.y = 0;
+        }
+        if (hud_lock_target >= 0)
+        {
+            int ok = a.w[4] >= 0xB && a.w[4] < lim && abs(a.w[0]) < 0xF0 && abs(a.w[1]) < 0xF0;
+
+            if (ok == 0)
+            {
+                hud_lock_target = -1;
+                hud_seeker.x = 0;
+                hud_seeker.y = 0;
+            }
+            else
+            {
+                r[0] = a.w[1] * 0x26A / 1000;
+                r[1] = -a.w[0] * 0x26A / 1000;
+                hud_seeker.x = r[0] * 16;
+                hud_seeker.y = r[1] * 16;
+            }
+        }
+    }
+    else if (best >= 0 && n == 0 && side2 != 0)
+    {
+        int *t = (int *)obj_table[best];
+        int *q;
+
+        if (t[3] <= 0xFFFE)
+        {
+            q = t + 9;
+            vec_bearing(&obj_table[0]->m.pos.vx, q, &a);
+            if (cam_mode == 1 || cam_mode == 5)
+                b = a;
+            else
+                vec_bearing(&cam_obj.m.pos.vx, q, &b);
+            if (hud_data->flags & 2)
+                hud_draw_target_arrow(b.w);
+        }
+    }
+
+    plr_actor->target = hud_lock_target;
+    if (best >= 0)
+    {
+        *outIdx = best;
+        *outFlag = side;
+    }
+    else
+    {
+        *outIdx = alt;
+        /* i as the game leaves it: the list's length */
+        *outFlag = obj_table[i]->flags & 1;
+    }
+
+    if (cam_mode != 2 && (hud_data->flags & 2))
+    {
+        HudMarkerPrims *s = hud_marker_prims[disp_buf];
+
+        if (hud_alert_mask & 0x400)
+        {
+            p = &s->msg[1];
+            p->clut = 0x7900;
+            *(int *)&s->msg[1].x0 = ((hud_center_x + 0x29) & 0xFFFF) | ((hud_center_y + 0x49) << 16);
+            addPrim(hud_ot, p);
+        }
+        else if (hud_alert_mask & 0x800)
+        {
+            p = &s->msg[2];
+            p->clut = 0x7900;
+            *(int *)&s->msg[2].x0 = ((hud_center_x + 0x29) & 0xFFFF) | ((hud_center_y + 0x49) << 16);
+            addPrim(hud_ot, p);
+        }
+        else if (hud_lock_target >= 0 && (obj_table[hud_lock_target]->flags & 0x20000) && (sys_frame_count & 2))
+        {
+            int c = 0x78C0;
+
+            *(int *)&s->msg[0].x0 = ((hud_center_x + 0x29) & 0xFFFF) | ((hud_center_y + 0x49) << 16);
+            p = &s->msg[0];
+            if (hud_flags & 0x20000000)
+                c = 0x7907;
+            s->msg[0].clut = c;
+            addPrim(hud_ot, p);
+        }
+        if (found != 0 && hud_target >= 0)
+        {
+            int *t = (int *)obj_table[hud_target];
+
+            if (tgt_range_band(t[3]) < 2 && !(t[0] & 4))
+            {
+                int c;
+
+                p = &s->msg[3];
+                *(int *)&s->msg[3].x0 = ((hud_center_x + 0x29) & 0xFFFF) | ((hud_center_y + 0x41) << 16);
+                c = 0x7900;
+                if (hud_flags & 0x20000000)
+                    c = 0x7908;
+                s->msg[3].clut = c;
+                addPrim(hud_ot, p);
+            }
+        }
+    }
+
+    if (sys_paused == 0)
+    {
+        if (hud_seek_tone == 1)
+        {
+            if (obj_table[0]->missiles_out == 0)
+            {
+                if (*(short *)((char *)obj_table[hud_target] + 0x90) == 3)
+                {
+                    if (hud_seek_frames[0] == 5)
+                        hud_banner_post(0xB);
+                }
+                else
+                {
+                    if (hud_seek_frames[0] == 0x14 && hud_seek_msg_target[0] != hud_target)
+                    {
+                        hud_msg_post(0xB);
+                        hud_seek_msg_target[0] = hud_target;
+                    }
+                    if (hud_seek_frames[0] == 0x6E && (obj_table[hud_target]->flags & 1))
+                        hud_msg_post(0xC);
+                }
+            }
+            hud_seek_frames[0]++;
+        }
+        else
+        {
+            hud_seek_frames[0] = 0;
+            if (hud_call_timer[0] == 0)
+            {
+                if (side != 0 && found == 0 && hud_target >= 0)
+                {
+                    int *t = (int *)obj_table[hud_target];
+                    int dd = t[3];
+                    int bits = 0;
+
+                    if (!(t[0] & 0x20) && dd <= 0xD2EF)
+                    {
+                        int ra = abs(obj_table[0]->m.rot.roll);
+                        int p1 = tgt_records->to_tgt.pitch;
+                        int p2 = tgt_records->to_tgt.yaw;
+                        int rb;
+
+                        if (ra < 0xE3 && ra < 0xAA)
+                        {
+                            if (p1 >= 0x2AA)
+                                bits = 0x20;
+                            else if (p1 < -0x2A9)
+                                bits = 0x40;
+                        }
+                        rb = abs(p2);
+                        if (rb < 0xAB)
+                        {
+                            if (dd >= 0x7530)
+                                bits |= 2;
+                            else
+                                bits |= 1;
+                        }
+                        else if ((unsigned)(rb - 0x355) < 0x156)
+                        {
+                            if (p2 > 0)
+                                bits |= 8;
+                            else
+                                bits |= 4;
+                        }
+                        else if (rb >= 0x755)
+                        {
+                            bits |= 0x10;
+                        }
+                        if (bits != 0 && hud_call_bits[0] != bits)
+                        {
+                            int snd = 0;
+                            int m;
+
+                            tbl = hud_warn_msg_ids;
+                            for (i = 0; i < 7; i++)
+                            {
+                                m = 1 << i;
+                                if (bits & m)
+                                {
+                                    snd = tbl.w[i];
+                                    break;
+                                }
+                            }
+                            hud_msg_post(snd);
+                            hud_call_bits[0] = bits;
+                            hud_call_timer[0] = 0x32;
+                        }
+                    }
+                }
+            }
+            if (hud_call_timer[0] != 0 && --hud_call_timer[0] == 0 && (hud_call_bits[0] & 0x1F))
+            {
+                if (hud_call_bits[0] & 0x20)
+                    hud_msg_post(0x1C);
+                if (hud_call_bits[0] & 0x40)
+                    hud_msg_post(0x1D);
+            }
+        }
+        if (n118 == 0)
+        {
+            hud_msg7_frames[0]++;
+        }
+        else
+        {
+            if (hud_msg7_frames[0] >= 0x1C3)
+                hud_msg_post(7);
+            hud_msg7_frames[0] = 0;
+        }
+        if (n120 == 0)
+        {
+            hud_msg9_frames[0] = 0;
+            hud_msg8_frames[0]++;
+        }
+        else
+        {
+            if (hud_msg8_frames[0] >= 0x97)
+                hud_msg_post(8);
+            hud_msg8_frames[0] = 0;
+            if ((hud_data->event_flags & 2) && flt_phase_time >= 0x3D)
+            {
+                hud_banner_post(4);
+                hud_data->event_flags &= ~2;
+            }
+            if (n128 != 0 && abs(tgt_records->hdg_diff) < 0x31C)
+            {
+                if (++hud_msg9_frames[0] == 0x5A)
+                    hud_msg_post(9);
+                if (hud_msg9_frames[0] == 0xD2)
+                    hud_msg_post(0xA);
+            }
+        }
+    }
+
+    if (flt_phase != 1)
+        hud_seek_tone = 0;
+    switch ((unsigned int)hud_seek_tone)
+    {
+    case 0:
+        if (hud_seek_tone_prev != 0)
+            snd_stop(0x23);
+        break;
+    case 1:
+        if (hud_seek_tone_prev != 1)
+            snd_play(0x23, 0x5C, 0x5C);
+        break;
+    case 2:
+        if (hud_seek_tone_prev != 2)
+            hud_seek_tone_timer = 1;
+        if (hud_seek_tone_timer == 1)
+            snd_play(0x23, 0x48, 0x48);
+        if (hud_seek_tone_timer == 0)
+            snd_stop(0x23);
+        if (sys_paused == 0)
+        {
+            if (--hud_seek_tone_timer < 0)
+                hud_seek_tone_timer = 1;
+        }
+        break;
+    case 3:
+        if (hud_seek_tone_prev != 3)
+            hud_seek_tone_timer = 4;
+        if (hud_seek_tone_timer == 4)
+            snd_play(0x23, 0x30, 0x30);
+        if (hud_seek_tone_timer == 2)
+            snd_stop(0x23);
+        if (sys_paused == 0)
+        {
+            if (--hud_seek_tone_timer < 0)
+                hud_seek_tone_timer = 4;
+        }
+        break;
+    }
+    hud_seek_tone_prev = hud_seek_tone;
+    if (best2 >= 0)
+        hud_target_screen_dist = SquareRoot0(dx * dx + dy * dy);
+    else
+        hud_target_screen_dist = 0x400;
+    return hud_target;
+}
+
 int hud_update_targets(int mode, int *outIdx, int *outFlag)
 {
     int before = hud_target;
@@ -590,7 +1319,8 @@ int hud_update_targets(int mode, int *outIdx, int *outFlag)
 
     if (alphaville_retarget_manual && mode == 0 && hud_target >= 0 && retarget_shown(hud_target))
         hud_target_lost_timer = 0;
-    r = BELLISSIMA(hud_update_targets)(mode, outIdx, outFlag);
+    r = targets_wide_view() ? targets_wide(mode, outIdx, outFlag)
+                            : BELLISSIMA(hud_update_targets)(mode, outIdx, outFlag);
 #ifdef ALPHAVILLE_DEVELOPMENT
     /* --log target: each change and each press, in a game step's frame */
     if (!alphaville_drawing_between && (r != before || mode != 0))
@@ -600,6 +1330,18 @@ int hud_update_targets(int mode, int *outIdx, int *outFlag)
         if (mode == 0 && before >= 0)
             why = retarget_takes(before) ? (r >= 0 ? "lost,picked" : "lost") : (r >= 0 ? "gone,picked" : "gone");
         alphaville_develop_target(sys_frame_count, before, r, why);
+    }
+    /* ... and where the target's box is, each game step's frame */
+    if (!alphaville_drawing_between && r >= 0)
+    {
+        int i;
+
+        for (i = 0; i < alphaville_boxes_listed && !(hud_markers[i].flags & 2); i++)
+            ;
+        if (i < alphaville_boxes_listed)
+            alphaville_develop_target_box(sys_frame_count, r, 1, hud_markers[i].x + 7, hud_markers[i].y + 7);
+        else
+            alphaville_develop_target_box(sys_frame_count, r, 0, 0, 0);
     }
 #endif
     return r;

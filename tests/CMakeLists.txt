@@ -450,6 +450,20 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;${_value}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # retarget-wide: mission 4's flight in a 2560x1080 window, widescreen
+    # turned on at 13 seconds (tests/scripts/retarget-wide.txt), against the
+    # same in a 4:3 window: the target 4:3 takes away at 17 seconds is in the
+    # wide window's margin, boxed there and kept (the targets over the wide
+    # view).
+    set(_wide "--mission;4;--fly;--quit;20;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/retarget-wide.txt")
+    add_test(NAME retarget-wide COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/retarget-wide
+        "-DARGS=${_wide};--window;2560x1080"
+        "-DBASELINE=${_wide};--window;1280x960"
+        "-DSETTINGS=widescreen=off"
+        "-DEXPECT=mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;wide"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     set(_menu "--mission;1;--fly;--log;state;--quit;13;--script")
     add_test(NAME settings-menu COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings-menu
