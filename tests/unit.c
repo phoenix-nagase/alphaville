@@ -332,6 +332,26 @@ static void test_controls(const char *work)
 #if SDL_VERSION_ATLEAST(2, 24, 0)
 /* A game controller of SDL's own (a virtual joystick), its axes at these
    values when SDL first reads them. */
+/* The axes' values a controller has when it is opened. SDL2 reads a
+   controller as it opens it, and its first values are the ones it keeps
+   as the axes' at rest (SDL_JoystickGetAxisInitialState); a virtual one
+   is given its values in that read, by its Update. */
+static SDL_JoystickID pad_opening = -1;
+static const Sint16 *pad_opening_rest;
+static int pad_opening_axes;
+
+static void SDLCALL pad_update(void *userdata)
+{
+    SDL_Joystick *joy = pad_opening >= 0 ? SDL_JoystickFromInstanceID(pad_opening) : NULL;
+    int i;
+
+    (void)userdata;
+    for (i = 0; joy && i < pad_opening_axes; i++)
+        SDL_JoystickSetVirtualAxis(joy, i, pad_opening_rest[i]);
+    if (joy)
+        pad_opening = -1;
+}
+
 static SDL_Joystick *pad_attach(const char *name, int axes, const Sint16 *rest)
 {
     SDL_VirtualJoystickDesc desc;
@@ -344,10 +364,15 @@ static SDL_Joystick *pad_attach(const char *name, int axes, const Sint16 *rest)
     desc.naxes = (Uint16)axes;
     desc.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
     desc.name = name;
+    desc.Update = pad_update;
     index = SDL_JoystickAttachVirtualEx(&desc);
+    pad_opening = index < 0 ? -1 : SDL_JoystickGetDeviceInstanceID(index);
+    pad_opening_rest = rest;
+    pad_opening_axes = axes;
     joy = index < 0 ? NULL : SDL_JoystickOpen(index);
     for (i = 0; joy && i < axes; i++)
         SDL_JoystickSetVirtualAxis(joy, i, rest[i]);
+    pad_opening = -1;
     return joy;
 }
 

@@ -1037,10 +1037,14 @@ static int input_remap(SDL_GameController *pad, const int slot[6])
 
     if (!old)
         return 0;
-    out[0] = 0;
+    /* keyed by this controller's own GUID, not the one of the mapping SDL
+       found for it (which can be another's, told apart by "crc:", a field
+       SDL puts back from the GUID) */
+    SDL_JoystickGetGUIDString(SDL_JoystickGetGUID(SDL_GameControllerGetJoystick(pad)), out, sizeof out);
+    SDL_strlcat(out, ",", sizeof out);
     for (field = SDL_strtokr(old, ",", &save); field; field = SDL_strtokr(NULL, ",", &save), n++)
     {
-        int skip = 0;
+        int skip = n == 0 || strncmp(field, "crc:", 4) == 0;
 
         for (i = 0; n >= 2 && i < 6; i++)
         {
