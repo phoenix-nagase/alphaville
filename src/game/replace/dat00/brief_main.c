@@ -24,12 +24,12 @@
      has them, / 16, none at 0 or from 0x880, as the game's;
    - the code, the colours, the texture's places, page and palette the
      record's (with the page and palette the caller gives, as the game's);
-   - with depth=on, drawn by depth (see-through faces tested, the others
+   - with depthbuffer=on, drawn by depth (see-through faces tested, the others
      written), of faces in one plane the later.
    Elsewhere, the game's own: the hangar's aircraft, the wingman's and the
    shop's, the controller's model in KEY CONFIG (and, dark, the aircraft
    beside the hangar's, mmdl_draw_dark). With vertices=native and
-   depth=on, each of the polygons it queued is drawn by its depths
+   depthbuffer=on, each of the polygons it queued is drawn by its depths
    (PsyX_Depth_Add), the corners' as the GTE projected them, see-through
    faces tested, the others written, of faces in one plane the later, as
    the viewer's meshes are; and stays the game's packet, which the menus'
@@ -99,7 +99,7 @@ void alphaville_mmdl_end(void)
 
 /* The packets a model's drawing queued from start to end, its faces in the
    model's order from f on, drawn by their depths (with vertices=native and
-   depth=on): see-through ones tested, the others written, the later of two
+   depthbuffer=on): see-through ones tested, the others written, the later of two
    faces in one plane in front. Returns the next face's number. */
 static int mmdl_depth_add(const char *start, const char *end, int f)
 {

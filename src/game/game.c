@@ -28,9 +28,9 @@
    SYSTEM.CNF names, and the volume's date for the two Japanese releases. */
 static AlphavilleDiscInfo game_discs[ALPHAVILLE_DISC_RELEASES];
 
-/* The settings menu's kinds: the enhancement kinds, in the roadmap's order
-   (docs/roadmap.md). */
-static const char *const game_kinds[] = { "Graphics", "Sound", "Quality of life", "Fixes", "Gameplay", "Extras" };
+/* The settings menu's groups, in its order (docs/settings.md), then the
+   Extras (extras_menu.cpp). */
+static const char *const game_kinds[] = { "Graphics", "Sound", "Controls", "Debug", "Extras" };
 
 /* The motion trace's groups and display lists (trace_groups.h), by the
    names tools/motion.py reads. */

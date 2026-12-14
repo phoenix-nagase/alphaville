@@ -1,4 +1,4 @@
-/* The title's demo at the display's rate (framerate=display,
+/* The title's demo at the display's rate (framerate=interpolation,
    docs/refresh-rate.md): demo_frame is the demo's counterpart of the
    flight's flt_frame, demo_draw of its flt_draw, and the port draws frames
    between its updates as it does the flight's (flt_main.c,

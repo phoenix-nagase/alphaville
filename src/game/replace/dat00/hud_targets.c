@@ -1382,7 +1382,7 @@ int hud_update_targets(int mode, int *outIdx, int *outFlag)
    amount in each frame drawn while not paused, sys_paused != 1, and locks
    when it arrives: the time a lock takes is counted in frames drawn. A
    frame between, drawn as paused with sys_paused 2, moved it too, so that
-   with frames drawn between (framerate=display, the logic at the
+   with frames drawn between (framerate=interpolation, the logic at the
    display's rate) the lock came sooner, at 144 a second in a fifth of the
    time; and the lock is the player's target (plr_actor->target), which
    the other aircraft read in the game's step: the game went otherwise

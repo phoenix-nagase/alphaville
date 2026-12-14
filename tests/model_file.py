@@ -233,7 +233,7 @@ def main():
           "without the file, nothing replaced")
 
     # the texture: every triangle drawn with it, and lit per pixel where
-    # the game lights the model (look, shading=pixel; the whole models of
+    # the game lights the model (look, pixellighting=on; the whole models of
     # the replay have fixed shades); none without one
     if kind == "textured":
         said = own["said"]

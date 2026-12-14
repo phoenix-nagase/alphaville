@@ -3,15 +3,15 @@
 The game's 2D is small textures: a HUD of 320 by 240 whose digits are four
 texels wide, menus in fonts of eight by twenty, movies of 320 by 160. In a
 window four or six times that size each texel is a square of the window's
-pixels. `sprites=sharp` makes those squares even
+pixels. `sharpbilinear=on` makes those squares even
 ([native 3D](native-3d.md#the-2d-sharp-at-every-window-size)); the three
 settings here filter them instead:
 
 | Setting | What it changes |
 |---|---|
-| `text=smooth`, `scale2x` | the HUD's and the menus' text, numbers and marks, filtered |
-| `pictures=smooth`, `scale2x` | the menus' pictures, filtered |
-| `movies=smooth`, `cubic` | the movies' frames, filtered |
+| `text=bilinear`, `scale2x` | the HUD's and the menus' text, numbers and marks, filtered |
+| `pictures=bilinear`, `scale2x` | the menus' pictures, filtered |
+| `movies=bilinear`, `bicubic` | the movies' frames, filtered |
 
 Each starts as the console's ([settings](settings.md)) and changes during
 play. None changes what the game does: the same primitives are built, in
@@ -44,7 +44,7 @@ and drawn as two quads from two textures of the host's
 
 ## The filters
 
-Two filters are written for the fork's 2D primitives: `smooth` blends the
+Two filters are written for the fork's 2D primitives: `bilinear` blends the
 four texels about each pixel, each looked up in its palette first, a texel
 the console does not draw left out; `scale2x` draws each texel as four
 quarters by the Scale2x rule: a quarter takes the colour of its two
@@ -64,8 +64,8 @@ work the same on every release's disc, whatever its pages hold:
   digits, letters, labels, names, compass points and the pitch ladder's
   numbers, and the other small pieces of the same size (marks, icons).
 
-`movies` is for the movies' frames: `smooth` blends the four pixels of the
-frame about each of the window's (bilinear), `cubic` takes the sixteen
+`movies` is for the movies' frames: `bilinear` blends the four pixels of the
+frame about each of the window's, `bicubic` takes the sixteen
 about it by Catmull-Rom's cubic, crisper than the blend
 (`PsyX_SetRGBAFilter`). A frame is two textures, its left half and its
 right; each has a margin of two texels of the frame's own about it, so the
@@ -78,7 +78,7 @@ primitives filtered and one of the flight up to 148.
 
 `filters-pictures`, `filters-text` and `filters-movies` count the
 primitives drawn filtered (`--log filters`): the pictures in the menus and
-not in the flight, the text in both, against `text=console`, which filters
+not in the flight, the text in both, against `text=nearest`, which filters
 none, and the movie's two halves in each of its frames; the game's state is
 the same as without the setting. `mesh-gpu` draws sprites with both
 filters on and counts each by its kind, and finds no texel from outside a

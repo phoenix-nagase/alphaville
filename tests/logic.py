@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the logic stepped by the clock (docs/architecture.md, "The
-clock"): a run with logic=display, or with a development build's
+clock"): a run with framerate=deltatime, or with a development build's
 --logic-dt N/D, against the same flight with the console's logic (the
 baseline).
 
@@ -31,7 +31,7 @@ baseline).
 - The frames between follow the clock (--log drawn, steps of 1/N): an
   update's frame at share 0, those between at the clock's fraction, and
   the camera a share of the way further each frame, unless the view cut.
-- With the display's steps (N/D "display": logic=display's own, or a
+- With the display's steps (N/D "display": framerate=deltatime's own, or a
   development build's --logic-dt display:..., each frame's step its own
   length), the same game and the clocks within a game step; the steps add
   up: the logic's clock, said at the quit, at the game's steps; a frame
@@ -45,7 +45,7 @@ tests/CMakeLists.txt, the logic tests.
     tests/logic.py [N/D] WORK
 
 N/D is the logic step the run was given, or "display"; without it, what
-its clock's lines say (a half under --fast with logic=display alone).
+its clock's lines say (a half under --fast with framerate=deltatime alone).
 """
 
 import math

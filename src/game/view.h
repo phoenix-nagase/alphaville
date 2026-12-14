@@ -45,17 +45,17 @@ int alphaville_sky_fog_depth(int depth);
    HUD in the middle, as on the console. */
 void alphaville_view_init(int wide, int hud_edges);
 
-/* lines=thin (the default): in the flight and the demo the HUD's lines are
+/* thinlines=on (the default): in the flight and the demo the HUD's lines are
    drawn thin, at the window's resolution, rather than a console's pixel
    wide (PsyX_SetLineWidth); 0 for the console's. */
 void alphaville_view_lines(int thin);
 
-/* pictures=smooth, scale2x: the filter (PsyX_SetPictureFilter's) the
+/* pictures=bilinear, scale2x: the filter (PsyX_SetPictureFilter's) the
    pictures of the title's and the briefings' screens are drawn with; 0
    for none. The flight's HUD is never filtered so. */
 void alphaville_view_pictures(int filter);
 
-/* text=smooth, scale2x: the same filters (PsyX_SetTextFilter's) for the
+/* text=bilinear, scale2x: the same filters (PsyX_SetTextFilter's) for the
    2D primitives narrower than a picture, the HUD's and the menus' text,
    numbers and marks, in the flight and in the menus; 0 for none. */
 void alphaville_view_text(int filter);
@@ -73,7 +73,7 @@ void alphaville_view_panel_add(const void *packet);
 /* At each frame's end: whether the next is drawn wide, and its sides. */
 void alphaville_view_frame(void);
 
-/* Whether the menus are drawn at the display's rate now: framerate=display,
+/* Whether the menus are drawn at the display's rate now: framerate=interpolation,
    in the title's and the briefings' screens (frame.h, alphaville_frame_menus). */
 int alphaville_view_menus_now(void);
 /* Whether the game is in the title's and the briefings' screens. */

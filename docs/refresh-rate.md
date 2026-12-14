@@ -1,6 +1,6 @@
 # High refresh rate: the plan
 
-Released in 0.4: steps 1 to 5 below (`framerate=display` draws the frames
+Released in 0.4: steps 1 to 5 below (`framerate=interpolation` draws the frames
 between, the camera, the player, the other aircraft, the missiles, the
 gun's rounds and the map's scroll placed between their last two poses, and
 the HUD's boxes, ladder and radar drawn from them). Step 6, the demo and
@@ -10,7 +10,7 @@ rounds, and its debris, smoke and explosions, are drawn from the finer
 state the logic's clock keeps of them
 ([architecture](architecture.md#amounts-per-step)), not placed between
 two poses, and so are a recording's debris, smoke and explosions; its
-missiles and rounds are as below. With `logic=display` the player's
+missiles and rounds are as below. With `framerate=deltatime` the player's
 aircraft and the camera that follows it are not placed between two poses
 either while the player flies: they are the logic's own of each frame
 ([architecture](architecture.md#the-player-on-the-clock)); the other
@@ -223,7 +223,7 @@ between the updates to 0.12.
 ### The HUD and the look
 
 What the 0.6 playtest found, on a 240 Hz display with
-`framerate=display logic=display`: the flight smooth, but the HUD
+`framerate=deltatime`: the flight smooth, but the HUD
 jittering while the view turned, by the look (the right stick) or the
 target view (△ held), as if it were drawn at a lower rate. Flown under
 `--fast` at 240, 144 and 120 a second (`--logic-dt 1/8`, `5/24`, `1/4`;
@@ -346,7 +346,7 @@ The title's and the briefings' screens update and draw 60 times a second
 (Bellissima's `sys_vsync_mode` 0, a wait of one vertical blank); their
 pictures are wide with `widescreen` ([architecture](architecture.md#widescreen)).
 With `framerate=console` a display of 60 a second shows each frame once and
-a faster one shows each more than once. With `framerate=display` the frames
+a faster one shows each more than once. With `framerate=interpolation` the frames
 between theirs are drawn too: the hangar's model and its camera, the
 briefing map's scroll and markers, the cursors, the panels that slide, the
 fades and the title's sky move at the display's rate, while the game's
@@ -399,7 +399,7 @@ GTE's depth units. Two faces that overlap, nearly as far, change places in
 that order from one update to the next as the model turns, and the farther
 was drawn over the nearer, then under it again: the model flickered
 through itself. The console does the same; at 240 frames a second each
-order held for the four frames of its update. With `depth=on` and
+order held for the four frames of its update. With `depthbuffer=on` and
 `vertices=native` each of their polygons is drawn by its depths
 (`PsyX_Depth_Add`): each corner at the depth the GTE projected it at,
 tested per pixel among the model's faces, the later of two faces in one
@@ -414,7 +414,7 @@ turning, 93 and none. At the console's rate the game's order fights as
 often (85 in 171 updates of the controller and 439 in 276 of the hangar,
 counted at every point the faces cover; none with depths). The
 `menus-models-hangar` and `menus-models-keycfg` tests check it against
-`depth=off` ([testing](testing.md)).
+`depthbuffer=off` ([testing](testing.md)).
 
 The movies play at their own rate.
 
@@ -422,13 +422,13 @@ The movies play at their own rate.
 
 `framerate=console` keeps one frame per update, as the console: in the
 menus each of the game's 60 a second shown once, paced by the game's wait
-for the vertical blank; `framerate=display` (the default once playtests
+for the vertical blank; `framerate=interpolation` (the default once playtests
 agree) draws at the display's rate. Changed in the menus, either takes
 effect at the next frame; in the flight, at the game's next step. Interpolation
 needs no other setting: with `vertices=console` the frames in between still
 draw at whole pixels.
 
-`logic=display` (0.6, [roadmap](roadmap.md)) goes further: the logic is
+`framerate=deltatime` (0.6, [roadmap](roadmap.md)) goes further: the logic is
 stepped once a frame, by the time the frame took, and nothing is drawn a
 game step behind. How a display's timing is taken
 ([architecture](architecture.md#the-displays-own-steps)):
@@ -445,7 +445,7 @@ game step behind. How a display's timing is taken
 | paused, or the settings menu open | steps as usual: the counts stand while paused, the game is given nothing while the menu is open |
 
 A display slower than 30 a second, or a computer that cannot draw 30
-frames a second, plays the game slower, as `logic=console` does. The
+frames a second, plays the game slower, as `framerate=console` does. The
 shortest step is a 32nd of a game step: on a display faster than 960 a
 second the game would run fast.
 
@@ -467,7 +467,7 @@ text and numbers) is drawn at the logic's time but changes 30 times a
 second.
 
 The settings: `model=replay` draws the player's aircraft from the logic
-too, as the other views do; a change of `logic` or `framerate` from the
+too, as the other views do; a change of `framerate` from the
 menu waits for a whole game step (at most a 30th of a second); the
 settings menu and the pause leave the steps going.
 
@@ -500,7 +500,7 @@ By logs and rules, as the rest ([testing](testing.md)):
 
 - **The game is unchanged.** A development build logs a digest of the
   game's state at each update (the player's pose, the objects' table, the
-  random seed). Over a mission, `framerate=display` with a fixed number of
+  random seed). Over a mission, `framerate=interpolation` with a fixed number of
   draws per update under `--fast` must log the same digests as
   `framerate=console`; and every campaign and mission test passes with it
   on.

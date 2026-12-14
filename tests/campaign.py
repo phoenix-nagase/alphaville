@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Checks the campaign at a logic rate (docs/testing.md, the campaign
-tests): a run of the campaign with logic=display or a development build's
+tests): a run of the campaign with framerate=deltatime or a development build's
 --logic-dt, against the same campaign with the console's logic (the
 baseline), each line of results said as a flight ends and as the next
 begins (--log is not needed: src/game/develop.c,
@@ -24,7 +24,7 @@ alphaville_develop_results).
   whatever the logic's steps: nothing may differ.
 - The steps add up: the logic's clock comes to the game's steps.
 
-tests/CMakeLists.txt, the campaign-logic tests (logic=display, with steps of
+tests/CMakeLists.txt, the campaign-logic tests (framerate=deltatime, with steps of
 1, a half, 5/24 and a jittered display's).
 
     tests/campaign.py [BASELINE] WORK

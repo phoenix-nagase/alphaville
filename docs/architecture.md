@@ -80,7 +80,7 @@ the platform keeps the mechanism:
 | The game registers | With | The platform keeps |
 |---|---|---|
 | the release it plays: title, region, volume, program | `alphaville_disc_expect` | finding, opening and checking the image; the messages |
-| its settings' rows, in the menu's order (`src/game/config.c`) | `alphaville_settings_register` | reading, saving and changing them; its own rows `edges`, `dither`, `sprites`, `resample` and `trace`, placed among the game's by `ALPHAVILLE_SETTING_PLATFORM` |
+| its settings' rows, in the menu's order (`src/game/config.c`) | `alphaville_settings_register` | reading, saving and changing them; its own rows `edges`, `dithering`, `sharpbilinear`, `resample` and `trace`, placed among the game's by `ALPHAVILLE_SETTING_PLATFORM` |
 | its buttons, analog inputs, numbers, presets, the settings' keys and `controls.cfg`'s comments on them (`src/game/controls.c`) | `alphaville_input_register` | parsing and writing `controls.cfg`, `mode` and `rumble`, the record, the menu's button |
 | the menu's kinds, and its groups of rows (the Extras, `src/game/extras_menu.cpp`) and an event hook | `alphaville_overlay_kinds`, `alphaville_overlay_group`, `alphaville_overlay_events` | the menu, the notes, the settings' keys |
 | the motion trace's groups and lists by name | `alphaville_trace_names` | `trace=on`, F9, the file |
@@ -88,8 +88,8 @@ the platform keeps the mechanism:
 
 What stays the game's: the settings whose apply sets what the game's
 replaced code reads (`vertices` and the other drawing settings,
-`framerate`, `logic`, `distance`, `retarget`, `widescreen`, `hud`, `lines`, `model`,
-`filtering`, whose meshes are drawn only with `vertices=native`; `text`,
+`framerate`, `drawdistance`, `retarget`, `widescreen`, `hud`, `thinlines`, `model`,
+`bilinear`, whose meshes are drawn only with `vertices=native`; `text`,
 `pictures` and `movies`, which are for the game's pages and screens), the look,
 the throttle and the target view, which the game's replaced code asks for
 by name (`alphaville_input_axis`, `alphaville_input_held`,
@@ -508,7 +508,7 @@ blank, the flight and the demo for two since the last wait (30 frames a
 second). PsyCross counts the blanks from the host's clock, so the game
 keeps its rate whatever the window's.
 
-**The flight at the display's rate** (`framerate=display`,
+**The flight at the display's rate** (`framerate=interpolation`,
 [settings](settings.md), [plan](refresh-rate.md)). The port's `flt_frame`
 (`src/game/replace/dat00/flt_main.c`) runs the game's frame, then draws
 more frames before the next update. Those frames are the game's frame with
@@ -545,7 +545,7 @@ one, so that the count of frames for each update holds steady (four at 120
 Hz) rather than drifting by a frame now and then.
 
 The menus (the title's and the briefings' screens, `sys_mode` 2 and 3)
-update 60 times a second. With `framerate=display` the port has PsyCross
+update 60 times a second. With `framerate=interpolation` the port has PsyCross
 keep each of their scenes and draw it again between the last two
 (`PsyX_Between_*`, [refresh rate](refresh-rate.md)): the update's frame at
 the scene before's places when it is shown, and the frames between in the
@@ -562,7 +562,7 @@ cut (`PsyX_Between_Cut`): the new screen's first scene is drawn as it is,
 with nothing between it and the last one of the screen before. With
 `framerate=console` the menus' scenes are not kept: one frame is shown for
 each update, and the game's `VSync` waits as the console's. A change of
-`framerate` or `logic` waits for a step of the flight's
+`framerate` waits for a step of the flight's
 (`alphaville_settings_step`); in the menus `PutDispEnv` puts it in effect
 at once.
 
@@ -669,7 +669,7 @@ one logic step for each frame it draws. What is not converted yet, which
 for now is all of the game's step, runs in the logic step that completes a
 game step, and there the game counts it: a count is always the whole part
 of its time. A logic step that completes none draws a frame between the
-last two game steps, at the clock's fraction, as `framerate=display` does;
+last two game steps, at the clock's fraction, as `framerate=interpolation` does;
 one that completes two or more (a step longer than the game's) runs the
 game's step for each, one after the other. The game reads the controls
 before each call of `flt_frame`, for its step, so a call starts with the
@@ -694,11 +694,11 @@ what is converted:
   the game's step that reads `count == n` runs: within a 30th of a second
   of the console's time either way.
 
-`logic=display` ([settings](settings.md)) turns it on: the step's length
+`framerate=deltatime` ([settings](settings.md)) turns it on: the step's length
 is then the time the display's frame took
 ([below](#the-displays-own-steps)), a half under `--fast`, and whatever a
 development build's `--logic-dt` says ([releases](release.md)). With
-`logic=console`, the default, each of the game's frames is a logic step
+`framerate=console`, the default, each of the game's frames is a logic step
 of 1 on the same clock, so converted code asks it the same way.
 
 ### What the clock runs
@@ -746,7 +746,7 @@ heed the pause runs once a frame drawn.
 | The radio's times (`hud_phase_events`, `hud_msg.c`) | `PERFRAME(timer)`: the banners, calls and queued messages at a step of the phase's or the stage's count; the holds of a message's and an alarm's priority and the wait for an alarm's second sound, a frame at a time | in each frame between, what is at a count done again, and the holds counted down: at 144 a second a message's hold of 30 steps over after 6, an alarm's second sound after 4 steps, not 18 | a frame between is shown counts nothing is at and holds that do not run; the frame of the logic step that completes the game step does it once |
 | The HUD's tones (`snd_play`, `font_print.c`) | `PERFRAME(timer)`: the seeker's and the warning's tones, started when a timer of the HUD's is at a count | started again by each frame between, the timer standing as when paused, each time on a voice picked anew | a frame between starts no sound |
 
-The last two hold for `framerate=display` with the console's logic too,
+The last two hold for `framerate=interpolation` with the console's logic too,
 whose frames between are the same.
 
 Not converted, and why: the countdowns the game's step sets and steps
@@ -845,7 +845,7 @@ are. A thing made in the last game step is drawn where it was made. So
 the frames between no longer place the missiles and the rounds between
 two poses, and the debris, the smoke and the explosions, which stood for
 a game step before, move, turn, fade and change pictures with the frames.
-With the console's logic and `framerate=display` the clock's steps are
+With the console's logic and `framerate=interpolation` the clock's steps are
 the game's, the state kept is that of the game's steps, and the same code
 places the things between the last two. Paused, nothing is stepped or
 placed. The replay after a mission and the title's demo step the sprites
@@ -1183,7 +1183,7 @@ pixel in those frames.
 
 ### The display's own steps
 
-With `logic=display` on a display, each logic step is as long as the
+With `framerate=deltatime` on a display, each logic step is as long as the
 display's last frame took: the time since the last was taken, measured
 once a logic step, at the end of the step before, by `alphaville_frame_step`
 (`src/game/frame.c`), and made a step by `alphaville_clock_frame`
@@ -1240,7 +1240,7 @@ and drew the poses a game step behind for that frame, a step back in the
 picture at each hitch). Paused, the logic steps go on, the counts stand
 and nothing converted runs, as above; with the settings menu open the
 game is given nothing ([Settings during play](#settings-during-play))
-and the steps go on. A change of `logic` or `framerate` waits for a
+and the steps go on. A change of `framerate` waits for a
 whole time, as before.
 
 **What it measures.** The `logic-display` tests fly mission 1 with a
@@ -1264,7 +1264,7 @@ under `--fast` (`--logic-dt display:R:FILE`, [releases](release.md)).
 **On the web** a frame is shown, and the player's input taken, only when
 the program gives the browser its turn. The game's VSync gives it when
 it waits (PsyCross's wait for the vertical blank sleeps); a paced frame
-(`framerate=display`, `logic=display`) does not wait there, and a
+(`framerate=deltatime`) does not wait there, and a
 browser's swap does not wait for the display, so the flight ran its
 frames back to back and the page froze: in Chrome, from the moment
 either setting took effect, no frame of the page's own was drawn and no
@@ -1472,7 +1472,7 @@ console draws it; were that a near polygon on some frames and not others,
 its texture would flicker between the two, so few have part of their
 corners (under 1% over the demo's low flight over the city, the
 `subpixel-near` test). In mission 1's flight over nine in ten polygons are drawn
-in perspective. `textures=console` turns it off.
+in perspective. `perspective=off` turns it off.
 
 **Meshes.** The fork can also be given polygons in 3D and draw them as a
 modern game's (`PsyX_Mesh_*`, `PsyX_public.h`; the [plan](native-3d.md)
@@ -1581,11 +1581,11 @@ as meshes instead of projecting them
   nor, for a far cell, from 0x880; past entry 0x780 a far face has the
   neutral colour and its palette's faded copy, a step every 16 entries,
   and a far quad of level 4 is fanned in four, each piece faded by its own
-  depth; with `far=console` a far face with the flag for it has its
+  depth; with `mipmapping=off` a far face with the flag for it has its
   second, half-size set of texture places, and with the default its first
   at every distance (below). Each face is a mesh of its own, linked at its
   entry in the order the game adds its polygons, so what covers what is
-  unchanged with `depth=off`, and decided by the depths with the default.
+  unchanged with `depthbuffer=off`, and decided by the depths with the default.
 - **Nothing is cut.** The game cuts a near face in four, up to four times
   as it comes closer, each cut's texture places halved and rounded down;
   here it is drawn whole with its own. The cuts do one more thing: each
@@ -1607,7 +1607,7 @@ as meshes instead of projecting them
   a cell under the aircraft when low; those are now drawn, and the GPU
   clips them.
 
-With `vertices=precise` or `console`, or `textures=console` (a mesh is
+With `vertices=precise` or `console`, or `perspective=off` (a mesh is
 always in perspective), the game's own functions draw the ground as
 before. In the test's low flight the game's polygons shift their textures
 by up to 2.4 pixels where they are cut, and in a hilly mission by up to
@@ -1663,7 +1663,7 @@ are alike (the `models-mesh` and `models-picture` tests,
 [testing](testing.md)); what the meshes no longer do is in the
 [plan](native-3d.md#the-models-done).
 
-With `vertices=precise` or `console`, or `textures=console`, the game's
+With `vertices=precise` or `console`, or `perspective=off`, the game's
 own functions draw the models as before.
 
 **The effects as meshes** (`vertices=native` too;
@@ -1734,7 +1734,7 @@ What it showed is in the [plan](native-3d.md#the-camera-done).
 
 **Filtering, smooth edges and dithering** are the fork's, each a call the
 settings make (`src/game/config.c`, `src/platform/settings.c`). `PsyX_Mesh_SetFilter(1)`
-(`filtering=smooth`) filters the meshes' textures in the fragment shader:
+(`bilinear=on`) filters the meshes' textures in the fragment shader:
 the four texels about a pixel, each fetched from VRAM and looked up in its
 palette, then weighed by nearness (bilinear); a texel the console does not
 draw (all zero) has no weight, and whether the pixel is see-through is the
@@ -1744,14 +1744,14 @@ draws only at the very edge; `PsyX_Mesh_Rect` gives another) and no texel
 is taken from outside it: textures lie side by side in VRAM, and a
 neighbour's would otherwise show along the edges. Polygons that are not
 meshes (the HUD, the text, the menus) are drawn as before.
-`PsyX_SetScreenSamples(4)` (`edges=smooth`) makes the screen's render
+`PsyX_SetScreenSamples(4)` (`msaa=on`) makes the screen's render
 targets of multisampled renderbuffers; the texture the window is shown
 from, and that the game's reads of its frame buffer come from, is their
 resolved copy, brought up to date for the rectangle read. `PsyX_SetDither(0)`
-(`dither=off`) leaves out the pattern the shader adds to the polygons the
+(`dithering=off`) leaves out the pattern the shader adds to the polygons the
 console dithers.
 
-**Thin lines.** `PsyX_SetLineWidth(0.5)` (`lines=thin`, in the flight and
+**Thin lines.** `PsyX_SetLineWidth(0.5)` (`thinlines=on`, in the flight and
 the demo: `src/game/view.c`) draws the console's lines (the HUD's pitch
 ladder, sight, radar, frames and marks) half a console's pixel wide, a
 whole number of the window's pixels and at least one, where the console's
@@ -1760,7 +1760,7 @@ lies in the console's pixels it covers: in their middle, or, for a
 polyline of three or four points (the radar's frame is two, each a corner
 of it), against the inside of the shape, its ends too, so that a box's
 corners meet and its sides still touch what fills it (the radar's dark
-square). The places of the lines are the game's; with `lines=console` they
+square). The places of the lines are the game's; with `thinlines=off` they
 are drawn as before.
 
 **Filters for the 2D.** `pictures`, `text` and `movies` are filters of
@@ -1771,7 +1771,7 @@ movies' textures (`PsyX_SetPictureFilter`, `PsyX_SetTextFilter`,
 gives the first two to the fork at the end of each frame, for the screen
 the next is drawn in.
 
-**Sharp 2D.** `PsyX_SetSharp2D(1)` (`sprites=sharp`) is for the scales
+**Sharp 2D.** `PsyX_SetSharp2D(1)` (`sharpbilinear=on`) is for the scales
 that are not whole ([what it does](native-3d.md#the-2d-sharp-at-every-window-size)).
 When the fork makes the vertices of a textured rectangle, or of a textured
 quad that is an upright rectangle of the screen and of its texture with no
@@ -1802,7 +1802,7 @@ marked, for `--log settings`.
 
 **Far textures and depths** are the fork's too
 ([what they are for](native-3d.md#far-textures-and-depths-done)).
-`PsyX_Mesh_SetAverage(1)` (`far=smooth`) averages a mesh's texture where
+`PsyX_Mesh_SetAverage(1)` (`mipmapping=on`) averages a mesh's texture where
 it is drawn smaller than it is: the fragment shader takes how far the
 place in the texture moves from a pixel to the next, across and down, and
 where either is more than a texel it fetches the texels at two places a
@@ -1810,7 +1810,7 @@ texel along each (up to 16, and 64 in all), within the polygon's
 rectangle, each through its palette; the colour is the mean of those the
 console draws, and the fragment's alpha their share, by which the pixel
 is blended over what is there (a blend of its own, for polygons that are
-not see-through). Filtered too (`filtering=smooth`), each of those places
+not see-through). Filtered too (`bilinear=on`), each of those places
 is the four texels about it weighed by nearness, at one place a texel
 along each way (up to 8, and 16 in all): a box of bilinear taps, the
 equivalent of a mipmap's trilinear filtering for textures that are
@@ -1819,7 +1819,7 @@ the place in the texture does where the nearest texels step from one to
 the next (the filtered far ground's shimmer), and meets the filtered
 texel near. With it the port gives a far face of the ground its
 first set of places in the texture, not the game's half-size copy
-(`flt_main_ground.inc`). `PsyX_Mesh_Depth(mode, nearer)` (`depth=on`)
+(`flt_main_ground.inc`). `PsyX_Mesh_Depth(mode, nearer)` (`depthbuffer=on`)
 sets the depth test of what is added to meshes from then on: written,
 tested only, or none. Depth-tested meshes are drawn in runs of their own
 with the GL's test on; everything else, the console's packets and the
@@ -1831,7 +1831,7 @@ when the next packet that is not a mesh comes, or at the table's end.
 The port's choice of mode for each kind of thing is `ground_depth_mode`'s
 (`flt_main_ground.inc`).
 
-**Shading per pixel** (`shading=pixel`). The console shades at corners:
+**Shading per pixel** (`pixellighting=on`). The console shades at corners:
 the game has the coprocessor light a normal for each corner of the
 player's aircraft seen from behind (`mdl_draw_lit`: its NCT and NCS), and
 fades a far face of the ground by giving it one of 16 copies of its
@@ -2067,7 +2067,7 @@ controls as on the console. With the console's screen, a 4:3 window or
 the game is the console's, state for state (the `retarget-wide` and
 `retarget-original-wide` tests).
 
-**The draw distance.** With `distance=far` or `farther` the meshes are
+**The draw distance.** With `drawdistance=far` or `farther` the meshes are
 given further out than the game draws ([draw distance](draw-distance.md)):
 the port's `map_draw_rows`, `map_draw_rows_high` and `map_draw_objs` hand
 over to loops of its own (`src/game/replace/dat00/flt_main_distance.inc`)
@@ -2310,10 +2310,10 @@ kind:
 
 - between two frames (`alphaville_settings_frame`, from
   `alphaville_PutDispEnv` once the frame is shown and before the next is
-  begun): all the graphics settings, `distance`, `retarget` and `trace`. What they set is read
+  begun): all the graphics settings, `drawdistance`, `retarget` and `trace`. What they set is read
   while a frame is built or drawn (`retarget` as the HUD picks the target, hud_update_targets; PsyCross's sub-pixel vertices, its
   meshes' filtering and averaging, its sharp 2D, its dither, the screen's render target,
-  made again with the samples `edges` asks for at the next frame; the
+  made again with the samples `msaa` asks for at the next frame; the
   view's width, the HUD's anchors and lines, worked out each frame by
   `alphaville_view_frame`; the flags the game's replaced drawing reads for
   the ground, the models and the effects as meshes, their depths, the
@@ -2321,17 +2321,17 @@ kind:
   with one set of them.
 - at a step of the game's (`alphaville_settings_step`, from `frames_run`
   in `flt_main.c` at a call of the game's frame with no game step owed):
-  `framerate` and `logic`, which say how a call steps and draws. The
+  `framerate`, which says how a call steps and draws. The
   logic's clock must be at a whole step of the game's for its fraction to
-  mean the same to both (`logic=console` takes each step as 1): with
-  `logic=display` and a change waiting, the call's first logic step, the
+  mean the same to both (`framerate=console` takes each step as 1): with
+  `framerate=deltatime` and a change waiting, the call's first logic step, the
   one that completes a game step, is cut to end exactly there, the call
   ends with it, and the next begins with the change in effect. The fine
   state ([amounts per step](#amounts-per-step)) is left as it is: at a
   whole step it is where the game's step put it. Mission 1 flown with
-  `logic` switched four times on the game's time has every state digest
+  `framerate` switched between `deltatime` and `console` four times on the game's time has every state digest
   and every count of things that arrived where the game's step put them
-  (and of those off) the same as flown with `console` or with `display`
+  (and of those off) the same as flown with `console` or `deltatime`
   throughout.
 
 A setting the table marked as taking effect at the next start would be
@@ -2423,7 +2423,7 @@ with `VSync(0)`. With `vertices=native` its model is drawn as meshes:
 with a colour a corner (`mmdl_draw_gt`, brief_main.c) are given then as the
 flight's are ([resolution](#resolution)). Elsewhere the menus' models stay
 the game's packets: the hangar's aircraft, the dark ones beside it
-(`mmdl_draw_dark`) and KEY CONFIG's controller. With `depth=on` each
+(`mmdl_draw_dark`) and KEY CONFIG's controller. With `depthbuffer=on` each
 packet their drawing queued is given to `PsyX_Depth_Add`, and PsyCross
 draws it by the depths the GTE projected its corners at, tested per pixel
 among the model's faces, rather than by the game's order of their middles,

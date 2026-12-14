@@ -198,14 +198,14 @@ void alphaville_view_frame(void)
     view_menus = view_wide && menus;
     if (view_menus)
         alphaville_view_menu_frames++;
-    /* framerate=display: the menus' next frame kept, and drawn between
+    /* framerate=interpolation: the menus' next frame kept, and drawn between
        (frame.h, alphaville_frame_menus). */
     alphaville_frame_menus(alphaville_view_menus_now());
-    /* lines=thin: the HUD's lines half a console's pixel wide, at the
+    /* thinlines=on: the HUD's lines half a console's pixel wide, at the
        window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
     view_line = view_thin_lines && flight ? 0.5f : 1.0f;
     PsyX_SetLineWidth(view_line);
-    /* pictures=smooth, scale2x: the menus' pictures filtered; text=smooth,
+    /* pictures=bilinear, scale2x: the menus' pictures filtered; text=bilinear,
        scale2x: the flight's and the menus' text. */
     PsyX_SetPictureFilter(menus ? view_pictures : 0);
     PsyX_SetTextFilter(flight || menus ? view_text : 0);

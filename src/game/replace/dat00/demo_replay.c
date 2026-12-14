@@ -1,5 +1,5 @@
 /* Which frame of a recording was loaded, for the frames drawn between the
-   game's (framerate=display, flt_main.c): the replays and the title's demo
+   game's (framerate=interpolation, flt_main.c): the replays and the title's demo
    play a recording a frame each update (demo_replay_load_frame), and the
    frames between are drawn between two frames of it only when they follow
    one another. */

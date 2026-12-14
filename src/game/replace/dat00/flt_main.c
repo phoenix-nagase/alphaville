@@ -39,7 +39,7 @@
    and so are the effects: the gun's rounds, the smoke, the explosions,
    the shadow, the exhausts, the rain, the stars and the debris
    (flt_main_effects.inc). As meshes they can be drawn further out than
-   the console draws them (distance=far, flt_main_distance.inc). */
+   the console draws them (drawdistance=far, flt_main_distance.inc). */
 REPLACES(flt_frame)
 REPLACES(flt_draw)
 REPLACES(obj_draw_all)
@@ -68,7 +68,7 @@ void PsyX_Trace_Object(int group, int object); /* PsyCross */
 /* --- Draw distance (docs/draw-distance.md; flt_main_distance.inc)
 
    The scale of the scene being drawn: 1, the console's distances, or
-   distance=far's 2 or farther's 4 (src/game/config.c), read when map_draw
+   drawdistance=far's 2 or farther's 4 (src/game/config.c), read when map_draw
    begins a scene, so that a change of the setting falls between two.
 
    The scene's order table (display slot 3's) has 0x880 entries of 16
@@ -517,7 +517,7 @@ static void models_list(void)
 static void objects_all(void)
 {
     BELLISSIMA(obj_draw_all)();
-    distance_models(); /* those past the game's distance (distance=far) */
+    distance_models(); /* those past the game's distance (drawdistance=far) */
 }
 
 /* The game's obj_draw_all, its models listed. */
@@ -751,11 +751,11 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
 /* --- The flight at the display's rate (docs/refresh-rate.md) ------------
 
    flt_frame is the game's frame: it updates the world (unless paused),
-   draws it and shows it, 30 times a second. With framerate=display the
+   draws it and shows it, 30 times a second. With framerate=interpolation the
    port then draws more frames before the next update, as many as the
    display shows until it is due (src/game/frame.c,
    alphaville_frame_between); a development build's --draws N draws N - 1,
-   by count, and so does framerate=display under virtual time (--fast), 1.
+   by count, and so does framerate=interpolation under virtual time (--fast), 1.
 
    A frame between is the game's frame with its update left out, as when
    paused (sys_paused, which the HUD's counters and blinking heed too), but
@@ -2875,14 +2875,14 @@ static int frames_demo;
 
 /* --- The logic's steps
 
-   logic=display (docs/architecture.md, "The clock"): the logic is stepped
+   framerate=deltatime (docs/architecture.md, "The clock"): the logic is stepped
    once a frame drawn, each step dt game steps long (30ths of a second), by
    the logic's clock (src/game/clock.h). The game's own step, which holds
    everything not yet made a function of dt, runs in the logic step that
    completes a game step, and counts it there (sys_frame_count,
    flt_phase_time, plr_stage_time, the whole parts of the clock's times);
    the other logic steps draw a frame between, at the clock's fraction, as
-   framerate=display draws them. With dt 1 each logic step is the game's
+   framerate=interpolation draws them. With dt 1 each logic step is the game's
    frame, as the console's.
 
    The step's length is the time the display's frame took (frame.c,
@@ -3241,7 +3241,7 @@ void alphaville_demo_frames(void (*frame)(void), void (*between)(void))
    horizon's band along by its heading, each rounded to the console's
    pixel. In a window larger than the console's picture the sky moved in
    steps of those pixels, and with frames drawn between the game's
-   (framerate=display), where it moves a fraction of one, it stepped on
+   (framerate=interpolation), where it moves a fraction of one, it stepped on
    some frames and not on others. Each corner it placed is worked out
    again without the rounding, and given to PsyCross's table of where
    vertices fall between pixels (vertices=precise; PsyX_Subpixel_Place),
@@ -3650,7 +3650,7 @@ int map_draw_objs(int *pos, Scratch3F24 *w)
     unsigned char *a;
 
     if (ground_native && distance_scale() > 1) {
-        distance_objects(pos, w); /* Alphaville: further out (distance=far) */
+        distance_objects(pos, w); /* Alphaville: further out (drawdistance=far) */
         return 0;
     }
     for (i = 0; i < map_obj_count; i++) {
@@ -3780,7 +3780,7 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
     unsigned char *a;
 
     if (ground_native && distance_scale() > 1) {
-        distance_cells(w, h, 0); /* Alphaville: further out (distance=far) */
+        distance_cells(w, h, 0); /* Alphaville: further out (drawdistance=far) */
         return;
     }
     for (; y <= w->s.map.area.box.z1; y++, idx++) {
