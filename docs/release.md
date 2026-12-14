@@ -77,7 +77,7 @@ log (and the standard error) for every `SECONDS` of the frames drawn,
 wherever they are (the title, the menus, a flight; `src/game/frame_report.c`):
 
 ```
-alphaville: frame report: 2560x1080, distance=farther far=smooth farbits=16 edges=smooth vertices=native filtering=console shading=pixel depth=on framerate=display logic=display widescreen=on trace=off; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
+alphaville: frame report: 2560x1080, drawdistance=farther mipmapping=on farbits=16 msaa=on vertices=native bilinear=off pixellighting=on depthbuffer=on framerate=deltatime widescreen=on trace=off; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
 ```
 
 The window's drawing size in pixels; the settings that change what a frame
@@ -428,7 +428,7 @@ drawn so far, which `--trace-motion` counts by:
   the first box's target (-1 for none) and its corner with its part of a
   pixel. `aim: frame N missiles SLOT:TARGET ...`: each missile in flight
   toward a target.
-- `display`: with `logic=display` (or `--logic-dt display:...`), each
+- `display`: with `framerate=deltatime` (or `--logic-dt display:...`), each
   frame of the display's as the logic's step takes it: its time in ms,
   the display's rate, how it was taken (on time, measured, a wait,
   capped, the shortest) and the step it made
@@ -440,17 +440,17 @@ drawn so far, which `--trace-motion` counts by:
   then what they changed in it: the meshes drawn, the polygons' vertices
   placed between the console's pixels and the polygons drawn in
   perspective (each of all), the samples of a pixel of the screen's render
-  target (`edges`), the ground's far faces given their whole picture
-  (`far`), the view's size in the console's pixels (`widescreen`), the
-  HUD's corners at the window's (`hud`) and its lines' width (`lines`),
-  the 2D primitives whose textures were drawn sharp (`sprites`),
+  target (`msaa`), the ground's far faces given their whole picture
+  (`mipmapping`), the view's size in the console's pixels (`widescreen`), the
+  HUD's corners at the window's (`hud`) and its lines' width (`thinlines`),
+  the 2D primitives whose textures were drawn sharp (`sharpbilinear`),
   the player's aircraft from its whole model (`model`), the frames the
   trace keeps (`trace`), the sound's resampling (`resample`: 0 the
   console's, 1 linear, 2 sinc), what was drawn past the console's distances
-  (`distance`: `past cells N faces N objects N models N effects N`, the
+  (`drawdistance`: `past cells N faces N objects N models N effects N`, the
   ground's cells and their faces, the map's objects, the aircraft, ground
   units and missiles, and the effects); the flight's frames, updates
-  and logic steps so far (`framerate`, `logic`); the pictures, the
+  and logic steps so far (`framerate`); the pictures, the
   text's primitives and the movie's quads drawn filtered (`pictures`,
   `text`, `movies`: `pictures N text N movie N`); and the game's models
   of the player's aircraft drawn, the player's own model drawn for them,
@@ -498,7 +498,7 @@ drawn so far, which `--trace-motion` counts by:
 
 `--logic-dt N` or `N/D` steps the flight's logic by the clock
 ([architecture](architecture.md#the-clock)), each step `N/D` of the
-game's own, a 30th of a second, whatever `logic` says in the settings: `1`
+game's own, a 30th of a second, whatever `framerate` says in the settings: `1`
 is the game's step by way of the clock, `1/2` two logic steps for each of
 the game's (60 a second), `5/24` 144 a second, `3/2` 20; from `1/32` to
 `4`. With steps shorter than the game's a frame is drawn for each, those
@@ -513,7 +513,7 @@ the frames drawn from them, and the game steps that were the game's own,
 summed over a change of the controls, or left to the game's step, with
 the first of those.
 
-`--logic-dt display:R` steps it as `logic=display` does on a display of
+`--logic-dt display:R` steps it as `framerate=deltatime` does on a display of
 `R` a second, each frame's step its own length, but the frames' times
 given rather than measured: they go through the same conversion as the
 measured ones ([architecture](architecture.md#the-displays-own-steps)),
@@ -593,10 +593,10 @@ settings and saves, made if it is not there, instead of the player's.
 
 `--draws N` draws `N` frames of the flight (its replay and the title's
 demo too) for each of the game's updates,
-by count rather than by the clock, as `framerate=display` draws them
+by count rather than by the clock, as `framerate=interpolation` draws them
 between ([settings](settings.md), [plan](refresh-rate.md)): for a test
 under `--fast`, where there is no display to keep pace with
-(`framerate=display` alone draws two there). `--quit` then prints the
+(`framerate=interpolation` alone draws two there). `--quit` then prints the
 frames drawn, the updates, and how many updates were drawn in how many
 frames; and the things placed between two updates and those drawn where
 they are, of them those in a recording's frames; and the same for the
@@ -604,7 +604,7 @@ effects (the smoke, the explosions, the shadow, the debris), each drawn
 where it is at its first update.
 
 `--menus-rate R` (60 to 480; 120 when not given) is the display the menus
-are drawn for under `--fast` with `framerate=display`: its frames at each
+are drawn for under `--fast` with `framerate=interpolation`: its frames at each
 `R`th of a second, the game's updates at each 60th, each frame drawn at its
 share of the way between the last two ([plan](refresh-rate.md)). `--quit`
 then prints the menus' frames shown, their updates, the frames between,
@@ -733,7 +733,7 @@ scenes (the title's demo over its city, mission 16's canyon), at two window
 sizes and with each graphics setting on its own, and prints the table of
 [native 3D](native-3d.md#frame-cost); other scenes (mission 1's open sea,
 missions 4, 25 and 7, many targets and much ground), settings together
-(`distance=far+edges=console`), the display's frames and logic at a rate
+(`drawdistance=far+msaa=off`), the display's frames and logic at a rate
 (`--display 240`) and the parts and counts (`--parts`) are its options.
 
 ### What the game draws: `--gpudump`

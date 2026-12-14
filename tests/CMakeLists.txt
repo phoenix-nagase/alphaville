@@ -209,7 +209,7 @@ if(Python3_FOUND)
     endforeach()
 
     # The menus at the display's rate: the campaign's start, as above, with
-    # framerate=display on a display of 60, 120 and 144 frames a second,
+    # framerate=interpolation on a display of 60, 120 and 144 frames a second,
     # against framerate=console; and the motion of the menus' frames at 120
     # against the console's over the same time, and their frames between
     # against the updates' (tests/menus_rate.py).
@@ -219,7 +219,7 @@ if(Python3_FOUND)
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-rate-${_rate}
             "-DARGS=${_menus};--menus-rate;${_rate}"
             "-DBASELINE=${_menus}"
-            "-DSETTINGS=framerate=display" "-DBASELINE_SETTINGS=framerate=console"
+            "-DSETTINGS=framerate=interpolation" "-DBASELINE_SETTINGS=framerate=console"
             "-DEXPECT=mission 1 ends as won"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;${_rate}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -228,7 +228,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-rate-motion
         "-DARGS=${_menus};--menus-rate;120;--trace-menus;--trace-motion;${_work}/menus-rate-motion/motion.txt:7000:600"
         "-DBASELINE=${_menus};--trace-menus;--trace-motion;${_work}/menus-rate-motion/baseline-motion.txt:3500:300"
-        "-DSETTINGS=framerate=display" "-DBASELINE_SETTINGS=framerate=console"
+        "-DSETTINGS=framerate=interpolation" "-DBASELINE_SETTINGS=framerate=console"
         "-DEXPECT=mission 1 ends as won"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;motion"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -237,7 +237,7 @@ if(Python3_FOUND)
     add_test(NAME menus-rate-options COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-rate-options
         "-DARGS=--title;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-options.txt;--quit;24;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-rate-options/motion.txt:0:7000"
-        "-DSETTINGS=framerate=display"
+        "-DSETTINGS=framerate=interpolation"
         "-DEXPECT=s: quit"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;options"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -245,12 +245,12 @@ if(Python3_FOUND)
     # The menus' models at 240 frames a second drawn by their depths: the
     # hangar's aircraft as it is changed and KEY CONFIG's controller as it
     # tilts, their faces no longer changing places from one update to the
-    # next, against depth=off's, the game's order (tests/menus_models.py).
+    # next, against depthbuffer=off's, the game's order (tests/menus_models.py).
     add_test(NAME menus-models-hangar COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-models-hangar
         "-DARGS=--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;101;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/motion.txt:20800:1200"
         "-DBASELINE=--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;101;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/baseline-motion.txt:20800:1200"
-        "-DSETTINGS=framerate=display;depth=on" "-DBASELINE_SETTINGS=framerate=display;depth=off"
+        "-DSETTINGS=framerate=interpolation;depthbuffer=on" "-DBASELINE_SETTINGS=framerate=interpolation;depthbuffer=off"
         "-DEXPECT=s: quit"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_models.py;hangar"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -258,7 +258,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-models-keycfg
         "-DARGS=--title;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-keycfg.txt;--quit;18;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-keycfg/motion.txt:3500:700"
         "-DBASELINE=--title;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-keycfg.txt;--quit;18;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-keycfg/baseline-motion.txt:3500:700"
-        "-DSETTINGS=framerate=display;depth=on" "-DBASELINE_SETTINGS=framerate=display;depth=off"
+        "-DSETTINGS=framerate=interpolation;depthbuffer=on" "-DBASELINE_SETTINGS=framerate=interpolation;depthbuffer=off"
         "-DEXPECT=s: quit"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_models.py;keycfg"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -361,8 +361,8 @@ if(Python3_FOUND)
     # (filtered in the menus, not in the flight; the state the same); the
     # text with text=scale2x through the same (filtered in the menus and
     # in the flight, the pictures not; the state the same), against
-    # text=console, which filters none; and the movie after the logos with
-    # movies=cubic (its two halves filtered in every frame).
+    # text=nearest, which filters none; and the movie after the logos with
+    # movies=bicubic (its two halves filtered in every frame).
     set(_pictures "--mission;1;--window;1440x1080;--finish;won:5;--press;cross:3,start:5;--quit;75;--log;state,filters")
     add_test(NAME filters-pictures COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/filters-pictures
@@ -377,19 +377,19 @@ if(Python3_FOUND)
         "-DARGS=${_pictures}"
         "-DSETTINGS=text=scale2x"
         "-DBASELINE=${_pictures}"
-        "-DBASELINE_SETTINGS=text=console"
+        "-DBASELINE_SETTINGS=text=nearest"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/filters.py;text"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     add_test(NAME filters-movies COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/filters-movies
         "-DARGS=--window;1440x1080;--quit;30;--log;filters"
-        "-DSETTINGS=movies=cubic"
+        "-DSETTINGS=movies=bicubic"
         "-DBASELINE=--window;1440x1080;--quit;30;--log;filters"
         "-DEXPECT=alphaville"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/filters.py;movies"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # The draw distance (distance=far, farther; tests/distance.py): missions
+    # The draw distance (drawdistance=far, farther; tests/distance.py): missions
     # 1 (an interception over the sea), 16 (the canyon) and 8 (the attack
     # on a mine: buildings and ground units), shooting (tests/scripts/combat.txt), with the setting
     # and without: the game's state the same, ground, map objects and
@@ -417,8 +417,8 @@ if(Python3_FOUND)
         unset(_without)
         if(_name STREQUAL "palettes")
             set(_mission 1)
-            set(_with "distance=${_value};shading=console;depth=off")
-            set(_without "-DBASELINE_SETTINGS=shading=console;depth=off")
+            set(_with "distance=${_value};pixellighting=off;depthbuffer=off")
+            set(_without "-DBASELINE_SETTINGS=pixellighting=off;depthbuffer=off")
         endif()
         set(_distance "--mission;${_mission};--fly;--quit;20;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/${_script};--log;state,settings")
         add_test(NAME distance-${_name} COMMAND ${CMAKE_COMMAND}
@@ -502,7 +502,7 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py;pad"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Three frames drawn for each of the game's (--draws 3, as
-    # framerate=display draws them between), and the game the same as with
+    # framerate=interpolation draws them between), and the game the same as with
     # one (tests/hfr.py).
     add_test(NAME hfr COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/hfr
@@ -541,14 +541,14 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py;ground,objects"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # The same with distance=far (docs/draw-distance.md): the ground past
+    # The same with drawdistance=far (docs/draw-distance.md): the ground past
     # the console's distance, a mesh a cell, moves as evenly, and the trace
     # has its cells and vertices (half the frames traced: with three times
     # the meshes the trace is as many times the size).
     add_test(NAME motion-distance COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/motion-distance
         "-DARGS=--mission;1;--fly;--quit;8.5;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--trace-motion;${_work}/motion-distance/motion.txt:300:300"
-        "-DSETTINGS=distance=far"
+        "-DSETTINGS=drawdistance=far"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/motion.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -645,8 +645,8 @@ if(Python3_FOUND)
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same flight in mission 2's mountains, whose far faces have a
     # half-size copy of their texture in the game: with the default
-    # (far=smooth) no face changes its texture as it comes closer, and no
-    # place jumps; with far=console the far faces have the copy, as the
+    # (mipmapping=on) no face changes its texture as it comes closer, and no
+    # place jumps; with mipmapping=off the far faces have the copy, as the
     # game's, and the check counts the faces that change (tests/texels.py).
     set(_texels2 "--mission;2;--fly;--quit;14;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/low.txt")
     add_test(NAME texels-far COMMAND ${CMAKE_COMMAND}
@@ -658,12 +658,12 @@ if(Python3_FOUND)
     add_test(NAME texels-far-console COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels-far-console
         "-DARGS=${_texels2};--trace-motion;${_work}/texels-far-console/motion.txt:900:600"
-        "-DSETTINGS=far=console"
+        "-DSETTINGS=mipmapping=off"
         "-DEXPECT=mission 2 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;far-console"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Mission 16's river, a texture of a few bright texels among undrawn
-    # ones, seen along its plane: with far=console (the nearest texel) the
+    # ones, seen along its plane: with mipmapping=off (the nearest texel) the
     # far water is bright lines a pixel high, another set each frame; with
     # the default it is averaged (tests/far_picture.py).
     set(_water "--mission;16;--fly;--quit;7;--window;1280x960;--shots")
@@ -671,7 +671,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/far-picture
         "-DARGS=${_water};${_work}/far-picture/shots:0.5"
         "-DBASELINE=${_water};${_work}/far-picture/baseline-shots:0.5"
-        "-DSETTINGS=far=console"
+        "-DSETTINGS=mipmapping=off"
         "-DEXPECT=mission 16 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -682,7 +682,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/far-picture-8
         "-DARGS=${_water};${_work}/far-picture-8/shots:0.5"
         "-DBASELINE=${_water};${_work}/far-picture-8/baseline-shots:0.5"
-        "-DSETTINGS=far=console" "-DBASELINE_SETTINGS=farbits=8"
+        "-DSETTINGS=mipmapping=off" "-DBASELINE_SETTINGS=farbits=8"
         "-DEXPECT=mission 16 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -724,7 +724,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/ground-picture
         "-DARGS=${_high};--quit;19;--window;1280x960;--shots;${_work}/ground-picture/shots:0.5"
         "-DBASELINE=${_high};--quit;19;--camera-game;--window;1280x960;--shots;${_work}/ground-picture/baseline-shots:0.5"
-        "-DSETTINGS=vertices=precise" "-DBASELINE_SETTINGS=shading=console"
+        "-DSETTINGS=vertices=precise" "-DBASELINE_SETTINGS=pixellighting=off"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/native_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -795,9 +795,9 @@ if(Python3_FOUND)
     # camera looks at the aircraft from close by: the models as meshes and
     # as the game's polygons (--models-polygons), over the same ground,
     # alike (tests/models_picture.py). Both shaded as the console
-    # (shading=console: the game's polygons have a colour a corner and a
-    # palette a face), in the game's order (depth=off)
-    # and with the nearest texel (far=console): the console's polygons have
+    # (pixellighting=off: the game's polygons have a colour a corner and a
+    # palette a face), in the game's order (depthbuffer=off)
+    # and with the nearest texel (mipmapping=off): the console's polygons have
     # no depths and their textures are not averaged, and the meshes with
     # either are another picture (picture-depth and picture-far, below).
     set(_pictures "--camera-game;--window;1280x960;--shots;${_work}/models-picture")
@@ -806,7 +806,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture
         "-DARGS=${_picture_look};--models-polygons;${_pictures}/shots:0.5"
         "-DBASELINE=${_picture_look};${_pictures}/baseline-shots:0.5"
-        "-DSETTINGS=depth=off;far=console;shading=console" "-DBASELINE_SETTINGS=depth=off;far=console;shading=console"
+        "-DSETTINGS=depthbuffer=off;mipmapping=off;pixellighting=off" "-DBASELINE_SETTINGS=depthbuffer=off;mipmapping=off;pixellighting=off"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;look"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -815,7 +815,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/models-picture-replay
         "-DARGS=${_picture_replay};--models-polygons;${_pictures}-replay/shots:0.5"
         "-DBASELINE=${_picture_replay};${_pictures}-replay/baseline-shots:0.5"
-        "-DSETTINGS=depth=off;far=console;shading=console" "-DBASELINE_SETTINGS=depth=off;far=console;shading=console"
+        "-DSETTINGS=depthbuffer=off;mipmapping=off;pixellighting=off" "-DBASELINE_SETTINGS=depthbuffer=off;mipmapping=off;pixellighting=off"
         "-DEXPECT=mission 1 replays"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/models_picture.py;replay"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -844,29 +844,29 @@ if(Python3_FOUND)
 
     # The picture's settings (tests/options_picture.py): the turning flight's
     # pictures with each and with none. The console's values written out
-    # are the default's pixels (edges=smooth is the default's); filtering=
-    # smooth, edges=console and dither=off each run and change the picture
+    # are the default's pixels (msaa=on is the default's); filtering=
+    # smooth, msaa=off and dithering=off each run and change the picture
     # as far as they should.
     set(_options "--mission;1;--fly;--quit;8.5;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--window;1280x960;--shots")
-    # far=console and depth=off, the game's far textures and its order
+    # mipmapping=off and depthbuffer=off, the game's far textures and its order
     # alone, are each another picture than the default, by a little.
-    # lines=console, the HUD's lines a console's pixel wide, another by
+    # thinlines=off, the HUD's lines a console's pixel wide, another by
     # the HUD's lines.
     foreach(_kind default filtering edges dither far depth lines)
-        set(_lines "filtering=console;edges=smooth;dither=console")
+        set(_lines "bilinear=off;msaa=on;dithering=on")
         if(_kind STREQUAL "far")
-            set(_lines "far=console")
+            set(_lines "mipmapping=off")
         elseif(_kind STREQUAL "depth")
-            set(_lines "depth=off")
+            set(_lines "depthbuffer=off")
         elseif(_kind STREQUAL "lines")
-            set(_lines "lines=console")
+            set(_lines "thinlines=off")
         endif()
         if(_kind STREQUAL "filtering")
-            set(_lines "filtering=smooth")
+            set(_lines "bilinear=on")
         elseif(_kind STREQUAL "edges")
-            set(_lines "edges=console")
+            set(_lines "msaa=off")
         elseif(_kind STREQUAL "dither")
-            set(_lines "dither=off")
+            set(_lines "dithering=off")
         endif()
         add_test(NAME picture-${_kind} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/picture-${_kind}
@@ -878,7 +878,7 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
-    # sprites=console, the 2D's textures the nearest texel: at 1280x960, four
+    # sharpbilinear=off, the 2D's textures the nearest texel: at 1280x960, four
     # times the console's, every frame the same pixels as the default's
     # (sharp); at 1440x1080, four and a half times, another picture by the
     # pixels between the HUD's texels.
@@ -892,22 +892,22 @@ if(Python3_FOUND)
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/picture-${_kind}
             "-DARGS=${_sprites};${_work}/picture-${_kind}/shots:0.5"
             "-DBASELINE=${_sprites};${_work}/picture-${_kind}/baseline-shots:0.5"
-            "-DSETTINGS=sprites=console"
+            "-DSETTINGS=sharpbilinear=off"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/options_picture.py;${_kind}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
     # Shading per pixel (tests/shading.py): the look test's flight with the
-    # default and with shading=console. The lit model's corners given
+    # default and with pixellighting=off. The lit model's corners given
     # their normals are within a shade of the coprocessor's colours, the
-    # ground fades by the pixel, neither with shading=console; and the
+    # ground fades by the pixel, neither with pixellighting=off; and the
     # pictures differ in a small part of a frame.
     add_test(NAME shading COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/shading
         "-DARGS=${_picture_look};--window;1280x960;--shots;${_work}/shading/shots:0.5"
         "-DBASELINE=${_picture_look};--window;1280x960;--shots;${_work}/shading/baseline-shots:0.5"
-        "-DBASELINE_SETTINGS=shading=console"
+        "-DBASELINE_SETTINGS=pixellighting=off"
         "-DEXPECT=shading per pixel: [1-9][0-9]* corners"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/shading.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -923,7 +923,7 @@ if(Python3_FOUND)
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-time-${_scene}
             "-DARGS=${_frame_${_scene}};--window;1280x960"
             "-DBASELINE=${_frame_${_scene}};--window;1280x960"
-            "-DBASELINE_SETTINGS=far=console;depth=off;edges=console;lines=console;shading=console"
+            "-DBASELINE_SETTINGS=mipmapping=off;depthbuffer=off;msaa=off;thinlines=off;pixellighting=off"
             "-DEXPECT=frame times"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_time.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -933,7 +933,7 @@ if(Python3_FOUND)
 
     # What a frame costs the GL, counted (tests/frame_cost.py): mission 4's
     # combat, many targets, at a display's 240 frames a second with the
-    # display's frames and logic, with distance=farther and without, each
+    # display's frames and logic, with drawdistance=farther and without, each
     # frame's draw calls, state changes, uniforms, vertices, VRAM's uploads
     # and read-backs within bounds (--log cost).
     set(_cost "--mission;4;--fly;--quit;20;--logic-dt;display:240;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log;cost")
@@ -941,8 +941,8 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-cost
         "-DARGS=${_cost}"
         "-DBASELINE=${_cost}"
-        "-DSETTINGS=distance=farther;framerate=display;logic=display"
-        "-DBASELINE_SETTINGS=framerate=display;logic=display"
+        "-DSETTINGS=drawdistance=farther;framerate=deltatime"
+        "-DBASELINE_SETTINGS=framerate=deltatime"
         "-DEXPECT=mission 4 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_cost.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -950,15 +950,15 @@ if(Python3_FOUND)
     # The draw distance's worst case as a playtest flew it (tests/frame_cost.py
     # horizon): mission 1's start, level over the sea toward the horizon, in a
     # wide window (2560x1080), at a display's 240 frames a second, with
-    # distance=farther and without: the frames timed (printed) and counted,
+    # drawdistance=farther and without: the frames timed (printed) and counted,
     # the far ground drawn from its averaged copies, few made.
     set(_horizon "--mission;1;--fly;--quit;9;--window;2560x1080;--logic-dt;display:240;--frame-times;3:5;--log;cost")
     add_test(NAME frame-cost-horizon COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-cost-horizon
         "-DARGS=${_horizon}"
         "-DBASELINE=${_horizon}"
-        "-DSETTINGS=distance=farther;framerate=display;logic=display"
-        "-DBASELINE_SETTINGS=framerate=display;logic=display"
+        "-DSETTINGS=drawdistance=farther;framerate=deltatime"
+        "-DBASELINE_SETTINGS=framerate=deltatime"
         "-DEXPECT=frame times"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_cost.py;horizon"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -966,11 +966,11 @@ if(Python3_FOUND)
     set_tests_properties(frame-cost-horizon PROPERTIES RUN_SERIAL TRUE)
 
     # The frame report a player sends (tests/frame_report.py): mission 1's
-    # flight with distance=farther, a line a second.
+    # flight with drawdistance=farther, a line a second.
     add_test(NAME frame-report COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/frame-report
         "-DARGS=--mission;1;--fly;--quit;40;--frame-report;1"
-        "-DSETTINGS=distance=farther"
+        "-DSETTINGS=drawdistance=farther"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_report.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -1031,7 +1031,7 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
-    # The logic stepped by the clock (logic=display, docs/architecture.md,
+    # The logic stepped by the clock (framerate=deltatime, docs/architecture.md,
     # "The clock"; tests/logic.py). With steps of 1 (--logic-dt 1) every
     # mission's flight, the gun held and missiles fired by
     # tests/scripts/combat.txt, is the game the console's logic plays: the
@@ -1047,7 +1047,7 @@ if(Python3_FOUND)
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-${n}
             "-DARGS=${_logic};--logic-dt;1"
             "-DBASELINE=${_logic}"
-            "-DSETTINGS=logic=display"
+            "-DSETTINGS=framerate=deltatime"
             "-DEXPECT=mission ${n} flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;1"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -1072,14 +1072,14 @@ if(Python3_FOUND)
         add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
             "-DARGS=--finish;won:5;--press;cross:3,start:5;--quit;1250;--logic-dt;${dt}"
-            "-DSETTINGS=logic=display"
+            "-DSETTINGS=framerate=deltatime"
             "-DEXPECT=s: quit"
             "-DSEQUENCE=1;2;3;4;6;7;9;10;12;13;15;15L;16;17;19;22;25;28;30;30L;31;1"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/campaign.py;${_work}/campaign/output.txt"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
         set_tests_properties(${name} PROPERTIES FIXTURES_REQUIRED campaign-console)
     endforeach()
-    # The display's own steps (logic=display on a real display, here a
+    # The display's own steps (framerate=deltatime on a real display, here a
     # development build's frame times, --logic-dt display:...): mission 1's
     # flight with a jittered 144 a second (frames late and early, dropped,
     # hitches longer than a game step, frames that took no time, the window
@@ -1106,7 +1106,7 @@ if(Python3_FOUND)
         "-DEXPECT=mission 4 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;display"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # The displays a player may have (logic=display, here a development
+    # The displays a player may have (framerate=deltatime, here a development
     # build's frame times; tests/displays.py): mission 4's combat flown
     # once with the console's logic (displays-console) and then on a
     # display of 60, 75, 120, 144, 165 and 240 a second, every frame on
@@ -1136,7 +1136,7 @@ if(Python3_FOUND)
         add_test(NAME displays-${name} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/displays-${name}
             "-DARGS=${_displays};state,camera,clock,others,display;--logic-dt;display:${frames};--pad-steps"
-            "-DSETTINGS=logic=display"
+            "-DSETTINGS=framerate=deltatime"
             "-DEXPECT=mission 4 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/displays.py;${kind};${_work}/displays-console/output.txt"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -1221,7 +1221,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-replay
         "-DARGS=${_logic_replay};state,camera,drawn,clock"
         "-DBASELINE=${_logic_replay};state,camera,clock"
-        "-DSETTINGS=logic=display"
+        "-DSETTINGS=framerate=deltatime"
         "-DEXPECT=mission 1 replays"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -1229,7 +1229,7 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/logic-demo
         "-DARGS=--quit;115;--log;state,camera,clock"
         "-DBASELINE=--quit;115;--log;state,camera,clock"
-        "-DSETTINGS=logic=display"
+        "-DSETTINGS=framerate=deltatime"
         "-DEXPECT=the demo plays"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)

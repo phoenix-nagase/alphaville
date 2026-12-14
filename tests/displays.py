@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks logic=display on the displays a player may have (docs/refresh-rate.md,
+"""Checks framerate=deltatime on the displays a player may have (docs/refresh-rate.md,
 "The setting"; docs/architecture.md, "The display's own steps"): a flight
 with a development build's frame times (--logic-dt display:R[:KIND]),
 the scripts' lines at the game's steps (--pad-steps), against the same

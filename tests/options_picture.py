@@ -8,20 +8,20 @@ tests/scripts/turn.txt in a 1280x960 window (picture-sprites-between:
 twice: with the settings' lines given (WORK/shots) and with none
 (WORK/baseline-shots):
 
-  default: filtering=console, edges=smooth and dither=console written
+  default: bilinear=off, msaa=on and dithering=on written
     out: every frame the same pixels as with no setting, which is what
     the game drew before there were any (but for a GPU's own few pixels
     apart: SAME_SHARE, SAME_DEPTH);
-  filtering: filtering=smooth: the frames differ in a share of their
+  filtering: bilinear=on: the frames differ in a share of their
     pixels, the ground's and the aircraft's textures, and not in most;
-  edges: edges=console, one sample a pixel where the default has four:
+  edges: msaa=off, one sample a pixel where the default has four:
     they differ along the polygons' edges, in a small share of the pixels;
-  dither: dither=off: they differ wherever a polygon is shaded, each
+  dither: dithering=off: they differ wherever a polygon is shaded, each
     pixel by no more than a few layers of the pattern (4 of 255 a colour each).
-  lines: lines=console, the HUD's lines a console's pixel wide where the
+  lines: thinlines=off, the HUD's lines a console's pixel wide where the
     default draws them thin: they differ along the HUD's lines, in a small
     share of the pixels.
-  sprites: sprites=console, the 2D's textures the nearest texel where the
+  sprites: sharpbilinear=off, the 2D's textures the nearest texel where the
     default draws them sharp: at four times the console's resolution
     every frame the same pixels (as default);
   sprites-between: the same at four and a half times: they differ at the

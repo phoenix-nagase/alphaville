@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """What a frame costs the GL, counted (the frame-cost tests, tests/CMakeLists.txt).
 
-A flight with framerate=display and logic=display on a display of 240 a
+A flight with framerate=deltatime on a display of 240 a
 second (--logic-dt display:240), every frame drawn logged with its counts
-(--log cost, PsyX_FrameCost): with distance=farther (WORK/output.txt) and
+(--log cost, PsyX_FrameCost): with drawdistance=farther (WORK/output.txt) and
 with the console's distance (WORK/baseline.txt). In every frame of each:
 
 - no upload of VRAM's whole texture and no picture read back from the GPU:
@@ -27,7 +27,7 @@ with the console's distance (WORK/baseline.txt). In every frame of each:
 
 "horizon" is the frame-cost-horizon test: the draw distance's worst case
 as a playtest flew it, mission 1's start level over the sea toward the
-horizon in a wide window (2560x1080), with distance=farther and with the
+horizon in a wide window (2560x1080), with drawdistance=farther and with the
 console's distance, each frame timed (--frame-times, printed, no limit:
 the times are the host's) and counted. Besides the bounds above, the
 averaged polygons with farther drawn from the copies: before them each

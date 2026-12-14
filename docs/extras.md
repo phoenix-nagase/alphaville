@@ -65,7 +65,7 @@ With `vertices=native` (the default) the model is drawn as meshes, as the
 flight's models are ([native 3D](native-3d.md#the-models-done)): its
 corners where they belong without the console's rounding to whole pixels,
 its textures in perspective, and every face that faces the camera,
-however thin it looks; with `depth=on` by depth. With `precise` or
+however thin it looks; with `depthbuffer=on` by depth. With `precise` or
 `console` it is the game's drawing.
 
 ## How

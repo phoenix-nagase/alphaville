@@ -733,7 +733,7 @@ extern unsigned int alphaville_model_replaced, alphaville_model_replaced_triangl
 extern unsigned int alphaville_model_replaced_textured, alphaville_model_replaced_pixel; /* its triangles textured, lit per pixel */
 extern double alphaville_model_replaced_apart, alphaville_model_replaced_least, alphaville_model_replaced_most;
 extern unsigned int alphaville_model_player;                        /* the game's models of the player's aircraft drawn */
-/* distance=far (its flt_main.c): what was drawn past the console's distances. */
+/* drawdistance=far (its flt_main.c): what was drawn past the console's distances. */
 extern unsigned int alphaville_distance_cells, alphaville_distance_objects, alphaville_distance_models,
     alphaville_distance_effects, alphaville_distance_reached, alphaville_distance_faces,
     alphaville_distance_high;
@@ -1846,7 +1846,7 @@ static void develop_window_lines(void)
    the drawing environment's background fills (PsyX_EnvFillCount), the
    player's aircraft from its whole model, the sound's resampling
    (PsyX_SPU_GetResample: 0 the console's, 1 linear, 2 sinc); what
-   distance=far drew past the console's distances (the ground's cells,
+   drawdistance=far drew past the console's distances (the ground's cells,
    their and the map objects' faces, the map's objects, the models, the
    effects); the flight's frames, its updates and its logic steps so
    far; and the 2D primitives drawn filtered: the pictures

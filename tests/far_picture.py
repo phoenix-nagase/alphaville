@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Checks that a far texture is averaged, not the nearest texel (far=smooth,
+"""Checks that a far texture is averaged, not the nearest texel (mipmapping=on,
 the default; docs/settings.md): the far-picture test, tests/CMakeLists.txt.
 Mission 16's flight, level along its canyon over the river, in a 1280x960
-window, a frame every half second, twice: with far=console (WORK/shots)
+window, a frame every half second, twice: with mipmapping=off (WORK/shots)
 and with the default (WORK/baseline-shots).
 
 The river's texture is a few bright texels among undrawn ones. Seen along
@@ -21,7 +21,7 @@ Counted in the frames from 3.5 seconds on, in the picture's middle below
 the horizon (the river and the canyon's foot; the HUD's lines there are
 the same in both): the pixels brighter than both the pixel above and the
 one below by more than SPIKE. With the default they are at most MOST of
-the pixels looked at (0.1 to 0.2%), and at most half of far=console's
+the pixels looked at (0.1 to 0.2%), and at most half of mipmapping=off's
 (0.7 to 0.9%) in every frame.
 
     tests/far_picture.py WORK
@@ -91,7 +91,7 @@ def main(argv):
     b = sorted(glob.glob(os.path.join(work, "baseline-shots", "*.bmp")))[FIRST:]
     failures = []
     if len(a) < 6 or [os.path.basename(p) for p in a] != [os.path.basename(p) for p in b]:
-        failures.append(f"{len(a)} frames with far=console, {len(b)} with the default, not the same ones")
+        failures.append(f"{len(a)} frames with mipmapping=off, {len(b)} with the default, not the same ones")
         a = b = []
     nearest, averaged, fills = [], [], []
     for pa, pb in zip(a, b):
@@ -111,11 +111,11 @@ def main(argv):
             failures.append(f"{os.path.basename(pa)}: {sb:.2%} of the pixels are bright lines, more than {MOST:.2%}")
         if sb * 2 > sa:
             failures.append(f"{os.path.basename(pa)}: {sb:.2%} of the pixels are bright lines, "
-                            f"more than half of far=console's {sa:.2%}")
+                            f"more than half of mipmapping=off's {sa:.2%}")
     if nearest:
         print(f"far-picture: {len(nearest)} frames each way; pixels brighter than those above and below: "
               f"{min(averaged):.2%} to {max(averaged):.2%} with the default, "
-              f"{min(nearest):.2%} to {max(nearest):.2%} with far=console; "
+              f"{min(nearest):.2%} to {max(nearest):.2%} with mipmapping=off; "
               f"the background's colour {min(fills):.1%} to {max(fills):.1%}")
     with open(os.path.join(work, "baseline.txt"), errors="replace") as f:
         text = f.read()

@@ -114,8 +114,8 @@ The kill camera, the landing's camera and the replays are the game's.
 
 The settings of `alphaville.cfg` can be changed while playing
 ([settings](settings.md#changed-during-play)): the number row changes one
-each to its next value (1 `framerate`, 2 `logic`, 3 `vertices`, 4
-`textures`, 5 `filtering`, 6 `far`, 7 `edges`, 8 `dither`, 9 `lines`, 0
+each to its next value (1 `framerate`, 3 `vertices`, 4
+`perspective`, 5 `bilinear`, 6 `mipmapping`, 7 `msaa`, 8 `dithering`, 9 `thinlines`, 0
 `widescreen`, - `hud`, = `model`), with a note of the new value at the top
 of the window, and F1 opens the settings menu, as does a game
 controller's guide button (or its share or capture button), back and

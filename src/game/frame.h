@@ -25,7 +25,7 @@ int alphaville_VSync(int mode);
 DISPENV *alphaville_PutDispEnv(DISPENV *env);
 int alphaville_ResetGraph(int mode);
 
-/* The flight at the display's rate (framerate=display, docs/refresh-rate.md):
+/* The flight at the display's rate (framerate=interpolation, docs/refresh-rate.md):
    the game's frames, its updates, stay 30 a second, and the port draws
    frames between them (src/game/replace/dat00/flt_main.c, flt_frame).
 
@@ -45,7 +45,7 @@ void alphaville_frame_unwaited(int on);
    30th. */
 int alphaville_frame_between(int first, int *share);
 
-/* The logic at the display's rate (logic=display, docs/architecture.md,
+/* The logic at the display's rate (framerate=deltatime, docs/architecture.md,
    "The clock"): the length of the logic step for the frame the display
    shows next, in game steps (30ths of a second) as *num / *den, by the
    time since the last call (alphaville_clock_frame, src/game/clock.h:
@@ -63,7 +63,7 @@ int alphaville_frame_between(int first, int *share);
 int alphaville_frame_step(int *num, int *den);
 extern unsigned int alphaville_frame_kinds[];
 
-/* The menus at the display's rate (framerate=display, docs/refresh-rate.md):
+/* The menus at the display's rate (framerate=interpolation, docs/refresh-rate.md):
    alphaville_frame_menus(1) for the menus' frames, which PsyCross then keeps
    and draws again, each shown at its time between the last two of the
    game's (PsyX_Between_*), the frames between drawn in the game's wait for

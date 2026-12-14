@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Checks the shading per pixel (shading=pixel, the default;
+"""Checks the shading per pixel (pixellighting=on, the default;
 docs/settings.md, docs/native-3d.md): the shading test,
 tests/CMakeLists.txt. Mission 1's flight flown by tests/scripts/look.txt
 (behind the aircraft, the view turned about it) in a 1280x960 window, a
 frame every half second, twice: with the default (WORK/shots,
-WORK/output.txt) and with shading=console (WORK/baseline-shots,
+WORK/output.txt) and with pixellighting=off (WORK/baseline-shots,
 WORK/baseline.txt).
 
 By what the development build says when it quits:
@@ -14,7 +14,7 @@ By what the development build says when it quits:
     the corner is drawn with, is within a shade (1 of 255) of the colour
     the coprocessor works out for that corner, the game's; and the
     ground's cells are given to fade by the pixel;
-  - with shading=console neither: no corner, no cell.
+  - with pixellighting=off neither: no corner, no cell.
 
 By the pictures: the two differ in a part of every frame that has the
 ground's far edge or the aircraft in it, and in a small part: the shading
@@ -60,7 +60,7 @@ def main(argv):
     else:
         print(f"shading: {pixel[0]} corners of the lit model lit per pixel, a corner's colour {pixel[1]:.2f} "
               f"at most from the coprocessor's; {pixel[2]} cells and map objects in the fog by the pixel; "
-              f"with shading=console {console[0]} and {console[2]}")
+              f"with pixellighting=off {console[0]} and {console[2]}")
         if pixel[0] < 10000:
             failures.append(f"{pixel[0]} corners lit per pixel, fewer than 10000")
         if pixel[1] > OFF:
@@ -68,12 +68,12 @@ def main(argv):
         if pixel[2] < 10000:
             failures.append(f"{pixel[2]} cells in the fog by the pixel, fewer than 10000")
         if console[0] or console[2]:
-            failures.append(f"with shading=console {console[0]} corners and {console[2]} cells are shaded per pixel")
+            failures.append(f"with pixellighting=off {console[0]} corners and {console[2]} cells are shaded per pixel")
 
     a = sorted(glob.glob(os.path.join(work, "shots", "*.bmp")))
     b = sorted(glob.glob(os.path.join(work, "baseline-shots", "*.bmp")))
     if len(a) < FRAMES or [os.path.basename(p) for p in a] != [os.path.basename(p) for p in b]:
-        failures.append(f"{len(a)} frames with the default, {len(b)} with shading=console, not the same ones")
+        failures.append(f"{len(a)} frames with the default, {len(b)} with pixellighting=off, not the same ones")
         a = b = []
     shares = []
     deepest = 0

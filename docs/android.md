@@ -113,7 +113,7 @@ arithmetic differs in the last bits, two bounds on sharp 2D at 4.5 times
 (5 of 255 off, 3 allowed). The far copies give the desktop's numbers on
 both, and sharp 2D with ANGLE.
 
-Antialiasing (the `edges` setting) is multisampling, which every ES 3.0
+Antialiasing (the `msaa` setting) is multisampling, which every ES 3.0
 GPU has; on a phone four samples at the screen's size cost more than on a
 desktop, and `edges = console` turns it off.
 

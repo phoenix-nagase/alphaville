@@ -45,7 +45,7 @@ public class GameActivity extends SDLActivity {
 
     /**
      * The display's fastest refresh rate at its current size, where it has more than one (90 or 120 Hz):
-     * Android otherwise often keeps an application at 60, and framerate=display draws at the display's.
+     * Android otherwise often keeps an application at 60, and framerate=interpolation draws at the display's.
      */
     private void preferFastestRefresh() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M)

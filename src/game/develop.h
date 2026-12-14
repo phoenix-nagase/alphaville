@@ -115,7 +115,7 @@ enum
     ALPHAVILLE_LOG_REPLAY = 512, /* the same in the replay after a mission and in the title's demo */
     ALPHAVILLE_LOG_AIM = 1024,   /* the gun's lead mark and the first target box in each frame */
     ALPHAVILLE_LOG_SETTINGS = 2048, /* the settings in effect in each frame drawn, and what they changed in it */
-    ALPHAVILLE_LOG_DISPLAY = 4096,  /* each frame of the display's with logic=display: its time, as taken */
+    ALPHAVILLE_LOG_DISPLAY = 4096,  /* each frame of the display's with framerate=deltatime: its time, as taken */
     ALPHAVILLE_LOG_COST = 8192,     /* each frame drawn: its draw calls, vertices, uploads (PsyX_FrameCost) */
     ALPHAVILLE_LOG_HUD = 16384,     /* each frame drawn in the flight: where the HUD's packets are drawn */
     ALPHAVILLE_LOG_TARGET = 32768,  /* each change of the player's target, and each press of its button */
@@ -259,7 +259,7 @@ extern int alphaville_develop_draws;
    given (src/game/replace/dat00/flt_main.c, logic_run). */
 extern int alphaville_develop_dt_num, alphaville_develop_dt_den;
 /* --logic-dt display:R[,R2...][:KIND|:FILE]: the logic stepped as
-   logic=display steps it, by the length of each frame of the display's,
+   framerate=deltatime steps it, by the length of each frame of the display's,
    but those lengths given here rather than measured (src/game/frame.c,
    alphaville_frame_step, takes them through alphaville_clock_frame as the
    measured ones): frames of a display of R a second on time; with jitter,

@@ -17,7 +17,7 @@ the same run without it.
   fonts' cells, the HUD's numbers and labels), no picture is filtered, and
   the game's state is the baseline's.
 - movies: the start of the game, to the movie after the logos, with
-  movies=cubic. Each of the movie's frames draws its two halves filtered.
+  movies=bicubic. Each of the movie's frames draws its two halves filtered.
 
 The baseline draws nothing filtered.
 """

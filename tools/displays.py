@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""logic=display on every kind of display (docs/testing.md, the displays
+"""framerate=deltatime on every kind of display (docs/testing.md, the displays
 tests): flies mission 4's combat (tests/scripts/combat.txt) once with the
 console's logic and then with a development build's frame times for each
 display (--logic-dt display:R[:KIND], the scripts' lines at the game's
@@ -108,7 +108,7 @@ def main():
         dt, kind = DISPLAYS[name]
         folder = os.path.join(work, name)
         if not a.check_only and run(exe, disc, folder, flight + [LOGS + ",display", "--logic-dt", dt, "--pad-steps"], "output.txt",
-               "logic=display"):
+               "framerate=deltatime"):
             return name, 1, "the run failed"
         r = subprocess.run([sys.executable, os.path.join(TESTS, "displays.py"), kind,
                             os.path.join(base, "output.txt"), folder], capture_output=True, text=True)
