@@ -60,8 +60,11 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
   one binary, the disc choosing (done: all six play and pass their tests,
   [architecture](architecture.md#every-release-in-one-binary); Japan's
   menu captions, from the console's BIOS, drawn with the Shinonome font).
-- The defaults settled.
-- Fixes and new options from playtesting.
+- The defaults settled (done: two presets, `modern` the default and
+  `console`, [settings](settings.md); the settings by their common names,
+  and the menu's own descriptions).
+- Fixes from playtesting (done: the title's clouds beside the menus in a
+  wide window).
 
 ## Enhancement kinds
 
