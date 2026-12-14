@@ -249,9 +249,9 @@ int alphaville_touch_shown(void)
             printf("alphaville: touch: shown, buttons on the %s, size %.2f, opacity %.2f\n",
                    touch_left ? "left" : "right", touch_size, touch_opacity);
         else if (touch_was_shown > 0)
-            printf("alphaville: touch: hidden%s\n", touch_connected()          ? ": a game controller"
-                                                    : touch_menu_open ? ": the menu"
-                                                                                     : "");
+            printf("alphaville: touch: hidden%s\n", touch_menu_open                                     ? ": the menu"
+                                                    : touch_mode == ALPHAVILLE_TOUCH_AUTO && touch_connected() ? ": a game controller"
+                                                                                                              : "");
         touch_was_shown = shown;
         if (!shown)
             alphaville_touch_release();

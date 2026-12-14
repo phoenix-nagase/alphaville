@@ -14,7 +14,11 @@ controller (tests/scripts/touch-baseline.txt), in mission 1's flight:
   shown and take no finger.
 tests/CMakeLists.txt, the touch test.
 
-    tests/touch.py WORK
+The touch-always test: the baseline's script (the game controller and the
+fingers) with touch = always: the controls are shown from the start with
+the game controller connected, before any touch, and take the fingers.
+
+    tests/touch.py [always] WORK
 """
 
 import os
@@ -29,7 +33,35 @@ def lines(text, pattern):
     return [line for line in text.splitlines() if re.search(pattern, line)]
 
 
+def always(work):
+    out = open(os.path.join(work, "output.txt")).read()
+    touch = [l.split("touch: ", 1)[1] for l in lines(out, r"alphaville: touch: ")]
+    print("touch:", "; ".join(touch))
+    if "game controller: Alphaville script" not in out:
+        sys.exit("touch-always: no game controller of the script's")
+    wanted = ["shown, buttons on the right, size 1.00, opacity 0.50",
+              "a touch screen",
+              "down on stick",
+              "down on cross",
+              "shown, buttons on the right, size 1.00, opacity 0.75",
+              "down on menu",
+              "hidden: the menu"]
+    at = 0
+    for w in wanted:
+        try:
+            at = touch.index(w, at) + 1
+        except ValueError:
+            sys.exit(f"touch-always: no \"touch: {w}\" in its order in the output")
+    if "hidden: a game controller" in out:
+        sys.exit("touch-always: hidden for the game controller")
+    if "alphaville: menu: opened" not in out:
+        sys.exit("touch-always: the menu's touch button did not open it")
+
+
 def main():
+    if sys.argv[1] == "always":
+        always(sys.argv[2])
+        return
     work = sys.argv[1]
     out = open(os.path.join(work, "output.txt")).read()
     base = open(os.path.join(work, "baseline.txt")).read()
