@@ -54,8 +54,8 @@ depth, not interlaced) in the file, in a data URI or beside it. It is
 made 256 by 256 texels, opaque and not repeated (places past 0 to 1 are
 drawn at its edge); one texture a model. It is multiplied by the
 triangles' colour, drawn by the nearest texel or blended with
-`filtering=smooth` ([settings](settings.md)), and lit per pixel with
-`shading=pixel` where the game lights the model it stands for (the body
+`bilinear=on` ([settings](settings.md)), and lit per pixel with
+`pixellighting=on` where the game lights the model it stands for (the body
 seen from behind) on triangles whose colour is white. JPEG, WebP and
 KTX2 pictures are not read.
 

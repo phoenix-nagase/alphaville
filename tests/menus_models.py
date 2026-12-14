@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Checks the menus' models at the display's rate drawn by their depths
-(depth=on, docs/refresh-rate.md): the hangar's aircraft
+(depthbuffer=on, docs/refresh-rate.md): the hangar's aircraft
 (tests/scripts/menus-hangar.txt) or KEY CONFIG's controller
 (tests/scripts/menus-keycfg.txt) at 240 frames a second, once with
-depth=on (WORK's motion.txt) and once with depth=off (baseline-motion.txt),
+depthbuffer=on (WORK's motion.txt) and once with depthbuffer=off (baseline-motion.txt),
 the game's order. tests/CMakeLists.txt, the menus-models tests.
 
 The game sorts a model's faces far to near by their middles' depths; two
@@ -20,11 +20,11 @@ fight is a point whose face on top in one update differs from the update
 before's and the one after's, which agree, while those three updates
 cover it with both faces: the two faces changed places there, and back.
 
-- depth=on: every polygon on the models' texture pages
+- depthbuffer=on: every polygon on the models' texture pages
   drawn by their depths (the room and its props, on another, keep the
-  game's order); with depth=off none;
-- depth=off: at least MIN_FIGHTS fights (the measure sees the flicker);
-- depth=on: at most a tenth of depth=off's.
+  game's order); with depthbuffer=off none;
+- depthbuffer=off: at least MIN_FIGHTS fights (the measure sees the flicker);
+- depthbuffer=on: at most a tenth of depthbuffer=off's.
 
     tests/menus_models.py hangar|keycfg WORK
 """
@@ -138,13 +138,13 @@ def main():
     box = BOXES[kind]
     on = measure(os.path.join(work, "motion.txt"), box, PAGES[kind])
     off = measure(os.path.join(work, "baseline-motion.txt"), box, PAGES[kind])
-    print(f"depth=on: {on[0]} fights in {on[1]} updates, {on[3]} of {on[2]} of the models' polygons by their depths")
-    print(f"depth=off: {off[0]} fights in {off[1]} updates, {off[3]} of {off[2]} by their depths")
+    print(f"depthbuffer=on: {on[0]} fights in {on[1]} updates, {on[3]} of {on[2]} of the models' polygons by their depths")
+    print(f"depthbuffer=off: {off[0]} fights in {off[1]} updates, {off[3]} of {off[2]} by their depths")
     good = check(on[1] >= 50 and off[1] >= 50, f"the {kind}'s updates traced both ways ({on[1]}, {off[1]})")
-    good &= check(on[2] > 0 and on[3] == on[2], "depth=on: every one of the models' polygons by their depths")
-    good &= check(off[2] > 0 and off[3] == 0, "depth=off: none by their depths")
-    good &= check(off[0] >= MIN_FIGHTS, f"depth=off: the faces fight, {off[0]} times (at least {MIN_FIGHTS})")
-    good &= check(on[0] * 10 <= off[0], f"depth=on: {on[0]} fights, a tenth of depth=off's or fewer")
+    good &= check(on[2] > 0 and on[3] == on[2], "depthbuffer=on: every one of the models' polygons by their depths")
+    good &= check(off[2] > 0 and off[3] == 0, "depthbuffer=off: none by their depths")
+    good &= check(off[0] >= MIN_FIGHTS, f"depthbuffer=off: the faces fight, {off[0]} times (at least {MIN_FIGHTS})")
+    good &= check(on[0] * 10 <= off[0], f"depthbuffer=on: {on[0]} fights, a tenth of depthbuffer=off's or fewer")
     if not good:
         print("menus_models: failed")
         sys.exit(1)

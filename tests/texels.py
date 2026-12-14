@@ -38,11 +38,11 @@ The modes, by the vertices setting the run had (docs/settings.md):
     texels-far test). The game's far faces there have a half-size copy of
     their texture (bit 30 of a face's flags, Bellissima's map_draw_tris):
     two cells from the camera the ground changed from the copy to the
-    whole picture. With far=smooth, the default, a face has the whole
+    whole picture. With mipmapping=16, the default, a face has the whole
     picture at every distance: no face's places in its texture change
     from one frame to the next (tools/motion.py's texture_changes), far
     faces were drawn with the whole picture, and no place jumps.
-  far-console: the same with far=console, the far faces with the copy as
+  far-console: the same with mipmapping=off, the far faces with the copy as
     the game's (the texels-far-console test): faces do change, which is
     what the check above would see.
   buildings: native, the buildings' textures (the map's objects, drawn
@@ -82,7 +82,7 @@ def main(argv):
     failures = []
     changed, followed = changes
     if not mode.endswith("precise"):
-        # a mesh's face keeps its part of the texture; with far=console the
+        # a mesh's face keeps its part of the texture; with mipmapping=off the
         # game's far faces have their half-size copies
         print(f"texels: {mode}: {followed} faces followed from frame to frame, {len(changed)} with other places "
               f"in their texture than the frame before")
@@ -126,7 +126,7 @@ def main(argv):
         if mode == "far" and (not w or int(w.group(1)) < 1000):
             failures.append("no far faces were drawn with the whole picture in place of the game's half-size copy")
         elif mode == "far-console" and (not w or int(w.group(1))):
-            failures.append("far faces were drawn with the whole picture with far=console")
+            failures.append("far faces were drawn with the whole picture with mipmapping=off")
     for f in failures:
         print("texels: " + f, file=sys.stderr)
     return 1 if failures else 0

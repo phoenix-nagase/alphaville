@@ -31,6 +31,68 @@ static char *settings_copy(const char *s)
     return c;
 }
 
+/* The names before 1.0 (0.7 and earlier): a line of an older alphaville.cfg
+   read as the setting it was renamed to, and written back under its new name.
+   framerate and logic are one setting now: logic=display is
+   framerate=deltatime, whatever the framerate line says (settings_load);
+   logic=console is left to framerate's line. far and farbits are one too,
+   mipmapping: far=console is mipmapping=off, else farbits=8 is 8. */
+static const struct
+{
+    const char *old;
+    const char *now;
+} settings_renamed[] = {
+    { "textures=perspective", "perspective=on" },
+    { "textures=console", "perspective=off" },
+    { "filtering=smooth", "bilinear=on" },
+    { "filtering=console", "bilinear=off" },
+    { "far=smooth", "mipmapping=16" },
+    { "far=console", "mipmapping=off" },
+    { "farbits=16", "mipmapping=16" },
+    { "farbits=8", "mipmapping=8" },
+    { "depth=on", "depthbuffer=on" },
+    { "depth=off", "depthbuffer=off" },
+    { "shading=pixel", "pixellighting=on" },
+    { "shading=console", "pixellighting=off" },
+    { "edges=smooth", "msaa=on" },
+    { "edges=console", "msaa=off" },
+    { "dither=console", "dithering=on" },
+    { "dither=off", "dithering=off" },
+    { "lines=thin", "thinlines=on" },
+    { "lines=console", "thinlines=off" },
+    { "sprites=sharp", "sharpbilinear=on" },
+    { "sprites=console", "sharpbilinear=off" },
+    { "framerate=display", "framerate=interpolation" },
+    { "framerate=console", "framerate=console" },
+    { "logic=display", "framerate=deltatime" },
+    { "distance=console", "drawdistance=console" },
+    { "distance=far", "drawdistance=far" },
+    { "distance=farther", "drawdistance=farther" },
+    { "pictures=console", "pictures=nearest" },
+    { "pictures=smooth", "pictures=bilinear" },
+    { "text=console", "text=nearest" },
+    { "text=smooth", "text=bilinear" },
+    { "movies=console", "movies=nearest" },
+    { "movies=smooth", "movies=bilinear" },
+    { "movies=cubic", "movies=bicubic" },
+    { "resample=console", "resample=gaussian" },
+};
+
+/* line, or the renamed setting's line it stands for. */
+static const char *settings_rename(const char *line)
+{
+    size_t i;
+
+    for (i = 0; i < sizeof(settings_renamed) / sizeof(settings_renamed[0]); i++)
+    {
+        if (strcmp(line, settings_renamed[i].old) == 0)
+            return settings_renamed[i].now;
+    }
+    return line;
+}
+
+static int settings_find(const char *key);
+
 /* Reads the file once; a missing file is no settings. */
 static void settings_load(void)
 {
@@ -53,7 +115,29 @@ static void settings_load(void)
     while (settings_count < SETTINGS_MAX && fgets(line, sizeof(line), f))
     {
         line[strcspn(line, "\r\n")] = 0;
-        if (line[0] && (settings_lines[settings_count] = settings_copy(line)) != NULL)
+        const char *now = settings_rename(line);
+        int at = strncmp(now, "framerate=", 10) == 0    ? settings_find("framerate")
+                 : strncmp(now, "mipmapping=", 11) == 0 ? settings_find("mipmapping")
+                                                        : -1;
+
+        if (at >= 0)
+        {
+            /* an older file's framerate and logic lines: deltatime wins; its
+               far and farbits lines: far=console (off) wins, then 8 */
+            if (strcmp(now, "framerate=deltatime") == 0 || strcmp(now, "mipmapping=off") == 0 ||
+                (strcmp(now, "mipmapping=8") == 0 && strcmp(settings_lines[at], "mipmapping=off") != 0))
+            {
+                char *copy = settings_copy(now);
+
+                if (copy)
+                {
+                    free(settings_lines[at]);
+                    settings_lines[at] = copy;
+                }
+            }
+            continue;
+        }
+        if (line[0] && (settings_lines[settings_count] = settings_copy(now)) != NULL)
             settings_count++;
     }
     fclose(f);
@@ -140,7 +224,6 @@ int alphaville_setting_set(const char *key, const char *value)
    platform and PsyCross do. */
 
 static void apply_edges(void);
-static void apply_farbits(void);
 static void apply_dither(void);
 static void apply_sprites(void);
 static void apply_resample(void);
@@ -148,40 +231,24 @@ static void apply_trace(void);
 static void apply_touch(void);
 
 static const AlphavilleSettingInfo platform_rows[] = {
-    { "edges", "Graphics", { "smooth", "console" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
-      "smooth: every polygon's edges anti-aliased (four samples a pixel). console: each pixel "
-      "drawn whole, which gives a slower GPU a few milliseconds a frame back." },
-    { "farbits", "Graphics", { "16", "8" }, ALPHAVILLE_SETTING_FRAME, apply_farbits,
-      "The far ground's averaged copies (far=smooth) in the GPU's memory. 16: sixteen bits a "
-      "channel, which keeps the faintest edges of the farthest ground. 8: eight bits, half the "
-      "memory, in the one format every graphics driver stores alike; try it if the far ground "
-      "shows static or wrong textures." },
-    { "dither", "Graphics", { "console", "off" }, ALPHAVILLE_SETTING_FRAME, apply_dither,
-      "console: shaded polygons drawn with the console's 4x4 dither pattern. off: drawn plain." },
-    { "sprites", "Graphics", { "sharp", "console" }, ALPHAVILLE_SETTING_FRAME, apply_sprites,
-      "The HUD's text and pictures and the menus', in a window that is not a whole number of "
-      "times the console's 320x240. sharp: every texel the same width, the pixels between two "
-      "blended. console: the nearest texel, some a pixel wider than others." },
-    { "resample", "Sound", { "console", "sinc", "linear" }, ALPHAVILLE_SETTING_FRAME, apply_resample,
-      "How the sounds are played at their pitch, and the music taken to the output's rate. "
-      "console: as the console's sound chip does, its highs soft. sinc: clear to the top of "
-      "each sound, nothing added above it. linear: as before 0.5, brighter, with a harsh edge "
-      "(aliasing) on high sounds." },
-    { "trace", "Extras", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
-      "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
-    { "touch", "Quality of life", { "auto", "always", "off" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
-      "A stick and the controller's buttons drawn over the game for a touch screen. auto: shown "
-      "while no game controller is connected, on a touch screen (on a computer, once it is "
-      "touched). always: shown with a game controller connected too, and on any screen. off: "
-      "never shown." },
-    { "touchlayout", "Quality of life", { "right", "left" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
-      "Where the touch controls' buttons are. right: the buttons on the right, the stick on the "
-      "left. left: the other way about. L1, L2, R1 and R2 keep their sides." },
-    { "touchsize", "Quality of life", { "medium", "small", "large" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
-      "How large the touch controls are: small is four fifths of medium, large a fifth more." },
-    { "touchopacity", "Quality of life", { "50", "25", "75", "100" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
-      "How much the touch controls cover the game, in percent: 25 faint, 100 their outlines "
-      "solid." },
+    { "msaa", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
+      "4x multisample anti-aliasing." },
+    { "dithering", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_dither,
+      "on: PSX 4x4 dither pattern." },
+    { "sharpbilinear", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_sprites,
+      "Sharp bilinear scaling of 2D elements in HUD and menu." },
+    { "resample", "Sound", { "gaussian", "sinc", "linear" }, ALPHAVILLE_SETTING_FRAME, apply_resample,
+      "gaussian: PSX original." },
+    { "trace", "Debug", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
+      "on: the last frames drawn kept for F9 to write to a file." },
+    { "touch", "Controls", { "auto", "always", "off" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+      "On-screen controller. auto: hide when controller detected." },
+    { "touchlayout", "Controls", { "right", "left" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+      "Touch control face button position." },
+    { "touchsize", "Controls", { "medium", "small", "large" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+      "Touch control size." },
+    { "touchopacity", "Controls", { "50", "25", "75", "100" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+      "Touch control opacity." },
 };
 
 #define PLATFORM_ROWS ((int)(sizeof(platform_rows) / sizeof(platform_rows[0])))
@@ -392,33 +459,25 @@ int alphaville_settings_step_waits(void)
 
 static void apply_edges(void)
 {
-    /* edges=console: one sample a pixel of the screen's render target;
+    /* msaa=off: one sample a pixel of the screen's render target;
        anything else (smooth, the default), four. The target is made again
        at the next frame. */
-    PsyX_SetScreenSamples(alphaville_setting_is("edges", "console") ? 1 : 4);
-}
-
-static void apply_farbits(void)
-{
-    /* farbits=8: the far ground's copies GL_RGBA8 on every GL; anything
-       else (16, the default), 16 bits a channel. The texture is made again
-       at the next table drawn. */
-    PsyX_SetFarBits(alphaville_setting_is("farbits", "8") ? 8 : 16);
+    PsyX_SetScreenSamples(alphaville_setting_is("msaa", "off") ? 1 : 4);
 }
 
 static void apply_dither(void)
 {
-    /* dither=off: shaded polygons plain; anything else, the console's
+    /* dithering=off: shaded polygons plain; anything else, the console's
        pattern on them. */
-    PsyX_SetDither(alphaville_setting_is("dither", "console"));
+    PsyX_SetDither(alphaville_setting_is("dithering", "on"));
 }
 
 static void apply_sprites(void)
 {
-    /* sprites=console: the 2D's textures the nearest texel; anything else,
+    /* sharpbilinear=off: the 2D's textures the nearest texel; anything else,
        sharp at every scale (PsyX_SetSharp2D), which at a whole scale is the
        nearest. */
-    PsyX_SetSharp2D(alphaville_setting_is("sprites", "sharp"));
+    PsyX_SetSharp2D(alphaville_setting_is("sharpbilinear", "on"));
 }
 
 static void apply_resample(void)

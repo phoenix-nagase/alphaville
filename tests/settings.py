@@ -71,31 +71,31 @@ EFFECTS = {
     ("vertices", "precise"): lambda f, first: f.meshes == 0 and f.exact > 0,
     ("vertices", "console"): lambda f, first: f.meshes == 0 and f.exact == 0 and f.total > 0,
     ("vertices", "native"): lambda f, first: f.meshes > 0 and f.exact > 0,
-    ("textures", "console"): lambda f, first: f.meshes == 0 and f.persp == 0 and f.ptotal > 0,
-    ("textures", "perspective"): lambda f, first: f.meshes > 0 and f.persp > 0,
-    ("shading", "console"): lambda f, first: f.fogged == 0 and f.meshes > 0,
-    ("shading", "pixel"): lambda f, first: f.fogged > 0,
-    ("edges", "console"): lambda f, first: f.samples == 1,
-    ("edges", "smooth"): lambda f, first: f.samples == first.samples,
-    ("lines", "console"): lambda f, first: f.line == 1.0,
-    ("lines", "thin"): lambda f, first: f.line == 0.5,
-    ("sprites", "console"): lambda f, first: f.sharp == 0,
-    ("sprites", "sharp"): lambda f, first: f.sharp > 0,
-    ("text", "smooth"): lambda f, first: f.text > 0,
+    ("perspective", "off"): lambda f, first: f.meshes == 0 and f.persp == 0 and f.ptotal > 0,
+    ("perspective", "on"): lambda f, first: f.meshes > 0 and f.persp > 0,
+    ("pixellighting", "off"): lambda f, first: f.fogged == 0 and f.meshes > 0,
+    ("pixellighting", "on"): lambda f, first: f.fogged > 0,
+    ("msaa", "off"): lambda f, first: f.samples == 1,
+    ("msaa", "on"): lambda f, first: f.samples == first.samples,
+    ("thinlines", "off"): lambda f, first: f.line == 1.0,
+    ("thinlines", "on"): lambda f, first: f.line == 0.5,
+    ("sharpbilinear", "off"): lambda f, first: f.sharp == 0,
+    ("sharpbilinear", "on"): lambda f, first: f.sharp > 0,
+    ("text", "bilinear"): lambda f, first: f.text > 0,
     ("text", "scale2x"): lambda f, first: f.text > 0,
-    ("text", "console"): lambda f, first: f.text == 0,
+    ("text", "nearest"): lambda f, first: f.text == 0,
     ("widescreen", "off"): lambda f, first: f.width == 320 and f.height == 240,
     ("widescreen", "on"): lambda f, first: f.width > 320,
     ("hud", "edges"): lambda f, first: f.anchored == 1,
     ("hud", "center"): lambda f, first: f.anchored == 0,
     ("model", "replay"): lambda f, first: f.aircraft == 1,
     ("model", "original"): lambda f, first: f.aircraft == 0,
-    ("distance", "far"): lambda f, first: f.past_cells > 0 and f.past_faces > 0,
-    ("distance", "farther"): lambda f, first: f.past_cells > 0 and f.past_faces > 0,
-    ("distance", "console"): lambda f, first: f.past_cells == 0 and f.past_models == 0,
+    ("drawdistance", "far"): lambda f, first: f.past_cells > 0 and f.past_faces > 0,
+    ("drawdistance", "farther"): lambda f, first: f.past_cells > 0 and f.past_faces > 0,
+    ("drawdistance", "console"): lambda f, first: f.past_cells == 0 and f.past_models == 0,
     ("trace", "on"): lambda f, first: f.trace > 0,
     ("trace", "off"): lambda f, first: f.trace == 0,
-    ("resample", "console"): lambda f, first: f.resample == 0,
+    ("resample", "gaussian"): lambda f, first: f.resample == 0,
     ("resample", "linear"): lambda f, first: f.resample == 1,
     ("resample", "sinc"): lambda f, first: f.resample == 2,
 }
@@ -143,7 +143,7 @@ def settings_test(work, out):
           f"the flight's frames each filled with the background ({sum(f.fills >= 1 for f in flight)} of {len(flight)})")
     for key, value, saved, effect in changes:
         what = f"{key}={value}"
-        step = key in ("framerate", "logic")
+        step = key == "framerate"
         if effect is None:
             check(False, f"{what} in effect")
             continue
@@ -162,22 +162,24 @@ def settings_test(work, out):
         # updates' frames at each end
         if key == "framerate" and len(after) > 14:
             a, b = after[2], after[14]
-            frames_per = (b.frames - a.frames) / max(1, b.updates - a.updates)
-            if after[0].values["logic"] == "console":
-                check(frames_per > 1.5 if value == "display" else frames_per == 1,
-                      f"{what}: {frames_per:.2f} frames for each update")
-        if key == "logic" and len(after) > 14:
-            a, b = after[2], after[14]
-            steps_per = (b.logic - a.logic) / max(1, b.updates - a.updates)
-            check(steps_per > 1.5 if value == "display" else steps_per == 1,
-                  f"{what}: {steps_per:.2f} logic steps for each update")
+            updates = max(1, b.updates - a.updates)
+            frames_per = (b.frames - a.frames) / updates
+            steps_per = (b.logic - a.logic) / updates
+            if value == "deltatime":
+                check(steps_per > 1.5, f"{what}: {steps_per:.2f} logic steps for each update")
+            elif value == "interpolation":
+                check(frames_per > 1.5 and steps_per == 1,
+                      f"{what}: {frames_per:.2f} frames and {steps_per:.2f} logic steps for each update")
+            else:
+                check(frames_per == 1 and steps_per == 1,
+                      f"{what}: {frames_per:.2f} frames and {steps_per:.2f} logic steps for each update")
     log_repeats(out)
     cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()
     check(all(f"{k}={v}\n" in cfg for k, v in (("vertices", "native"), ("framerate", "console"),
-                                                 ("logic", "console"), ("trace", "off"),
-                                                 ("resample", "console"), ("distance", "console"),
-                                                 ("retarget", "original"), ("model", "original"), ("text", "console"),
-                                                 ("pictures", "console"), ("movies", "console"),
+                                                 ("trace", "off"),
+                                                 ("resample", "gaussian"), ("drawdistance", "console"),
+                                                 ("retarget", "original"), ("model", "original"), ("text", "nearest"),
+                                                 ("pictures", "nearest"), ("movies", "nearest"),
                                                  ("touch", "auto"), ("touchlayout", "right"),
                                                  ("touchsize", "medium"), ("touchopacity", "50"))),
           "alphaville.cfg has the last values")
@@ -185,14 +187,14 @@ def settings_test(work, out):
 
 def menu_test(work, out):
     seq = re.findall(r"alphaville: (note: .*|menu: .*|setting: \w+=\w+)$", out, re.M)
-    want = ["setting: dither=off", "note: dither: off", "setting: dither=console", "note: dither: console",
-            "menu: opened", "menu: at vertices native", "menu: at textures perspective",
-            "menu: at filtering console", "menu: at filtering smooth", "setting: filtering=smooth",
+    want = ["setting: dithering=off", "note: dithering: off", "setting: dithering=on", "note: dithering: on",
+            "menu: opened", "menu: at vertices native", "menu: at perspective on",
+            "menu: at bilinear off", "menu: at bilinear on", "setting: bilinear=on",
             "menu: closed", "menu: opened", "menu: at vertices native", "menu: closed"]
     check(seq == want, "the keys and the menu: " + "; ".join(seq))
     log_repeats(out)
     cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()
-    check("filtering=smooth\n" in cfg and "dither=console\n" in cfg, "alphaville.cfg has the menu's change")
+    check("bilinear=on\n" in cfg and "dithering=on\n" in cfg, "alphaville.cfg has the menu's change")
 
 
 def pad_test(work, out):
@@ -200,8 +202,8 @@ def pad_test(work, out):
                      r"pad: moves about the menu)$", out, re.M)
     print("the controller and the menu: " + "; ".join(seq))
     want = ["pad: the menu's buttons held together", "menu: opened", "pad: moves about the menu",
-            "menu: at textures perspective", "menu: at filtering console", "menu: at filtering smooth",
-            "setting: filtering=smooth", "menu: closed",
+            "menu: at perspective on", "menu: at bilinear off", "menu: at bilinear on",
+            "setting: bilinear=on", "menu: closed",
             "menu: opened", "pad: moves about the menu", "menu: closed",
             "menu: opened", "pad: moves about the menu", "menu: closed"]
     at = 0
@@ -216,7 +218,7 @@ def pad_test(work, out):
     check(seq.count("pad: the menu's buttons held together") == 1, "the chord held once")
     log_repeats(out)
     cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()
-    check("filtering=smooth\n" in cfg, "alphaville.cfg has the menu's change")
+    check("bilinear=on\n" in cfg, "alphaville.cfg has the menu's change")
 
 
 def main():

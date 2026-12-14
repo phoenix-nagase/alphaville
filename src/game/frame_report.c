@@ -38,7 +38,7 @@ static double report_cpu_before;
 
 /* the settings that change what a frame costs, as alphaville.cfg names them: their values in effect */
 static const char *const report_settings[] = {
-    "distance", "far", "farbits", "edges", "vertices", "filtering", "shading", "depth", "framerate", "logic", "widescreen",
+    "drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer", "framerate", "widescreen",
     "trace",
 };
 

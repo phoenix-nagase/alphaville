@@ -175,7 +175,7 @@ int alphaville_frame_step(int *num, int *den)
 
 /* --- The menus at the display's rate -------------------------------------- */
 
-/* The menus update 60 times a second (VSync(0)). With framerate=display each
+/* The menus update 60 times a second (VSync(0)). With framerate=interpolation each
    of their frames is drawn again by PsyCross between the last two (the
    PsyX_Between_* calls, docs/refresh-rate.md), at the time of each frame the
    display shows: the update's own frame at the display's next frame, then
@@ -425,7 +425,7 @@ int alphaville_VSync(int mode)
 /* The web: the page shows a frame, and takes the player's input, only when
    the program gives the browser its turn. The game's VSync does when it
    waits (PsyCross's wait for the vertical blank sleeps); a paced frame
-   (framerate=display, logic=display) does not wait there, and the window's
+   (framerate=deltatime) does not wait there, and the window's
    swap does not wait for the display in a browser, so the flight ran its
    frames back to back without a turn: the page showed few of them and
    answered no input for seconds. A paced frame shown waits for the

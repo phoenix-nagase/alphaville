@@ -193,7 +193,7 @@ void hud_draw_main(void)
    the player's aircraft in a ring, an entry each frame drawn while not
    paused (sys_paused != 1), and shows the entry as old as a round's flight
    to the target, counted in those frames. A frame between, drawn as paused
-   with sys_paused 2, kept one too: with frames between (framerate=display,
+   with sys_paused 2, kept one too: with frames between (framerate=interpolation,
    the logic at the display's rate) the ring ran faster than the game's
    steps, at 144 a second five times, and the mark showed a fifth of the
    lead. Here a frame between keeps no entry: the ring is the game steps',

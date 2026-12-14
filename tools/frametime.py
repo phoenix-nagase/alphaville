@@ -17,18 +17,18 @@ The scenes: city, the title's demo low through its city; canyon, mission 16's
 river canyon at its start; sea, mission 1's start, high over the open sea;
 m4 and m25, missions 4 and 25 from 15 seconds into the flight, many
 targets ahead (4's the most draw calls of the campaign's flights); m7,
-mission 7's, the most vertices with distance=farther (37 thousand a frame
+mission 7's, the most vertices with drawdistance=farther (37 thousand a frame
 at 1280x960); hills, mission 8's start, level over hills to the horizon;
 none of these among the default scenes
 (--scenes city,canyon,sea,hills,m4,m25,m7). The draw distance looking at
 the horizon in a wide window: --scenes sea,hills --sizes
-2560x1080,3440x1440 --settings default,distance=far,distance=farther
+2560x1080,3440x1440 --settings default,drawdistance=far,drawdistance=farther
 (docs/draw-distance.md). Each setting
 is a line of alphaville.cfg (docs/settings.md), "default" for none, several
-joined by "+" (distance=far+edges=console); each run starts from the
+joined by "+" (drawdistance=far+msaa=off); each run starts from the
 defaults with those lines alone.
 
---display RATE draws each frame as framerate=display and logic=display do on
+--display RATE draws each frame as framerate=deltatime do on
 a display of RATE frames a second (--logic-dt display:RATE): a logic step and
 a frame drawn for each of its frames, rather than the game's 30 a second.
 --parts adds a second table: the medians of the frame's parts, in
@@ -54,7 +54,7 @@ SCENES = {
     # mission 16's flight starts low in its canyon, over the river
     "canyon": ["--mission", "16", "--fly", "--quit", "9", "--frame-times", "3:5"],
     # mission 1's flight starts high over the open sea, islands ahead: the
-    # most ground in view, for the draw distance (distance=far)
+    # most ground in view, for the draw distance (drawdistance=far)
     "sea": ["--mission", "1", "--fly", "--quit", "9", "--frame-times", "3:5"],
     # mission 8's starts level over the hills toward the horizon: the far
     # ground's hillsides one behind another, at every distance
@@ -64,9 +64,9 @@ SCENES = {
     "m25": ["--mission", "25", "--fly", "--quit", "25", "--frame-times", "15:8"],
     "m7": ["--mission", "7", "--fly", "--quit", "25", "--frame-times", "15:8"],
 }
-DEFAULT_SETTINGS = ["default", "vertices=precise", "filtering=smooth", "edges=console", "far=console",
-                    "depth=off", "lines=console", "sprites=console", "shading=console", "distance=far",
-                    "distance=farther"]
+DEFAULT_SETTINGS = ["default", "vertices=precise", "bilinear=on", "msaa=off", "mipmapping=off",
+                    "depthbuffer=off", "thinlines=off", "sharpbilinear=off", "pixellighting=off", "drawdistance=far",
+                    "drawdistance=farther"]
 LINE = re.compile(r"frame times at (\d+)x(\d+), (\d+) frames: (.*)")
 PART = re.compile(r"(\w+) median ([\d.]+) 90% ([\d.]+) mean ([\d.]+)")
 PARTS = re.compile(r"frame parts: (.*)")
@@ -80,7 +80,7 @@ def run(game, disc, scene, size, setting, prefs_root, display):
     prefs = tempfile.mkdtemp(prefix="frametime-", dir=prefs_root)
     lines = [] if setting == "default" else setting.split("+")
     if display:
-        lines += ["framerate=display", "logic=display"]
+        lines += ["framerate=interpolation", "framerate=deltatime"]
     with open(os.path.join(prefs, "alphaville.cfg"), "w") as f:
         f.write("".join(line + "\n" for line in lines))
     env = dict(os.environ, ALPHAVILLE_PREFS=prefs)
@@ -115,7 +115,7 @@ def main():
     parser.add_argument("--sizes", default="1280x960,2560x1920")
     parser.add_argument("--settings", default=",".join(DEFAULT_SETTINGS))
     parser.add_argument("--display", type=int, default=0,
-                        help="framerate=display and logic=display on a display of this rate")
+                        help="framerate=deltatime on a display of this rate")
     parser.add_argument("--parts", action="store_true", help="the frame's parts and counts too")
     parser.add_argument("--prefs", help="where the runs' settings folders go (a temporary folder)")
     a = parser.parse_args()

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks the draw distance (distance=far, farther; docs/draw-distance.md).
+"""Checks the draw distance (drawdistance=far, farther; docs/draw-distance.md).
 
 A flight flown twice by one script, with the setting and without (the
 baseline), both with --log state,settings. The setting only draws: the
@@ -74,7 +74,7 @@ def main():
           "those cells have faces")
     fogged = statistics.median(f[2] for f in far["flight"])
     fogged_base = statistics.median(f[2] for f in base["flight"])
-    print(f"cells and map objects given a frame (shading=pixel: in the fog by the pixel): "
+    print(f"cells and map objects given a frame (pixellighting=on: in the fog by the pixel): "
           f"{fogged:.0f}, {fogged_base:.0f} without the setting")
     meshes = statistics.median(f[1] for f in far["flight"])
     meshes_base = statistics.median(f[1] for f in base["flight"])

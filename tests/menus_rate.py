@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Checks the menus at the display's rate (framerate=display,
+"""Checks the menus at the display's rate (framerate=interpolation,
 docs/refresh-rate.md): the campaign's start played from the boot through
 the title, the opening briefing, the hangar, mission 1's flight and its
-debriefing, once with framerate=display on a display of RATE frames a
+debriefing, once with framerate=interpolation on a display of RATE frames a
 second (--menus-rate, under --fast) and once with framerate=console.
 tests/CMakeLists.txt, the menus-rate tests.
 
@@ -14,7 +14,7 @@ counts (`the menus at the display's rate: ...`).
   same results: the game is the same; and as many of the menus' updates;
 - framerate=console: every frame of the menus the game's own, nothing
   kept, drawn again or drawn between: the console's picture;
-- framerate=display: RATE / 60 frames shown for each of the game's, less
+- framerate=interpolation: RATE / 60 frames shown for each of the game's, less
   one at most at each screen's change; every scene of the menus but the
   first kept and drawn again; at least 95 in 100 of their primitives found
   in the scene before or kept in place; each change of screen a cut.
@@ -93,7 +93,7 @@ def counts(rate, work):
 
     want = d["updates"] * rate // 60
     check(want - changes <= d["frames"] <= want + 1,
-          f"framerate=display: {d['frames']} frames for {d['updates']} updates, {want} at {rate} a second")
+          f"framerate=interpolation: {d['frames']} frames for {d['updates']} updates, {want} at {rate} a second")
     check(d["between"] == d["drawn_between"] == d["frames"] - d["updates"],
           f"{d['between']} of them between")
     check(d["kept"] >= d["updates"] - 1 and d["drawn"] + d["undrawable"] == d["kept"] and d["undrawable"] <= 2,

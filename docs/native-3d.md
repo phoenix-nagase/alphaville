@@ -95,15 +95,15 @@ earth's curve at its own place, the frames between placed from the poses
    ([below](#the-camera-done)).
 
 Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d-released-2026-12-11)),
-done as [settings](settings.md): shading per pixel (`shading=pixel`, the
-default, [below](#shading-per-pixel-done)), far textures averaged (`far=smooth`) and the
-meshes drawn by their depths (`depth=on`), both the default
+done as [settings](settings.md): shading per pixel (`pixellighting=on`, the
+default, [below](#shading-per-pixel-done)), far textures averaged (`mipmapping=16`) and the
+meshes drawn by their depths (`depthbuffer=on`), both the default
 ([below](#far-textures-and-depths-done)), texture filtering
-(`filtering=smooth`), smooth edges (`edges=smooth`, the default since the
+(`bilinear=on`), smooth edges (`msaa=on`, the default since the
 render target is the window's, [below](#the-picture-finished)), the
-dither's pattern left out (`dither=off`), the HUD's lines at the
-window's resolution (`lines=thin`, the default) and the 2D's texels even
-at every window size (`sprites=sharp`, the default).
+dither's pattern left out (`dithering=off`), the HUD's lines at the
+window's resolution (`thinlines=on`, the default) and the 2D's texels even
+at every window size (`sharpbilinear=on`, the default).
 
 Also in 0.5, from the [refresh rate](refresh-rate.md)'s plan: the demo and
 the replays drawn between their recorded poses.
@@ -372,41 +372,41 @@ The medians, in milliseconds, on an Apple M1 (its GL 4.1 on Metal), the
 game running on its own time (`--fast`); "frame" is the host's time for a
 frame, the CPU's and the GPU's work overlapping. Before: the render target
 all of VRAM at a whole scale; after: the window's size. Both builds had
-`edges=console` then, so "default" is without smooth edges and the
-`edges=smooth` row is what the new default costs.
+`msaa=off` then, so "default" is without smooth edges and the
+`msaa=on` row is what the new default costs.
 
 | scene | window | setting | before: frame | cpu | gpu | after: frame | cpu | gpu |
 |---|---|---|---|---|---|---|---|---|
 | city | 1280x960 | default | 4.85 | 1.45 | 4.00 | 3.24 | 1.25 | 2.36 |
 | city | 1280x960 | `vertices=precise` | | | | 2.08 | 1.34 | 1.36 |
-| city | 1280x960 | `filtering=smooth` | | | | 3.22 | 1.23 | 2.35 |
-| city | 1280x960 | `edges=smooth` | 16.65 | 2.34 | 15.60 | 4.56 | 1.29 | 3.68 |
-| city | 1280x960 | `far=console` | | | | 1.83 | 0.78 | 1.18 |
-| city | 1280x960 | `depth=off` | | | | 3.09 | 1.16 | 2.30 |
+| city | 1280x960 | `bilinear=on` | | | | 3.22 | 1.23 | 2.35 |
+| city | 1280x960 | `msaa=on` | 16.65 | 2.34 | 15.60 | 4.56 | 1.29 | 3.68 |
+| city | 1280x960 | `mipmapping=off` | | | | 1.83 | 0.78 | 1.18 |
+| city | 1280x960 | `depthbuffer=off` | | | | 3.09 | 1.16 | 2.30 |
 | city | 2560x1920 | default | 16.36 | 3.63 | 14.79 | 5.69 | 1.21 | 4.78 |
 | city | 2560x1920 | `vertices=precise` | | | | 4.45 | 2.06 | 3.45 |
-| city | 2560x1920 | `filtering=smooth` | | | | 6.11 | 1.84 | 4.99 |
-| city | 2560x1920 | `edges=smooth` | 73.56 | 2.23 | 72.63 | 12.70 | 3.28 | 11.37 |
-| city | 2560x1920 | `far=console` | | | | 4.66 | 1.48 | 3.73 |
-| city | 2560x1920 | `depth=off` | | | | 5.71 | 1.81 | 4.56 |
+| city | 2560x1920 | `bilinear=on` | | | | 6.11 | 1.84 | 4.99 |
+| city | 2560x1920 | `msaa=on` | 73.56 | 2.23 | 72.63 | 12.70 | 3.28 | 11.37 |
+| city | 2560x1920 | `mipmapping=off` | | | | 4.66 | 1.48 | 3.73 |
+| city | 2560x1920 | `depthbuffer=off` | | | | 5.71 | 1.81 | 4.56 |
 | canyon | 1280x960 | default | 7.16 | 1.84 | 6.16 | 5.85 | 2.28 | 4.78 |
 | canyon | 1280x960 | `vertices=precise` | | | | 4.30 | 2.23 | 3.04 |
-| canyon | 1280x960 | `filtering=smooth` | | | | 5.43 | 2.13 | 4.45 |
-| canyon | 1280x960 | `edges=smooth` | 16.85 | 2.16 | 15.86 | 9.77 | 3.60 | 8.41 |
-| canyon | 1280x960 | `far=console` | | | | 3.94 | 1.85 | 3.04 |
-| canyon | 1280x960 | `depth=off` | | | | 5.79 | 2.25 | 4.81 |
+| canyon | 1280x960 | `bilinear=on` | | | | 5.43 | 2.13 | 4.45 |
+| canyon | 1280x960 | `msaa=on` | 16.85 | 2.16 | 15.86 | 9.77 | 3.60 | 8.41 |
+| canyon | 1280x960 | `mipmapping=off` | | | | 3.94 | 1.85 | 3.04 |
+| canyon | 1280x960 | `depthbuffer=off` | | | | 5.79 | 2.25 | 4.81 |
 | canyon | 2560x1920 | default | 20.00 | 4.00 | 18.34 | 11.19 | 3.76 | 9.69 |
 | canyon | 2560x1920 | `vertices=precise` | | | | 8.05 | 3.08 | 6.13 |
-| canyon | 2560x1920 | `filtering=smooth` | | | | 10.43 | 2.75 | 9.25 |
-| canyon | 2560x1920 | `edges=smooth` | 76.45 | 3.96 | 74.99 | 16.74 | 4.39 | 15.14 |
-| canyon | 2560x1920 | `far=console` | | | | 9.04 | 3.41 | 7.67 |
-| canyon | 2560x1920 | `depth=off` | | | | 10.48 | 3.09 | 9.23 |
+| canyon | 2560x1920 | `bilinear=on` | | | | 10.43 | 2.75 | 9.25 |
+| canyon | 2560x1920 | `msaa=on` | 76.45 | 3.96 | 74.99 | 16.74 | 4.39 | 15.14 |
+| canyon | 2560x1920 | `mipmapping=off` | | | | 9.04 | 3.41 | 7.67 |
+| canyon | 2560x1920 | `depthbuffer=off` | | | | 10.48 | 3.09 | 9.23 |
 
 Shading per pixel, measured later with the defaults of then (smooth edges
 on, so these are not the table's "default" rows), two or three runs of
 each, the medians' range:
 
-| scene | window | `shading=pixel` (the default): frame | gpu | `shading=console`: frame | gpu |
+| scene | window | `pixellighting=on` (the default): frame | gpu | `pixellighting=off`: frame | gpu |
 |---|---|---|---|---|---|
 | city | 1280x960 | 4.71 to 4.82 | 3.84 to 3.94 | 4.73 to 4.95 | 3.85 to 4.03 |
 | city | 2560x1920 | 13.09 to 13.22 | 11.61 to 11.73 | 13.13 to 13.26 | 11.67 to 11.70 |
@@ -425,7 +425,7 @@ few tenths of a millisecond, and a row within that of the default's
   the window's size, and with four samples a pixel four to five times as
   much again: 73 ms a frame at 2560x1920, too slow to play.
 - **Averaging the far textures was the native path's largest cost**
-  (`far=console` saved 1.2 to 2 ms), the fragment shader fetching up to
+  (`mipmapping=off` saved 1.2 to 2 ms), the fragment shader fetching up to
   16 texels a pixel along the far ground; the meshes themselves cost
   about what `vertices=precise`'s polygons do, a millisecond or so more.
   The far ground is now drawn from averaged copies, a few lookups a pixel
@@ -448,7 +448,7 @@ twice, at the frame's store and at the game's `DrawSync`. Each made the
 CPU wait for the GPU to finish the frame before. The frame was the
 CPU's and the GPU's one after the other, not overlapping, and a faster
 GPU or a lower distance did not give much back: the playtest's 90 frames
-a second with `distance=far` and 30 with `farther` on a fast GPU.
+a second with `drawdistance=far` and 30 with `farther` on a fast GPU.
 
 Now the texture is uploaded a rectangle at a time, as the game writes
 them, and a frame stored stays on the GPU, read back into the CPU's copy
@@ -469,8 +469,8 @@ computer, before and after:
 | setting | before: frame | cpu | gpu | VRAM's uploads | read-backs | after: frame | cpu | gpu |
 |---|---|---|---|---|---|---|---|---|
 | default | 9.14 | 3.48 | 8.24 | 4.34 | 2.81 | 5.70 | 1.09 | 5.85 |
-| `distance=far` | 9.81 | 3.39 | 8.71 | 5.19 | 2.57 | 7.33 | 1.48 | 6.78 |
-| `distance=farther` | 12.38 | 4.46 | 9.88 | 6.80 | 2.09 | 10.68 | 2.48 | 9.67 |
+| `drawdistance=far` | 9.81 | 3.39 | 8.71 | 5.19 | 2.57 | 7.33 | 1.48 | 6.78 |
+| `drawdistance=farther` | 12.38 | 4.46 | 9.88 | 6.80 | 2.09 | 10.68 | 2.48 | 9.67 |
 
 The uploads and read-backs, some seven to nine milliseconds of the main
 thread's a frame, are gone; the CPU's time is a third of what it was. What
@@ -480,7 +480,7 @@ copies ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)).
 
 ### The frame's CPU on Windows
 
-A playtest of 0.6 on Windows (an RTX 5080, `distance=farther`, a display
+A playtest of 0.6 on Windows (an RTX 5080, `drawdistance=farther`, a display
 of 240 frames a second) had frames of about a microsecond of the main
 thread for each vertex drawn, 23 ms at 24,000 vertices with the GPU's part
 1 ms, where an M1 takes 0.08 µs a vertex. The report's CPU time could not
@@ -532,16 +532,16 @@ the picture is the same pixels as before; at others it is drawn at the
 window's resolution rather than shrunk from a larger one, which differs
 in most pixels by less than a shade.
 
-With it, `edges=smooth` is the default: it fits in a 60 Hz frame on an
+With it, `msaa=on` is the default: it fits in a 60 Hz frame on an
 M1 at 2560x1920 in the heaviest scene measured, at 1280x960 it adds one
 to four milliseconds, and its memory is four times the window's picture,
 some 40 MB at 1280x960 for each of the game's two buffers, not
 hundreds. On a slower GPU, or at a high
-refresh rate in a large window, `edges=console` gives the time back.
+refresh rate in a large window, `msaa=off` gives the time back.
 
 ### Far ground filtered
 
-With `filtering=smooth` and `far=smooth`, the far ground was averaged
+With `bilinear=on` and `mipmapping=16`, the far ground was averaged
 from the nearest texels: each of the places it takes in the texture was
 one texel, and as the ground moved each stepped from one texel to the
 next at once, so the filtered far ground shimmered where the near ground
@@ -557,14 +557,14 @@ nearest texels and 103 filtered alone (the `mesh-gpu` test).
 Since then the far ground is drawn from mipmaps after all: copies of each
 polygon's part of the texture, through its palette, made ahead of time
 ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)). The GPU
-filters those (trilinear, anisotropic) whatever `filtering` says, and the
+filters those (trilinear, anisotropic) whatever `bilinear` says, and the
 checker changes by 22 a pixel; a texture larger than a copy (over 64
 texels either way, few of the ground's) is averaged as above.
 
 ### The HUD's lines at the window's resolution
 
 The console's lines are a pixel of its 320 by 240 wide, four of the
-window's at 1280x960. With `lines=thin`, the default, the HUD's lines in
+window's at 1280x960. With `thinlines=on`, the default, the HUD's lines in
 the flight and the demo (the pitch ladder, the sight, the radar's frame
 and lines, the tapes' marks) are half that, a whole number of the
 window's pixels and at least one, in the console pixels the line covers:
@@ -584,7 +584,7 @@ the nearest texel, so its texels were four pixels wide and five by turns:
 letters of uneven strokes, the same letter another shape from one place to
 the next.
 
-With `sprites=sharp`, the default, a 2D primitive's pixel is the texels it
+With `sharpbilinear=on`, the default, a 2D primitive's pixel is the texels it
 covers, each by its share of the pixel
 (`PsyX_SetSharp2D`, [architecture](architecture.md#resolution)). A pixel
 within one texel is that texel; one across the line between two texels is
@@ -604,7 +604,7 @@ every pixel within 1 of 255 of the blend of the cells the pixel covers.
 At four times the nine pictures are the same bytes with it and without.
 
 In the game, mission 1's turning flight (`tests/scripts/turn.txt`), a
-frame every half second, with `sprites=sharp` and `sprites=console`:
+frame every half second, with `sharpbilinear=on` and `sharpbilinear=off`:
 
 | window | scale | frames the same bytes | pixels that differ in a frame |
 |---|---|---|---|
@@ -622,7 +622,7 @@ It costs nothing to speak of: at 1920x1080 on an Apple M1 the canyon's
 frame is 12.2 and 12.5 ms with it (two runs' medians) and 12.2 and 12.6
 without, the GPU's part 10.8 and 10.9 against 10.7 and 10.9; the city's 7.0
 and 7.1 against 7.0 and 7.0 (`tools/frametime.py`, which has
-`sprites=console` among its settings).
+`sharpbilinear=off` among its settings).
 
 Where the scale across or down is whole or within a 20th of it, the
 nearest texel is taken as before, by the same arithmetic: there the texels
@@ -637,7 +637,7 @@ What it is for: the textured rectangles (the console's sprites) and the
 textured quads that are upright rectangles of the screen with an upright
 rectangle of their texture on them, drawn on screen and no smaller than
 their texture, none of their corners one the 3D projected. Not the meshes
-(theirs is `filtering`), not what turns (a quad at an angle is the nearest
+(theirs is `bilinear`), not what turns (a quad at an angle is the nearest
 texel, as at a whole scale), and not what is drawn into video memory. With
 `vertices=console`, where nothing says which quads are the 3D's, an
 upright quad of the scene (a puff of smoke facing the camera) is taken as
@@ -646,7 +646,7 @@ stays the nearest texel.
 
 ## Shading per pixel, done
 
-With `shading=pixel`, the default ([settings](settings.md)), what the
+With `pixellighting=on`, the default ([settings](settings.md)), what the
 game shades at a polygon's corners or by the face is worked out at each
 pixel; how is in the [architecture](architecture.md#resolution). What the
 game shades, and what it showed:
@@ -700,12 +700,12 @@ game shades, and what it showed:
   again, and fanned the far ones, and the meshes are drawn uncut, so the
   shading by the face is coarser here than it was on the console; per
   pixel is the nearer of the two to what the console showed, and it is
-  what the fog was made to look like. `shading=console` keeps the
+  what the fog was made to look like. `pixellighting=off` keeps the
   corners' colours and the palettes' steps.
 - **Older graphics drivers.** The fragment shader needs nothing the
   depths do not; on OpenGL ES 2 (the web) the fork says it cannot, and the
   port gives the corners' colours and the faded palettes: the console's
-  shading, as with `shading=console`.
+  shading, as with `pixellighting=off`.
 - **It costs nothing to measure** ([below](#frame-cost)): a frame of
   the city or the canyon takes the same time with it and without, to
   within the tenth or two of a millisecond that two runs of one setting
@@ -730,7 +730,7 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   have the copies (70 faces change in the test's twelve seconds low over
   them), mission 12's hills none, which is why they looked stable; mission
   1's sea has none either, so the ground's tests never saw it. With
-  `far=smooth` a face has the whole picture at every distance (no face
+  `mipmapping=16` a face has the whole picture at every distance (no face
   changes: the `texels-far` test).
 - **Which needs the far ground averaged.** PsyCross now averages a mesh's
   texture where it is drawn smaller than it is: a pixel that covers more
@@ -769,7 +769,7 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   and with the look's view turned, a panel of the fuselage's far side over
   the near one. Hillsides sort wrongly the same way. It is the game's own
   order, the same with `vertices=precise` and on the console, only clearer
-  at the window's resolution. With `depth=on` the meshes are drawn by
+  at the window's resolution. With `depthbuffer=on` the meshes are drawn by
   their depths: what is not see-through is tested and written; of faces
   in one plane, which a depth cannot tell apart, the later of a model
   still wins, as in the game's order, each face tested a few millionths
@@ -792,26 +792,26 @@ drawn in the wrong order (a nozzle over the wing). What they were:
 
 As meshes the ground, the models and the effects can be drawn further out
 than the console draws them, which the coprocessor's 16-bit depths would
-not allow: `distance=far` and `farther`, a Gameplay setting, off by
+not allow: `drawdistance=far` and `farther`, a Gameplay setting, off by
 default ([draw distance](draw-distance.md), with what it costs a frame).
 
 ## Tests
 
 - Shading per pixel: the lit model's corners within a shade of the
   coprocessor's colours and the ground's cells given to fade by the
-  pixel, neither with `shading=console`, and the two pictures (`shading`);
+  pixel, neither with `pixellighting=off`, and the two pictures (`pixellighting`);
   PsyCross's light and fog by the pixels, a corner's colour and the
   middle's, and a floor's fade row by row and its cut (`mesh-gpu`).
 - The 2D sharp: sprites and upright quads by the pixels at four and at
   four and a half times (`mesh-gpu`), the flight's pictures with
-  `sprites=console` the same at 1280x960 and another at 1440x1080
+  `sharpbilinear=off` the same at 1280x960 and another at 1440x1080
   (`picture-sprites`, `picture-sprites-between`), and the setting changed
   in a flight (`settings`).
 - The picture finished: what a frame costs (`frame-time-city`,
   `frame-time-canyon`, printed; the full table by `tools/frametime.py`),
   the far ground filtered and averaged moving smoothly and the thin lines
-  and boxes by the pixels (`mesh-gpu`), the pictures with `edges=console`
-  and `lines=console` (`picture-edges`, `picture-lines`), and the radar's
+  and boxes by the pixels (`mesh-gpu`), the pictures with `msaa=off`
+  and `thinlines=off` (`picture-edges`, `picture-lines`), and the radar's
   frame meeting its square at every window size (`radar-WxH`, `hud-*`).
 - Far textures and depths: mission 2's faces keeping their textures
   (`texels-far`, and `texels-far-console` for what the game does),

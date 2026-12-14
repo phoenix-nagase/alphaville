@@ -129,7 +129,7 @@ void alphaville_movie_picture(const unsigned char *rgb, int width, int height,
            rows about it: the picture's own next to the half (the other
            half's columns), its edge again past the picture's. A quad's
            edge may sample the texel past its last, and a filter
-           (movies=smooth, cubic) takes the texels about each pixel, up to
+           (movies=bilinear, cubic) takes the texels about each pixel, up to
            two away: they are the picture's, not what the texture held
            before, and the two halves meet without a seam. */
         if (w <= 0 || height <= 0 || w + 2 * ALPHAVILLE_MOVIE_MARGIN > ALPHAVILLE_MOVIE_TEXTURE ||

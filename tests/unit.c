@@ -209,7 +209,7 @@ static void test_controls(const char *work)
     CHECK(alphaville_input_hotkey(SDL_SCANCODE_F2) && strcmp(alphaville_input_hotkey(SDL_SCANCODE_F2), "vertices") == 0);
     CHECK(alphaville_input_hotkey(SDL_SCANCODE_3) && strcmp(alphaville_input_hotkey(SDL_SCANCODE_3), "vertices") == 0);
     CHECK(alphaville_input_hotkey(SDL_SCANCODE_1) == NULL);
-    CHECK(alphaville_input_hotkey(SDL_SCANCODE_7) && strcmp(alphaville_input_hotkey(SDL_SCANCODE_7), "edges") == 0);
+    CHECK(alphaville_input_hotkey(SDL_SCANCODE_7) && strcmp(alphaville_input_hotkey(SDL_SCANCODE_7), "msaa") == 0);
     {
         SDL_Event e;
 

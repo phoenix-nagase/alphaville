@@ -1,17 +1,17 @@
 # Draw distance
 
-`distance=far` and `distance=farther` ([settings](settings.md)) draw the
+`drawdistance=far` and `drawdistance=farther` ([settings](settings.md)) draw the
 flight's world two and four times as far out as the console draws it: the
 ground, the buildings and the other things that stand on the map, the
 aircraft and ground units, the missiles and the effects, with the haze at
 the horizon moved back with them. It is a Gameplay setting, off by default
-(`distance=console`): targets are seen sooner, which changes the game's
+(`drawdistance=console`): targets are seen sooner, which changes the game's
 balance ([enhancement kinds](roadmap.md#enhancement-kinds)). It needs
 `vertices=native`, the default: what the GPU is given in 3D can be drawn
 at any distance, what the console's coprocessor projects cannot (below).
 
 It only draws. The game's logic is the console's with it, state for state
-(the `distance` tests): the distances it changes are read by the drawing
+(the `drawdistance` tests): the distances it changes are read by the drawing
 alone.
 
 ## What holds the console's distance
@@ -71,15 +71,15 @@ scale is 2 for `far` and 4 for `farther`.
   drawn as far.
 - **The order table** goes on in a table of the port's, as many entries
   again for each step of the scale, linked in at the game's last entry.
-  With `depth=on` the meshes are drawn by their depths anyway; with
-  `depth=off` this keeps the game's order, far to near, past the console's
+  With `depthbuffer=on` the meshes are drawn by their depths anyway; with
+  `depthbuffer=off` this keeps the game's order, far to near, past the console's
   distance too.
 - **The fog** ends at the ground's new far edge, 69,632 or 139,264 units.
   It begins where its band stays as tall on the screen as the console's:
   at 54,972 and at 90,824 units, the last fifth and the last third of the
   way, where the console's is the last eighth. By the same share of the way
   the band would be a half and a quarter as tall, a hard edge on the
-  horizon. With `shading=console` the 16 palette copies are spread over
+  horizon. With `pixellighting=off` the 16 palette copies are spread over
   the same depths.
 - **The sky's haze** is left as it is: the ground's far edge is nearer the
   horizon than the console's, so the band lies under the ground.
@@ -97,13 +97,13 @@ A change takes effect at once, at the next scene drawn.
 
 ## What it draws and costs
 
-The `distance` tests' flights (20 seconds each, shooting), a frame's
+The `drawdistance` tests' flights (20 seconds each, shooting), a frame's
 median:
 
 | Mission | Setting | Cells past the console's distance | their faces | Meshes a frame (without) |
 |---|---|---|---|---|
 | 1, an interception over the sea and its islands | `farther` | 1,893 | 2,782 | 2,321 (257) |
-| 1, with `shading=console` and `depth=off` | `far` | 403 | 578 | 820 (255) |
+| 1, with `pixellighting=off` and `depthbuffer=off` | `far` | 403 | 578 | 820 (255) |
 | 8, the attack on a mine in the hills | `farther` | 1,893 | 10,098 | 2,406 (691) |
 | 16, the canyon | `far` | 52 | 504 | 386 (338) |
 
@@ -112,7 +112,7 @@ ground units and missiles) were drawn past the console's distances, over mission
 8's 3,839 and 1,956. No mesh was left out for want of a packet.
 
 A frame's time by `tools/frametime.py --scenes canyon,sea --sizes
-1280x960,2560x1440 --settings default,distance=far,distance=farther`:
+1280x960,2560x1440 --settings default,drawdistance=far,drawdistance=farther`:
 mission 16's canyon, and mission 1's start high over the open sea, which
 has the most ground in view. The medians in milliseconds on an Apple M1
 ([what a frame costs](native-3d.md#frame-cost) has the other settings):
@@ -130,7 +130,7 @@ CPU's part is up to half a millisecond with `far` and up to two with
 `farther`: trying 20 thousand cells by their spheres and giving two
 thousand of them. At 60 frames a second a frame has 16.7 ms: at 2560x1440
 `farther` is at that on this GPU with the other defaults
-(`edges=console` gives some milliseconds back, [settings](settings.md)).
+(`msaa=off` gives some milliseconds back, [settings](settings.md)).
 
 Up at the game's ceiling, where the ground is the high pattern, the
 `distance-high` test's flight has 28 thousand of its cells past the
@@ -158,13 +158,13 @@ frame ([native 3D](native-3d.md#the-cpu-waiting-for-the-gpu)), a frame's
 time is the GPU's: on the M1 at 1280x960, with little else running,
 mission 1's open sea took 3.1 ms a frame with the console's distance,
 4.8 with `far` and 8.3 with `farther` (some 320, 210 and 120 frames a
-second), and 3.5 with `farther` and `far=console`. What `farther` cost was
+second), and 3.5 with `farther` and `mipmapping=off`. What `farther` cost was
 the far ground's averaged textures, up to 64 texels a pixel over the
 wider ring of ground, below.
 
 ### The far ground's averaged copies
 
-With `far=smooth` a pixel of the far ground is the mean of the texels it
+With `mipmapping=16` a pixel of the far ground is the mean of the texels it
 covers ([settings](settings.md)). PsyCross took that mean at every pixel:
 up to 64 texels, each looked up in VRAM, then in its palette, then in the
 table of colours, one after the other. Looking level at the horizon, a
@@ -187,20 +187,20 @@ needs it and again when the words it was made from change: the sea's
 palette, changed at every step of the game's, makes 18 copies a step in
 mission 1 (none in the frames between); the first frame of a flight with `farther` some 800. 1,024
 copies are kept, 44 MB of the GPU's memory at 16 bits a channel (22 MB
-at 8, `farbits=8`), cleared when the texture is made, and one drawn in the
+at 8, `mipmapping=8`), cleared when the texture is made, and one drawn in the
 last 16 frames is not given to another. Larger parts (1 to 2 averaged faces in
 100) are averaged texel by texel as before; OpenGL ES (the web) has no
 array textures and averages all of them so. `--log cost` counts the
 copies made a frame (`farcopies`), and `frame-cost` and
 `frame-cost-horizon` keep them within bounds ([testing](testing.md)).
 
-The look is the same: the `texels-far`, `far-picture` and `distance`
+The look is the same: the `texels-far`, `far-picture` and `drawdistance`
 tests pass unchanged; a checker of single texels drawn a third of a texel
 nearer changes by 22 of 255 a pixel, where the nearest texel changes by
 103 (`mesh-gpu`).
 
 `tools/frametime.py --scenes sea,hills --sizes 2560x1080,3440x1440
---settings default,distance=far,distance=farther`: mission 1's start over
+--settings default,drawdistance=far,drawdistance=farther`: mission 1's start over
 the sea and mission 8's over hills, level toward the horizon. The GPU's
 median in milliseconds on the M1, before and after, each run beside the
 other, the lower of two. Other work was drawing on the same GPU, so every
@@ -228,7 +228,7 @@ with the console's distance, 43 to 46 with `far` and 65 to 66 with
 - The far models are the game's own; an aircraft past the console's
   distance has the few faces its far model has.
 - A far cell's faces are in one mesh at one place in the game's order,
-  so with `depth=off` two far cells' faces are not sorted among each
+  so with `depthbuffer=off` two far cells' faces are not sorted among each
   other.
 
 ## Tests

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Checks the frame report a player sends (--frame-report, docs/release.md):
 the frame-report test, tests/CMakeLists.txt. Mission 1's flight with
-distance=farther and --frame-report 1: at least two lines, each with the
+drawdistance=farther and --frame-report 1: at least two lines, each with the
 window's size, every setting that changes a frame's cost at a value in
-effect (none unknown, distance=farther), the frames and their rate, the
+effect (none unknown, drawdistance=farther), the frames and their rate, the
 medians and 90th percentiles of the frame's, the CPU's and the GPU's times,
 of the frame's parts (the game's drawing to the swap), of the draw calls and
 of the vertices, and the far copies made. The parts add up to no more than
@@ -24,8 +24,8 @@ LINE = re.compile(
     r"gpu median ([\d.]+) 90% ([\d.]+);((?: \w+ median [\d.]+ 90% [\d.]+;)*) draws median (\d+) 90% (\d+); "
     r"vertices median (\d+) 90% (\d+); farcopies (\d+)$")
 PART = re.compile(r" (\w+) median ([\d.]+) 90% ([\d.]+);")
-SETTINGS = ("distance", "far", "farbits", "edges", "vertices", "filtering", "shading", "depth", "framerate",
-            "logic", "widescreen", "trace")
+SETTINGS = ("drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer",
+            "framerate", "widescreen", "trace")
 PARTS = ("game", "parse", "far", "upload", "draw", "vram", "readback", "swap")
 
 
@@ -47,7 +47,7 @@ def main():
             ok = False
             continue
         values = dict(kv.split("=", 1) for kv in m.group(3).split())
-        if tuple(values) != SETTINGS or "?" in values.values() or values["distance"] != "farther":
+        if tuple(values) != SETTINGS or "?" in values.values() or values["drawdistance"] != "farther":
             print("frame-report: the settings: %s" % m.group(3))
             ok = False
         if int(m.group(4)) == 0:

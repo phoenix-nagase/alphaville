@@ -25,9 +25,9 @@
    the USA release's program, which SYSTEM.CNF names. */
 static const AlphavilleDiscInfo game_disc = { "Ace Combat 2", "USA", "ACECOMBAT2", "SLUS_004.04" };
 
-/* The settings menu's kinds: the enhancement kinds, in the roadmap's order
-   (docs/roadmap.md). */
-static const char *const game_kinds[] = { "Graphics", "Sound", "Quality of life", "Fixes", "Gameplay", "Extras" };
+/* The settings menu's groups, in its order (docs/settings.md), then the
+   Extras (extras_menu.cpp). */
+static const char *const game_kinds[] = { "Graphics", "Sound", "Controls", "Debug", "Extras" };
 
 /* The motion trace's groups and display lists (trace_groups.h), by the
    names tools/motion.py reads. */
