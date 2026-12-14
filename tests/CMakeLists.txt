@@ -675,6 +675,17 @@ if(Python3_FOUND)
         "-DEXPECT=mission 16 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The same with the far copies at 8 bits a channel (farbits=8): the
+    # river's few bright texels among undrawn ones, the faintest shares the
+    # copies' smallest levels keep, still averaged.
+    add_test(NAME far-picture-8 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/far-picture-8
+        "-DARGS=${_water};${_work}/far-picture-8/shots:0.5"
+        "-DBASELINE=${_water};${_work}/far-picture-8/baseline-shots:0.5"
+        "-DSETTINGS=far=console" "-DBASELINE_SETTINGS=farbits=8"
+        "-DEXPECT=mission 16 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Up past 15000 units, where the game draws the high ground's pattern,
     # and the nose down onto it (tests/scripts/high.txt): its textures do
     # not jump either, the frames the aircraft is up there traced.

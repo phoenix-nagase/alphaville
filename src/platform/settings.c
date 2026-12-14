@@ -140,6 +140,7 @@ int alphaville_setting_set(const char *key, const char *value)
    platform and PsyCross do. */
 
 static void apply_edges(void);
+static void apply_farbits(void);
 static void apply_dither(void);
 static void apply_sprites(void);
 static void apply_resample(void);
@@ -150,6 +151,11 @@ static const AlphavilleSettingInfo platform_rows[] = {
     { "edges", "Graphics", { "smooth", "console" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
       "smooth: every polygon's edges anti-aliased (four samples a pixel). console: each pixel "
       "drawn whole, which gives a slower GPU a few milliseconds a frame back." },
+    { "farbits", "Graphics", { "16", "8" }, ALPHAVILLE_SETTING_FRAME, apply_farbits,
+      "The far ground's averaged copies (far=smooth) in the GPU's memory. 16: sixteen bits a "
+      "channel, which keeps the faintest edges of the farthest ground. 8: eight bits, half the "
+      "memory, in the one format every graphics driver stores alike; try it if the far ground "
+      "shows static or wrong textures." },
     { "dither", "Graphics", { "console", "off" }, ALPHAVILLE_SETTING_FRAME, apply_dither,
       "console: shaded polygons drawn with the console's 4x4 dither pattern. off: drawn plain." },
     { "sprites", "Graphics", { "sharp", "console" }, ALPHAVILLE_SETTING_FRAME, apply_sprites,
@@ -390,6 +396,14 @@ static void apply_edges(void)
        anything else (smooth, the default), four. The target is made again
        at the next frame. */
     PsyX_SetScreenSamples(alphaville_setting_is("edges", "console") ? 1 : 4);
+}
+
+static void apply_farbits(void)
+{
+    /* farbits=8: the far ground's copies GL_RGBA8 on every GL; anything
+       else (16, the default), 16 bits a channel. The texture is made again
+       at the next table drawn. */
+    PsyX_SetFarBits(alphaville_setting_is("farbits", "8") ? 8 : 16);
 }
 
 static void apply_dither(void)

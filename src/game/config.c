@@ -96,6 +96,7 @@ static const AlphavilleSettingInfo config_rows[] = {
       "Textures drawn smaller than they are, with vertices=native. smooth: each pixel the average "
       "of the texels it covers, and the ground one picture at every distance. console: the nearest "
       "texel, and the game's half-size copies far." },
+    ALPHAVILLE_SETTING_PLATFORM("farbits"),
     { "depth", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
       "With vertices=native, what is drawn in 3D is drawn by its depth: the nearer of two things "
       "shows. off: the game's order alone, as on the console." },
