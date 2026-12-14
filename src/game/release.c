@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "clock.h"
 #include "extras.h"
 #include "release.h"
 
@@ -12,6 +13,7 @@ void alphaville_release_choose(int index)
 {
     if (index >= 0 && index < alphaville_release_count)
         alphaville_release = &alphaville_releases[index];
+    alphaville_clock_set_steps(alphaville_release_steps());
 }
 
 int alphaville_release_vblanks(void)

@@ -30,6 +30,10 @@ extern int alphaville_develop_title;
    for the level select's test of a save left as it was; and said: the
    card's status (0 written) and a digest of the file written. */
 extern int alphaville_develop_save_title;
+/* A memory card's file read or written by the game (replace/card.inc):
+   said, "card N: read NAME, B blocks: R", for the tests of the releases'
+   saves, which each look for their own file. */
+void alphaville_develop_card(const char *what, int port, const char *name, int blocks, int result);
 /* --unlock: at the title's first frame, the save's progress in memory as
    after the campaign won in both line-ups: FREE MISSION offered, every
    mission reached and every aircraft offered, for the level select's test
@@ -282,7 +286,7 @@ int alphaville_develop_frame_time(double *seconds, int *rate);
    file --logic-dt display:R:FILE reads back. */
 void alphaville_develop_display(double seconds, int rate, int kind, int num, int den);
 /* --log clock: one of the game's step counts (name) is at a multiple of 30
-   (set 0) in the logic step that starts at `time`, in game steps on the
+   (25 for PAL: a second; set 0) in the logic step that starts at `time`, in game steps on the
    logic's clock; or the game set it to `value` (set 1: it counts from
    there) in the step that ends at `time`. */
 void alphaville_develop_clock(const char *name, int set, int value, double time);

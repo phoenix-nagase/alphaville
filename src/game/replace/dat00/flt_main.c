@@ -2952,8 +2952,9 @@ static int logic_dt(int *num, int *den, int *interpolated, int *varies)
     }
     else
         alphaville_frame_step(num, den);
-    /* a display of 30 a second or slower shows each game step as it is */
-    *interpolated = 30 * 64 < *den;
+    /* a display of the game's steps a second or slower shows each game
+       step as it is */
+    *interpolated = alphaville_clock_steps() * 64 < *den;
     return 1;
 }
 

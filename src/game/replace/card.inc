@@ -6,6 +6,9 @@
    longer imitates. card_dir is the program's table of the card's files,
    which card_dir_has_file and card_free_blocks read. */
 #include "../../platform/card.h"
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
 
 /* card_dir's length: the files a card holds at most. */
 #define CARD_DIR_MAX 15
@@ -47,18 +50,30 @@ int card_dir_count(int port, int slot)
     return count;
 }
 
-/* Reads `blocks` blocks of a file; 0 on success, else -1. */
+/* Reads `blocks` blocks of a file; 0 on success, else -1. A development
+   build says which file and how it went (the tests of the releases' saves,
+   which each look for their own). */
 int card_read_file(int port, int slot, char *name, void *buf, int blocks)
 {
-    return alphaville_card_read(port, slot, name, buf, blocks * ALPHAVILLE_CARD_BLOCK);
+    int result = alphaville_card_read(port, slot, name, buf, blocks * ALPHAVILLE_CARD_BLOCK);
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_develop_card("read", port, name, blocks, result);
+#endif
+    return result;
 }
 
 /* Writes `blocks` blocks as a file, made first if `create` is 1; 0 on
-   success, else -1. */
+   success, else -1. Said in a development build, as a read. */
 int card_write_file(int port, int slot, char *name, void *buf, int blocks, int create)
 {
-    return alphaville_card_write(port, slot, name, buf, blocks * ALPHAVILLE_CARD_BLOCK,
-                                 create == 1);
+    int result = alphaville_card_write(port, slot, name, buf, blocks * ALPHAVILLE_CARD_BLOCK,
+                                       create == 1);
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_develop_card("wrote", port, name, blocks, result);
+#endif
+    return result;
 }
 
 /* A folder needs no format: 1, done, when the card is there. */

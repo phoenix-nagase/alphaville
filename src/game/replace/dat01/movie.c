@@ -10,8 +10,9 @@
 
    This one reads the movie from the image (../../movie.h), which queues
    its sound, and keeps the drive's clock: 150 sectors a second, five every
-   two vertical blanks, so a frame is shown when the drive would have
-   delivered it (30 a second here). A frame is decoded at once (DecDCTvlc,
+   two vertical blanks (six in the PAL releases, at 50 a second), so a
+   frame is shown when the drive would have delivered it (30 a second here,
+   25 in the PAL releases, whose movies are their own). A frame is decoded at once (DecDCTvlc,
    DecDCTin, DecDCTout: PsyCross's software MDEC) to 24 bits a pixel, put
    in textures of the host's in true colour (../../movie.h), and drawn
    from there, centred as the original centred it.
@@ -156,7 +157,7 @@ void mov_play(intptr_t a, unsigned int end, short mask)
 
     for (;;) {
         /* Where the drive would be: 150 sectors a second. */
-        int upto = (VSync(-1) - start) * 5 / 2;
+        int upto = (VSync(-1) - start) * 150 / NTSC_PAL(60, 50);
         int got = 0;
 
         /* Every frame due by now; a late player shows the last only. */
@@ -220,18 +221,20 @@ void main(void)
 
     /* The watchdog ends the movie when its time is up: the file's sectors
        at 150 a second, in vertical blanks; and when the frames stop coming
-       (not looked for in the first and the last ten seconds). */
+       (not looked for in the first and the last ten seconds). The PAL
+       releases count blanks of 50 a second, and their movies' frames are
+       25 a second, six sectors each (Bellissima's REGION_PAL). */
     file = (FileEnt *)filetab_entry(1, ids[mode]);
     len = file->len;
     mov_port_sectors = len;
-    mov_vblank_limit = len * 6 / 15;
-    mov_stall_from = mov_vblank_limit - 600;
-    if (mov_stall_from < 600)
-        mov_stall_from = 600;
-    mov_vblank_limit = mov_vblank_limit - 6;
+    mov_vblank_limit = len * 6 / 15 * NTSC_PAL(60, 50) / 60;
+    mov_stall_from = mov_vblank_limit - NTSC_PAL(600, 500);
+    if (mov_stall_from < NTSC_PAL(600, 500))
+        mov_stall_from = NTSC_PAL(600, 500);
+    mov_vblank_limit = mov_vblank_limit - NTSC_PAL(6, 5);
     VSyncCallback((void (*)(void))mov_watchdog_cb);
 
-    mov_play((intptr_t)((int *)file + 1), len / 5, mask);
+    mov_play((intptr_t)((int *)file + 1), len / 5 * NTSC_PAL(60, 50) / 60, mask);
 
     snd_mute();
     SetDefDispEnv(&env, 0, 0, 0x140, 0x1E0);

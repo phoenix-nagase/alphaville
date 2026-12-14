@@ -40,6 +40,11 @@ int alphaville_develop_mission;
 int alphaville_develop_fly;
 int alphaville_develop_title;
 int alphaville_develop_save_title;
+
+void alphaville_develop_card(const char *what, int port, const char *name, int blocks, int result)
+{
+    printf("alphaville: card %d: %s %s, %d blocks: %d\n", port + 1, what, name, blocks, result);
+}
 int alphaville_develop_unlock;
 int alphaville_develop_window_w, alphaville_develop_window_h;
 int alphaville_develop_models_polygons;
@@ -66,13 +71,16 @@ EM_JS(int, develop_web_option, (const char *name, char *buf, int size), {
 });
 #endif
 
-/* The game's time since the start, in ms: its vblanks, sixty a second. The
-   same as the clock's in a normal run, and the time a --fast run has played
-   (the clock's is then much shorter). */
+/* The game's time since the start, in ms: its vblanks, sixty a second
+   (fifty for a PAL release). The same as the clock's in a normal run, and
+   the time a --fast run has played (the clock's is then much shorter). */
 static Uint32 develop_ms(void)
 {
-    return (Uint32)((Uint64)PsyX_GetVBlanks() * 1000 / 60);
+    return (Uint32)((Uint64)PsyX_GetVBlanks() * 1000 / alphaville_release_vblanks());
 }
+
+/* A game step, in ms: a 30th of a second, a 25th for PAL. */
+#define STEP_MS (1000.0 / alphaville_release_steps())
 
 /* The part of a game step the logic's clock is past the last one run,
    with logic steps shorter than the game's: the game's time (the blanks
@@ -92,7 +100,7 @@ static double pad_steps_ms, pad_steps_next;
 
 void alphaville_develop_step_part(int fine, double part, int ran)
 {
-    double now = PsyX_GetVBlanks() * 1000.0 / 60;
+    double now = PsyX_GetVBlanks() * 1000.0 / alphaville_release_vblanks();
 
     if (!fine)
     {
@@ -104,9 +112,9 @@ void alphaville_develop_step_part(int fine, double part, int ran)
        step's time a game step on, or what the blanks say when that is
        more than a game step from it */
     if (ran && step_parts)
-        step_whole_ms += 1000.0 / 30;
-    if (!step_parts || fabs(now - (step_whole_ms + part * 1000.0 / 30)) > 50)
-        step_whole_ms = now - part * 1000.0 / 30;
+        step_whole_ms += STEP_MS;
+    if (!step_parts || fabs(now - (step_whole_ms + part * STEP_MS)) > 50)
+        step_whole_ms = now - part * STEP_MS;
     step_parts = 1;
     step_part = part;
     if (ran)
@@ -118,8 +126,8 @@ void alphaville_develop_step_part(int fine, double part, int ran)
 static double develop_step_ms(void)
 {
     if (!step_parts)
-        return PsyX_GetVBlanks() * 1000.0 / 60;
-    return step_whole_ms + step_part * 1000.0 / 30;
+        return PsyX_GetVBlanks() * 1000.0 / alphaville_release_vblanks();
+    return step_whole_ms + step_part * STEP_MS;
 }
 
 /* The option --name's value: from the command line, or on the web from
@@ -681,7 +689,7 @@ int alphaville_develop_finish(int flying)
     }
     if (finish_key)
         how = finish_key;
-    else if (finish_how && ++finish_flown > finish_after * 30)
+    else if (finish_how && ++finish_flown > finish_after * alphaville_release_steps())
         how = finish_how;
     finish_key = 0;
     if (how)
@@ -1265,7 +1273,7 @@ int alphaville_develop_pad(void)
         now = pad_steps_ms;
     }
     else if (step_parts)
-        now = develop_step_ms() - 1000.0 / 30;
+        now = develop_step_ms() - STEP_MS;
 
     develop_touch_lines(now);
     if (!script_pad || !SDL_WasInit(SDL_INIT_GAMECONTROLLER))
