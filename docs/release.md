@@ -10,7 +10,7 @@ with one folder:
 |---|---|---|
 | Windows (`windows-x86`, `windows-x64`) | `.zip` | `alphaville.exe` and `SDL2.dll`, both on the static C runtime (no Visual C++ runtime to install); a window without a console. Beside them `alphaville.pdb`, from which a crash in the log is named by function ([the log](#the-log)) |
 | Linux (`linux-x86`, `linux-x64`) | `.tar.gz` | `alphaville`, which takes SDL2 and OpenGL from the system; built on Ubuntu 22.04, so it needs glibc 2.35 or newer. Not stripped, so a crash's addresses in the log are found in it ([the log](#the-log)) |
-| macOS (`macos-arm64`) | `.tar.gz` | `alphaville` for Apple silicon, which takes SDL2 from Homebrew; not signed. Made only when the build workflow is run by hand (Actions, build, Run workflow), so releases do not carry it; on a Mac the game is built from source ([building](building.md)) |
+| macOS (`macos-arm64`) | `.tar.gz` | `alphaville` for Apple silicon, which takes SDL2 from Homebrew; not signed. Made only when the build workflow is run by hand (Actions, build, Run workflow), which a release's tag does not do; it is attached to the release afterwards ([cutting a release](#cutting-a-release)) |
 | Web (`web`) | `.zip` | `index.html`, `alphaville.js` and `alphaville.wasm`, to serve from a web server (browsers do not run it from `file://`); no particular headers needed |
 | Android (`android`) | `alphaville-<version>-android-debug.apk` | the APK itself, not an archive, built by Gradle (the Android job), for `arm64-v8a` and `x86_64`, Android 8.0 (API 26) and newer; signed with the repository's own debug key, so it installs from a file manager or `adb install`, and over an older APK with the saves kept ([Android](android.md#packaging)). The disc image is chosen on the device ([Android](android.md)). No `README.txt` or `licenses/` beside it yet |
 
@@ -115,6 +115,11 @@ together.
    a **draft** release of the tag with the archives attached and notes
    generated from the merged pull requests.
 4. Read the draft on the releases page, edit its notes, and publish it.
+5. The macOS package: run the build workflow by hand on the tag with its
+   version (`gh workflow run build.yml --ref v0.1.0 -f version=0.1.0`). Its
+   job waits for one of GitHub's Apple silicon runners, which can take
+   hours, so the release does not wait for it; when it is done, attach the
+   artifact's archive (`gh release upload v0.1.0 alphaville-0.1.0-macos-arm64.tar.gz`).
 
 A failed build makes no draft; delete the tag (`git push origin :v0.1.0`),
 fix, and tag again.
