@@ -13,6 +13,10 @@ extern "C" {
 /* Registers the rows: before the settings are applied. */
 void alphaville_config_register(void);
 
+/* PsyCross's own textures' filter, which they share: the movies' (movie)
+   or the player's model's texture's (config.c). */
+void alphaville_custom_filter(int movie);
+
 /* What the settings set, for the game's code (config.c says each). */
 extern int alphaville_model_replay;
 extern int alphaville_framerate_display;

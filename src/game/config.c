@@ -216,11 +216,25 @@ static void apply_text(void)
                                                                     : 0);
 }
 
+/* PsyCross's own textures' filter, one for them all (read as they are
+   drawn): with movie the movies' (movies=smooth or cubic filtered,
+   anything else the nearest pixel), set when the setting changes and
+   before each movie frame; else the player's model's texture's
+   (filtering=smooth blended), set before each draw of it. The two are
+   never drawn in one frame. */
+void alphaville_custom_filter(int movie)
+{
+    if (movie)
+        PsyX_SetRGBAFilter(alphaville_setting_is("movies", "smooth")  ? 1
+                           : alphaville_setting_is("movies", "cubic") ? 2
+                                                                      : 0);
+    else
+        PsyX_SetRGBAFilter(alphaville_setting_is("filtering", "smooth") ? 1 : 0);
+}
+
 static void apply_movies(void)
 {
-    /* movies=smooth or cubic: the movies' frames, which are the only
-       custom textures drawn, filtered; anything else, the nearest pixel. */
-    PsyX_SetRGBAFilter(alphaville_setting_is("movies", "smooth") ? 1 : alphaville_setting_is("movies", "cubic") ? 2 : 0);
+    alphaville_custom_filter(1);
 }
 
 static void apply_model(void)

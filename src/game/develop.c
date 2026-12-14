@@ -729,6 +729,10 @@ extern unsigned int alphaville_things_between, alphaville_things_newest;
 extern unsigned int alphaville_effects_between, alphaville_effects_newest;
 extern unsigned int alphaville_ground_faces, alphaville_ground_full, alphaville_ground_whole; /* its flt_main_ground.inc */
 extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_main_models.inc */
+extern unsigned int alphaville_model_replaced, alphaville_model_replaced_triangles; /* the player's own model drawn */
+extern unsigned int alphaville_model_replaced_textured, alphaville_model_replaced_pixel; /* its triangles textured, lit per pixel */
+extern double alphaville_model_replaced_apart, alphaville_model_replaced_least, alphaville_model_replaced_most;
+extern unsigned int alphaville_model_player;                        /* the game's models of the player's aircraft drawn */
 /* distance=far (its flt_main.c): what was drawn past the console's distances. */
 extern unsigned int alphaville_distance_cells, alphaville_distance_objects, alphaville_distance_models,
     alphaville_distance_effects, alphaville_distance_reached, alphaville_distance_faces,
@@ -951,6 +955,13 @@ void alphaville_develop_vsync(void)
             }
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
+            printf("alphaville: develop: the player's own model drawn %u times for the game's, %u triangles; in "
+                   "the camera's space its box's middle %.4f of the game model's box at most from that one's, "
+                   "its size %.3f to %.3f of it; %u triangles textured, %u lit per pixel\n",
+                   alphaville_model_replaced, alphaville_model_replaced_triangles, alphaville_model_replaced_apart,
+                   alphaville_model_replaced ? alphaville_model_replaced_least : 0.0,
+                   alphaville_model_replaced_most, alphaville_model_replaced_textured,
+                   alphaville_model_replaced_pixel);
             printf("alphaville: develop: past the console's distances: %u cells of the ground (%u the high "
                    "ground's), %u faces, %u map objects, %u models, %u effects; %u cells within the setting's\n",
                    alphaville_distance_cells, alphaville_distance_high, alphaville_distance_faces,
@@ -1813,11 +1824,15 @@ static void develop_window_lines(void)
    effects); the flight's frames, its updates and its logic steps so
    far; and the 2D primitives drawn filtered: the pictures
    (PsyX_PictureFilterCount), the text (PsyX_TextFilterCount) and the
-   movies' quads (PsyX_RGBAFilterCount). */
+   movies' quads (PsyX_RGBAFilterCount); the game's models of the
+   player's aircraft drawn, and the player's own model drawn for them
+   (docs/models.md), its triangles, those textured and those lit per
+   pixel. */
 static void develop_settings_frame(void)
 {
     static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0, sharp0, fills0;
     static unsigned int cells0, faces0, objects0, models0, effects0, pictures0, text0, movie0;
+    static unsigned int player0, replaced0, triangles0, textured0, pixel0;
     unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp, fills;
     int width, height, anchored, i;
     float line;
@@ -1840,7 +1855,7 @@ static void develop_settings_frame(void)
     printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u fogged %u view %dx%d "
            "anchored %d line %.2f sharp %u fills %u aircraft whole %d trace %d resample %d "
            "past cells %u faces %u objects %u models %u effects %u; frames %u updates %u logic %u; "
-           "pictures %u text %u movie %u\n",
+           "pictures %u text %u movie %u; player %u replaced %u triangles %u textured %u pixel %u\n",
            meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
            PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, alphaville_shading_fogged - fogged0,
            width, height, anchored, line, sharp - sharp0, fills - fills0,
@@ -1850,7 +1865,14 @@ static void develop_settings_frame(void)
            alphaville_distance_models - models0, alphaville_distance_effects - effects0,
            alphaville_flight_frames,
            alphaville_flight_updates, alphaville_logic_steps, PsyX_PictureFilterCount() - pictures0,
-           PsyX_TextFilterCount() - text0, PsyX_RGBAFilterCount() - movie0);
+           PsyX_TextFilterCount() - text0, PsyX_RGBAFilterCount() - movie0, alphaville_model_player - player0,
+           alphaville_model_replaced - replaced0, alphaville_model_replaced_triangles - triangles0,
+           alphaville_model_replaced_textured - textured0, alphaville_model_replaced_pixel - pixel0);
+    player0 = alphaville_model_player;
+    replaced0 = alphaville_model_replaced;
+    triangles0 = alphaville_model_replaced_triangles;
+    textured0 = alphaville_model_replaced_textured;
+    pixel0 = alphaville_model_replaced_pixel;
     pictures0 = PsyX_PictureFilterCount();
     text0 = PsyX_TextFilterCount();
     movie0 = PsyX_RGBAFilterCount();

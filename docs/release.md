@@ -21,10 +21,10 @@ where the settings and saves go; from `packaging/README.txt.in`) and
 font (ProggyForever) and the list of kanji in its source (CC BY 4.0,
 `imgui-kanji.txt`: compiled in though unused, and ImGui has no switch to
 leave it out), libchdr and what it bundles (the LZMA SDK, miniz, zstd,
-dr_flac), SDL2 where it is in the package (Windows, the web), and on the
+dr_flac), cgltf and the jsmn it carries, SDL2 where it is in the package (Windows, the web), and on the
 web Emscripten's runtime, musl, libc++ and libc++abi. Those the sources
 carry come from the sources and the toolchain; `packaging/licenses/` has
-the five that live inside a source file or outside the bundled copy.
+the six that live inside a source file or outside the bundled copy.
 
 An AppImage for Linux is not made: the 32-bit program would need a 32-bit
 AppImage runtime, and the system's SDL2 and OpenGL are what a desktop has
@@ -449,10 +449,13 @@ drawn so far, which `--trace-motion` counts by:
   (`distance`: `past cells N faces N objects N models N effects N`, the
   ground's cells and their faces, the map's objects, the aircraft, ground
   units and missiles, and the effects); the flight's frames, updates
-  and logic steps so far (`framerate`, `logic`); and the pictures, the
+  and logic steps so far (`framerate`, `logic`); the pictures, the
   text's primitives and the movie's quads drawn filtered (`pictures`,
-  `text`, `movies`: `pictures N text N movie N` at the line's end). A
-  change during play prints
+  `text`, `movies`: `pictures N text N movie N`); and the game's models
+  of the player's aircraft drawn, the player's own model drawn for them,
+  its triangles, those textured and those lit per pixel (`player N
+  replaced N triangles N textured N pixel N` at the line's end,
+  [models](models.md)). A change during play prints
   `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
   effect` when it is put in effect, before the frame it is drawn with.
 - `cost`: every frame drawn in the flight, its replay and the demo, what it
