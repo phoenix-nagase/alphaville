@@ -21,6 +21,11 @@ drawn over the game while no controller is connected ([below](#touch)).
 - **original+camera**: the original's buttons, with the right stick
   looking around instead.
 
+Choosing the settings' `modern` or `console` preset ([settings](settings.md))
+changes the preset line to `modern` or `original` and reads the file again;
+its other lines, a player's changes among them, stay as they are (the
+commented lines below it still show the preset it was written with).
+
 The game's own controls are chosen in OPTION, KEY CONFIG. With its
 defaults:
 

@@ -1,0 +1,5 @@
+# The presets chosen during a flight (the presets-switch test,
+# tests/presets.py): from a new install's modern, the console preset, then
+# one of its settings changed, which makes it custom.
+4 set preset console
+7 set dithering off

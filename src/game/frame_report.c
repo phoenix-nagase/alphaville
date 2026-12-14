@@ -36,9 +36,11 @@ static unsigned int report_far, report_menus;
 static Uint64 report_start, report_before;
 static double report_cpu_before;
 
-/* the settings that change what a frame costs, as alphaville.cfg names them: their values in effect */
+/* the preset, and the settings that change what a frame costs, as
+   alphaville.cfg names them: their values in effect */
 static const char *const report_settings[] = {
-    "drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer", "framerate", "widescreen",
+    "preset", "drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer",
+    "framerate", "widescreen",
     "trace",
 };
 

@@ -976,6 +976,31 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_report.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The presets (tests/presets.py), from 1.0's own defaults (FRESH): a new
+    # install's flight, modern; the console preset chosen in it, then one of
+    # its settings changed (custom); and 0.7's alphaville.cfg, its older
+    # names and no preset line, kept with its values.
+    set(_presets "--mission;1;--fly;--quit;12;--log;settings")
+    add_test(NAME presets-fresh COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/presets-fresh
+        "-DARGS=--mission;1;--fly;--quit;40;--log;settings;--frame-report;1" -DFRESH=ON
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/presets.py;fresh"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME presets-switch COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/presets-switch
+        "-DARGS=${_presets};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/presets.txt" -DFRESH=ON
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/presets.py;switch"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME presets-old COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/presets-old
+        "-DARGS=${_presets}" -DFRESH=ON
+        "-DSETTINGS=textures=perspective;dither=off;distance=far;logic=display;framerate=console;pictures=smooth;edges=console;hud=edges;far=smooth;farbits=8"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/presets.py;old"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).

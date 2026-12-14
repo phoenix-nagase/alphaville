@@ -9,7 +9,8 @@
 6.5 key 8               # and back: console
 7 key F1                # the menu
 7.3 pad righttrigger 1  # full throttle, which the game must not see
-7.5 key Down            # from the first setting (vertices) down
+7.4 key Down            # from the first setting (preset) down
+7.5 key Down            # past vertices and perspective
 7.6 key Down            # to filtering
 7.7 key Right           # its second value
 7.8 key Space           # chosen: smooth

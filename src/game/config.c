@@ -47,20 +47,22 @@ int alphaville_depth_on;
    the corners and by the palettes, as the game's. Read anew for every
    cell and model given, so it changes between two frames. */
 int alphaville_shading_pixel;
-/* drawdistance=far or farther: with vertices=native, the ground, the map's
-   objects, the aircraft and the effects drawn 2 or 4 times as far out as
-   the console draws them, the fog with them
-   (src/game/replace/dat00/flt_main_distance.inc); console (the default):
-   1, the console's distances. Read once a scene drawn. */
+/* drawdistance=far (the default) or farther: with vertices=native, the
+   ground, the map's objects, the aircraft and the effects drawn 2 or 4
+   times as far out as the console draws them, the fog with them
+   (src/game/replace/dat00/flt_main_distance.inc); console: 1, the
+   console's distances. Read once a scene drawn; 1 until the settings are
+   applied at the start. */
 int alphaville_distance_scale = 1;
-/* retarget=manual: the game never takes a live target from the player; it
-   drops one only when it is destroyed or the HUD can no longer show it
-   (src/game/replace/dat00/hud_targets.c, hud_update_targets); original
-   (the default) and auto: the game's own rule, which also drops a target
-   off the screen for a second while an enemy is on it. The screen, in a
+/* retarget=manual (the default): the game never takes a live target from
+   the player; it drops one only when it is destroyed or the HUD can no
+   longer show it (src/game/replace/dat00/hud_targets.c,
+   hud_update_targets); original and auto: the game's own rule, which also
+   drops a target off the screen for a second while an enemy is on it. The screen, in a
    wide view: original, the console's share of the view (145/160 of its
    half-width, 105/120 of its half-height); auto and manual, the whole
-   view but 15 pixels at each side. Read each time the HUD picks. */
+   view but 15 pixels at each side. Read each time the HUD picks; the
+   game's rule until the settings are applied at the start. */
 int alphaville_retarget_manual;
 int alphaville_retarget_original = 1;
 
@@ -79,6 +81,8 @@ static void apply_filtering(void);
 static void apply_retarget(void);
 
 static const AlphavilleSettingInfo config_rows[] = {
+    { ALPHAVILLE_SETTING_PRESET, "Graphics", { "modern", "console" }, ALPHAVILLE_SETTING_FRAME, NULL,
+      "modern: recommended settings for best modern experience. console: original PSX style" },
     { "vertices", "Graphics", { "native", "precise", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
       "native: accurate 3D vertices. precise: adjusted console logic. console: PSX accurate "
       "vertex wobble." },
@@ -97,25 +101,25 @@ static const AlphavilleSettingInfo config_rows[] = {
     { "thinlines", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_lines,
       "Makes the HUD sharper, good for high resolutions." },
     ALPHAVILLE_SETTING_PLATFORM("sharpbilinear"),
-    { "pictures", "Graphics", { "nearest", "bilinear", "scale2x" }, ALPHAVILLE_SETTING_FRAME, apply_pictures,
+    { "pictures", "Graphics", { "scale2x", "nearest", "bilinear" }, ALPHAVILLE_SETTING_FRAME, apply_pictures,
       "Scaling filter for pictures in the menu." },
-    { "text", "Graphics", { "nearest", "bilinear", "scale2x" }, ALPHAVILLE_SETTING_FRAME, apply_text,
+    { "text", "Graphics", { "scale2x", "nearest", "bilinear" }, ALPHAVILLE_SETTING_FRAME, apply_text,
       "Scaling filter for text in HUD and menu." },
-    { "movies", "Graphics", { "nearest", "bilinear", "bicubic" }, ALPHAVILLE_SETTING_FRAME, apply_movies,
+    { "movies", "Graphics", { "bicubic", "nearest", "bilinear" }, ALPHAVILLE_SETTING_FRAME, apply_movies,
       "Scaling filter for FMVs." },
     { "widescreen", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_view,
       "Dynamically fills the window dimensions. Should work at ultrawide ratios." },
-    { "hud", "Graphics", { "center", "edges" }, ALPHAVILLE_SETTING_FRAME, apply_view,
+    { "hud", "Graphics", { "edges", "center" }, ALPHAVILLE_SETTING_FRAME, apply_view,
       "Adjust HUD element anchor points. center: original 4:3 look." },
     { "model", "Graphics", { "original", "replay" }, ALPHAVILLE_SETTING_FRAME, apply_model,
       "Change the in-flight player models. Original models have missing textures in the front "
       "and underside. Replay models have missing animations and lower detail." },
-    { "framerate", "Graphics", { "console", "interpolation", "deltatime" }, ALPHAVILLE_SETTING_STEP, apply_framerate,
+    { "framerate", "Graphics", { "deltatime", "console", "interpolation" }, ALPHAVILLE_SETTING_STEP, apply_framerate,
       "Original game logic runs at 30hz. Deltatime adjusts game logic to run at screen refresh "
       "rate while maintaining old behavior. Tested up to 240hz." },
-    { "drawdistance", "Graphics", { "console", "far", "farther" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+    { "drawdistance", "Graphics", { "far", "farther", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
       "far: 2x, farther: 4x" },
-    { "retarget", "Graphics", { "original", "auto", "manual" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
+    { "retarget", "Graphics", { "manual", "original", "auto" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
       "auto: targets are selected automatically. original is like auto, but has a smaller "
       "bounding box, accurate to the PSX original. manual: like modern AC games." },
     ALPHAVILLE_SETTING_PLATFORM("resample"),
@@ -126,9 +130,34 @@ static const AlphavilleSettingInfo config_rows[] = {
     ALPHAVILLE_SETTING_PLATFORM("trace"),
 };
 
+/* The presets (docs/settings.md): modern, each setting's default, and the
+   console's picture and behaviour; each with controls.cfg's preset of its
+   kind (src/game/controls.c). */
+static const char *const preset_modern[] = {
+    "vertices=native", "perspective=on", "bilinear=off", "mipmapping=16", "depthbuffer=on",
+    "pixellighting=on", "msaa=on", "dithering=off", "thinlines=on", "sharpbilinear=on",
+    "pictures=scale2x", "text=scale2x", "movies=bicubic", "widescreen=on", "hud=edges",
+    "model=original", "framerate=deltatime", "drawdistance=far", "retarget=manual", "resample=gaussian",
+    NULL,
+};
+
+static const char *const preset_console[] = {
+    "vertices=console", "perspective=off", "bilinear=off", "mipmapping=off", "depthbuffer=off",
+    "pixellighting=off", "msaa=off", "dithering=on", "thinlines=off", "sharpbilinear=off",
+    "pictures=nearest", "text=nearest", "movies=nearest", "widescreen=off", "hud=center",
+    "model=original", "framerate=console", "drawdistance=console", "retarget=original", "resample=gaussian",
+    NULL,
+};
+
+static const AlphavilleSettingPreset config_presets[] = {
+    { "modern", preset_modern, "modern" },
+    { "console", preset_console, "original" },
+};
+
 void alphaville_config_register(void)
 {
     alphaville_settings_register(config_rows, (int)(sizeof(config_rows) / sizeof(config_rows[0])));
+    alphaville_settings_presets(config_presets, (int)(sizeof(config_presets) / sizeof(config_presets[0])));
 }
 
 static void apply_geometry(void)

@@ -78,10 +78,11 @@ log (and the standard error) for every `SECONDS` of the frames drawn,
 wherever they are (the title, the menus, a flight; `src/game/frame_report.c`):
 
 ```
-alphaville: frame report: 2560x1080, drawdistance=farther mipmapping=16 msaa=on vertices=native bilinear=off pixellighting=on depthbuffer=on framerate=deltatime widescreen=on trace=off; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
+alphaville: frame report: 2560x1080, preset=custom drawdistance=farther mipmapping=16 msaa=on vertices=native bilinear=off pixellighting=on depthbuffer=on framerate=deltatime widescreen=on trace=off; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
 ```
 
-The window's drawing size in pixels; the settings that change what a frame
+The window's drawing size in pixels; the preset (`custom` once a setting
+is changed from it) and the settings that change what a frame
 costs, as they are in effect at the line's end (`alphaville.cfg`'s names); the frames, the
 frames a second and how many of them were the title's or the menus'
 screens; then the median and the 90th percentile, in milliseconds, of a
@@ -304,7 +305,8 @@ and lets it go (`6 key F9`; SDL's names, spaces and all: `6 key AC Back`
 is Android's back button), and `SECONDS set KEY VALUE`
 changes a setting as its key or the settings menu does (`6 set vertices
 precise`; [settings](settings.md#changed-during-play)): saved, and in
-effect at the next frame or step of the game's.
+effect at the next frame or step of the game's; `set preset console`
+sets every setting of the preset at once, and its controls.
 
 A line `SECONDS touch FINGER X Y` puts a finger (a number) on the screen
 at `X`, `Y`, fractions of the window's width and height from its top
@@ -438,7 +440,8 @@ drawn so far, which `--trace-motion` counts by:
   output is a file `--logic-dt display:R:FILE` plays back: a playtest's
   frames, under `--fast`, against the console's logic.
 - `settings`: every frame drawn, anywhere in the game, counted from the
-  first: the settings in effect as it was drawn (`vertices=native ...`),
+  first: the settings in effect as it was drawn (`preset=modern
+  vertices=native ...`),
   then what they changed in it: the meshes drawn, the polygons' vertices
   placed between the console's pixels and the polygons drawn in
   perspective (each of all), the samples of a pixel of the screen's render

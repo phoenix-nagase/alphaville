@@ -275,6 +275,19 @@ static void menu_setting(int i)
         else if (ImGui::IsItemHovered())
             menu_focus = i;
     }
+    /* a value shown, never chosen: the preset's custom, the settings
+       changed from any preset's */
+    for (v = 0; v < ALPHAVILLE_SETTING_VALUES && s->values[v] && s->values[v] != saved; v++)
+        ;
+    if (v == ALPHAVILLE_SETTING_VALUES || !s->values[v])
+    {
+        ImGui::SameLine();
+        ImGui::BeginDisabled();
+        ImGui::RadioButton(saved, true);
+        ImGui::EndDisabled();
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled))
+            menu_focus = i;
+    }
     if (s->when == ALPHAVILLE_SETTING_RESTART)
     {
         ImGui::SameLine();

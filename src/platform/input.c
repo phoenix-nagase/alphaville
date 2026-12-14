@@ -695,25 +695,18 @@ void alphaville_input_scripted(int (*pad)(void), unsigned int (*pressed)(void))
     input_script_pressed = pressed;
 }
 
-void alphaville_input_init(void)
+/* controls.cfg read (written first, with the new file's preset, if it is
+   not there): the buttons', axes', keys' and numbers' own defaults, the
+   file's preset over them, then its lines. */
+static void input_config_load(void)
 {
     const AlphavillePreset *preset_new;
     char *path;
     FILE *f;
     int i;
 
-    /* The platform's menu alone, when no game registered its controls. */
-    if (!input_button_count)
-        alphaville_input_register(NULL);
-
-    /* The settings' keys: the game's, then every other setting's, with
-       none (settings.h). */
-    input_hotkey_count = 0;
-    for (i = 0; i < input_game.hotkey_count; i++)
-        input_add_hotkey(input_game.hotkeys[i].setting, input_game.hotkeys[i].keys);
-    for (i = 0; i < alphaville_settings_count(); i++)
-        input_add_hotkey(alphaville_settings_info(i)->key, "");
-
+    input_mode = INPUT_AUTO;
+    input_rumble_on = 1;
     /* The buttons' and axes' own defaults, which the presets change. */
     for (i = 0; i < INPUT_BUTTONS; i++)
     {
@@ -775,6 +768,114 @@ void alphaville_input_init(void)
         }
         free(path);
     }
+}
+
+/* A preset of the settings chosen (settings.h): controls.cfg's preset line
+   changed to `name`, the rest of the file as it is (the player's own lines
+   still over the preset), and read again. Nothing for a name that is not a
+   preset, or a file that is not there or already has it. */
+static void input_preset_choose(const char *name)
+{
+    char *path = alphaville_prefs_path(INPUT_CONFIG);
+    char *text = NULL;
+    size_t size = 0, cap = 0, start = 0, end = 0;
+    int found = 0;
+    char line[512];
+    FILE *f;
+
+    if (!path || !input_preset(name) || !(f = fopen(path, "r")))
+    {
+        free(path);
+        return;
+    }
+    /* the file, and where its preset line is */
+    while (fgets(line, sizeof line, f))
+    {
+        size_t n = strlen(line);
+        char copy[512];
+        char *eq, *key;
+
+        if (size + n + 1 > cap)
+        {
+            char *more = (char *)realloc(text, cap = (size + n + 1) * 2);
+
+            if (!more)
+            {
+                free(text);
+                fclose(f);
+                free(path);
+                return;
+            }
+            text = more;
+        }
+        memcpy(text + size, line, n + 1);
+        SDL_strlcpy(copy, line, sizeof copy);
+        copy[strcspn(copy, "#\r\n")] = 0;
+        eq = strchr(copy, '=');
+        if (eq && !found)
+        {
+            *eq = 0;
+            key = input_trim(copy);
+            if (SDL_strcasecmp(key, "preset") == 0)
+            {
+                found = 1;
+                start = size;
+                end = size + n;
+                if (SDL_strcasecmp(input_trim(eq + 1), name) == 0)
+                {
+                    /* already the preset */
+                    free(text);
+                    fclose(f);
+                    free(path);
+                    return;
+                }
+            }
+        }
+        size += n;
+    }
+    fclose(f);
+    if (!text)
+    {
+        free(path);
+        return;
+    }
+    /* a file without a preset line (the original's, 0.2's) has it put first */
+    if (!found)
+        start = end = 0;
+    f = fopen(path, "w");
+    if (f)
+    {
+        fwrite(text, 1, start, f);
+        fprintf(f, "preset = %s\n", name);
+        fwrite(text + end, 1, size - end, f);
+        fclose(f);
+        alphaville_prefs_sync();
+        alphaville_log("controls: preset = %s", name);
+        input_config_load();
+    }
+    free(text);
+    free(path);
+}
+
+void alphaville_input_init(void)
+{
+    int i;
+
+    /* The platform's menu alone, when no game registered its controls. */
+    if (!input_button_count)
+        alphaville_input_register(NULL);
+
+    /* The settings' keys: the game's, then every other setting's, with
+       none (settings.h). */
+    input_hotkey_count = 0;
+    for (i = 0; i < input_game.hotkey_count; i++)
+        input_add_hotkey(input_game.hotkeys[i].setting, input_game.hotkeys[i].keys);
+    for (i = 0; i < alphaville_settings_count(); i++)
+        input_add_hotkey(alphaville_settings_info(i)->key, "");
+
+    input_config_load();
+    /* a preset of the settings chosen chooses controls.cfg's too */
+    alphaville_settings_controls(input_preset_choose);
 
     if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER) && SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0)
         alphaville_error("no game controllers: %s", SDL_GetError());
