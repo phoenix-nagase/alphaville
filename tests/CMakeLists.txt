@@ -1503,7 +1503,8 @@ if(Python3_FOUND)
     # Every release, each on its own disc (ALPHAVILLE_TEST_DISC for USA's,
     # ALPHAVILLE_TEST_DISC_EUR, _FRA, _GER, _JPN, _JPN1 for the others';
     # skipped without one), its rate and its file on the card checked
-    # (tests/releases.py): the boot to the title; missions 1, 16 and 30
+    # (tests/releases.py): the boot to the title, Japan's menu captions drawn
+    # from the port's Kanji ROM (the Shinonome font); missions 1, 16 and 30
     # flown at once in 16:9 with widescreen=on, won, the state log said;
     # the campaign's start through the hangar to mission 1 won and its
     # debriefing, in 16:9 with widescreen=on against off (as menus-wide-16x9,

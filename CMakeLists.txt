@@ -198,12 +198,15 @@ endif()
 # (extern/cgltf, a single header of the release v1.15, MIT; cgltf.c is its
 # implementation), and png.c their textures, inflated by miniz (libchdr's);
 # release.c the release the disc is, with game_releases.c, the table of the
-# releases the build plays, which cmake/Game.cmake writes.
+# releases the build plays, which cmake/Game.cmake writes; kanji.c the
+# Kanji ROM's glyphs for Japan's releases, from kanji_shinonome.c, which
+# tools/shinonome.py writes.
 target_sources(alphaville PRIVATE
     src/game/game.c src/game/config.c src/game/controls.c src/game/extras_menu.cpp
     src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c src/game/extras.c
     src/game/models.c src/game/cgltf.c src/game/png.c src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c
-    src/game/frame_report.c src/game/release.c ${GAME_BINARY_DIR}/game_releases.c)
+    src/game/frame_report.c src/game/release.c ${GAME_BINARY_DIR}/game_releases.c
+    src/game/kanji.c src/game/kanji_shinonome.c)
 target_link_libraries(alphaville PRIVATE ${GAME_LIBRARIES})
 target_include_directories(alphaville PRIVATE extern/cgltf)
 # (miniz's header beside its source: libchdr's copy, whichever version)

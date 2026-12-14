@@ -171,4 +171,6 @@ licenses, in the licenses folder: PsyCross (MIT), SDL2 (zlib), Dear ImGui
 (MIT; a list of kanji in it, CC BY 4.0) and its font ProggyForever (MIT),
 libchdr (BSD-3-Clause) and what it bundles (the LZMA SDK, public domain; miniz,
 MIT; zstd, BSD; dr_flac, public domain or MIT-0), and in the web build
-Emscripten's runtime and C and C++ libraries (MIT and others).
+Emscripten's runtime and C and C++ libraries (MIT and others). The
+Japanese releases' menu captions are drawn with the Shinonome font
+(public domain).

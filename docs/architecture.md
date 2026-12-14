@@ -108,6 +108,7 @@ test).
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz (which also inflates the PNG textures of the players' own models), zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
 | [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 3 on Android and with `ALPHAVILLE_GLES`, OpenGL ES 2 on the web otherwise); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
 | [cgltf](https://github.com/jkuhlmann/cgltf) | reading glTF 2.0, the players' own aircraft models ([models](models.md)); one header of its release 1.15, vendored unchanged in `extern/cgltf` with its licence; it bundles jsmn, a JSON parser | MIT; MIT |
+| [Shinonome](http://openlab.ring.gr.jp/efont/shinonome/) (東雲フォント) | the Japanese releases' menu captions, for the console's Kanji ROM ([Every release in one binary](#every-release-in-one-binary)); its 16-dot font, 0.9.11, made into a C table by `tools/shinonome.py` | public domain |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
 
 The submodule follows the `present` branch of a fork of PsyCross
@@ -298,9 +299,20 @@ compiles that C once for each release and program (`cmake/Game.cmake`,
   `alphaville_clock_set_steps`); the picture still fills the window (the
   PAL screen's offset is the console's TV's, not the port's).
 - **Japan's text.** The Japanese releases draw their menu captions from
-  the console's BIOS Kanji ROM (`Krom2RawAdd`), which is no part of the
-  disc: its glyphs are blank (`src/game/replace/dat00/font_kanji.c`). The
-  rest of their text, from the disc's 2D, draws.
+  the console's BIOS Kanji ROM (`Krom2RawAdd`, by Shift JIS code), which is
+  no part of the disc. The port gives them the Shinonome 16-dot font's
+  glyphs (東雲フォント, public domain, from the efont project), in the
+  ROM's form, 16 dots by 15, two bytes a row, for all of JIS X 0208; a code
+  it has no glyph for is blank. `tools/shinonome.py` writes the table,
+  `src/game/kanji_shinonome.c` (217 KB in the executable), from the font's
+  `shnmk16.bdf`: Shinonome's glyphs use all 16 rows, so the two
+  neighbouring rows most alike become one (the same row twice in two
+  glyphs of three). `src/game/kanji.c` finds a code's glyph, and
+  `src/game/replace/dat00/font_kanji.c` is Bellissima's two readers on
+  it: the game's int cannot hold a host's pointer, which is why the ROM's
+  call is not answered as such. The 12-dot captions are the game's own
+  shading of the 16-dot glyph, as on the console. The rest of their text,
+  from the disc's 2D, is the game's.
 - **Saves.** Each release's card file is its own name, as on the console
   (`BASLUS-00404ACECMBT2`, `BESCES-00699ACECMBT2`, `BESCES-00901...`,
   `BESCES-00902...`, `BISLPS-00830ACECMBT2`), so each reads only its own;

@@ -34,6 +34,7 @@
 #include "../platform/touch.h"
 #include "../platform/trace.h"
 #include "view.h"
+#include "kanji.h"
 #include "release.h"
 
 int alphaville_develop_mission;
@@ -876,6 +877,8 @@ void alphaville_develop_vsync(void)
                map_box_columns, map_box_rows);
         PsyX_VRAM_ClippedCount(&exact);
         printf("alphaville: develop: %u drawings off screen past VRAM's edges\n", exact);
+        printf("alphaville: develop: the Kanji ROM's glyphs: %u given, %u with dots\n", alphaville_kanji_given,
+               alphaville_kanji_dotted);
         {
             unsigned int cut, widened, projected;
 

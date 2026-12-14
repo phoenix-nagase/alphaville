@@ -6,7 +6,10 @@ the six releases, each on its own disc (tests/run.cmake, DISC).
 From what a development build prints:
 - every run: the disc taken for the release it is (`release R (...)`), at
   its rate: 60 frames a second, 50 for Europe, France and Germany;
-- title: the title's menu reached from the boot;
+- title: the title's menu reached from the boot; in Japan's two releases
+  the captions under its menu drawn from the port's Kanji ROM (the
+  Shinonome font, src/game/kanji.h): glyphs given and nearly all of them
+  with dots (a caption's spaces have none), none in the others;
 - fly N: mission N flown at once in a 16:9 window with widescreen=on, its
   flight with columns at the sides, won, the state log said (`--log
   state`, every 30 of the game's frames, in order);
@@ -40,6 +43,7 @@ RELEASE = re.compile(r"alphaville: release (\w+) \(([^)]*)\), (\S+), (\d+) frame
 VIEW = re.compile(r"view: program (\d+) mode (-?\d+) display (\d+)x(\d+) margins (\d+) rows (\d+) menus (\d)")
 STATE = re.compile(r"alphaville: state: frame (\d+): ([0-9a-f]{8})")
 CARD = re.compile(r"alphaville: card (\d): (read|wrote) (\S+), (\d+) blocks: (-?\d+)")
+KANJI = re.compile(r"the Kanji ROM's glyphs: (\d+) given, (\d+) with dots")
 SAVED = re.compile(r"the save written at the title: status (-?\d+), digest ([0-9a-f]+)")
 
 failures = []
@@ -82,6 +86,13 @@ def title(release, work):
     out = read(os.path.join(work, "output.txt"))
     release_said(release, out, "the run")
     check("extras: at the title's menu" in out, "the title's menu reached")
+    kanji = KANJI.search(out)
+    given, dotted = (int(kanji.group(1)), int(kanji.group(2))) if kanji else (-1, -1)
+    if release.startswith("jpn"):
+        check(given >= 100 and dotted >= given * 0.95,
+              "the menu's captions drawn from the Kanji ROM's glyphs: %d given, %d with dots" % (given, dotted))
+    else:
+        check(given == 0, "no Kanji ROM glyphs asked for (%d)" % given)
 
 
 def fly(release, n, work):
