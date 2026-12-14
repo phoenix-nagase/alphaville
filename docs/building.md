@@ -62,7 +62,8 @@ player downloads. See [Releases and development builds](release.md).
 
 `-DALPHAVILLE_GLES=ON` makes the build draw with OpenGL ES 3.0, as Android
 does, instead of OpenGL 3.3: on Linux through the system's ES libraries
-(`sudo apt install libgles-dev libegl-dev`), on the web with WebGL 2. It is
+(`sudo apt install libgles-dev libegl-dev`), on macOS through ANGLE from the
+Android SDK, on the web with WebGL 2. It is
 for testing the Android renderer on a desktop ([Android](android.md#drawing-opengl-es-30)).
 
 ## Android

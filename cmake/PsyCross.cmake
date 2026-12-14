@@ -104,7 +104,47 @@ else()
     find_package(Threads REQUIRED)
     target_link_libraries(psycross PUBLIC Threads::Threads ${CMAKE_DL_LIBS})
 
-    if(ALPHAVILLE_GLES)
+    if(ALPHAVILLE_GLES AND APPLE)
+        # macOS has no OpenGL ES: ANGLE's (OpenGL ES over Metal), its two
+        # libraries in ANGLE_DIR (the Android SDK's emulator carries a copy),
+        # SDL told to load them from there and the game linked to libGLESv2;
+        # the Khronos headers from the Android NDK's sysroot (docs/building.md).
+        set(_sdk "$ENV{HOME}/Library/Android/sdk")
+        set(ANGLE_DIR "${_sdk}/emulator/lib64/gles_angle" CACHE PATH "ANGLE's libEGL and libGLESv2 (macOS)")
+        file(GLOB _ndk_includes "${_sdk}/ndk/*/toolchains/llvm/prebuilt/*/sysroot/usr/include")
+        set(_ndk_include "")
+        if(_ndk_includes)
+            list(SORT _ndk_includes)
+            list(REVERSE _ndk_includes)
+            list(GET _ndk_includes 0 _ndk_include)
+        endif()
+        set(GLES_INCLUDE_DIR "${_ndk_include}" CACHE PATH "A folder with GLES3/gl3.h and KHR/khrplatform.h (macOS)")
+        if(NOT EXISTS "${GLES_INCLUDE_DIR}/GLES3/gl3.h")
+            message(FATAL_ERROR "no GLES3/gl3.h in GLES_INCLUDE_DIR (${GLES_INCLUDE_DIR})")
+        endif()
+        # the libraries copied into the build, named @rpath/... (the emulator's
+        # copies name themselves ./, found only from the folder a program is
+        # started in) and signed again for the change
+        set(_angle "${CMAKE_BINARY_DIR}/angle")
+        file(MAKE_DIRECTORY "${_angle}")
+        foreach(_lib libEGL libGLESv2)
+            if(NOT EXISTS "${ANGLE_DIR}/${_lib}.dylib")
+                message(FATAL_ERROR "no ${_lib}.dylib in ANGLE_DIR (${ANGLE_DIR})")
+            endif()
+            file(COPY "${ANGLE_DIR}/${_lib}.dylib" DESTINATION "${_angle}")
+            execute_process(COMMAND install_name_tool -id "@rpath/${_lib}.dylib" "${_angle}/${_lib}.dylib"
+                ERROR_QUIET COMMAND_ERROR_IS_FATAL ANY)
+            execute_process(COMMAND codesign -f -s - "${_angle}/${_lib}.dylib"
+                OUTPUT_QUIET ERROR_QUIET COMMAND_ERROR_IS_FATAL ANY)
+        endforeach()
+        # those two headers' folders alone, not the sysroot's others
+        set(_gles_include "${CMAKE_BINARY_DIR}/gles-include")
+        file(COPY "${GLES_INCLUDE_DIR}/GLES3" "${GLES_INCLUDE_DIR}/KHR" DESTINATION "${_gles_include}")
+        target_include_directories(psycross PUBLIC "${_gles_include}")
+        target_link_libraries(psycross PUBLIC "${_angle}/libGLESv2.dylib")
+        target_link_options(psycross PUBLIC "-Wl,-rpath,${_angle}")
+        target_compile_definitions(psycross PRIVATE "PSYX_ANGLE_DIR=\"${_angle}\"")
+    elseif(ALPHAVILLE_GLES)
         find_library(GLES_LIBRARY GLESv2 REQUIRED)
         target_link_libraries(psycross PUBLIC ${GLES_LIBRARY})
     endif()
