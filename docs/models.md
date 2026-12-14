@@ -81,80 +81,11 @@ read, with its vertices and triangles.
 
 ## Adding an aircraft
 
-Not built: what an aircraft is to the game, and how one more could be
-added from data and a model file. The names are Bellissima's.
-
-**What the game has for each of its 24.** An aircraft is a number, 0 to
-23, used as an index everywhere; nothing is a record of its own:
-
-| What | Where | Size |
-|---|---|---|
-| its name | `menu_obj_name_tbl` (the first entries of the names of everything) | a string |
-| how it flies: hit points, the roll, pitch and yaw rates and limits, the speed's loss and the acceleration, a HUD kind | `plr_ac_specs` (`PlrAcSpec`) | 13 words |
-| its weapons and gun: the missiles carried (bits 12 to 15: 64, 72, 80 or 88), two or four rails (bit 24), the gun's flash (bits 28, 29), bits passed to its missiles | `plr_ac_flags_tbl` | a word |
-| the hangar's stat bars | `acsel_stat_tbl` | 7 bytes |
-| its price (bought at 20 times, sold at 10 times) and its points | `menu_obj_value_tbl`, `debrief_points_tbl` | a number each |
-| the flight's models and texture: the head (engines, nozzles, shadow's picture, the parts' offsets), the model seen from behind, the three whole models, a texture | the archive's entry 30 + N (`sys_load_flight`, `PlrModelHead`) | a file |
-| the hangar's models and texture: body, gear, flat shadow, a 128 by 256 texture | the archive's entries 4 and 5, one a line-up | part of a file |
-| the HUD's block for it (its messages and pictures) | the HUD's data, by `obj_table[0]->model` (`hud_init`) | 20 bytes and what they point to |
-| its picture in the records' list | `rec_sorties_icons` | a sprite |
-
-**Where the number 24 is fixed.** The game offers 16 at a time: a
-line-up is a list of 16 numbers (`menu_ac_order_0`, `menu_ac_order_1`,
-chosen by the save's `ac_set`), and what the save keeps is by the place
-in the line-up, not by the aircraft: `ac_owned[16]` and `ac_seen[16]` in
-the campaign's slot, `ac_flown` by aircraft in the shared record. The
-hangar holds 32 models, two for each of the 16 (`mmdl_aircraft`), the
-shop offers by place (`shop_offered`), a mission's reward and the aces'
-aircraft name places (`debrief_new_ac`, `menu_mission_reward_tbl`,
-`debrief_ace_ac_tbl`), a wingman's aircraft is a place (`SupOrder`).
-`flt_init_player` takes any number from 24 up for 1, the F-4.
-
-**The extension point.** An added aircraft is a number from 24 up and a
-folder of the player's, `aircraft/NAME/`, with a text file of what the
-tables above hold and a model:
-
-```
-name=...            the name shown
-like=4              the aircraft whose flight file, HUD block and sounds it borrows
-hp=... roll=... pitch=... yaw=... speed=... accel=...    PlrAcSpec's fields
-missiles=64 rails=2 gun=0                                plr_ac_flags_tbl's bits
-stats=a,b,c,d,e,f,g                                      the hangar's bars
-price=...
-place=15            the place of the line-ups it takes, or "free" (below)
-model.gltf          its model (a format above)
-```
-
-and the steps, in the order they can be built and tested:
-
-1. **The tables behind one function each.** The port replaces game
-   functions already; every reader of the tables above gets its number
-   through a small function of the port's (`aircraft_spec(n)`,
-   `aircraft_flags(n)`, `aircraft_name(n)`, ...) which gives the game's
-   entry for 0 to 23 and the folder's for the rest. With no folder the
-   game is the console's, state for state: the state tests hold it.
-2. **The flight.** `sys_load_flight` loads the file of `like` for an
-   added aircraft: the head, the HUD's block, the exhaust and the shadow
-   are then a real aircraft's, and the model drawn is the folder's, by
-   `model_replace` (it already stands in for a game model, fitted to its
-   box). `flt_init_player`'s limit of 24 goes through the same function.
-3. **The hangar.** Its drawer (`mmdl_draw_gt`) is given the folder's
-   model for an added aircraft, on the gear of `like`; the stat bars and
-   the name come from the functions of step 1. The hangar's drawing of a
-   file's model is not built yet for the game's own aircraft either.
-4. **Owning it.** The save has 16 places. The simple way keeps the save
-   as it is: an added aircraft takes a place of a line-up (`place=15`
-   stands in for that line-up's last aircraft, bought and unlocked as it
-   is). A seventeenth place needs the save's lists grown, and with them a
-   save file of the port's own beside the memory card's, which the
-   roadmap keeps as the console's; that is a decision, not a step.
-5. **A build option**, `ALPHAVILLE_AIRCRAFT`, off by default, around
-   steps 1 to 4, until playtests say the console's game is untouched
-   without a folder; the functions of step 1 then stay and the option
-   goes.
-
-**Not known yet**: which words of `PlrAcSpec` are what in the units a
-player would write (two fields are still unnamed); what in the HUD's
-block differs between aircraft, and whether the radar's and the damage
-display's pictures do; the points table's use. Each is a note for
-Bellissima before step 1.
+A file replaces one of the game's 24 aircraft; an aircraft of its own,
+a 25th, is not built. The game knows an aircraft only as a number, 0 to
+23, an index into tables (its name, `plr_ac_specs` for how it flies,
+`plr_ac_flags_tbl` for its weapons, `acsel_stat_tbl` for the hangar's
+bars, the archive's entry 30 + N for its flight models), and its save
+keeps 16 places of a line-up, not aircraft. One more would need those
+tables read through the port's own functions and a place in a line-up;
+the names are Bellissima's.
