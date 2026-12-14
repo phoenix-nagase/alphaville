@@ -298,7 +298,8 @@ place of the steer lines fly the same flight with any logic:
 
 A line `SECONDS window WxH` resizes the window, as a player dragging its
 corner does (`6 window 600x1000`), `SECONDS key NAME` presses a key
-and lets it go (`6 key F9`; SDL's names), and `SECONDS set KEY VALUE`
+and lets it go (`6 key F9`; SDL's names, spaces and all: `6 key AC Back`
+is Android's back button), and `SECONDS set KEY VALUE`
 changes a setting as its key or the settings menu does (`6 set vertices
 precise`; [settings](settings.md#changed-during-play)): saved, and in
 effect at the next frame or step of the game's.

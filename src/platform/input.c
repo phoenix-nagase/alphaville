@@ -11,6 +11,8 @@
 #include <emscripten.h>
 #endif
 
+#include "PsyX/PsyX_public.h"
+
 #include "input.h"
 #include "prefs.h"
 #include "settings.h"
@@ -146,6 +148,7 @@ static unsigned int (*input_script_pressed)(void);
 /* Whether the game is given nothing (alphaville_input_block), and the
    buttons held when it was, kept from it until let go. */
 static int input_blocked;
+static int input_unblocked; /* gone off since the last read */
 static unsigned int input_masked;
 
 /* The buttons held as the record was last made, the port's too. */
@@ -194,6 +197,16 @@ static Uint32 input_chord_at[SDL_CONTROLLER_BUTTON_MAX];
 static Uint32 input_chord_since; /* a chord held whole since, or 0 */
 static int input_chord_fired;
 static Uint32 input_menu_type = (Uint32)-1; /* the event a chord sends (alphaville_input_menu_event) */
+
+/* The chords' clock, in ms: the game's (PsyCross's blanks, 60 a second),
+   which a development build's --fast runs faster than the wall's, as it
+   does its scripts' times. */
+static Uint32 input_clock_blanks(void)
+{
+    return (Uint32)((Uint64)(unsigned)PsyX_GetVBlanks() * 1000 / 60);
+}
+
+static Uint32 (*input_clock)(void) = input_clock_blanks;
 
 static char *input_trim(char *s)
 {
@@ -1332,7 +1345,7 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
     unsigned char lx = 128, ly = 128, rx = 128, ry = 128;
     int touch_shown, touch_stick, touch_x, touch_y;
     unsigned int touch_held;
-    Uint32 now = SDL_GetTicks();
+    Uint32 now = input_clock();
     int i, j;
 
     if (pad && !input_rest_done)
@@ -1441,6 +1454,9 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
     }
     else
     {
+        if (input_unblocked)
+            input_masked |= held;
+        input_unblocked = 0;
         input_masked &= held;
         held &= ~input_masked;
     }
@@ -1477,7 +1493,8 @@ int alphaville_input_menu_event(const void *event)
     /* The system's Back, always: Android's back button and gesture
        (android.c keeps it from ending the game; GameActivity sends a
        handheld's back button as this, not as the controller's Select). */
-    if (e->type == SDL_KEYDOWN && !e->key.repeat && e->key.keysym.scancode == SDL_SCANCODE_AC_BACK)
+    if (e->type == SDL_KEYDOWN && !e->key.repeat &&
+        (e->key.keysym.scancode == SDL_SCANCODE_AC_BACK || e->key.keysym.sym == SDLK_AC_BACK))
         return 1;
     /* a chord held (input_chords) */
     if (input_menu_type != (Uint32)-1 && e->type == input_menu_type)
@@ -1501,5 +1518,9 @@ int alphaville_input_menu_event(const void *event)
 
 void alphaville_input_block(int on)
 {
+    /* off: the next read's held buttons kept from the game too, for a
+       press the menu saw (its closing button) before a read did */
+    if (input_blocked && !on)
+        input_unblocked = 1;
     input_blocked = on;
 }

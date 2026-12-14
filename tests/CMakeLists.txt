@@ -474,6 +474,16 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py;menu"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # The same menu by the game controller alone (back+start, the direction
+    # pad, A and B), the system's Back and the guide button, against the
+    # same baseline (tests/settings.py pad).
+    add_test(NAME settings-menu-pad COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/settings-menu-pad
+        "-DARGS=${_menu};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings-menu-pad.txt"
+        "-DBASELINE=${_menu};${CMAKE_CURRENT_SOURCE_DIR}/scripts/settings-menu-baseline.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py;pad"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Three frames drawn for each of the game's (--draws 3, as
     # framerate=display draws them between), and the game the same as with
     # one (tests/hfr.py).

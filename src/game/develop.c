@@ -1533,7 +1533,18 @@ static int develop_script_args(const char *path)
         }
         else if (strcmp(word, "key") == 0)
         {
-            if (words != 3 || (l->key = SDL_GetScancodeFromName(list)) == SDL_SCANCODE_UNKNOWN)
+            /* the rest of the line: SDL's name, which may have a space
+               ("AC Back", Android's back button) */
+            char name[64];
+            int at = 0;
+            size_t n;
+
+            sscanf(line, "%*f %*s %n", &at);
+            SDL_strlcpy(name, line + at, sizeof name);
+            n = strlen(name);
+            while (n && (name[n - 1] == ' ' || name[n - 1] == '\t' || name[n - 1] == '\r' || name[n - 1] == '\n'))
+                name[--n] = 0;
+            if (words < 3 || (l->key = SDL_GetScancodeFromName(name)) == SDL_SCANCODE_UNKNOWN)
                 goto bad;
         }
         else if (strcmp(word, "every") == 0)

@@ -370,6 +370,14 @@ static unsigned int pad_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
     return (unsigned int)(unsigned short)~(record[2] | record[3] << 8);
 }
 
+/* The chords' clock, moved by the test (input_clock). */
+static Uint32 pad_ms;
+
+static Uint32 pad_clock(void)
+{
+    return pad_ms;
+}
+
 static void pad_button(SDL_Joystick *joy, int button, int down)
 {
     SDL_JoystickSetVirtualButton(joy, button, (Uint8)down);
@@ -397,6 +405,8 @@ static void test_pad(void)
     SDL_Event e;
 
     /* original: select is back, start is start; pad.menu has back+start */
+    input_clock = pad_clock;
+    pad_ms = 1000;
     write_file(getenv("ALPHAVILLE_PREFS"), "controls.cfg", "mode = analog\n");
     alphaville_input_init();
     CHECK(input_button("menu")->pad_count == 3 && input_button("menu")->padbind[2].with == SDL_CONTROLLER_BUTTON_START);
@@ -431,11 +441,11 @@ static void test_pad(void)
     held = pad_read(r);
     CHECK(!(held & 0x0009));
     CHECK(SDL_PeepEvents(&e, 1, SDL_GETEVENT, input_menu_type, input_menu_type) == 0);
-    SDL_Delay(INPUT_CHORD_HOLD + 50);
+    pad_ms += INPUT_CHORD_HOLD + 50;
     held = pad_read(r);
     CHECK(!(held & 0x0009));
     CHECK(SDL_PeepEvents(&e, 1, SDL_GETEVENT, input_menu_type, input_menu_type) == 1 && alphaville_input_menu_event(&e));
-    SDL_Delay(INPUT_CHORD_HOLD + 50);
+    pad_ms += INPUT_CHORD_HOLD + 50;
     pad_read(r);
     CHECK(SDL_PeepEvents(&e, 1, SDL_GETEVENT, input_menu_type, input_menu_type) == 0); /* once a hold */
     pad_button(joy, SDL_CONTROLLER_BUTTON_START, 0);
@@ -452,13 +462,13 @@ static void test_pad(void)
     pad_button(joy, SDL_CONTROLLER_BUTTON_START, 0);
     held = pad_read(r);
     CHECK(held & 0x0008);
-    SDL_Delay(INPUT_CHORD_TAP + 30);
+    pad_ms += INPUT_CHORD_TAP + 30;
     held = pad_read(r);
     CHECK(!(held & 0x0008));
     /* held alone: the game's after the wait */
     pad_button(joy, SDL_CONTROLLER_BUTTON_BACK, 1);
     pad_read(r);
-    SDL_Delay(INPUT_CHORD_GRACE + 30);
+    pad_ms += INPUT_CHORD_GRACE + 30;
     held = pad_read(r);
     CHECK(held & 0x0001);
     pad_button(joy, SDL_CONTROLLER_BUTTON_BACK, 0);
@@ -555,6 +565,7 @@ static void test_pad(void)
     pad_detach(joy);
     pad_read(r);
     SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    input_clock = input_clock_blanks;
 }
 #else
 static void test_pad(void)
