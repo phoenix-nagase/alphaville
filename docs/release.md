@@ -117,8 +117,9 @@ together.
 A failed build makes no draft; delete the tag (`git push origin :v0.1.0`),
 fix, and tag again.
 
-The suite with the disc runs on macOS ([testing](testing.md)); CI builds
-the other platforms' packages and runs what needs no disc. The packages are
+The suite with the discs runs on macOS ([testing](testing.md)): USA's for
+every test, each other release's for its `release-*` tests. CI builds the
+other platforms' packages and runs what needs no disc. The packages are
 played on their own systems after the release, and what turns up there is
 fixed in a patch release (`v0.2.1`), cut the same way.
 

@@ -193,10 +193,10 @@ for the game's units) and replaces each kind:
 
 ## Compiling the game
 
-`cmake/Game.cmake` compiles the C of the three programs for the USA release
-(`REGION_USA`): the boot program (Bellissima's `src/*.c`), the game program
-(`src/dat00/`) and the movie player (`src/dat01/`), without the SDK's units
-(`lib*.c`). `src/game/prelude.h` is forced into each unit before its first
+`cmake/Game.cmake` compiles the C of the three programs for each of the six
+releases ([Every release in one binary](#every-release-in-one-binary)):
+the boot program (Bellissima's `src/*.c`), the game program (`src/dat00/`)
+and the movie player (`src/dat01/`), without the SDK's units (`lib*.c`). `src/game/prelude.h` is forced into each unit before its first
 line. It includes PsyCross's SDK headers and marks Bellissima's
 `include/psyq/` ones as included (but its `libapi.h`, whose prototypes the
 game's own headers agree with), and gives the forms of Bellissima's
@@ -224,15 +224,18 @@ name of its own, by a means that works the same with MSVC, GCC, Clang and
 Emscripten, so not the linker's (symbol prefixes with `objcopy`, aliases,
 weak symbols).
 
-The build writes a header for each program, `game_renames.h`, of
-`#define name program__name` lines (`boot__main`, `dat00__cdq_state`),
-which the prelude includes last, so every unit of the program renames the
-same names, in definitions and uses alike, and the SDK's headers before it
-are untouched. The names are those in the symbol files of two programs or
-more (Bellissima's `config/usa/symbol_addrs*.txt`) that neither the SDK
-(PsyCross's headers) nor the host's C library has. A name only the C
-defines, in two programs, is not in them: the link then fails on it, or,
-for two commons, merges them.
+The build writes a header for each program of each release,
+`game_renames.h`, of `#define name release_program__name` lines
+(`usa_boot__main`, `eur_dat00__cdq_state`), which the prelude includes
+last, so every unit of the program renames the same names, in definitions
+and uses alike, and the SDK's headers before it are untouched. The names
+are every function and object in the symbol files of any release and
+program (Bellissima's `config/*/symbol_addrs*.txt`), and the functions the
+port's replacements and development code define, less those the SDK
+(PsyCross's headers) or the host's C library has. Data only the C defines
+is not renamed: tentative definitions of it merge as commons, which is how
+the releases share the port's large buffers
+([below](#every-release-in-one-binary)).
 
 No name is at the same address in two programs' symbol files, so none of
 them is shared. The programs share memory by address instead: the game's
@@ -242,9 +245,73 @@ program and the movie player also read the file table's first word by the
 name `D_80016800`; `src/game/memory.c` defines that name as the file table
 itself, so it is one object with what `FIXED_RAM` reaches.
 
-`src/game/programs.c` holds the programs' `main` functions by their new
-names, with their entry points (`_start` in the symbol files), which is what
-the EXEC record the game passes to `Exec` gives.
+`src/game/programs.c` runs the programs' `main` functions of the release
+the disc is, by their entry points (`_start` in the symbol files), which is
+what the EXEC record the game passes to `Exec` gives.
+
+## Every release in one binary
+
+One build plays all six releases: USA (`REGION_USA`), Europe, France and
+Germany (`REGION_EUR`, `REGION_FRA`, `REGION_GER`, the PAL ones) and Japan
+(`REGION_JPN`, `REGION_JPN1` for Rev 1). The disc chooses
+([The disc](#the-disc)); there is no setting.
+
+Why one binary: a player has one program to get and to start whatever
+disc they own, the packages and the tests stay one of each, and the port's
+code, which is the same for every release, is compiled once. Bellissima
+builds each release from the same C with its region's macros; the port
+compiles that C once for each release and program (`cmake/Game.cmake`,
+`game_<release>_<program>` object libraries), and links them all.
+
+- **Names apart.** Each build's renames (above) carry its release, so
+  `usa_dat00__flt_frame` and `eur_dat00__flt_frame` are two functions. The
+  port's own code is compiled once, and reaches the game through
+  `alphaville_release` (`src/game/release.h`): for each release its boot
+  file, volume date, rate, entry points, title images' addresses, and a
+  table of each program's functions and objects the port calls
+  (`src/game/release_part.c`, compiled in each build, so that the renames
+  pick that build's). `cmake/Game.cmake` writes the table of releases,
+  `game_releases.c`, from Bellissima's `config/<release>/region.mk` and
+  symbol files.
+- **Builds shared.** The movie player's C is the same in Europe, France and
+  Germany, and in USA and Japan's two (no region macro decides anything in
+  it but PAL's rates), so it is compiled twice, not six times: `eur_dat01`
+  serves the three PAL releases, `usa_dat01` the other three. The boot and
+  game programs differ in every release, and are compiled for each.
+- **Memory shared.** Each build has its own copy of the game's data, a
+  few hundred KB, and the port's buffers in replaced units would be six
+  times as large: the game's heap (`sys_heap`, 6.4 MB) and the title
+  images' buffer by `SHARES(name)` (the definition in Bellissima's unit
+  made a common, `ALPHAVILLE_SHARED_CLEARED`, so all six merge into one),
+  and the replacements' large buffers as `alphaville_*` globals, which
+  are not renamed and so are one object (`ALPHAVILLE_SHARED` for those
+  with an initial value). Only one release runs in a process, so none of
+  them is used by two. PsyCross's vertex buffer is allocated, not static.
+  The executable's data stays under the 16 MB the primitives' tags reach
+  ([64-bit hosts](#64-bit-hosts)).
+- **The release's rate.** The PAL releases run at 50 Hz, the game's step
+  every other blank as in the others, so 25 steps a second; every per-step
+  amount the region macros do not change runs at five sixths of the
+  speed, as on the console. The port's clock, its frames between, the
+  menus' rate, the movies' pace and the development options' times take
+  the release's (`alphaville_release_vblanks`, `alphaville_release_steps`,
+  `alphaville_clock_set_steps`); the picture still fills the window (the
+  PAL screen's offset is the console's TV's, not the port's).
+- **Japan's text.** The Japanese releases draw their menu captions from
+  the console's BIOS Kanji ROM (`Krom2RawAdd`), which is no part of the
+  disc: its glyphs are blank (`src/game/replace/dat00/font_kanji.c`). The
+  rest of their text, from the disc's 2D, draws.
+- **Saves.** Each release's card file is its own name, as on the console
+  (`BASLUS-00404ACECMBT2`, `BESCES-00699ACECMBT2`, `BESCES-00901...`,
+  `BESCES-00902...`, `BISLPS-00830ACECMBT2`), so each reads only its own;
+  Japan's two pressings share theirs, as they did on a card. Settings and
+  controls are the same for all.
+
+What it costs, on one Mac with 8 jobs and no compiler cache: the game's
+objects build in 12 s (75 s of CPU), against 3 s (10 s) for the USA
+release alone; the executable is 7.7 MB against 2.8 MB, its code 6.1 MB
+against 2.2 MB, its data 12.4 MB against 14.2 MB (the shared buffers
+above). A build for fewer releases: `-DALPHAVILLE_RELEASES=usa;eur`.
 
 ## Replacing game code
 
@@ -344,10 +411,10 @@ host:
   the port gives PsyCross (`PsyX_SetPrimBase`, from
   `alphaville_memory_init` in `src/game/memory.c`). The game's primitives
   and ordering tables are all in the executable's own data, the game's
-  and the port's copy of the console's memory, about 10 MB with
-  PsyCross's: the base is 0 on the web, where that data is at the bottom
-  of memory, the start of the executable on Windows, of its data on
-  Linux, and of its `__DATA` segment on macOS; `alphaville_memory_init`
+  and the port's copy of the console's memory, about 12 MB with
+  PsyCross's and every release's: the base is 0 on the web, where that
+  data is at the bottom of memory, the start of the executable's writable
+  sections on Windows, of its data on Linux, and of its `__DATA` segment on macOS; `alphaville_memory_init`
   stops with a message if that data outgrows 16 MB. A packet outside
   those 16 MB is lost: one before the base is taken for the one 16 MB
   on, past the program's end (a test's own packets are therefore in one
@@ -2036,9 +2103,13 @@ in `alphaville.cfg` in SDL's folder for the user's settings
 (`SDL_GetPrefPath`), else the one remembered; on the web, the files the
 player chooses in the page, which the browser reads into Emscripten's
 memory file system (nothing is uploaded). It then checks that the image is
-Ace Combat 2 (USA): the volume name in the primary volume descriptor
-(`ACECOMBAT2`), then the program `SYSTEM.CNF` boots (`SLUS_004.04`).
-Another disc or release is refused with the reason.
+Ace Combat 2, and which release: the volume name in the primary volume
+descriptor (`ACECOMBAT2`), the program `SYSTEM.CNF` boots (`SLUS_004.04`,
+`SCES_006.99`, `SCES_009.01`, `SCES_009.02`, `SLPS_008.30`) and, for Japan's
+two pressings, which boot the same file, the volume's creation date
+(1997-04-25 and 1997-07-10). That release is the one the game runs
+([Every release in one binary](#every-release-in-one-binary)). Another
+disc is refused with the reason.
 
 PsyCross's CD library reads the image, with fixes on the fork: a cue
 sheet's first data track, a `.bin` or `.iso` whose sector size (2352
@@ -2093,9 +2164,10 @@ functions); none of it runs.
 
 The boot program's two title images come from the boot program on the disc
 (`src/game/assets.c`): the build writes the addresses of `boot_image0`,
-`boot_image1` and the symbol after them, from Bellissima's symbol file,
-into `game_assets.h` (`cmake/Game.cmake`); the port reads `SLUS_004.04`,
-takes the bytes at those addresses from its program image and points
+`boot_image1` and the symbol after them, from each release's symbol file,
+into the table of releases (`cmake/Game.cmake`); the port reads the
+release's boot program (`SLUS_004.04` and the like), takes the bytes at
+those addresses from its program image and points the release's
 `boot_images` at them.
 
 ## Input
@@ -2361,7 +2433,8 @@ in which two overlapping faces changed places from one update to the next
 ## Saves
 
 The game keeps its progress in one file on the memory card in the first
-port (`BASLUS-00404ACECMBT2`, one block of 8 KB: the header with the icon,
+port (`BASLUS-00404ACECMBT2` in the USA release, each release's under its
+own name, [Every release in one binary](#every-release-in-one-binary); one block of 8 KB: the header with the icon,
 the settings, the eight save slots and backups), which it reads and
 writes through its card code: a card driver started with BIOS calls,
 answering through events, and the BIOS's file calls on `bu00:`. The port

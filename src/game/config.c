@@ -136,8 +136,8 @@ static const AlphavilleSettingInfo config_rows[] = {
       "moving control surfaces, but no faces below or ahead of it. replay: its whole model, as the "
       "replays draw it, complete from every side." },
     { "framerate", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_framerate,
-      "The flight's frames. console: one for each of the game's, 30 a second. display: as many "
-      "as the display shows, drawn between the game's, whose logic keeps its 30 a second." },
+      "The flight's frames. console: one for each of the game's, 30 a second (25 in Europe). "
+      "display: as many as the display shows, drawn between the game's, whose logic keeps its own." },
     { "logic", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_logic,
       "In the works: the flight's logic stepped once for each frame the display shows, not 30 "
       "times a second, the controls read for every frame." },

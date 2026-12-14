@@ -1549,6 +1549,42 @@ if(Python3_FOUND)
             "-DCHECK=${_check};save;${_r}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # A PAL release's rates (Europe's disc): 25 game steps and 50 blanks a
+    # second, each check taking the release's rates from the run
+    # (tests/release_rates.py). The menus at 120 a second against framerate=console
+    # (as menus-rate-120); mission 4's combat on a display whose rate
+    # changes, jittered (as logic-display-rates); the game's events and the
+    # amounts per step with steps of 5/24 (as events-144 and fine-144).
+    set(_menus "--finish;won:5;--press;circle:3,start:5;--quit;125")
+    add_test(NAME release-eur-menus-rate-120 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-menus-rate-120 -DDISC=EUR
+        "-DARGS=${_menus};--menus-rate;120"
+        "-DBASELINE=${_menus}"
+        "-DSETTINGS=framerate=display" "-DBASELINE_SETTINGS=framerate=console"
+        "-DEXPECT=release eur .*mission 1 ends as won"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;120"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME release-eur-logic-display-rates COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-logic-display-rates -DDISC=EUR
+        "-DARGS=${_display};--logic-dt;display:60,165,120,144:jitter;--pad-steps"
+        "-DBASELINE=${_display}"
+        "-DEXPECT=release eur .*mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;display"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME release-eur-events-144 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-events-144 -DDISC=EUR
+        "-DARGS=${_events1};--logic-dt;5/24;--pad-steps"
+        "-DBASELINE=${_events1}"
+        "-DEXPECT=release eur .*mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/events.py;5/24"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME release-eur-fine-144 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-fine-144 -DDISC=EUR
+        "-DARGS=${_fine4};--trace-fine;${_work}/release-eur-fine-144/fine.txt;--log;clock;--logic-dt;5/24;--pad-steps"
+        "-DBASELINE=${_fine4};--trace-fine;${_work}/release-eur-fine-144/fine-baseline.txt"
+        "-DEXPECT=release eur .*mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/fine.py;5/24"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)

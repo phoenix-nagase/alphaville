@@ -56,7 +56,10 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
 
 ## 1.0
 
-- Every release: Europe, France, Germany and Japan, as well as the USA.
+- Every release: Europe, France, Germany and Japan, as well as the USA, in
+  one binary, the disc choosing (in progress: all six play and pass their
+  tests, [architecture](architecture.md#every-release-in-one-binary);
+  Japan's menu captions, from the console's BIOS, are blank).
 - The defaults settled.
 - Fixes and new options from playtesting.
 

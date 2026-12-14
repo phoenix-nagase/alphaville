@@ -45,6 +45,8 @@ import re
 import sys
 from fractions import Fraction
 
+import release_rates
+
 STEP = re.compile(r"player: frame (\d+): place (-?\d+) (-?\d+) (-?\d+) angles (-?\d+) (-?\d+) (-?\d+) "
                   r"speed (-?\d+) rates (-?\d+) (-?\d+) (-?\d+)")
 DRAWN = re.compile(r"player: drawn ([\d.]+) logic ([\d.]+) (clock|poses): place ([-\d.]+) ([-\d.]+) ([-\d.]+) "
@@ -60,7 +62,7 @@ PAD = re.compile(r"^([\d.]+)\s+pad\s+(\w+)\s+([-\d.]+)", re.M)
 ANGLE = 64     # angle units (4096 a turn): 5.6 degrees
 SPEED = 0.02   # of the speed
 PLACE = 12.0   # game steps of the flight
-STEP_MS = 1000 / 30
+STEP_MS = 1000 / 30  # a game step; main sets it from the release (tests/release_rates.py)
 # A script's line reaches the game a game step after its time, at any step
 # length (src/game/develop.c, alphaville_develop_pad): the time the stick
 # is pushed, for the game.
@@ -165,6 +167,8 @@ def main():
     longest = Fraction(1) if display else dt
     text = open(os.path.join(work, "output.txt"), errors="replace").read()
     base = open(os.path.join(work, "baseline.txt"), errors="replace").read()
+    global STEP_MS, PIPE_MS
+    STEP_MS = PIPE_MS = 1000 / release_rates.steps(text)
     failures = []
 
     run, console = steps(text), steps(base)
@@ -262,10 +266,10 @@ def main():
         failures.append(f"the answers to {len(here)} and {len(there)} pushes of the stick found, too few")
     else:
         mean, base_mean = sum(here) / len(here), sum(there) / len(there)
-        how = "the display's steps" if display else f"logic steps of {dt} ({30 / float(dt):.0f} a second)"
+        how = "the display's steps" if display else f"logic steps of {dt} ({1000 / STEP_MS / float(dt):.0f} a second)"
         print(f"player: latency, from a push of the stick to the frame that shows the aircraft answer: "
               f"{mean:.1f} ms ({min(here):.1f} to {max(here):.1f}) with {how}; {base_mean:.1f} ms "
-              f"({min(there):.1f} to {max(there):.1f}) with the console's logic (30 a second); {len(here)} pushes")
+              f"({min(there):.1f} to {max(there):.1f}) with the console's logic ({1000 / STEP_MS:.0f} a second); {len(here)} pushes")
         if display and mean > base_mean / 2:
             failures.append("the latency is not the shorter for the display's steps")
         if dt < 1 and not display and mean > base_mean * float(dt) + STEP_MS / 2:
