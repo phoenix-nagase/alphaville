@@ -102,6 +102,31 @@ void alphaville_error(const char *format, ...)
     }
 }
 
+void alphaville_log(const char *format, ...)
+{
+    va_list args;
+
+    va_start(args, format);
+    fputs("alphaville: ", stdout);
+    vfprintf(stdout, format, args);
+    fputc('\n', stdout);
+    va_end(args);
+#ifdef __ANDROID__
+    va_start(args, format);
+    __android_log_vprint(ANDROID_LOG_INFO, "alphaville", format, args);
+    va_end(args);
+#endif
+    if (log_file)
+    {
+        va_start(args, format);
+        fputs("alphaville: ", log_file);
+        vfprintf(log_file, format, args);
+        fputc('\n', log_file);
+        fflush(log_file);
+        va_end(args);
+    }
+}
+
 /* --- A crash ------------------------------------------------------------ */
 
 #if defined(LOG_SIGNALS)

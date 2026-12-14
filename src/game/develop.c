@@ -25,10 +25,8 @@
 
 #include "clock.h"
 #include "develop.h"
-#include "text.h"
 #include "frame.h"
 #include "frame_report.h"
-#include "glyph_sheet.h"
 #include "memory.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
@@ -734,8 +732,7 @@ extern unsigned int alphaville_model_faces, alphaville_model_full;   /* its flt_
 extern unsigned int alphaville_model_replaced, alphaville_model_replaced_triangles; /* the player's own model drawn */
 extern unsigned int alphaville_model_replaced_textured, alphaville_model_replaced_pixel; /* its triangles textured, lit per pixel */
 extern double alphaville_model_replaced_apart, alphaville_model_replaced_least, alphaville_model_replaced_most;
-extern unsigned int alphaville_model_nearer;                        /* and its near model drawn for a farther one */
-extern unsigned int alphaville_model_sunlit;                        /* model=remastered: the whole model's faces lit */
+extern unsigned int alphaville_model_player;                        /* the game's models of the player's aircraft drawn */
 /* distance=far (its flt_main.c): what was drawn past the console's distances. */
 extern unsigned int alphaville_distance_cells, alphaville_distance_objects, alphaville_distance_models,
     alphaville_distance_effects, alphaville_distance_reached, alphaville_distance_faces,
@@ -853,17 +850,11 @@ void alphaville_develop_draw_end(const void *reference)
 
 static double quit_after; /* --quit: the game's seconds, or 0 */
 
-void alphaville_develop_quit_soon(void)
-{
-    quit_after = develop_ms() / 1000.0 + 0.001;
-}
-
 void alphaville_develop_vsync(void)
 {
     develop_gpudump();
     if (quit_after > 0 && develop_ms() >= quit_after * 1000)
     {
-        alphaville_glyph_sheet_end();
         unsigned int exact, total;
         PsyX_Subpixel_Counts(&exact, &total);
         printf("alphaville: develop: %u of %u polygon vertices drawn sub-pixel\n", exact, total);
@@ -964,9 +955,6 @@ void alphaville_develop_vsync(void)
             }
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);
-            printf("alphaville: develop: model=remastered: %u faces of the whole model lit by the sun, the near "
-                   "model drawn %u times for the middle or the far one\n",
-                   alphaville_model_sunlit, alphaville_model_nearer);
             printf("alphaville: develop: the player's own model drawn %u times for the game's, %u triangles; in "
                    "the camera's space its box's middle %.4f of the game model's box at most from that one's, "
                    "its size %.3f to %.3f of it; %u triangles textured, %u lit per pixel\n",
@@ -982,7 +970,6 @@ void alphaville_develop_vsync(void)
             printf("alphaville: develop: shading per pixel: %u corners of the lit model, a corner's colour "
                    "%.2f at most from the coprocessor's; %u cells and map objects in the fog by the pixel\n",
                    alphaville_shading_lit, alphaville_shading_off, alphaville_shading_fogged);
-            alphaville_text_report();
             printf("alphaville: develop: effects given as meshes: %u rounds, %u sprites, %u exhausts' triangles, "
                    "%u debris, %u of the rain, %u stars; %u without a packet\n",
                    alphaville_effect_shapes[0], alphaville_effect_shapes[1], alphaville_effect_shapes[2],
@@ -1330,6 +1317,21 @@ int alphaville_develop_pad(void)
         }
         if (!l->pad)
             continue;
+        /* SDL holds a guide button's release back until it has been down
+           a quarter of a second of its own clock (its
+           SDL_MINIMUM_GUIDE_BUTTON_DELAY_MS) and drops a press while it
+           waits: --fast's game seconds can be shorter, so the script's
+           release waits for that clock */
+        if (!l->pad_axis && l->pad_index == SDL_CONTROLLER_BUTTON_GUIDE)
+        {
+            static Uint32 guide_down;
+            Uint32 held = SDL_GetTicks() - guide_down;
+
+            if (l->pad_value)
+                guide_down = SDL_GetTicks();
+            else if (held < 260)
+                SDL_Delay(260 - held);
+        }
         if (l->pad_axis)
             SDL_JoystickSetVirtualAxis(pad_joystick, l->pad_index, (Sint16)l->pad_value);
         else
@@ -1533,7 +1535,18 @@ static int develop_script_args(const char *path)
         }
         else if (strcmp(word, "key") == 0)
         {
-            if (words != 3 || (l->key = SDL_GetScancodeFromName(list)) == SDL_SCANCODE_UNKNOWN)
+            /* the rest of the line: SDL's name, which may have a space
+               ("AC Back", Android's back button) */
+            char name[64];
+            int at = 0;
+            size_t n;
+
+            sscanf(line, "%*f %*s %n", &at);
+            SDL_strlcpy(name, line + at, sizeof name);
+            n = strlen(name);
+            while (n && (name[n - 1] == ' ' || name[n - 1] == '\t' || name[n - 1] == '\r' || name[n - 1] == '\n'))
+                name[--n] = 0;
+            if (words < 3 || (l->key = SDL_GetScancodeFromName(name)) == SDL_SCANCODE_UNKNOWN)
                 goto bad;
         }
         else if (strcmp(word, "every") == 0)
@@ -1835,16 +1848,18 @@ static void develop_window_lines(void)
    distance=far drew past the console's distances (the ground's cells,
    their and the map objects' faces, the map's objects, the models, the
    effects); the flight's frames, its updates and its logic steps so
-   far; the whole model's faces lit by the sun (model=remastered) and
-   the corners lit per pixel (shading=pixel); and the player's own model
-   drawn (docs/models.md), its triangles, those with its texture and those
-   lit per pixel. */
+   far; and the 2D primitives drawn filtered: the pictures
+   (PsyX_PictureFilterCount), the text (PsyX_TextFilterCount) and the
+   movies' quads (PsyX_RGBAFilterCount); the game's models of the
+   player's aircraft drawn, and the player's own model drawn for them
+   (docs/models.md), its triangles, those textured and those lit per
+   pixel. */
 static void develop_settings_frame(void)
 {
     static unsigned int frame, meshes0, exact0, total0, persp0, ptotal0, whole0, fogged0, sharp0, fills0;
-    static unsigned int cells0, faces0, objects0, models0, effects0, sunlit0, lit0, replaced0, triangles0;
-    static unsigned int shapes0, pictures0, movie0, textured0, pixel0;
-    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp, fills, shapes;
+    static unsigned int cells0, faces0, objects0, models0, effects0, pictures0, text0, movie0;
+    static unsigned int player0, replaced0, triangles0, textured0, pixel0;
+    unsigned int meshes, polygons, dropped, exact, total, persp, ptotal, sharp, fills;
     int width, height, anchored, i;
     float line;
 
@@ -1855,7 +1870,6 @@ static void develop_settings_frame(void)
     PsyX_Subpixel_PerspectiveCounts(&persp, &ptotal);
     sharp = PsyX_Sharp2DCount();
     fills = PsyX_EnvFillCount();
-    PsyX_Vector_Counts(&shapes, NULL);
     alphaville_view_drawn(&width, &height, &anchored, &line);
     printf("alphaville: settings: frame %u at %.3f s:", frame++, develop_ms() / 1000.0);
     for (i = 0; i < alphaville_settings_count(); i++)
@@ -1867,7 +1881,7 @@ static void develop_settings_frame(void)
     printf("; meshes %u subpixel %u of %u perspective %u of %u samples %d whole %u fogged %u view %dx%d "
            "anchored %d line %.2f sharp %u fills %u aircraft whole %d trace %d resample %d "
            "past cells %u faces %u objects %u models %u effects %u; frames %u updates %u logic %u; "
-           "sunlit %u lit corners %u; replaced %u triangles %u textured %u pixel %u; shapes %u pictures %u movie %u\n",
+           "pictures %u text %u movie %u; player %u replaced %u triangles %u textured %u pixel %u\n",
            meshes - meshes0, exact - exact0, total - total0, persp - persp0, ptotal - ptotal0,
            PsyX_GetScreenSamples(), alphaville_ground_whole - whole0, alphaville_shading_fogged - fogged0,
            width, height, anchored, line, sharp - sharp0, fills - fills0,
@@ -1876,20 +1890,18 @@ static void develop_settings_frame(void)
            alphaville_distance_faces - faces0, alphaville_distance_objects - objects0,
            alphaville_distance_models - models0, alphaville_distance_effects - effects0,
            alphaville_flight_frames,
-           alphaville_flight_updates, alphaville_logic_steps, alphaville_model_sunlit - sunlit0,
-           alphaville_shading_lit - lit0, alphaville_model_replaced - replaced0,
-           alphaville_model_replaced_triangles - triangles0, alphaville_model_replaced_textured - textured0,
-           alphaville_model_replaced_pixel - pixel0, shapes - shapes0,
-           PsyX_PictureFilterCount() - pictures0, PsyX_RGBAFilterCount() - movie0);
-    shapes0 = shapes;
-    pictures0 = PsyX_PictureFilterCount();
-    movie0 = PsyX_RGBAFilterCount();
+           alphaville_flight_updates, alphaville_logic_steps, PsyX_PictureFilterCount() - pictures0,
+           PsyX_TextFilterCount() - text0, PsyX_RGBAFilterCount() - movie0, alphaville_model_player - player0,
+           alphaville_model_replaced - replaced0, alphaville_model_replaced_triangles - triangles0,
+           alphaville_model_replaced_textured - textured0, alphaville_model_replaced_pixel - pixel0);
+    player0 = alphaville_model_player;
     replaced0 = alphaville_model_replaced;
     triangles0 = alphaville_model_replaced_triangles;
     textured0 = alphaville_model_replaced_textured;
     pixel0 = alphaville_model_replaced_pixel;
-    sunlit0 = alphaville_model_sunlit;
-    lit0 = alphaville_shading_lit;
+    pictures0 = PsyX_PictureFilterCount();
+    text0 = PsyX_TextFilterCount();
+    movie0 = PsyX_RGBAFilterCount();
     meshes0 = meshes;
     exact0 = exact;
     total0 = total;
@@ -2095,12 +2107,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_HUD;
             else if (strcmp(name, "target") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_TARGET;
-            else if (strcmp(name, "text") == 0)
-                alphaville_develop_log |= ALPHAVILLE_LOG_TEXT;
+            else if (strcmp(name, "filters") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_FILTERS;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay, aim, settings, display, cost, hud, target and text, comma-separated");
+                                 "others, replay, aim, settings, display, cost, hud, target and filters, comma-separated");
                 return 0;
             }
         }
@@ -2289,26 +2301,6 @@ int alphaville_develop_args(int argc, char **argv)
         }
         audio_header();
         PsyX_SPU_SetTap(audio_tap, NULL);
-    }
-
-    /* --glyph-sheet FILE: the page written once the menus' fonts and the
-       HUD have been given their shapes, mission 1's briefing and flight
-       reached as the text-menus test reaches them unless told otherwise
-       (glyph_sheet.c) */
-    value = develop_option(argc, argv, "glyph-sheet");
-    if (value)
-    {
-        if (!alphaville_glyph_sheet_open(value))
-        {
-            alphaville_error("--glyph-sheet: could not write %s", value);
-            return 0;
-        }
-        if (!alphaville_develop_mission)
-            alphaville_develop_mission = 1;
-        if (!develop_option(argc, argv, "press") && !develop_option(argc, argv, "script"))
-            develop_press_args("cross:3,start:5");
-        if (!develop_option(argc, argv, "quit"))
-            quit_after = 120;
     }
 
     value = develop_option(argc, argv, "quit");

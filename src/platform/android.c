@@ -65,8 +65,10 @@ void alphaville_android_init(int argc, char **argv)
 {
     int i;
 
-    /* The back button opens the settings menu (input.c), rather than
-       ending the activity, and so the game. */
+    /* The back button and gesture open the settings menu (input.c),
+       rather than ending the activity, and so the game; GameActivity
+       gives a handheld's back button as the system's Back, not as its
+       controller's Select. */
     SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1");
     /* Landscape, either way up: SDL otherwise asks for any orientation for a
        resizable window, over the manifest's sensorLandscape. */

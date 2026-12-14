@@ -56,8 +56,9 @@ Settings and saves are kept in a folder of their own:
 In it, `alphaville.cfg` holds the disc image's path and the settings
 ([docs/settings.md](docs/settings.md)), `controls.cfg` the keys and
 controller inputs, and `card1` the memory card, with the game's save in it.
-The settings can be changed during play too: F1 opens a settings menu, and
-the number row changes one each ([docs/settings.md](docs/settings.md#changed-during-play)).
+The settings can be changed during play too: F1 opens a settings menu (on
+a controller, the guide button or Select and Start held together; on
+Android, the back button too), and the number row changes one each ([docs/settings.md](docs/settings.md#changed-during-play)).
 The menu's Extras start any mission from the title, and open the game's
 model viewer ([docs/extras.md](docs/extras.md)).
 
@@ -89,8 +90,6 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Controls](docs/controls.md): the keys and buttons, and `controls.cfg`.
 - [Settings](docs/settings.md): `alphaville.cfg`.
 - [Extras](docs/extras.md): the level select and the model viewer.
-- [Aircraft models](docs/models.md): `model=remastered`, and a model of
-  your own for an aircraft (glTF or OBJ).
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
 - [Android](docs/android.md): the APK, and what is left to do.
 - [Releases and development builds](docs/release.md): the packages, and
@@ -98,7 +97,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Testing](docs/testing.md): the tests, with your disc and without.
 - [Roadmap](docs/roadmap.md): what each release holds.
 - [High refresh rate](docs/refresh-rate.md), [native 3D](docs/native-3d.md),
-  [draw distance](docs/draw-distance.md) and [sharper 2D](docs/hud-vector.md):
+  [draw distance](docs/draw-distance.md) and [2D filters](docs/filters.md):
   how each works.
 
 ## License

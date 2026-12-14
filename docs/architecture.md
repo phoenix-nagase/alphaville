@@ -61,8 +61,8 @@ release), `input.c` (`controls.cfg`, the controller's record, the rumble),
 `prefs.c` (the player's folder), `log.c`, `trace.c` (the motion trace and
 F9) and `bios.c` (the BIOS calls PsyCross cannot name). `src/game/` is
 Ace Combat 2's: the replaced units, the memory map, the programs, the
-clock, the wide view, the port's glyphs and the text drawn with them, the
-sound and the movies, and what it gives the platform.
+clock, the wide view, the sound and the movies, and what it gives the
+platform.
 
 The rule: nothing in `src/platform/` includes a header of `src/game/` or
 of Bellissima. The platform is compiled apart (the `alphaville_platform`
@@ -107,7 +107,7 @@ test).
 | [SDL](https://libsdl.org/) | windows, input, audio and files on every platform (through PsyCross); on Android built from its source, the submodule `extern/SDL` at a release (2.32.10), Java activity included | zlib |
 | [libchdr](https://github.com/rtissera/libchdr) | reading `.chd` disc images (through PsyCross); what it bundles: the LZMA SDK, miniz (which also inflates the PNG textures of the players' own models), zstd and dr_flac | BSD-3-Clause; public domain, MIT, BSD (of zstd's BSD or GPLv2), public domain or MIT-0 |
 | [Dear ImGui](https://github.com/ocornut/imgui) | the port's overlay: the settings menu and the notes of settings changed by their keys ([settings during play](#settings-during-play)), on its SDL2 and OpenGL 3 backends (OpenGL ES 3 on Android and with `ALPHAVILLE_GLES`, OpenGL ES 2 on the web otherwise); a submodule at a release (1.93.1); its scalable font, ProggyForever; a list of kanji in its source, compiled in though unused | MIT; MIT; CC BY 4.0 |
-| [cgltf](https://github.com/jkuhlmann/cgltf) | reading glTF 2.0, the players' own aircraft models ([your own model](models.md#your-own-model)); one header of its release 1.15, vendored unchanged in `extern/cgltf` with its licence; it bundles jsmn, a JSON parser | MIT; MIT |
+| [cgltf](https://github.com/jkuhlmann/cgltf) | reading glTF 2.0, the players' own aircraft models ([models](models.md)); one header of its release 1.15, vendored unchanged in `extern/cgltf` with its licence; it bundles jsmn, a JSON parser | MIT; MIT |
 | [Emscripten](https://emscripten.org/) | the web build | MIT / UIUC |
 
 The submodule follows the `present` branch of a fork of PsyCross
@@ -1696,25 +1696,13 @@ corners meet and its sides still touch what fills it (the radar's dark
 square). The places of the lines are the game's; with `lines=console` they
 are drawn as before.
 
-**Vector text.** With `text=vector` the game gives the fork a shape for
-each part of a texture page that is text (`src/game/text.c`: the HUD's
-page from a table, `text_hud.inc`, and the game's table of the message
-line's letters; the menus' fonts cell by cell), strokes of the port's own
-glyphs (`src/game/glyphs.c`) in the part's texels. The fork draws a
-textured rectangle of exactly such a part as the shape's mask, the strokes
-rasterised at the scale of the screen's render target, in the palette
-entry's colour, where the rectangle is and blended as it is
-(`PsyX_Vector_Shape`, `PsyX_Vector_Map`; [sharper 2D](hud-vector.md)). The
-game's code is not changed for it: it builds the same sprites. The shapes
-are given at the end of a frame (`alphaville_text_frame`, from
-`alphaville_view_frame`) once the screen's page is the one they were made
-for, by its texels' sum, and forgotten when the screen is left. A
-development build's `--glyph-sheet` shows each beside its sprite, from the
-fork's own rasteriser (`PsyX_Vector_Raster`; [checking the
-shapes](hud-vector.md#checking-the-shapes)).
-`pictures` and `movies` are filters of the fork's for the menus' larger 2D
-primitives and for the movies' textures (`PsyX_SetPictureFilter`,
-`PsyX_SetRGBAFilter`).
+**Filters for the 2D.** `pictures`, `text` and `movies` are filters of
+the fork's: for the menus' 2D primitives of 16 texels or more each way,
+for the narrower ones in the flight and the menus (the text), and for the
+movies' textures (`PsyX_SetPictureFilter`, `PsyX_SetTextFilter`,
+`PsyX_SetRGBAFilter`; [2D filters](filters.md)). `alphaville_view_frame`
+gives the first two to the fork at the end of each frame, for the screen
+the next is drawn in.
 
 **Sharp 2D.** `PsyX_SetSharp2D(1)` (`sprites=sharp`) is for the scales
 that are not whole ([what it does](native-3d.md#the-2d-sharp-at-every-window-size)).
@@ -1993,18 +1981,24 @@ screen while an enemy is on it, the nearest picked when there is none,
 the arrow toward a target off the screen, the "in range" message and the
 radio's calls of where the target is. In a wide view the port's
 `hud_update_targets` (`src/game/replace/dat00/hud_targets.c`) lists by
-the wide view's sides instead, 15 pixels in from the margins' edges, so
-a target in the margins is on the screen for all of these, with
-`retarget=auto` and `manual`; the arrow is left out for a target in
-sight there that is too far for a box (past 0x88B8), as the game leaves
-it out a few pixels inside the console's screen, the same angle inside
-the wide one's. The list still holds the game's 14 at most. One use stays
+the wide view's limits instead, so a target in the margins can be on the
+screen for all of these. With `retarget=original` the limits are the
+console's share of the view, 145/160 of its half-width and 105/120 of
+its half-height, as 0x91 and 0x69 are of 160 and 120: a target is
+dropped as far from the window's edge, in proportion, as on the console
+(20 pixels of the console's from the sides at 16:9, 40 at 32:9). With
+`auto` and `manual` they are the margins' edges less the same 15 pixels.
+The boxes the look adds go by the same limits; the arrow is left out for
+a target in sight there that is too far for a box (past 0x88B8), as the
+game leaves it out a few pixels inside the console's screen, the same
+angle inside the wide one's limits. The list still holds the game's 14 at most. One use stays
 the console's: the first enemy's distance from the screen's middle,
 which eases the player's steering while an enemy is near the sight, is
 measured over the console's 4:3 alone, so that the aircraft answers its
 controls as on the console. With the console's screen, a 4:3 window or
-`widescreen=off`, the game's function runs, and the game is the
-console's, state for state (the `retarget-wide` test).
+`widescreen=off`, the game's function runs, whichever the setting, and
+the game is the console's, state for state (the `retarget-wide` and
+`retarget-original-wide` tests).
 
 **The draw distance.** With `distance=far` or `farther` the meshes are
 given further out than the game draws ([draw distance](draw-distance.md)):
@@ -2191,19 +2185,11 @@ the aircraft behind it, turned or not, is drawn instead as the replays
 draw it and as every other aircraft is, from its whole model in the
 world, the camera taken for the game's own (`cam_mode` 0) for the call;
 its exhaust, drawn only with the model behind it, after, as the game
-draws it there. With `model=remastered` that whole model is also lit:
-each time the player's near model is drawn (`mdl_draw_gt`), normals are
-worked out from its faces (`sun_prepare`, `flt_main_models.inc`) and the
-GTE's light matrix is set, for the call, to the game's light turned into
-the aircraft's axes, as `obj_draw_all` sets it for the model seen from
-behind; the faces are then lit as that model's are (`model_light`), and
-where the game would draw the player's middle or far model
-(`mdl_draw_ft`) the near one is drawn at four times the place, its
-quarter units ([remastered models](models.md)). A model of the
-player's own for the aircraft (`models/N.gltf`, `N.glb` or `N.obj` in
-the player's folder, read by `src/game/models.c`, glTF through cgltf) is drawn in place of any of these by the
-same function, `model_draw`, as one mesh fitted to the game model's box
-([your own model](models.md#your-own-model)). `hud_frame` (`hud_init.c`) is drawn from the game's
+draws it there. A model of the player's own for the aircraft
+(`models/N.gltf`, `N.glb` or `N.obj` in the player's folder, read by
+`src/game/models.c`, glTF through cgltf) is drawn in place of any of
+these by the same function, `model_draw`, as one mesh fitted to the game
+model's box ([models](models.md)). `hud_frame` (`hud_init.c`) is drawn from the game's
 camera, so that the HUD picks and keeps targets as the game would; the
 target boxes are projected again from the turned view
 (`hud_draw_markers`, `hud_targets.c`), with a box added, drawn only, for
@@ -2288,10 +2274,16 @@ gives the game two hooks: each SDL event as it reads it, before it handles
 it (`g_cfg_eventHook`), and a call after the frame is drawn to the
 window's framebuffer and before it is shown (`g_cfg_overlay`). The event
 hook opens and closes the menu on its key (`controls.cfg`'s `key.menu` and
-`pad.menu`), changes a setting on its key while the menu is closed, and
+`pad.menu`, the system's Back, and the event `src/platform/input.c` sends
+when `pad.menu`'s back+start has been held half a second, by the game's
+clock), changes a setting on its key while the menu is closed, and
 while it is open gives ImGui the keys, the mouse and text, which go no
 further, and has `src/platform/input.c` give the game nothing (what is held as the
-menu closes stays from the game until it is let go). The overlay draws the
+menu closes, or at the first read after, stays from the game until it is
+let go). ImGui's SDL backend is given the game's controller at each frame
+(`ImGui_ImplSDL2_SetGamepadMode`, manual), once nothing on it is held
+since the menu opened, rather than opening the first one itself: its own
+would miss a controller connected while the menu was closed. The overlay draws the
 note of a setting changed by its key and the menu at the window's
 resolution, ImGui's style scaled to the window's height; ImGui's OpenGL
 backend keeps the GL's state as it found it. Until a note or the menu is

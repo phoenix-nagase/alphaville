@@ -1,6 +1,6 @@
 # The GL context lost twice in mission 1's flight and made again (the context
 # test, tests/context.py), with the touch controls shown (the overlay's
-# objects) and text=vector (the shapes' masks); tests/scripts/context-baseline.txt
+# objects) and text=scale2x (the text's filter); tests/scripts/context-baseline.txt
 # is the same without the losses.
 0.5 touch 1 0.2 0.75
 1 touch 1 up

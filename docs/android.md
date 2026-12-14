@@ -55,7 +55,12 @@ their ES form beside them. What differs:
 
 - the far copies (the textures the GPU averages for distant ground) are
   half floats (`GL_RGBA16F`), as ES 3.0 does not render to 16-bit
-  normalized textures;
+  normalized textures, and their texture is given its storage with
+  `glTexStorage3D`, every level at once: some ES drivers refuse the
+  smaller levels of an array texture of many layers asked for one by
+  one, which left the farthest ground black or showing static; where
+  a driver still refuses, the copies get fewer layers, or none and the
+  far ground is averaged texel by texel, and the log says so;
 - reading the screen back (pictures, the frame report) is a plain
   `glReadPixels`, without pixel buffers;
 - the frame report's GPU times use `GL_EXT_disjoint_timer_query` where the
@@ -67,6 +72,40 @@ a web build with WebGL 2. CI's OpenGL ES 3.0 job builds the development
 build so on Linux and runs its tests with Mesa's software ES 3, where
 `mesh-gpu` draws its pictures and must not be skipped. The same build on a
 desktop is how a renderer change is tested for Android without a device.
+
+On macOS the build draws through an ES library of its own: ANGLE's or
+SwiftShader's `libEGL.dylib` and `libGLESv2.dylib`, such as the Android
+emulator's (`emulator/lib64/gles_angle` in the SDK; SwiftShader's are the
+`libswiftshader_` ones there, to be copied to those two names). The ES
+headers are the Khronos ones (the NDK's sysroot has `GLES2`, `GLES3`,
+`KHR` and `EGL`: copied to a folder of their own, as the sysroot's other
+headers are Android's):
+
+```
+cmake -S . -B build-gles -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_GLES=ON \
+  -DGLES_LIBRARY=$ES/libGLESv2.dylib -DCMAKE_C_FLAGS=-I$HEADERS -DCMAKE_CXX_FLAGS=-I$HEADERS
+cmake --build build-gles
+SDL_VIDEO_EGL_DRIVER=$ES/libEGL.dylib SDL_VIDEO_GL_DRIVER=$ES/libGLESv2.dylib \
+  SDL_OPENGL_ES_DRIVER=1 DYLD_LIBRARY_PATH=$ES \
+  build-gles/tests/alphaville_mesh build-gles/tests/work/mesh --gpu
+```
+
+The emulator's `libGLESv2.dylib` names itself `./libGLESv2.dylib`, which
+`DYLD_LIBRARY_PATH` finds for a program run directly; for ctest, whose
+scripts run through tools that drop it, each executable is pointed at it
+by its build's rpath instead (`-DCMAKE_BUILD_RPATH=$ES`, then
+`install_name_tool -change ./libGLESv2.dylib @rpath/libGLESv2.dylib`
+on `alphaville` and `tests/alphaville_mesh` after each link), with the
+`SDL_` variables set.
+
+SwiftShader is stricter than Mesa in places: it refused the far copies'
+smaller levels asked for one by one, which Mesa took. Two kinds of
+`mesh-gpu`'s checks fail on both libraries without a fault of the
+renderer's: those of the white triangle read from the window (its
+picture as macOS scales the hidden window), and with SwiftShader, whose
+arithmetic differs in the last bits, two bounds on sharp 2D at 4.5 times
+(5 of 255 off, 3 allowed). The far copies give the desktop's numbers on
+both, and sharp 2D with ANGLE.
 
 Antialiasing (the `edges` setting) is multisampling, which every ES 3.0
 GPU has; on a phone four samples at the screen's size cost more than on a
@@ -115,12 +154,28 @@ A game controller is the way to play: SDL maps Android's controllers
 desktop, `controls.cfg` included, and a keyboard works as on a desktop.
 The game's vibration goes to the controller through SDL, as on a desktop.
 
+SDL's Java side lists a controller's axes in the order X, Y, RX, RY, Z,
+RZ, the triggers' after, and its mapping takes the first four for the
+sticks. A built-in controller whose triggers are RX and RY (or which has
+one stick axis fewer) has a trigger on a stick's axis, resting at its
+end: the stick rests all the way over, which KEY CONFIG's calibration
+shows. The port moves such a stick to the axes that rest in the middle,
+or reads it from its end ([controls](controls.md#the-sticks-at-rest)),
+and the log says what the controller gave (`pad:` lines), the lines to
+send for a controller that is still wrong.
+
 Without a controller, the touch controls are the way to play: a stick
 and the controller's buttons, the port's own shapes drawn over the game,
 shown while no controller is connected and hidden as soon as one is
-([controls](controls.md#touch)). Their place, size and opacity are
-settings (`touchlayout`, `touchsize`, `touchopacity`), in the settings
-menu, which their small button at the top opens.
+([controls](controls.md#touch)); `touch = always` keeps them with a
+controller too. Their place, size and opacity are settings
+(`touchlayout`, `touchsize`, `touchopacity`), in the settings menu,
+which their small button at the top opens.
+
+The settings menu is reached from a controller alone: the guide button
+where the system leaves it to the game, back and start (Select and Start)
+held together half a second, or the system's Back. The directional pad
+moves about it, A chooses and B closes it.
 
 ## The lifecycle
 
@@ -138,7 +193,7 @@ surface). A device that loses it anyway (rare on current Android) has SDL
 make another as the game comes back (`SDL_RENDER_DEVICE_RESET`), and
 PsyCross makes every object of the old one again in it: its textures (the
 video memory's, uploaded again from its copy on the CPU, the colour
-table, the far ground's copies, the vector shapes' masks), its shaders,
+table, the far ground's copies), its shaders,
 framebuffers, render targets and buffers, and its timer queries; the
 overlay makes Dear ImGui's again, and the movies' pictures are made again
 at their next frame. The game's state is untouched; what the GPU had drawn
@@ -155,8 +210,17 @@ development build's `--script` loses it on a desktop
 (`SECONDS context lose`), which the `context` test does twice in a
 flight.
 
-The back button opens and closes the port's settings menu, as F1 does on a
-desktop, rather than ending the game. The game has no quit of its own (on a
+The back button and the back gesture open and close the port's settings
+menu, as F1 and Escape do on a desktop, rather than ending the game: SDL
+is asked to keep Back (`SDL_HINT_ANDROID_TRAP_BACK_BUTTON`), and
+`GameActivity` gives it to the game as the system's Back
+(`SDL_SCANCODE_AC_BACK`) and never finishes on it (`dispatchKeyEvent`,
+and `onBackPressed` for a Back the system sends as a call). A handheld's
+back button is often a key of its built-in controller, which SDL's
+activity would give the game as the controller's back button, the game's
+Select: `GameActivity` takes Back from a controller that has a Select of
+its own (`KEYCODE_BUTTON_SELECT`) as the system's, and leaves Back as the
+Select of a controller without one. The game has no quit of its own (on a
 desktop the window is closed); on Android it is closed from the recent
 apps, as other games are.
 
@@ -205,10 +269,14 @@ background with the disc: it copies the image into the app's own folder
 `debug.alphaville.losecontext`, starts the game, and twice goes home and
 comes back from the launcher. The log must say each context deleted and
 made again, by PsyCross and the platform, and the game must still run with
-no crash; the app's data, the image with it, is cleared at the end.
+no crash. Then the system's Back twice (`input keyevent KEYCODE_BACK`, as
+the gesture sends it): the log must say the settings menu opened and closed,
+and the game must still run. The app's data, the image with it, is cleared
+at the end.
 
 ## What is left
 
 - a release signing configuration and a release APK;
-- testing on devices: the refresh rates above 60 Hz, controllers,
+- testing on devices: the refresh rates above 60 Hz, controllers (the
+  sticks' axes of more handhelds, the back button of each),
   performance with antialiasing at the screen's size.

@@ -1,0 +1,32 @@
+# The settings menu by the game controller alone, and by the system's Back
+# (the settings-menu-pad test, tests/settings.py): opened by back and start
+# held together, moved about with the direction pad, a value chosen with A,
+# closed with B; then opened and closed by Android's back button (AC Back)
+# and by the guide button. The game is given none of it: not the chord's
+# back (select) and start, nor the throttle held while the menu is open,
+# nor B (a missile) held as it closes; its state is the one of
+# tests/scripts/settings-menu-baseline.txt.
+4 pad a 0               # the script's controller, as the baseline's
+4.5 select
+5 pad back 1            # the menu's chord, held more than half a second
+5 pad start 1
+5.8 pad back 0
+5.8 pad start 0
+6.2 pad righttrigger 1  # full throttle, which the game must not see
+6.5 pad dpdown 1        # from the first setting (vertices) down
+6.6 pad dpdown 0
+6.8 pad dpdown 1        # to filtering
+6.9 pad dpdown 0
+7.1 pad dpright 1       # its second value
+7.2 pad dpright 0
+7.4 pad a 1             # chosen: smooth
+7.5 pad a 0
+7.8 pad righttrigger 0
+8 pad b 1               # closed, B held on after it
+8.6 pad b 0
+9 key AC Back           # opened by the system's Back
+9.5 key AC Back         # and closed
+10 pad guide 1          # opened by the guide button
+10.1 pad guide 0
+10.5 pad guide 1        # and closed
+10.6 pad guide 0

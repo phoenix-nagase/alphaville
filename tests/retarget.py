@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Checks the retarget setting (src/game/config.c, src/game/replace/dat00/hud_targets.c).
 
-Both tests fly mission 4 by tests/scripts/retarget.txt, shooting, with
---log state,target: the target log has a line for each change of the
+The first three fly mission 4 by tests/scripts/retarget.txt in a 4:3
+window, shooting, with --log state,target: the target log has a line for each change of the
 player's target and each press of the target button, with why (next or
 previous for a press; picked, gone, lost, gone,picked, lost,picked for the
 game's own changes: docs/settings.md).
 
+    tests/retarget.py original WORK
     tests/retarget.py auto WORK
 
-The run with retarget=auto against one without the setting: the same game,
-state for state, and the same changes of the target, among them the game
+The run with retarget=original against one without the setting, and with
+auto against original (at 4:3 both are the game's): the same game, state
+for state, and the same changes of the target, among them the game
 taking an off-screen target away (lost) and the press.
 
     tests/retarget.py manual WORK
@@ -26,7 +28,16 @@ window, widescreen turned on at 13 seconds, against the same in a 4:3
 window: the same game up to there; where 4:3 takes the target away as off
 the screen, having had no box for the second before, the wide run had it
 in the window's part past the console's screen, its box drawn there
-(--log target's box lines), and keeps it.
+(--log target's box lines), and keeps it. The wide run has retarget=auto.
+
+    tests/retarget.py original-wide WORK
+
+Mission 1's flight by tests/scripts/combat.txt in a 2560x1080 window
+with retarget=original against the same with auto: where original takes
+the target away as off the screen, having had no box for the second
+before, auto had it boxed between the console's share of the window
+(145/160 of the half-width and 105/120 of the half-height from the
+middle) and the window's edges less 15 pixels, and keeps it.
 """
 
 import os
@@ -59,6 +70,25 @@ def in_margins(at):
     return at is not None and not (15 < at[0] < 305 and 15 < at[1] < 225)
 
 
+def view(text):
+    """the flight's screen, left, right, top, bottom, in the console's pixels"""
+    m = re.findall(r"view: program \d+ mode 4 display \S+ margins (\d+) rows (\d+)", text)
+    cols, rows = (int(v) for v in m[-1]) if m else (0, 0)
+    return -cols, 320 + cols, -rows, 240 + rows
+
+
+def in_original(at, screen):
+    """within retarget=original's limits: the console's share of the screen"""
+    l, r, t, b = screen
+    return abs(2 * at[0] - (l + r)) * 160 < (r - l) * 145 and abs(2 * at[1] - (t + b)) * 120 < (b - t) * 105
+
+
+def in_auto(at, screen):
+    """within retarget=auto's: 15 pixels in from the screen's edges"""
+    l, r, t, b = screen
+    return l + 15 < at[0] < r - 15 and t + 15 < at[1] < b - 15
+
+
 def states(text):
     return re.findall(r"state: frame \d+: \w+", text)
 
@@ -75,7 +105,7 @@ def main():
     print(f"{kind}: {said(run)}")
     print(f"baseline: {said(other)}")
     presses = [c for c in run if c[3] in ("next", "previous")]
-    if kind != "wide":
+    if kind not in ("wide", "original-wide"):
         check(len(presses) == 1, f"the script's press of the target button logged ({len(presses)})")
 
     if kind == "wide":
@@ -102,7 +132,32 @@ def main():
             check(not [c for c in run if c[0] == at and c[1] == held],
                   f"the wide run keeps target {held} at frame {at}")
 
-    elif kind == "auto":
+    elif kind == "original-wide":
+        screen = view(out)
+        check(screen == view(base) and screen[0] < 0, f"both runs' flight has margins ({screen})")
+        lost = [c for c in run if c[3].startswith("lost")]
+        check(bool(lost), "with original the game takes an off-screen target away (lost)")
+        if lost:
+            at, held = lost[0][0], lost[0][1]
+            before = [d for d in states(out) if int(d.split()[2].rstrip(":")) < at]
+            check(len(before) >= 8 and before == [d for d in states(base) if int(d.split()[2].rstrip(":")) < at],
+                  f"the game's state the same in both runs before frame {at} ({len(before)} digests)")
+            check([c for c in run if c[0] < at] == [c for c in other if c[0] < at],
+                  f"the same changes as with auto before frame {at}")
+            mine, theirs = boxes(out), boxes(base)
+            frames = range(at - 0x1F, at + 1)
+            off = [f for f in frames if mine.get(f) == (held, None)]
+            check(len(off) >= 0x1E,
+                  f"with original target {held} had no box for the second before frame {at} ({len(off)} frames)")
+            band = [f for f in off if theirs.get(f, (None,))[0] == held and theirs[f][1] is not None
+                    and in_auto(theirs[f][1], screen) and not in_original(theirs[f][1], screen)]
+            places = [theirs[f][1] for f in band]
+            check(len(band) >= 10,
+                  f"auto has target {held} boxed past original's limits, within its own, then ({len(band)} frames, "
+                  f"{places[:1]} to {places[-1:]})")
+            check(not [c for c in other if c[0] == at and c[1] == held], f"auto keeps target {held} at frame {at}")
+
+    elif kind in ("original", "auto"):
         state = states(out)
         check(len(state) >= 40 and state == states(base),
               f"the game's state the same as without the setting ({len(state)} digests)")

@@ -85,10 +85,12 @@ aircraft, and nothing else: the game plays the same without them (the
 The game also changes the target by itself: a target off the screen for a
 second while an enemy is on it is replaced by the nearest on the screen.
 `retarget=manual` keeps it until the button is pressed or it is destroyed
-([settings](settings.md)); the button does the same with either. In a
+([settings](settings.md)); the button does the same with each. In a
 window wider or taller than 4:3 with `widescreen=on`, the screen is the
-whole window: a target at its sides has its box, the button goes to it,
-and it is not off the screen.
+console's share of the window (`retarget=original`, the default: as far
+in from its edges, in proportion, as the game's from the console's) or
+the whole window (`auto`, `manual`): a target there has its box, the
+button goes to it, and it is not off the screen.
 
 While the view is turned, the middle of the HUD (the heading, the speed
 and the altitude, the pitch lines, the sights) stays with the aircraft's
@@ -104,8 +106,7 @@ gun's flash is not drawn. Behind the aircraft, seen from below or ahead,
 where the game's camera never is, the game's model of it has gaps: there
 each face is drawn from its back too, so the far side shows through
 rather than the sky. `model=replay` ([settings](settings.md)) draws its
-whole model instead, the one the replays use. `model=remastered` draws that whole
-model lit by the sun ([remastered models](models.md)).
+whole model instead, the one the replays use.
 
 The kill camera, the landing's camera and the replays are the game's.
 
@@ -117,11 +118,24 @@ each to its next value (1 `framerate`, 2 `logic`, 3 `vertices`, 4
 `textures`, 5 `filtering`, 6 `far`, 7 `edges`, 8 `dither`, 9 `lines`, 0
 `widescreen`, - `hud`, = `model`), with a note of the new value at the top
 of the window, and F1 opens the settings menu, as does a game
-controller's guide button (or its share or capture button). In the menu
-the arrow keys or the directional pad move, Space, Enter or the bottom
-button chooses, and Escape, the right button or the menu's key again
-closes it; while it is open the game is given nothing from the keyboard
-or the controllers. None of these keys is the game's in any preset.
+controller's guide button (or its share or capture button), back and
+start (Select and Start) held together for half a second, or the
+system's Back (Android's back button and back gesture). In the menu the
+arrow keys or the directional pad move, Space, Enter or the bottom button
+chooses, and Escape, the right button, Back or the menu's key again closes
+it; while it is open the game is given nothing from the keyboard or the
+controllers, and what is held as it closes is kept from the game until it
+is let go. None of these keys is the game's in any preset.
+
+Back and start together are for a controller with no guide button the
+system leaves to the game (most of Android's handhelds): the game is
+given neither while both are held. One pressed alone waits a tenth of a
+second for the other before the game has it, and one tapped and let go
+in that time is given to the game just after, so Select and Start play as
+before. A handheld's own back button opens the menu as the system's Back,
+and its Select stays the game's Select: on Android a back button on a
+controller that also has a Select is the system's, and one on a
+controller without a Select is that controller's Select.
 
 
 The keys and controller inputs are set in `controls.cfg`, in the same
@@ -148,8 +162,29 @@ have the defaults back.
 - `key.SETTING`: the keys that change a setting of `alphaville.cfg` to its
   next value (`key.vertices = 3`; `none` for none); `key.menu` and
   `pad.menu`: the keys and controller buttons that open and close the
-  settings menu (`F1`; `guide, misc1`). Those are the port's, written
-  out commented with the others.
+  settings menu (`F1`; `guide, misc1, back+start`, the last two buttons
+  held together, which only `pad.menu` takes). Those are the port's,
+  written out commented with the others.
+
+### The sticks at rest
+
+The game sees a stick at rest as 128, the middle (its KEY CONFIG's
+calibration shows it there). Some controllers, among them the built-in
+ones of Android handhelds, give SDL a trigger on an axis SDL takes for a
+stick: a trigger rests at one end, so the stick would rest all the way
+over. Once SDL has a first value of each axis (on Android, at the
+controller's first move), the port looks at the axes a stick is on; one
+that rests at an end is moved to an axis that rests in the middle and no
+stick is on (where SDL had put a trigger, the trigger takes the axis the
+stick leaves), and with no such axis it is read from its end, half its
+travel, 128 at rest. A stick held all the way as the controller is first
+read is taken for such an axis until it has rested in the middle for
+three seconds.
+
+The log (`Alphaville.log`) has, for each controller, its axes' first
+values and which axis each of SDL's sticks and triggers is on
+(`pad: NAME: 8 axes at rest: 0 0 -32767 ...`), its SDL mapping, and what
+was moved: the lines to send when a controller's sticks are wrong.
 
 ## Touch
 
@@ -157,8 +192,8 @@ On a touch screen (an Android phone or tablet, or a computer's touch
 screen) the port draws its own controls over the game while no game
 controller is connected: on Android from the start, on a computer once
 the screen is touched (a trackpad's fingers are not the screen's). They
-are hidden as soon as a game controller is connected, and while the
-settings menu is open.
+are hidden as soon as a game controller is connected (but with `touch =
+always`), and while the settings menu is open.
 
 - **The stick**, on the left: a finger put down anywhere on that side,
   below the top fifth and not on a button, is the stick's middle, and
@@ -178,7 +213,8 @@ settings menu is open.
   gesture opens it too.
 
 Four settings of `alphaville.cfg` lay them out ([settings](settings.md)):
-`touch` (`auto`, or `off` to never show them), `touchlayout` (`right`, the
+`touch` (`auto`; `always`, with a game controller connected too; or `off`
+to never show them), `touchlayout` (`right`, the
 buttons on the right; `left`, the stick on the right, L and R keeping
 their sides), `touchsize` (`medium`, `small`, `large`) and `touchopacity`
 (`50`, `25`, `75`, `100` percent). They take effect at once.
