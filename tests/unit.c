@@ -93,6 +93,94 @@ static void test_prefs(const char *work)
     free(path);
 }
 
+static void read_file(const char *dir, const char *name, char *text, size_t size)
+{
+    char path[1024];
+    FILE *f;
+    size_t n;
+
+    snprintf(path, sizeof path, "%s/%s", dir, name);
+    f = fopen(path, "r");
+    n = f ? fread(text, 1, size - 1, f) : 0;
+    text[n] = 0;
+    if (f)
+        fclose(f);
+}
+
+/* The settings' presets (settings.c), on a table of the test's: an older
+   release's alphaville.cfg, without a preset line, keeps its values and
+   has the defaults before 1.0 where it has no line; the preset row shows
+   custom, a preset chosen sets its settings at once, saves them with its
+   name and chooses its controls; one setting changed after shows custom
+   again; custom is never chosen, and the next preset after it is the
+   first. */
+static char settings_controls_chosen[16];
+
+static void settings_controls_choose_test(const char *controls)
+{
+    snprintf(settings_controls_chosen, sizeof settings_controls_chosen, "%s", controls);
+}
+
+static void test_settings(const char *work)
+{
+    static const AlphavilleSettingInfo rows[] = {
+        { ALPHAVILLE_SETTING_PRESET, "Graphics", { "a", "b" }, ALPHAVILLE_SETTING_FRAME, NULL, "" },
+        { "alpha", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, NULL, "" },
+        { "beta", "Graphics", { "x", "y", "z" }, ALPHAVILLE_SETTING_FRAME, NULL, "" },
+        ALPHAVILLE_SETTING_PLATFORM("dithering"),
+    };
+    static const char *const a[] = { "alpha=on", "beta=x", "dithering=off", NULL };
+    static const char *const b[] = { "alpha=off", "beta=z", "dithering=on", NULL };
+    static const AlphavilleSettingPreset presets[] = { { "a", a, "ctl-a" }, { "b", b, "ctl-b" } };
+    const AlphavilleSettingInfo *preset;
+    char text[4096];
+
+    /* 0.7's names: dither=off is dithering=off */
+    write_file(work, "alphaville.cfg", "alpha=off\nbeta=y\ndither=off\n");
+    alphaville_settings_register(rows, (int)(sizeof rows / sizeof rows[0]));
+    alphaville_settings_presets(presets, 2);
+    alphaville_settings_controls(settings_controls_choose_test);
+    preset = alphaville_settings_find(ALPHAVILLE_SETTING_PRESET);
+    CHECK(preset && alphaville_settings_info(0) == preset);
+    if (!preset)
+        return;
+
+    CHECK(strcmp(alphaville_setting("alpha"), "off") == 0 && strcmp(alphaville_setting("dithering"), "off") == 0);
+    CHECK(alphaville_setting("framerate") && strcmp(alphaville_setting("framerate"), "console") == 0);
+    CHECK(alphaville_setting("hud") && strcmp(alphaville_setting("hud"), "center") == 0);
+    CHECK(strcmp(alphaville_setting_saved(preset), ALPHAVILLE_SETTING_CUSTOM) == 0);
+    CHECK(!alphaville_setting_waits(preset));
+
+    CHECK(alphaville_setting_change(ALPHAVILLE_SETTING_PRESET, "b"));
+    CHECK(strcmp(alphaville_setting("alpha"), "off") == 0 && strcmp(alphaville_setting("beta"), "z") == 0 &&
+          strcmp(alphaville_setting("dithering"), "on") == 0);
+    CHECK(alphaville_setting_saved(preset) == preset->values[1]);
+    CHECK(strcmp(settings_controls_chosen, "ctl-b") == 0);
+    read_file(work, "alphaville.cfg", text, sizeof text);
+    CHECK(strstr(text, "preset=b\n") && strstr(text, "beta=z\n") && strstr(text, "dithering=on\n") &&
+          strstr(text, "framerate=console\n"));
+
+    /* one changed: custom, saved so */
+    CHECK(alphaville_setting_change("dithering", "off"));
+    CHECK(strcmp(alphaville_setting_saved(preset), ALPHAVILLE_SETTING_CUSTOM) == 0);
+    read_file(work, "alphaville.cfg", text, sizeof text);
+    CHECK(strstr(text, "preset=custom\n") && strstr(text, "beta=z\n") && strstr(text, "dithering=off\n"));
+
+    CHECK(!alphaville_setting_change(ALPHAVILLE_SETTING_PRESET, ALPHAVILLE_SETTING_CUSTOM));
+    CHECK(strcmp(alphaville_setting_cycle(ALPHAVILLE_SETTING_PRESET), "a") == 0);
+    CHECK(strcmp(alphaville_setting("alpha"), "on") == 0 && strcmp(alphaville_setting("beta"), "x") == 0 &&
+          strcmp(alphaville_setting("dithering"), "off") == 0);
+    CHECK(strcmp(settings_controls_chosen, "ctl-a") == 0);
+    CHECK(strcmp(alphaville_setting_cycle(ALPHAVILLE_SETTING_PRESET), "b") == 0);
+    CHECK(strcmp(alphaville_setting_applied(preset), "b") == 0);
+    read_file(work, "alphaville.cfg", text, sizeof text);
+    CHECK(strstr(text, "preset=b\n") && strstr(text, "alpha=off\n"));
+
+    alphaville_settings_controls(NULL);
+    alphaville_settings_presets(NULL, 0);
+    alphaville_settings_register(NULL, 0);
+}
+
 /* A card is a folder; a file is written whole, read back, listed in whole
    blocks; a missing file is neither read nor rewritten. */
 static void test_card(void)
@@ -327,6 +415,29 @@ static void test_controls(const char *work)
     CHECK(input_button("lookback")->pad_count == 0 && input_button("lookback")->key_count == 0);
     CHECK(input_button("select")->pad_count == 1);
     CHECK(alphaville_input_target_hold() == 0);
+
+    /* A preset of the settings' chosen (input_preset_choose): the file's
+       preset line changed, or put first where it has none, the player's
+       lines kept over it; none for a name that is no preset. */
+    write_file(work, "controls.cfg", "rumble = off\npad.lookback = y\n");
+    input_preset_choose("modern");
+    {
+        char text[4096];
+
+        read_file(work, "controls.cfg", text, sizeof text);
+        CHECK(strcmp(text, "preset = modern\nrumble = off\npad.lookback = y\n") == 0);
+        CHECK(input_throttle.count == 2 && input_lookx.count == 1 && input_rumble_on == 0);
+        CHECK(input_button("lookback")->pad_count == 1 &&
+              input_button("lookback")->padbind[0].index == SDL_CONTROLLER_BUTTON_Y);
+        input_preset_choose("original");
+        read_file(work, "controls.cfg", text, sizeof text);
+        CHECK(strcmp(text, "preset = original\nrumble = off\npad.lookback = y\n") == 0);
+        CHECK(input_throttle.count == 1 && input_throttle.axis[0] == SDL_CONTROLLER_AXIS_RIGHTY &&
+              input_lookx.count == 0);
+        input_preset_choose("nothing");
+        read_file(work, "controls.cfg", text, sizeof text);
+        CHECK(strcmp(text, "preset = original\nrumble = off\npad.lookback = y\n") == 0);
+    }
 }
 
 #if SDL_VERSION_ATLEAST(2, 24, 0)
@@ -2378,6 +2489,7 @@ int main(int argc, char **argv)
 #endif
 
     test_prefs(argv[1]);
+    test_settings(argv[1]);
     test_card();
     test_memory();
     test_controls(argv[1]);

@@ -16,7 +16,8 @@ is the one of the baseline's run, without the changes, and PsyCross's log
 repeats no line (as it would if it said something of every frame).
 
 The settings-menu test: tests/scripts/settings-menu.txt presses dither's
-key twice, opens the menu with F1, moves down to filtering and chooses its
+key twice, opens the menu with F1, moves down from the preset past vertices
+and perspective to filtering and chooses its
 second value by the keys, and closes the menu with Escape, then opens and
 closes it with F1; the script's controller holds the throttle while the
 menu is open, which the game must not see: its state is the baseline's.
@@ -188,9 +189,9 @@ def settings_test(work, out):
 def menu_test(work, out):
     seq = re.findall(r"alphaville: (note: .*|menu: .*|setting: \w+=\w+)$", out, re.M)
     want = ["setting: dithering=off", "note: dithering: off", "setting: dithering=on", "note: dithering: on",
-            "menu: opened", "menu: at vertices native", "menu: at perspective on",
+            "menu: opened", "menu: at preset modern", "menu: at vertices native", "menu: at perspective on",
             "menu: at bilinear off", "menu: at bilinear on", "setting: bilinear=on",
-            "menu: closed", "menu: opened", "menu: at vertices native", "menu: closed"]
+            "menu: closed", "menu: opened", "menu: at preset modern", "menu: closed"]
     check(seq == want, "the keys and the menu: " + "; ".join(seq))
     log_repeats(out)
     cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()

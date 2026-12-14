@@ -136,7 +136,9 @@ controls), and card1, the memory card, a folder with the game's save in it
 The settings can be changed while playing, and are saved at once: F1 (or a
 game controller's guide button) opens a settings menu over the game, moved
 about with the arrow keys or the controller, closed with Escape or F1; the
-game is given no input while it is open, but does not pause. The number
+game is given no input while it is open, but does not pause. Its first
+row is the preset: modern, the port's recommended settings and a new
+install's, or console, the PlayStation's picture and behaviour. The number
 row changes one setting each to its next value: 1 framerate, 2 logic,
 3 vertices, 4 textures, 5 filtering, 6 far, 7 edges, 8 dither, 9 lines,
 0 widescreen, - hud, = model.

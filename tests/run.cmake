@@ -12,7 +12,12 @@
 # start with, in that order. CHECK, if given, is a command run afterwards
 # with WORK as its last argument, which must succeed. SETTINGS, if given, is
 # the list of alphaville.cfg's lines ("widescreen=off") the game starts
-# with (docs/settings.md). PREPARE, if given, is a command run before the
+# with (docs/settings.md), over the defaults before 1.0 where 1.0's are
+# others (dithering=on, the 2D filters nearest, hud=center, framerate,
+# drawdistance and retarget the console's), which every run starts with so
+# that the tests written for them check what they checked; FRESH, if given,
+# starts from 1.0's own defaults instead, without an alphaville.cfg unless
+# SETTINGS gives one, as a new install does. PREPARE, if given, is a command run before the
 # game with the run's folder of settings as its last argument, to put
 # files of the test's there (not the baseline's). BASELINE, if given, is the arguments of a
 # second run, for the check to compare with: its settings in a folder of
@@ -28,12 +33,36 @@ endif()
 
 file(REMOVE_RECURSE ${WORK})
 file(MAKE_DIRECTORY ${WORK} ${WORK}/shots ${WORK}/baseline-shots)
+
+# alphaville.cfg in DIR: the lines, after the pinned defaults of the keys
+# they do not set (none with FRESH); none at all with FRESH and no lines
+set(_pinned dithering=on pictures=nearest text=nearest movies=nearest hud=center
+    framerate=console drawdistance=console retarget=original)
+function(write_settings dir)
+    set(lines ${ARGN})
+    if(NOT FRESH)
+        foreach(pin IN LISTS _pinned)
+            string(REGEX REPLACE "=.*" "" key "${pin}")
+            set(given OFF)
+            foreach(line IN LISTS ARGN)
+                if(line MATCHES "^${key}=")
+                    set(given ON)
+                endif()
+            endforeach()
+            if(NOT given)
+                list(APPEND lines ${pin})
+            endif()
+        endforeach()
+    endif()
+    if(lines)
+        file(MAKE_DIRECTORY ${dir})
+        list(JOIN lines "\n" text)
+        file(WRITE ${dir}/alphaville.cfg "${text}\n")
+    endif()
+endfunction()
+
 set(ENV{ALPHAVILLE_PREFS} ${WORK}/prefs)
-if(DEFINED SETTINGS)
-    file(MAKE_DIRECTORY ${WORK}/prefs)
-    list(JOIN SETTINGS "\n" lines)
-    file(WRITE ${WORK}/prefs/alphaville.cfg "${lines}\n")
-endif()
+write_settings(${WORK}/prefs ${SETTINGS})
 if(DEFINED PREPARE)
     file(MAKE_DIRECTORY ${WORK}/prefs)
     execute_process(COMMAND ${PREPARE} ${WORK}/prefs RESULT_VARIABLE prc)
@@ -53,11 +82,7 @@ endif()
 
 if(DEFINED BASELINE)
     set(ENV{ALPHAVILLE_PREFS} ${WORK}/baseline-prefs)
-    if(DEFINED BASELINE_SETTINGS)
-        file(MAKE_DIRECTORY ${WORK}/baseline-prefs)
-        list(JOIN BASELINE_SETTINGS "\n" lines)
-        file(WRITE ${WORK}/baseline-prefs/alphaville.cfg "${lines}\n")
-    endif()
+    write_settings(${WORK}/baseline-prefs ${BASELINE_SETTINGS})
     execute_process(
         COMMAND ${ALPHAVILLE} --fast --disc $ENV{ALPHAVILLE_TEST_DISC} ${BASELINE}
         OUTPUT_VARIABLE bout ERROR_VARIABLE berr RESULT_VARIABLE brc)

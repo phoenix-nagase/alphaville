@@ -19,6 +19,9 @@
 static char *settings_lines[SETTINGS_MAX];
 static int settings_count;
 static int settings_loaded;
+/* alphaville.cfg was there at the start without a preset line: an older
+   release's (settings_load) */
+static int settings_before_presets;
 
 /* A copy of s (strdup is not in C99, and MSVC warns of it). */
 static char *settings_copy(const char *s)
@@ -91,6 +94,15 @@ static const char *settings_rename(const char *line)
     return line;
 }
 
+/* The defaults before 1.0 where 1.0's (each setting's first value, the
+   modern preset's) are others: a file of an older release, which has no
+   preset line, has these where it has no line of its own, so that it keeps
+   every value it had. */
+static const char *const settings_before_defaults[] = {
+    "dithering=on", "pictures=nearest", "text=nearest", "movies=nearest",
+    "hud=center", "framerate=console", "drawdistance=console", "retarget=original",
+};
+
 static int settings_find(const char *key);
 
 /* Reads the file once; a missing file is no settings. */
@@ -141,6 +153,24 @@ static void settings_load(void)
             settings_count++;
     }
     fclose(f);
+
+    if (settings_find(ALPHAVILLE_SETTING_PRESET) < 0)
+    {
+        size_t i;
+
+        settings_before_presets = 1;
+        printf("alphaville: setting: alphaville.cfg from before presets: its values kept\n");
+        for (i = 0; i < sizeof(settings_before_defaults) / sizeof(settings_before_defaults[0]); i++)
+        {
+            const char *before = settings_before_defaults[i];
+            char key[32];
+
+            snprintf(key, sizeof key, "%.*s", (int)strcspn(before, "="), before);
+            if (settings_find(key) < 0 && settings_count < SETTINGS_MAX &&
+                (settings_lines[settings_count] = settings_copy(before)) != NULL)
+                settings_count++;
+        }
+    }
 }
 
 /* The line that sets key, or -1. */
@@ -166,12 +196,11 @@ const char *alphaville_setting(const char *key)
     return i < 0 ? NULL : settings_lines[i] + strlen(key) + 1;
 }
 
-int alphaville_setting_set(const char *key, const char *value)
+/* Sets key's line, without writing the file; 0 when there is no room. */
+static int settings_put(const char *key, const char *value)
 {
     size_t len = strlen(key) + strlen(value) + 2;
     char *line;
-    char *path;
-    FILE *f;
     int i;
 
     settings_load();
@@ -195,7 +224,19 @@ int alphaville_setting_set(const char *key, const char *value)
         free(line);
         return 0;
     }
+    return 1;
+}
 
+static void settings_put_preset(void);
+
+/* Writes the file: its lines, the preset's as the settings have it. */
+static int settings_write(void)
+{
+    char *path;
+    FILE *f;
+    int i;
+
+    settings_put_preset();
     path = alphaville_prefs_path(SETTINGS_FILE);
     if (!path)
         return 0;
@@ -208,6 +249,11 @@ int alphaville_setting_set(const char *key, const char *value)
     fclose(f);
     alphaville_prefs_sync();
     return 1;
+}
+
+int alphaville_setting_set(const char *key, const char *value)
+{
+    return settings_put(key, value) && settings_write();
 }
 
 /* --- The settings and their changes during play --------------------------
@@ -233,7 +279,7 @@ static void apply_touch(void);
 static const AlphavilleSettingInfo platform_rows[] = {
     { "msaa", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
       "4x multisample anti-aliasing." },
-    { "dithering", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_dither,
+    { "dithering", "Graphics", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_dither,
       "on: PSX 4x4 dither pattern." },
     { "sharpbilinear", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_sprites,
       "Sharp bilinear scaling of 2D elements in HUD and menu." },
@@ -349,21 +395,146 @@ static const char *settings_listed(const AlphavilleSettingInfo *s, const char *v
     return s->values[0];
 }
 
+/* --- The presets ----------------------------------------------------------
+
+   The preset's row has no value of its own: it shows the preset whose
+   values the settings have, saved or in effect, and choosing one sets
+   them (alphaville_setting_change). */
+
+static const AlphavilleSettingPreset *settings_preset_list;
+static int settings_preset_count;
+static void (*settings_controls_choose)(const char *controls);
+
+void alphaville_settings_presets(const AlphavilleSettingPreset *presets, int count)
+{
+    settings_preset_list = presets;
+    settings_preset_count = presets ? count : 0;
+}
+
+void alphaville_settings_controls(void (*choose)(const char *controls))
+{
+    settings_controls_choose = choose;
+}
+
+static int settings_is_preset(const AlphavilleSettingInfo *s)
+{
+    return strcmp(s->key, ALPHAVILLE_SETTING_PRESET) == 0;
+}
+
+/* A preset's line "key=value": its setting (NULL for a key the table does
+   not have, or a value it does not list) and value. */
+static const AlphavilleSettingInfo *settings_preset_line(const char *line, const char **value)
+{
+    const AlphavilleSettingInfo *s;
+    char key[32];
+
+    snprintf(key, sizeof key, "%.*s", (int)strcspn(line, "="), line);
+    *value = line + strcspn(line, "=");
+    if (**value)
+        (*value)++;
+    s = alphaville_settings_find(key);
+    return s && strcmp(settings_listed(s, *value), *value) == 0 ? s : NULL;
+}
+
+/* The preset row's value: the preset whose values the settings have, saved
+   or in effect, or ALPHAVILLE_SETTING_CUSTOM. */
+static const char *settings_preset_value(const AlphavilleSettingInfo *row, int applied)
+{
+    int p, i;
+
+    for (p = 0; p < settings_preset_count; p++)
+    {
+        const char *const *line = settings_preset_list[p].values;
+
+        for (; *line; line++)
+        {
+            const char *value;
+            const AlphavilleSettingInfo *s = settings_preset_line(*line, &value);
+
+            if (s && strcmp(applied ? alphaville_setting_applied(s) : alphaville_setting_saved(s), value) != 0)
+                break;
+        }
+        if (*line)
+            continue;
+        /* the row's own string: a menu tells the value chosen by it */
+        for (i = 0; i < ALPHAVILLE_SETTING_VALUES && row->values[i]; i++)
+            if (strcmp(row->values[i], settings_preset_list[p].name) == 0)
+                return row->values[i];
+    }
+    return ALPHAVILLE_SETTING_CUSTOM;
+}
+
+/* The preset's line of the file as the settings have it, without writing
+   it: when the game has presets and the row. */
+static void settings_put_preset(void)
+{
+    const AlphavilleSettingInfo *row;
+    const char *now, *line;
+
+    if (!settings_preset_count || !(row = alphaville_settings_find(ALPHAVILLE_SETTING_PRESET)))
+        return;
+    now = settings_preset_value(row, 0);
+    line = alphaville_setting(ALPHAVILLE_SETTING_PRESET);
+    if (!line || strcmp(line, now) != 0)
+        settings_put(ALPHAVILLE_SETTING_PRESET, now);
+}
+
+/* A preset chosen: its settings saved, once, and its controls chosen. */
+static int settings_preset_choose(const AlphavilleSettingInfo *row, const char *name)
+{
+    const AlphavilleSettingPreset *preset = NULL;
+    const char *const *line;
+    int p;
+
+    for (p = 0; p < settings_preset_count && !preset; p++)
+        if (strcmp(settings_preset_list[p].name, name) == 0)
+            preset = &settings_preset_list[p];
+    if (!preset)
+        return 0;
+    if (strcmp(settings_preset_value(row, 0), name) != 0)
+    {
+        printf("alphaville: setting: %s=%s\n", row->key, name);
+        for (line = preset->values; *line; line++)
+        {
+            const char *value;
+            const AlphavilleSettingInfo *s = settings_preset_line(*line, &value);
+
+            if (!s || strcmp(alphaville_setting_saved(s), value) == 0)
+                continue;
+            printf("alphaville: setting: %s=%s%s\n", s->key, value,
+                   s->when == ALPHAVILLE_SETTING_RESTART ? " (after a restart)" : "");
+            settings_put(s->key, value);
+        }
+        if (!settings_write())
+            return 0;
+    }
+    /* chosen again, the controls too: they may have been changed since */
+    if (preset->controls && settings_controls_choose)
+        settings_controls_choose(preset->controls);
+    return 1;
+}
+
 const char *alphaville_setting_saved(const AlphavilleSettingInfo *s)
 {
+    if (settings_is_preset(s))
+        return settings_preset_value(s, 0);
     return settings_listed(s, alphaville_setting(s->key));
 }
 
 const char *alphaville_setting_applied(const AlphavilleSettingInfo *s)
 {
-    int i = settings_index(s->key);
+    int i;
 
+    if (settings_is_preset(s))
+        return settings_preset_value(s, 1);
+    i = settings_index(s->key);
     return i >= 0 && settings_applied[i] ? settings_applied[i] : alphaville_setting_saved(s);
 }
 
 int alphaville_setting_waits(const AlphavilleSettingInfo *s)
 {
-    return strcmp(alphaville_setting_saved(s), alphaville_setting_applied(s)) != 0;
+    /* the preset's row is the others' values: nothing of its own waits */
+    return !settings_is_preset(s) && strcmp(alphaville_setting_saved(s), alphaville_setting_applied(s)) != 0;
 }
 
 int alphaville_setting_is(const char *key, const char *value)
@@ -385,6 +556,8 @@ int alphaville_setting_change(const char *key, const char *value)
             break;
     if (i == ALPHAVILLE_SETTING_VALUES || !s->values[i])
         return 0;
+    if (settings_is_preset(s))
+        return settings_preset_choose(s, value);
     if (strcmp(alphaville_setting_saved(s), value) == 0)
         return 1;
     printf("alphaville: setting: %s=%s%s\n", key, value,
@@ -401,9 +574,11 @@ const char *alphaville_setting_cycle(const char *key)
     if (!s)
         return NULL;
     now = alphaville_setting_saved(s);
-    for (i = 0; s->values[i] != now; i++)
+    /* the value after now's; after one not listed (the preset's custom),
+       the first */
+    for (i = 0; i < ALPHAVILLE_SETTING_VALUES && s->values[i] && s->values[i] != now; i++)
         ;
-    i++;
+    i = i < ALPHAVILLE_SETTING_VALUES && s->values[i] ? i + 1 : 0;
     if (i == ALPHAVILLE_SETTING_VALUES || !s->values[i])
         i = 0;
     alphaville_setting_change(key, s->values[i]);
@@ -429,7 +604,7 @@ static void settings_apply_when(int when)
         printf("alphaville: setting: %s=%s in effect\n", s->key, settings_applied[i]);
         for (j = 0; j < n && apply[j] != s->apply; j++)
             ;
-        if (j == n)
+        if (j == n && s->apply)
             apply[n++] = s->apply;
     }
     for (j = 0; j < n; j++)
@@ -467,8 +642,8 @@ static void apply_edges(void)
 
 static void apply_dither(void)
 {
-    /* dithering=off: shaded polygons plain; anything else, the console's
-       pattern on them. */
+    /* dithering=on: the console's pattern on shaded polygons; off (the
+       default), plain. */
     PsyX_SetDither(alphaville_setting_is("dithering", "on"));
 }
 
@@ -520,12 +695,25 @@ void alphaville_settings_apply(void)
     settings_build();
     for (i = 0; i < settings_rows; i++)
     {
+        if (settings_is_preset(settings_table[i]))
+            continue;
         settings_applied[i] = alphaville_setting_saved(settings_table[i]);
         for (j = 0; j < n && apply[j] != settings_table[i]->apply; j++)
             ;
-        if (j == n)
+        if (j == n && settings_table[i]->apply)
             apply[n++] = settings_table[i]->apply;
     }
     for (j = 0; j < n; j++)
         apply[j]();
+
+    /* the preset's line as the settings have it: a new file's, or an older
+       release's written back with its own values and the preset they make
+       (custom unless they are one's) */
+    if (settings_preset_count && alphaville_settings_find(ALPHAVILLE_SETTING_PRESET))
+    {
+        const char *line = alphaville_setting(ALPHAVILLE_SETTING_PRESET);
+
+        if (!line || strcmp(line, alphaville_setting_saved(alphaville_settings_find(ALPHAVILLE_SETTING_PRESET))) != 0)
+            settings_write();
+    }
 }

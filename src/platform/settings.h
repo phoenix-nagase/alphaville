@@ -22,7 +22,8 @@ const char *alphaville_setting(const char *key);
 /* Sets `key` to `value` and writes the file; 1 when it was written. */
 int alphaville_setting_set(const char *key, const char *value);
 
-/* Puts every setting in effect: at the start. */
+/* Puts every setting in effect: at the start. alphaville.cfg is written
+   then if its preset line is not the preset its settings match. */
 void alphaville_settings_apply(void);
 
 /* The settings a player chooses (docs/settings.md): all but `disc`. */
@@ -42,7 +43,7 @@ typedef struct
     const char *kind;                              /* the menu's kind: "Graphics", ...; NULL: the platform's row */
     const char *values[ALPHAVILLE_SETTING_VALUES]; /* the first the default; NULL after the last */
     int when;                                      /* ALPHAVILLE_SETTING_* */
-    void (*apply)(void);                           /* puts the values in effect into the port */
+    void (*apply)(void);                           /* puts the values in effect into the port, or NULL */
     const char *help;                              /* what it does, for a menu */
 } AlphavilleSettingInfo;
 
@@ -55,6 +56,30 @@ typedef struct
 #define ALPHAVILLE_SETTING_PLATFORM(key) { key, NULL }
 void alphaville_settings_register(const AlphavilleSettingInfo *rows, int count);
 
+/* The presets: each a value for some of the settings, chosen at once by the
+   row of the key ALPHAVILLE_SETTING_PRESET (a game's row, its values the
+   presets' names). That row is not saved as the others are: its value is
+   the preset whose values the settings have, or ALPHAVILLE_SETTING_CUSTOM
+   when they have none's (shown and written to alphaville.cfg, never
+   chosen). Choosing a preset sets its settings, saves them once, and gives
+   `controls` (controls.cfg's preset, or NULL) to the function
+   alphaville_settings_controls registered. Kept, not copied. */
+#define ALPHAVILLE_SETTING_PRESET "preset"
+#define ALPHAVILLE_SETTING_CUSTOM "custom"
+
+typedef struct
+{
+    const char *name;
+    const char *const *values; /* "key=value" lines, NULL after the last */
+    const char *controls;      /* controls.cfg's preset to choose with it, or NULL */
+} AlphavilleSettingPreset;
+
+void alphaville_settings_presets(const AlphavilleSettingPreset *presets, int count);
+
+/* What a preset chosen does with its `controls` (input.c switches
+   controls.cfg's preset). */
+void alphaville_settings_controls(void (*choose)(const char *controls));
+
 /* Whether the setting's value in effect is `value`: what an apply function
    reads. 0 for a key the table does not have. */
 int alphaville_setting_is(const char *key, const char *value);
@@ -64,7 +89,9 @@ const AlphavilleSettingInfo *alphaville_settings_info(int i);
 const AlphavilleSettingInfo *alphaville_settings_find(const char *key);
 
 /* The value alphaville.cfg has (what a menu shows), and the one in effect:
-   one of the setting's values each, the default for one it does not list. */
+   one of the setting's values each, the default for one it does not list;
+   for the preset's row, the preset the settings match or
+   ALPHAVILLE_SETTING_CUSTOM. */
 const char *alphaville_setting_saved(const AlphavilleSettingInfo *s);
 const char *alphaville_setting_applied(const AlphavilleSettingInfo *s);
 

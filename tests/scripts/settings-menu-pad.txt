@@ -13,10 +13,12 @@
 5.8 pad back 0
 5.8 pad start 0
 6.2 pad righttrigger 1  # full throttle, which the game must not see
-6.5 pad dpdown 1        # from the first setting (vertices) down
+6.5 pad dpdown 1        # from the first setting (preset) down
 6.6 pad dpdown 0
-6.8 pad dpdown 1        # to filtering
-6.9 pad dpdown 0
+6.7 pad dpdown 1        # past vertices and perspective
+6.8 pad dpdown 0
+6.9 pad dpdown 1        # to filtering
+7.0 pad dpdown 0
 7.1 pad dpright 1       # its second value
 7.2 pad dpright 0
 7.4 pad a 1             # chosen: smooth

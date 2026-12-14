@@ -59,6 +59,9 @@ controller inputs, and `card1` the memory card, with the game's save in it.
 The settings can be changed during play too: F1 opens a settings menu (on
 a controller, the guide button or Select and Start held together; on
 Android, the back button too), and the number row changes one each ([docs/settings.md](docs/settings.md#changed-during-play)).
+The menu's first row is the preset: `modern`, the port's recommended
+settings and a new install's, or `console`, the PlayStation's picture and
+behaviour ([docs/settings.md](docs/settings.md)).
 The menu's Extras start any mission from the title, and open the game's
 model viewer ([docs/extras.md](docs/extras.md)).
 
