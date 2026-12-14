@@ -126,7 +126,7 @@ def settings_test(work, out):
                 if c[0] == m.group(1) and c[1] == m.group(2) and c[3] is None:
                     c[3] = len(frames)
     check(len(frames) > 600, f"--log settings has the frames drawn ({len(frames)})")
-    check(len(changes) == 64, f"every change of the script saved ({len(changes)} of 64)")
+    check(len(changes) == 65, f"every change of the script saved ({len(changes)} of 65)")
     first = next(f for f in frames if f.meshes > 0)
     # the flight's frames each begin with the background's fill (SetDrawEnv's
     # isbg, PsyCross's TILE after the mask setting)
@@ -168,7 +168,7 @@ def settings_test(work, out):
     check(all(f"{k}={v}\n" in cfg for k, v in (("vertices", "native"), ("framerate", "console"),
                                                  ("logic", "console"), ("trace", "off"),
                                                  ("resample", "console"), ("distance", "console"),
-                                                 ("retarget", "auto"), ("model", "original"), ("text", "console"),
+                                                 ("retarget", "original"), ("model", "original"), ("text", "console"),
                                                  ("pictures", "console"), ("movies", "console"),
                                                  ("touch", "auto"), ("touchlayout", "right"),
                                                  ("touchsize", "medium"), ("touchopacity", "50"))),
