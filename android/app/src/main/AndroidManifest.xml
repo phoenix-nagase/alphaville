@@ -15,10 +15,12 @@
     <!-- a controller's rumble (the game's vibration) -->
     <uses-permission android:name="android.permission.VIBRATE" />
 
+    <!-- hasFragileUserData: Android's uninstall offers to keep the app's folder (the saves) -->
     <application
         android:label="@string/app_name"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="true"
+        android:hasFragileUserData="true"
         android:hardwareAccelerated="true"
         android:appCategory="game"
         android:isGame="true">
