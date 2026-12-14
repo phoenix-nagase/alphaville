@@ -25,17 +25,49 @@
 #include "android.h"
 #endif
 
-/* What the disc must be (alphaville_disc_expect): the game's volume, and
-   its release's program, which SYSTEM.CNF names. */
-static AlphavilleDiscInfo disc_info = { "the game", "", "", "" };
+/* What the disc may be (alphaville_disc_expect): the game's volume, and a
+   release's program, which SYSTEM.CNF names, and the volume's date where
+   the program is not enough; which of them it is. */
+static AlphavilleDiscInfo disc_infos[ALPHAVILLE_DISC_RELEASES] = { { "the game", "", "", "", "" } };
+static int disc_count = 1;
+static int disc_release = -1;
+#define disc_info disc_infos[0]
 
 #define DISC_SECTOR 2048
 #define DISC_PATH_MAX 4096
 
 
-void alphaville_disc_expect(const AlphavilleDiscInfo *info)
+void alphaville_disc_expect(const AlphavilleDiscInfo *infos, int count)
 {
-    disc_info = *info;
+    int i;
+
+    if (count > ALPHAVILLE_DISC_RELEASES)
+        count = ALPHAVILLE_DISC_RELEASES;
+    for (i = 0; i < count; i++)
+        disc_infos[i] = infos[i];
+    disc_count = count > 0 ? count : 1;
+}
+
+int alphaville_disc_release(void)
+{
+    return disc_release;
+}
+
+/* The releases, for the player: "USA (SLUS_004.04), Europe (...)". */
+static void disc_releases(char *text, size_t len)
+{
+    size_t n = 0;
+    int i;
+
+    text[0] = 0;
+    for (i = 0; i < disc_count && n < len; i++)
+    {
+        int written = snprintf(text + n, len - n, "%s%s (%s)", i ? ", " : "", disc_infos[i].release,
+                               disc_infos[i].boot);
+        if (written < 0)
+            break;
+        n += (size_t)written;
+    }
 }
 
 const AlphavilleDiscInfo *alphaville_disc_expected(void)
@@ -46,12 +78,15 @@ const AlphavilleDiscInfo *alphaville_disc_expected(void)
 /* How to start it, for the player. */
 static void disc_usage(char *text, size_t len)
 {
+    char releases[1024];
+
+    disc_releases(releases, sizeof releases);
     snprintf(text, len,
-             "Alphaville plays %s (%s) from your own disc image. Start it "
-             "with the image's .cue (beside its .bin), its .bin, .iso or .chd:\n\n"
+             "Alphaville plays %s from your own disc image, of any of its releases: %s. "
+             "Start it with the image's .cue (beside its .bin), its .bin, .iso or .chd:\n\n"
              "    alphaville --disc <image>\n\n"
              "or drop the image on the program. It is remembered for the next runs.",
-             disc_info.title, disc_info.release);
+             disc_info.title, releases);
 }
 
 /* Tells the player: on stderr, and in a message box where there is a
@@ -134,15 +169,20 @@ static void disc_boot_name(const char *cnf, char *name, size_t len)
     name[n] = 0;
 }
 
-/* Opens the image and checks it is the game's release; why not, in why. */
+/* Opens the image and checks it is one of the game's releases, which it
+   keeps in disc_release; why not, in why. */
 static int disc_check(const char *path, char *why, size_t len)
 {
     unsigned char sector[DISC_SECTOR];
     char volume[33];
+    char date[9];
     char boot[64];
+    char releases[1024];
     char *cnf;
     unsigned int size;
     int i;
+
+    disc_release = -1;
 
     PsyX_CDFS_Init(path, 0, 0);
     if (!CdInit())
@@ -163,6 +203,9 @@ static int disc_check(const char *path, char *why, size_t len)
     for (i = 32; i > 0 && volume[i - 1] == ' '; i--)
         ;
     volume[i] = 0;
+    /* The volume's creation date at 813, "YYYYMMDDHHMMSScc" and its zone. */
+    memcpy(date, sector + 813, 8);
+    date[8] = 0;
     if (strcmp(volume, disc_info.volume) != 0)
     {
         snprintf(why, len, "%s is not %s: its volume is \"%s\", not \"%s\".", path, disc_info.title, volume,
@@ -178,16 +221,24 @@ static int disc_check(const char *path, char *why, size_t len)
     }
     disc_boot_name(cnf, boot, sizeof(boot));
     free(cnf);
-    if (strcmp(boot, disc_info.boot) != 0)
+    for (i = 0; i < disc_count; i++)
     {
-        snprintf(why, len,
-                 "%s is another release of %s (its program is %s). "
-                 "Alphaville plays the %s release, whose program is %s.",
-                 path, disc_info.title, boot[0] ? boot : "not named", disc_info.release, disc_info.boot);
-        return 0;
+        if (strcmp(boot, disc_infos[i].boot) == 0 && strcmp(volume, disc_infos[i].volume) == 0 &&
+            (!disc_infos[i].date[0] || strcmp(date, disc_infos[i].date) == 0))
+        {
+            disc_release = i;
+            alphaville_log("the disc is %s (%s), %s, its volume of %.4s-%.2s-%.2s",
+                           disc_infos[i].title, disc_infos[i].release, boot, date, date + 4, date + 6);
+            return 1;
+        }
     }
 
-    return 1;
+    disc_releases(releases, sizeof releases);
+    snprintf(why, len,
+             "%s is a release of %s that Alphaville does not play (its program is %s, its volume of "
+             "%.4s-%.2s-%.2s). It plays these: %s.",
+             path, disc_info.title, boot[0] ? boot : "not named", date, date + 4, date + 6, releases);
+    return 0;
 }
 
 #ifdef __EMSCRIPTEN__
@@ -252,8 +303,8 @@ int alphaville_disc_open(int argc, char **argv)
     (void)argc;
     (void)argv;
 
-    /* Until the player chooses the game's release. */
-    snprintf(game, sizeof game, "%s (%s)", disc_info.title, disc_info.release);
+    /* Until the player chooses one of the game's releases. */
+    snprintf(game, sizeof game, "%s", disc_info.title);
     for (;;)
     {
         if (disc_web_choose(game, why, path, sizeof(path)) && disc_check(path, why, sizeof(why)))

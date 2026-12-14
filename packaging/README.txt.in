@@ -11,10 +11,16 @@ own copy of the game: Alphaville reads its files from your disc image.
 The disc image
 --------------
 
-Ace Combat 2, the USA release (SLUS-00404), as a disc image: a .cue with
-its .bin (keep them in the same folder), a .bin alone, an .iso, or a CHD
-image (.chd, as "chdman createcd" makes it). An image of another release is
-refused with the reason.
+Ace Combat 2 as a disc image: a .cue with its .bin (keep them in the same
+folder), a .bin alone, an .iso, or a CHD image (.chd, as "chdman createcd"
+makes it). Any of its six releases plays, each as it is: USA (SLUS-00404),
+Europe (SCES-00699), France (SCES-00901), Germany (SCES-00902) and Japan
+(SLPS-00830, the first pressing and Rev 1). The disc says which it is. An
+image of anything else is refused with the reason.
+
+In the European and the Japanese releases, as on the console, circle (B on
+a game controller, L on the keyboard) chooses in the menus, and triangle,
+cross or square goes back.
 
 
 Starting it
@@ -131,7 +137,9 @@ In it: alphaville.cfg (the disc image and the graphics settings: widescreen,
 where the HUD goes, how polygons and textures are drawn; a line key=value
 each, listed in docs/settings.md on the project's page), controls.cfg (the
 controls), and card1, the memory card, a folder with the game's save in it
-(BASLUS-00404ACECMBT2). The game saves to it as it did on the console.
+(BASLUS-00404ACECMBT2 for the USA release; each release's under its own
+name, BESCES-00699ACECMBT2 and the like, as on the console, so that each
+keeps its own). The game saves to it as it did on the console.
 
 The settings can be changed while playing, and are saved at once: F1 (or a
 game controller's guide button) opens a settings menu over the game, moved
@@ -165,4 +173,6 @@ licenses, in the licenses folder: PsyCross (MIT), SDL2 (zlib), Dear ImGui
 (MIT; a list of kanji in it, CC BY 4.0) and its font ProggyForever (MIT),
 libchdr (BSD-3-Clause) and what it bundles (the LZMA SDK, public domain; miniz,
 MIT; zstd, BSD; dr_flac, public domain or MIT-0), and in the web build
-Emscripten's runtime and C and C++ libraries (MIT and others).
+Emscripten's runtime and C and C++ libraries (MIT and others). The
+Japanese releases' menu captions are drawn with the Shinonome font
+(public domain).

@@ -13,9 +13,21 @@ your own copy of the game: Alphaville reads its files from your disc image.
 
 ## Playing
 
-You need your own *Ace Combat 2* disc, the USA release (SLUS-00404), as a
-disc image: a `.cue` with its `.bin`, a `.bin` alone, an `.iso`, or a CHD
-image (`.chd`, as `chdman createcd` makes it). A dump made with the tools
+You need your own *Ace Combat 2* disc as a disc image: a `.cue` with its
+`.bin`, a `.bin` alone, an `.iso`, or a CHD image (`.chd`, as `chdman
+createcd` makes it). Any of its six releases plays, each as it is, in its
+own language and at its own rate:
+
+| Release | Disc |
+|---|---|
+| USA | SLUS-00404 |
+| Europe (English) | SCES-00699 |
+| France | SCES-00901 |
+| Germany | SCES-00902 |
+| Japan | SLPS-00830 |
+| Japan, Rev 1 | SLPS-00830 (Rev 1) |
+
+The disc says which it is; there is nothing to choose. A dump made with the tools
 emulators recommend gives a `.cue` and a `.bin`; keep them in the same
 folder.
 

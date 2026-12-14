@@ -1,6 +1,7 @@
 # The development build's tests (docs/testing.md). The game's runs need the
-# player's disc image, named by ALPHAVILLE_TEST_DISC when ctest runs; without
-# it they are skipped.
+# player's disc image, named by ALPHAVILLE_TEST_DISC when ctest runs (USA's;
+# the release-* tests take the other releases' from ALPHAVILLE_TEST_DISC_EUR
+# and the like); without it they are skipped.
 
 # The port's own code, without the game or a disc: the player's folder, the
 # memory card's files, the console's addresses, controls.cfg, the logic's
@@ -1522,6 +1523,93 @@ if(Python3_FOUND)
         "-DARGS=--title;--quit;17;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/extras-viewer.txt"
         "-DEXPECT=extras: viewer closed"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/extras.py;viewer"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
+    # Every release, each on its own disc (ALPHAVILLE_TEST_DISC for USA's,
+    # ALPHAVILLE_TEST_DISC_EUR, _FRA, _GER, _JPN, _JPN1 for the others';
+    # skipped without one), its rate and its file on the card checked
+    # (tests/releases.py): the boot to the title, Japan's menu captions drawn
+    # from the port's Kanji ROM (the Shinonome font); missions 1, 16 and 30
+    # flown at once in 16:9 with widescreen=on, won, the state log said;
+    # the campaign's start through the hangar to mission 1 won and its
+    # debriefing, in 16:9 with widescreen=on against off (as menus-wide-16x9,
+    # tests/menus_wide.py; France's and Germany's take 10 seconds longer);
+    # and a save written at the title, read back at the next boot, the other
+    # releases' files on the card left alone. The menus take a choice with
+    # the release's button: cross, circle in Europe and Japan.
+    foreach(_release usa:USA:cross eur:EUR:circle fra:FRA:circle ger:GER:circle jpn:JPN:circle jpn1:JPN1:circle)
+        string(REPLACE ":" ";" _release ${_release})
+        list(GET _release 0 _r)
+        list(GET _release 1 _disc)
+        list(GET _release 2 _choose)
+        set(_check ${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/releases.py)
+        add_test(NAME release-${_r}-title COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-${_r}-title -DDISC=${_disc}
+            "-DARGS=--press;start:5;--quit;25"
+            "-DEXPECT=extras: at the title's menu"
+            "-DCHECK=${_check};title;${_r}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        foreach(n 1 16 30)
+            add_test(NAME release-${_r}-fly-${n} COMMAND ${CMAKE_COMMAND}
+                -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-${_r}-fly-${n} -DDISC=${_disc}
+                "-DARGS=--mission;${n};--fly;--window;1280x720;--log;state;--finish;won:5;--quit;30"
+                "-DSETTINGS=widescreen=on"
+                "-DEXPECT=mission ${n} flies.*mission ${n} ends as won"
+                "-DCHECK=${_check};fly;${n};${_r}"
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        endforeach()
+        set(_menus "--window;1280x720;--finish;won:5;--press;${_choose}:3,start:5;--quit;140")
+        add_test(NAME release-${_r}-campaign COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-${_r}-campaign -DDISC=${_disc}
+            "-DARGS=${_menus}" "-DBASELINE=${_menus}"
+            "-DSETTINGS=widescreen=on" "-DBASELINE_SETTINGS=widescreen=off"
+            "-DEXPECT=release ${_r} .*mission 1 ends as won"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_wide.py;wide"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        add_test(NAME release-${_r}-save COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-${_r}-save -DDISC=${_disc}
+            "-DPREPARE=${_check};prepare;${_r}"
+            "-DBEFORE=--title;--save-title;--quit;12"
+            "-DARGS=--title;--save-title;--quit;12"
+            "-DEXPECT=the save written at the title"
+            "-DCHECK=${_check};save;${_r}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # A PAL release's rates (Europe's disc): 25 game steps and 50 blanks a
+    # second, each check taking the release's rates from the run
+    # (tests/release_rates.py). The menus at 120 a second against framerate=console
+    # (as menus-rate-120); mission 4's combat on a display whose rate
+    # changes, jittered (as logic-display-rates); the game's events and the
+    # amounts per step with steps of 5/24 (as events-144 and fine-144).
+    set(_menus "--finish;won:5;--press;circle:3,start:5;--quit;125")
+    add_test(NAME release-eur-menus-rate-120 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-menus-rate-120 -DDISC=EUR
+        "-DARGS=${_menus};--menus-rate;120"
+        "-DBASELINE=${_menus}"
+        "-DSETTINGS=framerate=interpolation" "-DBASELINE_SETTINGS=framerate=console"
+        "-DEXPECT=release eur .*mission 1 ends as won"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;120"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME release-eur-logic-display-rates COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-logic-display-rates -DDISC=EUR
+        "-DARGS=${_display};--logic-dt;display:60,165,120,144:jitter;--pad-steps"
+        "-DBASELINE=${_display}"
+        "-DEXPECT=release eur .*mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/logic.py;display"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME release-eur-events-144 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-events-144 -DDISC=EUR
+        "-DARGS=${_events1};--logic-dt;5/24;--pad-steps"
+        "-DBASELINE=${_events1}"
+        "-DEXPECT=release eur .*mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/events.py;5/24"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME release-eur-fine-144 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-fine-144 -DDISC=EUR
+        "-DARGS=${_fine4};--trace-fine;${_work}/release-eur-fine-144/fine.txt;--log;clock;--logic-dt;5/24;--pad-steps"
+        "-DBASELINE=${_fine4};--trace-fine;${_work}/release-eur-fine-144/fine-baseline.txt"
+        "-DEXPECT=release eur .*mission 4 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/fine.py;5/24"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endif()
 

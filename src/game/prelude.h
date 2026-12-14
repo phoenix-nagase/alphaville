@@ -127,7 +127,11 @@ typedef struct DIRENTRY DIRENTRY;
 
 /* inline as the console's compiler (GNU C89) read it: a function defined
    `inline` in a unit is also an external definition, which other units
-   call. C99's inline would leave them none. */
+   call. C99's inline would leave them none. The host's <math.h>, which
+   the port's files of game code include, first: its inline functions
+   (macOS's) would otherwise be external definitions in every release's
+   units. */
+#include <math.h>
 #define inline
 
 /* GCC's built-in copy, which the game uses where the console's compiler

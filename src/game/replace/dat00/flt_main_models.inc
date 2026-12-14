@@ -55,7 +55,7 @@
 
 /* The meshes' packets, a frame's for each display buffer. */
 #define MODEL_MAX 16384
-static DR_PSYX_MESH model_packets[2][MODEL_MAX];
+DR_PSYX_MESH alphaville_model_packets[2][MODEL_MAX]; /* one for every release (replace.h) */
 static int model_count, model_backs;
 
 /* The models' faces given as meshes since the start, and those left out
@@ -350,8 +350,8 @@ static void model_faces(const unsigned char *a, Scratch3F24 *w, int kind, int ba
             model_backs++;
         /* by its depth; of faces in one plane, the later (ground_depth_mode) */
         ground_depth_mode(GROUND_DEPTH_WRITTEN, f * GROUND_DEPTH_STEP);
-        PsyX_Mesh_Polygon(&model_packets[disp_buf][model_count], code, tpage, clut, v);
-        addPrim(distance_entry(w, m), &model_packets[disp_buf][model_count]);
+        PsyX_Mesh_Polygon(&alphaville_model_packets[disp_buf][model_count], code, tpage, clut, v);
+        addPrim(distance_entry(w, m), &alphaville_model_packets[disp_buf][model_count]);
         model_count++;
     }
 }
@@ -412,7 +412,8 @@ static DR_PSYX_TEX replaced_tex[2][REPLACED_MAX][2]; /* replaced_count of them u
    diagonal, and the least and the most of the model's box's diagonal over
    the game's. */
 unsigned int alphaville_model_replaced, alphaville_model_replaced_triangles;
-double alphaville_model_replaced_apart, alphaville_model_replaced_least = 1e9, alphaville_model_replaced_most;
+double alphaville_model_replaced_apart, alphaville_model_replaced_most;
+ALPHAVILLE_SHARED double alphaville_model_replaced_least = 1e9;
 /* Of those triangles, the ones drawn with the model's texture, and those
    lit per pixel. */
 unsigned int alphaville_model_replaced_textured, alphaville_model_replaced_pixel;
@@ -559,7 +560,7 @@ static void model_replace(const AlphavilleModel *m, const unsigned char *a, Scra
     n = alphaville_model_facing(m, (const float (*)[3])replaced_at, replaced_order);
     if (texture && replaced_count >= REPLACED_MAX)
         texture = 0; /* (drawn without it, its colours halved) */
-    packet = &model_packets[disp_buf][model_count++];
+    packet = &alphaville_model_packets[disp_buf][model_count++];
     ground_depth_mode(GROUND_DEPTH_WRITTEN, 0.0f);
     PsyX_Mesh_Begin(packet);
     for (i = 0; i < n; i++)

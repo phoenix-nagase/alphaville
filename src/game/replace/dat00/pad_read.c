@@ -23,6 +23,7 @@ REPLACES(pad_read)
 
 #include "dat00/flt.h"
 #include "../../../platform/input.h"
+#include "clock.h"
 #include "controls.h"
 
 int alphaville_target_view; /* the view is turned to the target */
@@ -65,10 +66,10 @@ static void target_hold(void)
             {
                 pad_held &= ~h->bit;
                 pad_pressed &= ~h->bit;
-                /* the game's frames, thirty a second */
+                /* the game's frames, thirty a second (25 for PAL) */
                 if (!alphaville_pad_between)
                     h->frames++;
-                if (h->frames * 1000 >= ms * 30)
+                if (h->frames * 1000 >= ms * alphaville_clock_steps())
                     h->view = 1;
             }
         }

@@ -6,15 +6,13 @@
 
 #include "assets.h"
 #include "../platform/disc.h"
-#include "game_assets.h"
+#include "release.h"
 #include "../platform/log.h"
 
-/* boot.c's table of its two title images, which its main shows from: here
-   it points at the empty boot_image0 and boot_image1 (assets/). */
-extern unsigned char *boot_images[2];
-
-/* The boot program's executable, which holds the images. */
-#define BOOT_FILE "\\SLUS_004.04;1"
+/* boot.c's table of its two title images, which its main shows from
+   (the release's, release.h): there it points at the empty boot_image0 and
+   boot_image1 (assets/). The boot program's executable holds the images,
+   at the addresses the release's table gives. */
 
 /* A PS-X EXE: a 2048-byte header, then the image loaded at t_addr. */
 #define EXE_HEADER 0x800
@@ -48,31 +46,32 @@ static unsigned char *exe_bytes(const unsigned char *exe, unsigned int size,
 int alphaville_load_assets(void)
 {
     unsigned int size;
-    unsigned char *exe = (unsigned char *)alphaville_disc_read_file(BOOT_FILE, &size);
+    const char *file = alphaville_release_boot_file();
+    unsigned char *exe = (unsigned char *)alphaville_disc_read_file(file, &size);
     unsigned char *image0;
     unsigned char *image1;
 
     if (!exe || size < EXE_HEADER || memcmp(exe, "PS-X EXE", 8) != 0)
     {
-        alphaville_error("the disc's " BOOT_FILE " is not a PlayStation program");
+        alphaville_error("the disc's %s is not a PlayStation program", file);
         free(exe);
         return 0;
     }
 
-    image0 = exe_bytes(exe, size, ALPHAVILLE_BOOT_IMAGE0, ALPHAVILLE_BOOT_IMAGE1);
-    image1 = exe_bytes(exe, size, ALPHAVILLE_BOOT_IMAGE1, ALPHAVILLE_BOOT_IMAGES_END);
+    image0 = exe_bytes(exe, size, alphaville_release->boot_image0, alphaville_release->boot_image1);
+    image1 = exe_bytes(exe, size, alphaville_release->boot_image1, alphaville_release->boot_images_end);
     free(exe);
 
     if (!image0 || !image1)
     {
-        alphaville_error("the disc's " BOOT_FILE " has no title images");
+        alphaville_error("the disc's %s has no title images", file);
         free(image0);
         free(image1);
         return 0;
     }
 
     /* Kept for as long as the game runs. */
-    boot_images[0] = image0;
-    boot_images[1] = image1;
+    alphaville_release->boot_part->images[0] = image0;
+    alphaville_release->boot_part->images[1] = image1;
     return 1;
 }

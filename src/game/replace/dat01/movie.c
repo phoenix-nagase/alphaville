@@ -10,8 +10,9 @@
 
    This one reads the movie from the image (../../movie.h), which queues
    its sound, and keeps the drive's clock: 150 sectors a second, five every
-   two vertical blanks, so a frame is shown when the drive would have
-   delivered it (30 a second here). A frame is decoded at once (DecDCTvlc,
+   two vertical blanks (six in the PAL releases, at 50 a second), so a
+   frame is shown when the drive would have delivered it (30 a second here,
+   25 in the PAL releases, whose movies are their own). A frame is decoded at once (DecDCTvlc,
    DecDCTin, DecDCTout: PsyCross's software MDEC) to 24 bits a pixel, put
    in textures of the host's in true colour (../../movie.h), and drawn
    from there, centred as the original centred it.
@@ -55,8 +56,8 @@ static int mov_port_sectors;
 static POLY_FT4 mov_port_quads[2];
 static DR_PSYX_TEX mov_port_textures[3];
 static OT_TAG mov_port_ot[2];
-static unsigned char mov_port_slice[16 * MOV_MAX_H * 3];
-static unsigned char mov_port_image[MOV_MAX_W * MOV_MAX_H * 3];
+unsigned char alphaville_mov_port_slice[16 * MOV_MAX_H * 3]; /* one for every release (replace.h) */
+unsigned char alphaville_mov_port_image[MOV_MAX_W * MOV_MAX_H * 3]; /* one for every release (replace.h) */
 static unsigned int mov_port_tex[2];
 
 /* Texture coordinates are bytes, so the picture is drawn in two halves,
@@ -82,14 +83,14 @@ static void mov_port_decode(AlphavilleMovieFrame *frame, int *w, int *h)
     DecDCTvlc((u_int *)frame->bitstream, (u_int *)mov_vlcbuf0);
     DecDCTin((u_int *)mov_vlcbuf0, 1);
     for (x = 0; x < *w; x += 16) {
-        DecDCTout((u_int *)mov_port_slice, 16 * rows * 3 / 4);
+        DecDCTout((u_int *)alphaville_mov_port_slice, 16 * rows * 3 / 4);
         for (y = 0; y < *h; y++) {
             for (i = 0; i < 16 && x + i < *w; i++)
-                memcpy(&mov_port_image[(y * *w + x + i) * 3], &mov_port_slice[(y * 16 + i) * 3], 3);
+                memcpy(&alphaville_mov_port_image[(y * *w + x + i) * 3], &alphaville_mov_port_slice[(y * 16 + i) * 3], 3);
         }
     }
 
-    alphaville_movie_picture(mov_port_image, *w, *h, mov_port_half(*w), mov_port_tex);
+    alphaville_movie_picture(alphaville_mov_port_image, *w, *h, mov_port_half(*w), mov_port_tex);
 }
 
 /* Draws the frame, centred in 320 by 240 on black, and shows it. */
@@ -156,7 +157,7 @@ void mov_play(intptr_t a, unsigned int end, short mask)
 
     for (;;) {
         /* Where the drive would be: 150 sectors a second. */
-        int upto = (VSync(-1) - start) * 5 / 2;
+        int upto = (VSync(-1) - start) * 150 / NTSC_PAL(60, 50);
         int got = 0;
 
         /* Every frame due by now; a late player shows the last only. */
@@ -220,18 +221,20 @@ void main(void)
 
     /* The watchdog ends the movie when its time is up: the file's sectors
        at 150 a second, in vertical blanks; and when the frames stop coming
-       (not looked for in the first and the last ten seconds). */
+       (not looked for in the first and the last ten seconds). The PAL
+       releases count blanks of 50 a second, and their movies' frames are
+       25 a second, six sectors each (Bellissima's REGION_PAL). */
     file = (FileEnt *)filetab_entry(1, ids[mode]);
     len = file->len;
     mov_port_sectors = len;
-    mov_vblank_limit = len * 6 / 15;
-    mov_stall_from = mov_vblank_limit - 600;
-    if (mov_stall_from < 600)
-        mov_stall_from = 600;
-    mov_vblank_limit = mov_vblank_limit - 6;
+    mov_vblank_limit = len * 6 / 15 * NTSC_PAL(60, 50) / 60;
+    mov_stall_from = mov_vblank_limit - NTSC_PAL(600, 500);
+    if (mov_stall_from < NTSC_PAL(600, 500))
+        mov_stall_from = NTSC_PAL(600, 500);
+    mov_vblank_limit = mov_vblank_limit - NTSC_PAL(6, 5);
     VSyncCallback((void (*)(void))mov_watchdog_cb);
 
-    mov_play((intptr_t)((int *)file + 1), len / 5, mask);
+    mov_play((intptr_t)((int *)file + 1), len / 5 * NTSC_PAL(60, 50) / 60, mask);
 
     snd_mute();
     SetDefDispEnv(&env, 0, 0, 0x140, 0x1E0);

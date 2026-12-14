@@ -75,7 +75,7 @@ extern int alphaville_depth_on;
 
 /* The meshes' packets, a frame's for each display buffer. */
 #define MMDL_MAX 2048
-static DR_PSYX_MESH mmdl_packets[2][MMDL_MAX];
+DR_PSYX_MESH alphaville_mmdl_packets[2][MMDL_MAX]; /* one for every release (replace.h) */
 static int mmdl_count;
 static int mmdl_meshes;
 
@@ -218,8 +218,8 @@ void mmdl_draw_gt(char *a0, int a1, int a2)
         }
         PsyX_Mesh_Depth(!alphaville_depth_on ? MMDL_DEPTH_NONE : (code & 2) ? MMDL_DEPTH_TESTED : MMDL_DEPTH_WRITTEN,
                         f * MMDL_DEPTH_STEP);
-        PsyX_Mesh_Polygon(&mmdl_packets[disp_buf][mmdl_count], code, tpage, clut, v);
-        addPrim(MMDL_VAL(ot) + depth, &mmdl_packets[disp_buf][mmdl_count]);
+        PsyX_Mesh_Polygon(&alphaville_mmdl_packets[disp_buf][mmdl_count], code, tpage, clut, v);
+        addPrim(MMDL_VAL(ot) + depth, &alphaville_mmdl_packets[disp_buf][mmdl_count]);
         mmdl_count++;
     }
 }

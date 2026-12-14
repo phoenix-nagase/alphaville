@@ -10,7 +10,8 @@
 #   buffer by 0x28, a POLY_FT4's size, which a host keeps; the primitives
 #   come before the record's one pointer, its last member. Replaced
 #   (src/game/replace/dat00/flt_main.c), the original is
-#   bellissima__obj_draw_all.
+#   bellissima__obj_draw_all; with every release in one binary, by the
+#   release and program too (bellissima__usa_dat00__obj_draw_all).
 
 extern/bellissima/src/dat00/flt_main.c:2071: stride: obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1122:9: steps by a number (host size 0xd0)
 extern/bellissima/src/dat00/flt_main.c:2080: stride: obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1122:9: steps by a number (host size 0xd0)
@@ -34,3 +35,5 @@ build/game/dat00/replace/flt_main.c:2075: stride: obj_draw_all: unnamed@extern/b
 build/game/dat00/replace/flt_main.c:2084: stride: obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1122:9: steps by a number (host size 0xd0)
 build/game/dat00/replace/flt_main.c:2075: stride: bellissima__obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1122:9: steps by a number (host size 0xd0)
 build/game/dat00/replace/flt_main.c:2084: stride: bellissima__obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1122:9: steps by a number (host size 0xd0)
+build/game/dat00/replace/flt_main.c:2449: stride: bellissima__usa_dat00__obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1122:9: steps by a number (host size 0xd0)
+build/game/dat00/replace/flt_main.c:2458: stride: bellissima__usa_dat00__obj_draw_all: unnamed@extern/bellissima/include/dat00/structs.h:1122:9: steps by a number (host size 0xd0)

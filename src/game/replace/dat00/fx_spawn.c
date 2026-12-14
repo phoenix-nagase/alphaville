@@ -338,7 +338,7 @@ static double look_pitch_at, look_yaw_at, look_target_at;
    next cam_follow: 1, the game's frame; less when the camera is moved for
    every logic step (the player's aircraft on the clock,
    plr_flight_player.inc). */
-double alphaville_look_step = 1;
+ALPHAVILLE_SHARED double alphaville_look_step = 1;
 /* The camera follows the player's aircraft as placed for the frame
    (alphaville_camera_place): its matrices are the aircraft's, which hold a
    finer turn than the angles the game builds the camera's from. */

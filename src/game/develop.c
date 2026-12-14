@@ -34,11 +34,18 @@
 #include "../platform/touch.h"
 #include "../platform/trace.h"
 #include "view.h"
+#include "kanji.h"
+#include "release.h"
 
 int alphaville_develop_mission;
 int alphaville_develop_fly;
 int alphaville_develop_title;
 int alphaville_develop_save_title;
+
+void alphaville_develop_card(const char *what, int port, const char *name, int blocks, int result)
+{
+    printf("alphaville: card %d: %s %s, %d blocks: %d\n", port + 1, what, name, blocks, result);
+}
 int alphaville_develop_unlock;
 int alphaville_develop_window_w, alphaville_develop_window_h;
 int alphaville_develop_models_polygons;
@@ -65,13 +72,16 @@ EM_JS(int, develop_web_option, (const char *name, char *buf, int size), {
 });
 #endif
 
-/* The game's time since the start, in ms: its vblanks, sixty a second. The
-   same as the clock's in a normal run, and the time a --fast run has played
-   (the clock's is then much shorter). */
+/* The game's time since the start, in ms: its vblanks, sixty a second
+   (fifty for a PAL release). The same as the clock's in a normal run, and
+   the time a --fast run has played (the clock's is then much shorter). */
 static Uint32 develop_ms(void)
 {
-    return (Uint32)((Uint64)PsyX_GetVBlanks() * 1000 / 60);
+    return (Uint32)((Uint64)PsyX_GetVBlanks() * 1000 / alphaville_release_vblanks());
 }
+
+/* A game step, in ms: a 30th of a second, a 25th for PAL. */
+#define STEP_MS (1000.0 / alphaville_release_steps())
 
 /* The part of a game step the logic's clock is past the last one run,
    with logic steps shorter than the game's: the game's time (the blanks
@@ -91,7 +101,7 @@ static double pad_steps_ms, pad_steps_next;
 
 void alphaville_develop_step_part(int fine, double part, int ran)
 {
-    double now = PsyX_GetVBlanks() * 1000.0 / 60;
+    double now = PsyX_GetVBlanks() * 1000.0 / alphaville_release_vblanks();
 
     if (!fine)
     {
@@ -103,9 +113,9 @@ void alphaville_develop_step_part(int fine, double part, int ran)
        step's time a game step on, or what the blanks say when that is
        more than a game step from it */
     if (ran && step_parts)
-        step_whole_ms += 1000.0 / 30;
-    if (!step_parts || fabs(now - (step_whole_ms + part * 1000.0 / 30)) > 50)
-        step_whole_ms = now - part * 1000.0 / 30;
+        step_whole_ms += STEP_MS;
+    if (!step_parts || fabs(now - (step_whole_ms + part * STEP_MS)) > 50)
+        step_whole_ms = now - part * STEP_MS;
     step_parts = 1;
     step_part = part;
     if (ran)
@@ -117,8 +127,8 @@ void alphaville_develop_step_part(int fine, double part, int ran)
 static double develop_step_ms(void)
 {
     if (!step_parts)
-        return PsyX_GetVBlanks() * 1000.0 / 60;
-    return step_whole_ms + step_part * 1000.0 / 30;
+        return PsyX_GetVBlanks() * 1000.0 / alphaville_release_vblanks();
+    return step_whole_ms + step_part * STEP_MS;
 }
 
 /* The option --name's value: from the command line, or on the web from
@@ -680,7 +690,7 @@ int alphaville_develop_finish(int flying)
     }
     if (finish_key)
         how = finish_key;
-    else if (finish_how && ++finish_flown > finish_after * 30)
+    else if (finish_how && ++finish_flown > finish_after * alphaville_release_steps())
         how = finish_how;
     finish_key = 0;
     if (how)
@@ -710,7 +720,7 @@ static void develop_gpudump(void)
 {
     if (!gpudump_path[0] || develop_ms() < gpudump_at * 1000)
         return;
-    if (PsyX_GPUDump_Begin(gpudump_path, GPUDUMP_VBLANKS, "SLUS-00404"))
+    if (PsyX_GPUDump_Begin(gpudump_path, GPUDUMP_VBLANKS, alphaville_release_code()))
         printf("alphaville: develop: %.1f s: GPU dump to %s\n", develop_ms() / 1000.0, gpudump_path);
     else
         alphaville_error("cannot write %s", gpudump_path);
@@ -867,6 +877,8 @@ void alphaville_develop_vsync(void)
                map_box_columns, map_box_rows);
         PsyX_VRAM_ClippedCount(&exact);
         printf("alphaville: develop: %u drawings off screen past VRAM's edges\n", exact);
+        printf("alphaville: develop: the Kanji ROM's glyphs: %u given, %u with dots\n", alphaville_kanji_given,
+               alphaville_kanji_dotted);
         {
             unsigned int cut, widened, projected;
 
@@ -1191,7 +1203,7 @@ static double steer_stick[2], steer_fired = -1;
 #define STEER_FIRE 1500
 #define STEER_HOLD 200
 int alphaville_develop_steer(double stick[2], double at[3], int *target);
-int alphaville_hud_locked(void); /* replace/dat00/hud_targets.c */
+int alphaville_hud_locked(void); /* replace/dat00/hud_targets.c, through release.c */
 
 #if SDL_VERSION_ATLEAST(2, 24, 0)
 static int develop_steer(double now)
@@ -1265,7 +1277,7 @@ int alphaville_develop_pad(void)
         now = pad_steps_ms;
     }
     else if (step_parts)
-        now = develop_step_ms() - 1000.0 / 30;
+        now = develop_step_ms() - STEP_MS;
 
     develop_touch_lines(now);
     if (!script_pad || !SDL_WasInit(SDL_INIT_GAMECONTROLLER))

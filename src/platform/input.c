@@ -11,6 +11,8 @@
 #include <emscripten.h>
 #endif
 
+#include <libetc.h>
+
 #include "PsyX/PsyX_public.h"
 
 #include "input.h"
@@ -198,12 +200,12 @@ static Uint32 input_chord_since; /* a chord held whole since, or 0 */
 static int input_chord_fired;
 static Uint32 input_menu_type = (Uint32)-1; /* the event a chord sends (alphaville_input_menu_event) */
 
-/* The chords' clock, in ms: the game's (PsyCross's blanks, 60 a second),
-   which a development build's --fast runs faster than the wall's, as it
-   does its scripts' times. */
+/* The chords' clock, in ms: the game's (PsyCross's blanks, 60 a second,
+   50 when the game set the PAL video mode), which a development build's
+   --fast runs faster than the wall's, as it does its scripts' times. */
 static Uint32 input_clock_blanks(void)
 {
-    return (Uint32)((Uint64)(unsigned)PsyX_GetVBlanks() * 1000 / 60);
+    return (Uint32)((Uint64)(unsigned)PsyX_GetVBlanks() * 1000 / (GetVideoMode() == MODE_PAL ? 50 : 60));
 }
 
 static Uint32 (*input_clock)(void) = input_clock_blanks;

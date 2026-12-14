@@ -2,6 +2,7 @@
    game's registered with the platform, its options, what it loads from the
    disc and its run. */
 #include <stddef.h>
+#include <stdio.h>
 
 #include "../platform/disc.h"
 #include "../platform/game.h"
@@ -16,14 +17,16 @@
 #include "frame_report.h"
 #include "memory.h"
 #include "programs.h"
+#include "release.h"
 #include "trace_groups.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
 
-/* The release the port plays: Ace Combat 2's volume (every release's), and
-   the USA release's program, which SYSTEM.CNF names. */
-static const AlphavilleDiscInfo game_disc = { "Ace Combat 2", "USA", "ACECOMBAT2", "SLUS_004.04" };
+/* The releases the port plays (release.h), as the platform knows a disc:
+   Ace Combat 2's volume (every release's), the release's program, which
+   SYSTEM.CNF names, and the volume's date for the two Japanese releases. */
+static AlphavilleDiscInfo game_discs[ALPHAVILLE_DISC_RELEASES];
 
 /* The settings menu's groups, in its order (docs/settings.md), then the
    Extras (extras_menu.cpp). */
@@ -48,7 +51,15 @@ static const AlphavilleTraceName game_trace_names[] = {
 
 void alphaville_game_register(void)
 {
-    alphaville_disc_expect(&game_disc);
+    int i;
+
+    for (i = 0; i < alphaville_release_count && i < ALPHAVILLE_DISC_RELEASES; i++)
+    {
+        const AlphavilleRelease *release = &alphaville_releases[i];
+        AlphavilleDiscInfo disc = { "Ace Combat 2", release->name, "ACECOMBAT2", release->boot, release->date };
+        game_discs[i] = disc;
+    }
+    alphaville_disc_expect(game_discs, i);
     alphaville_config_register();
     alphaville_controls_register();
     alphaville_overlay_kinds(game_kinds, COUNT(game_kinds));
@@ -121,6 +132,9 @@ void alphaville_game_window(int *width, int *height)
 
 int alphaville_game_load(void)
 {
+    alphaville_release_choose(alphaville_disc_release());
+    printf("alphaville: release %s (%s), %s, %d frames a second\n", alphaville_release->tag,
+           alphaville_release->name, alphaville_release->boot, alphaville_release_vblanks());
     return alphaville_load_assets();
 }
 

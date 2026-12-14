@@ -82,6 +82,7 @@ install(FILES
     ${PROJECT_SOURCE_DIR}/packaging/licenses/proggyforever.txt
     ${PROJECT_SOURCE_DIR}/packaging/licenses/imgui-kanji.txt
     ${PROJECT_SOURCE_DIR}/packaging/licenses/jsmn.txt
+    ${PROJECT_SOURCE_DIR}/packaging/licenses/shinonome.txt
     DESTINATION licenses)
 
 # SDL2's licence, where SDL2 is in the package (Windows, and the web, where
