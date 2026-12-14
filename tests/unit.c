@@ -1,6 +1,6 @@
 /* The port's own code, without the game or a disc (tests/CMakeLists.txt):
    the player's folder, the memory card's files, the console's addresses,
-   controls.cfg, the logic's clock, the times it opens (timed), the finer
+   controls.cfg, the game controller's mapping (pad), the logic's clock, the times it opens (timed), the finer
    state of what it steps (fine), the turns it shares among its steps
    (turn), PsyCross's drawing environment packet (draw_env), the SPU's
    resampling (spu), the touch controls' layout (touch) and the readers
@@ -328,6 +328,283 @@ static void test_controls(const char *work)
     CHECK(input_button("select")->pad_count == 1);
     CHECK(alphaville_input_target_hold() == 0);
 }
+
+#if SDL_VERSION_ATLEAST(2, 24, 0)
+/* A game controller of SDL's own (a virtual joystick), its axes at these
+   values when SDL first reads them. */
+/* The axes' values a controller has when it is opened. SDL2 reads a
+   controller as it opens it, and its first values are the ones it keeps
+   as the axes' at rest (SDL_JoystickGetAxisInitialState); a virtual one
+   is given its values in that read, by its Update. */
+static SDL_JoystickID pad_opening = -1;
+static const Sint16 *pad_opening_rest;
+static int pad_opening_axes;
+static int pad_attached; /* the controllers attached so far */
+
+static void SDLCALL pad_update(void *userdata)
+{
+    SDL_Joystick *joy = pad_opening >= 0 ? SDL_JoystickFromInstanceID(pad_opening) : NULL;
+    int i;
+
+    (void)userdata;
+    for (i = 0; joy && i < pad_opening_axes; i++)
+        SDL_JoystickSetVirtualAxis(joy, i, pad_opening_rest[i]);
+    if (joy)
+        pad_opening = -1;
+}
+
+static SDL_Joystick *pad_attach(const char *name, int axes, const Sint16 *rest)
+{
+    SDL_VirtualJoystickDesc desc;
+    SDL_Joystick *joy;
+    int index, i;
+
+    SDL_zero(desc);
+    desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+    desc.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+    desc.naxes = (Uint16)axes;
+    desc.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+    desc.name = name;
+    /* a USB vendor and product of its own (pid.codes' test ones), as a
+       real controller has: without them SDL's GUID holds the name's first
+       bytes, the same for every one of these, and SDL 2.30 (Linux's) can
+       give one the mapping made for another */
+    desc.vendor_id = 0x1209;
+    desc.product_id = (Uint16)(++pad_attached);
+    desc.Update = pad_update;
+    index = SDL_JoystickAttachVirtualEx(&desc);
+    pad_opening = index < 0 ? -1 : SDL_JoystickGetDeviceInstanceID(index);
+    pad_opening_rest = rest;
+    pad_opening_axes = axes;
+    joy = index < 0 ? NULL : SDL_JoystickOpen(index);
+    for (i = 0; joy && i < axes; i++)
+        SDL_JoystickSetVirtualAxis(joy, i, rest[i]);
+    pad_opening = -1;
+    return joy;
+}
+
+static void pad_detach(SDL_Joystick *joy)
+{
+    SDL_JoystickID id = SDL_JoystickInstanceID(joy);
+    int i;
+
+    SDL_JoystickClose(joy);
+    for (i = 0; i < SDL_NumJoysticks(); i++)
+        if (SDL_JoystickGetDeviceInstanceID(i) == id)
+            SDL_JoystickDetachVirtual(i);
+    SDL_GameControllerUpdate();
+}
+
+/* The record as the game would have it now; the buttons held, as bits. */
+static unsigned int pad_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
+{
+    SDL_GameControllerUpdate();
+    alphaville_input_read(record);
+    return (unsigned int)(unsigned short)~(record[2] | record[3] << 8);
+}
+
+/* The chords' clock, moved by the test (input_clock). */
+static Uint32 pad_ms;
+
+static Uint32 pad_clock(void)
+{
+    return pad_ms;
+}
+
+static void pad_button(SDL_Joystick *joy, int button, int down)
+{
+    SDL_JoystickSetVirtualButton(joy, button, (Uint8)down);
+}
+
+/* The game controller's mapping (input.c): its sticks at rest give the
+   record 128 (synthetic axis values in, the record's bytes out), a stick's
+   axis that rests at an end (as a trigger's does on some Android devices)
+   moved or read from there; the menu's chord (back+start) kept from the
+   game, a tap of one of its buttons given to it; the system's Back opens
+   the menu, the controller's back button (Select) does not; and nothing
+   held stays stuck after the menu has had the controller. */
+static void test_pad(void)
+{
+    static const Sint16 desktop[6] = { 0, 0, 0, 0, -32768, -32768 };
+    /* Android's order X, Y, RX, RY, Z, RZ, LTRIGGER, RTRIGGER (SDL's
+       Java), on a pad whose triggers are RX, RY and its right stick Z, RZ:
+       SDL's mapping puts the right stick on the triggers' axes */
+    static const Sint16 android[8] = { 0, 0, -32767, -32767, 0, 0, -32767, -32767 };
+    /* the right stick's Y on a trigger's axis, and no other axis */
+    static const Sint16 short_of_one[4] = { 0, 0, 0, -32767 };
+    unsigned char r[ALPHAVILLE_PAD_RECORD];
+    unsigned int held;
+    SDL_Joystick *joy;
+    SDL_Event e;
+
+    /* original: select is back, start is start; pad.menu has back+start */
+    input_clock = pad_clock;
+    pad_ms = 1000;
+    write_file(getenv("ALPHAVILLE_PREFS"), "controls.cfg", "mode = analog\n");
+    alphaville_input_init();
+    CHECK(input_button("menu")->pad_count == 3 && input_button("menu")->padbind[2].with == SDL_CONTROLLER_BUTTON_START);
+    CHECK(input_pad_byte(0) == 128 && input_pad_byte(-32768) == 0 && input_pad_byte(32767) == 255 &&
+          input_pad_byte(-32767) == 0);
+
+    /* a desktop's controller: as before */
+    joy = pad_attach("Alphaville unit desktop", 6, desktop);
+    CHECK(joy != NULL);
+    if (!joy)
+        return;
+    pad_read(r);
+    pad_read(r);
+    CHECK(input_pad != NULL && input_rest_done);
+    CHECK(r[1] == 0x73 && r[4] == 128 && r[5] == 128 && r[6] == 128 && r[7] == 128);
+    CHECK(!input_rest_end[0] && !input_rest_end[1] && !input_rest_end[2] && !input_rest_end[3]);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTY, -32768);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTX, 32767);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_RIGHTY, 16384);
+    pad_read(r);
+    CHECK(r[7] == 0 && r[6] == 255 && r[5] == 192 && r[4] == 128);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTY, 0);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTX, 0);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_RIGHTY, 0);
+    pad_read(r);
+    CHECK(r[4] == 128 && r[5] == 128 && r[6] == 128 && r[7] == 128);
+
+    /* the chord: neither button the game's; held half a second, the menu */
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    pad_button(joy, SDL_CONTROLLER_BUTTON_BACK, 1);
+    pad_button(joy, SDL_CONTROLLER_BUTTON_START, 1);
+    held = pad_read(r);
+    CHECK(!(held & 0x0009));
+    CHECK(SDL_PeepEvents(&e, 1, SDL_GETEVENT, input_menu_type, input_menu_type) == 0);
+    pad_ms += INPUT_CHORD_HOLD + 50;
+    held = pad_read(r);
+    CHECK(!(held & 0x0009));
+    CHECK(SDL_PeepEvents(&e, 1, SDL_GETEVENT, input_menu_type, input_menu_type) == 1 && alphaville_input_menu_event(&e));
+    pad_ms += INPUT_CHORD_HOLD + 50;
+    pad_read(r);
+    CHECK(SDL_PeepEvents(&e, 1, SDL_GETEVENT, input_menu_type, input_menu_type) == 0); /* once a hold */
+    pad_button(joy, SDL_CONTROLLER_BUTTON_START, 0);
+    held = pad_read(r);
+    CHECK(!(held & 0x0009)); /* back, still held, stays from the game */
+    pad_button(joy, SDL_CONTROLLER_BUTTON_BACK, 0);
+    held = pad_read(r);
+    CHECK(!(held & 0x0009));
+
+    /* start tapped: the game has it a moment after it is let go */
+    pad_button(joy, SDL_CONTROLLER_BUTTON_START, 1);
+    held = pad_read(r);
+    CHECK(!(held & 0x0008));
+    pad_button(joy, SDL_CONTROLLER_BUTTON_START, 0);
+    held = pad_read(r);
+    CHECK(held & 0x0008);
+    pad_ms += INPUT_CHORD_TAP + 30;
+    held = pad_read(r);
+    CHECK(!(held & 0x0008));
+    /* held alone: the game's after the wait */
+    pad_button(joy, SDL_CONTROLLER_BUTTON_BACK, 1);
+    pad_read(r);
+    pad_ms += INPUT_CHORD_GRACE + 30;
+    held = pad_read(r);
+    CHECK(held & 0x0001);
+    pad_button(joy, SDL_CONTROLLER_BUTTON_BACK, 0);
+    held = pad_read(r);
+    CHECK(!(held & 0x0001));
+
+    /* the system's Back opens the menu; the controller's back (Select) and
+       start alone do not */
+    SDL_zero(e);
+    e.type = SDL_KEYDOWN;
+    e.key.keysym.scancode = SDL_SCANCODE_AC_BACK;
+    CHECK(alphaville_input_menu_event(&e));
+    SDL_zero(e);
+    e.type = SDL_CONTROLLERBUTTONDOWN;
+    e.cbutton.button = SDL_CONTROLLER_BUTTON_BACK;
+    CHECK(!alphaville_input_menu_event(&e));
+    e.cbutton.button = SDL_CONTROLLER_BUTTON_START;
+    CHECK(!alphaville_input_menu_event(&e));
+
+    /* the menu has the controller: nothing for the game; cross held as it
+       closes stays from the game until let go */
+    alphaville_input_block(1);
+    pad_button(joy, SDL_CONTROLLER_BUTTON_A, 1);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTX, 32767);
+    held = pad_read(r);
+    CHECK(held == 0 && r[6] == 128);
+    CHECK(!alphaville_input_pad_idle());
+    alphaville_input_block(0);
+    held = pad_read(r);
+    CHECK(!(held & 0x4000) && r[6] == 255);
+    pad_button(joy, SDL_CONTROLLER_BUTTON_A, 0);
+    SDL_JoystickSetVirtualAxis(joy, SDL_CONTROLLER_AXIS_LEFTX, 0);
+    held = pad_read(r);
+    CHECK(held == 0 && alphaville_input_pad_idle());
+    pad_button(joy, SDL_CONTROLLER_BUTTON_A, 1);
+    held = pad_read(r);
+    CHECK(held & 0x4000);
+    pad_button(joy, SDL_CONTROLLER_BUTTON_A, 0);
+    pad_read(r);
+    pad_detach(joy);
+    pad_read(r);
+    CHECK(input_pad == NULL);
+
+    /* Android's triggers where SDL puts the right stick: the sticks moved
+       to the axes that rest in the middle, the triggers to theirs */
+    joy = pad_attach("Alphaville unit android", 8, android);
+    CHECK(joy != NULL);
+    if (!joy)
+        return;
+    pad_read(r);
+    CHECK(input_rest_done);
+    /* the next move's values (SDL 3 recentres the axes as the mapping
+       changes; Android sends every axis with each move) */
+    {
+        int i;
+
+        for (i = 0; i < 8; i++)
+            SDL_JoystickSetVirtualAxis(joy, i, (Sint16)(android[i] + 1));
+        pad_read(r);
+        for (i = 0; i < 8; i++)
+            SDL_JoystickSetVirtualAxis(joy, i, android[i]);
+    }
+    pad_read(r);
+    CHECK(input_rest_done && r[4] == 128 && r[5] == 128 && r[6] == 128 && r[7] == 128);
+    CHECK(!input_rest_end[2] && !input_rest_end[3]);
+    SDL_JoystickSetVirtualAxis(joy, 4, 32767); /* Z: the right stick's X */
+    SDL_JoystickSetVirtualAxis(joy, 5, -32768); /* RZ: its Y */
+    SDL_JoystickSetVirtualAxis(joy, 2, 32767);  /* RX: the left trigger pulled */
+    pad_read(r);
+    CHECK(r[4] == 255 && r[5] == 0);
+    CHECK(SDL_GameControllerGetAxis(input_pad, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 30000 &&
+          SDL_GameControllerGetAxis(input_pad, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) < 1000);
+    pad_detach(joy);
+    pad_read(r);
+
+    /* no axis to move it to: read from its end */
+    joy = pad_attach("Alphaville unit short", 4, short_of_one);
+    CHECK(joy != NULL);
+    if (!joy)
+        return;
+    pad_read(r);
+    pad_read(r);
+    CHECK(input_rest_done && input_rest_end[3] == -32767 && !input_rest_end[2]);
+    CHECK(r[4] == 128 && r[5] == 128);
+    SDL_JoystickSetVirtualAxis(joy, 3, 32767);
+    pad_read(r);
+    CHECK(r[5] == 255);
+    SDL_JoystickSetVirtualAxis(joy, 3, 0);
+    pad_read(r);
+    CHECK(r[5] == 191);
+    SDL_JoystickSetVirtualAxis(joy, 3, -32767);
+    pad_read(r);
+    CHECK(r[5] == 128);
+    pad_detach(joy);
+    pad_read(r);
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    input_clock = input_clock_blanks;
+}
+#else
+static void test_pad(void)
+{
+}
+#endif
 
 /* The logic's clock (src/game/clock.h) over 3000 game steps, in logic
    steps of dt = num/den, the count stepped as the game steps its own: in
@@ -2104,6 +2381,7 @@ int main(int argc, char **argv)
     test_card();
     test_memory();
     test_controls(argv[1]);
+    test_pad();
     test_clock();
     test_clock_frames();
     test_timed();

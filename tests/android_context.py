@@ -12,7 +12,10 @@ to 1 and starts the game. Once the game draws, it goes home (the activity
 pauses, SDL lets the context go), waits, and comes back from the launcher
 (the game deletes the context first, and SDL makes another); then again. The log must say each context deleted in the background
 and made again (1, then 2), by PsyCross and the platform; the game's process
-must still run afterwards, with no crash in the log.
+must still run afterwards, with no crash in the log. Then the system's Back
+(input keyevent KEYCODE_BACK, as the gesture sends it) twice: the settings
+menu opened and closed (GameActivity gives Back to the game as AC_BACK), and
+the game still running, not ended by it.
 """
 
 import os
@@ -90,8 +93,16 @@ def main():
             failures.append("the context was not made again (%d)" % round)
         time.sleep(10)
 
+    # Back opens the settings menu and closes it, and does not end the game
+    for i, (what, line) in enumerate((("opened", "menu: opened"), ("closed", "menu: closed"))):
+        shell("input keyevent KEYCODE_BACK")
+        if not wait("Back: the menu %s" % what, lambda: line in log(), 30):
+            failures.append("Back did not leave the menu %s" % what)
+        time.sleep(2)
+
     text = log()
-    print("\n".join(l for l in text.splitlines() if "context" in l or "FATAL" in l or "Fatal" in l))
+    print("\n".join(l for l in text.splitlines() if "context" in l or "menu" in l or "back:" in l
+                    or "FATAL" in l or "Fatal" in l))
     if text.count("the GL context was made again: its objects made again") != ROUNDS:
         failures.append("PsyCross did not make its objects again %d times" % ROUNDS)
     if not game_running():

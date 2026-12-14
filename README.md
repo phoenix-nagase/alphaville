@@ -56,8 +56,9 @@ Settings and saves are kept in a folder of their own:
 In it, `alphaville.cfg` holds the disc image's path and the settings
 ([docs/settings.md](docs/settings.md)), `controls.cfg` the keys and
 controller inputs, and `card1` the memory card, with the game's save in it.
-The settings can be changed during play too: F1 opens a settings menu, and
-the number row changes one each ([docs/settings.md](docs/settings.md#changed-during-play)).
+The settings can be changed during play too: F1 opens a settings menu (on
+a controller, the guide button or Select and Start held together; on
+Android, the back button too), and the number row changes one each ([docs/settings.md](docs/settings.md#changed-during-play)).
 The menu's Extras start any mission from the title, and open the game's
 model viewer ([docs/extras.md](docs/extras.md)).
 

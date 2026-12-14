@@ -163,10 +163,11 @@ static const AlphavilleSettingInfo platform_rows[] = {
       "(aliasing) on high sounds." },
     { "trace", "Extras", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
       "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
-    { "touch", "Quality of life", { "auto", "off" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
+    { "touch", "Quality of life", { "auto", "always", "off" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
       "A stick and the controller's buttons drawn over the game for a touch screen. auto: shown "
       "while no game controller is connected, on a touch screen (on a computer, once it is "
-      "touched). off: never shown." },
+      "touched). always: shown with a game controller connected too, and on any screen. off: "
+      "never shown." },
     { "touchlayout", "Quality of life", { "right", "left" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
       "Where the touch controls' buttons are. right: the buttons on the right, the stick on the "
       "left. left: the other way about. L1, L2, R1 and R2 keep their sides." },
@@ -424,7 +425,10 @@ static void apply_trace(void)
 static void apply_touch(void)
 {
     /* the touch controls (touch.h): their four settings at once */
-    alphaville_touch_settings(!alphaville_setting_is("touch", "off"), alphaville_setting_is("touchlayout", "left"),
+    alphaville_touch_settings(alphaville_setting_is("touch", "off")      ? ALPHAVILLE_TOUCH_OFF
+                              : alphaville_setting_is("touch", "always") ? ALPHAVILLE_TOUCH_ALWAYS
+                                                                         : ALPHAVILLE_TOUCH_AUTO,
+                              alphaville_setting_is("touchlayout", "left"),
                               alphaville_setting_is("touchsize", "small")   ? 0.8f
                               : alphaville_setting_is("touchsize", "large") ? 1.2f
                                                                             : 1.0f,

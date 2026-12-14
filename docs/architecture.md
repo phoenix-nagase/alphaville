@@ -2258,10 +2258,16 @@ gives the game two hooks: each SDL event as it reads it, before it handles
 it (`g_cfg_eventHook`), and a call after the frame is drawn to the
 window's framebuffer and before it is shown (`g_cfg_overlay`). The event
 hook opens and closes the menu on its key (`controls.cfg`'s `key.menu` and
-`pad.menu`), changes a setting on its key while the menu is closed, and
+`pad.menu`, the system's Back, and the event `src/platform/input.c` sends
+when `pad.menu`'s back+start has been held half a second, by the game's
+clock), changes a setting on its key while the menu is closed, and
 while it is open gives ImGui the keys, the mouse and text, which go no
 further, and has `src/platform/input.c` give the game nothing (what is held as the
-menu closes stays from the game until it is let go). The overlay draws the
+menu closes, or at the first read after, stays from the game until it is
+let go). ImGui's SDL backend is given the game's controller at each frame
+(`ImGui_ImplSDL2_SetGamepadMode`, manual), once nothing on it is held
+since the menu opened, rather than opening the first one itself: its own
+would miss a controller connected while the menu was closed. The overlay draws the
 note of a setting changed by its key and the menu at the window's
 resolution, ImGui's style scaled to the window's height; ImGui's OpenGL
 backend keeps the GL's state as it found it. Until a note or the menu is

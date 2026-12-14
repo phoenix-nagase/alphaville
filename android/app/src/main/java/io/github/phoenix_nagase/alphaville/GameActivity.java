@@ -7,6 +7,8 @@ import android.os.Bundle;
 import android.os.ParcelFileDescriptor;
 import android.util.Log;
 import android.view.Display;
+import android.view.InputDevice;
+import android.view.KeyEvent;
 import android.view.WindowManager;
 
 import org.libsdl.app.SDLActivity;
@@ -102,6 +104,54 @@ public class GameActivity extends SDLActivity {
         Intent data = new Intent();
         data.putExtra(EXTRA_REFUSED, new String(why, StandardCharsets.UTF_8));
         setResult(RESULT_REFUSED, data);
+    }
+
+    /**
+     * The system's Back (a handheld's back button, the back gesture, a remote's) opens and closes the
+     * settings menu: the game is given it as SDL_SCANCODE_AC_BACK (src/platform/input.c), and it never
+     * ends the game. SDL's activity gives a Back from a game controller to the game as the controller's
+     * back button, which is its Select: so a controller with a Select of its own (KEYCODE_BUTTON_SELECT)
+     * has its Back sent as the system's here, and one without keeps it as its Select.
+     */
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent event) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && !SDLActivity.mBrokenLibraries && isSystemBack(event)) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                Log.i(TAG, "back: the settings menu");
+                SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+            } else if (event.getAction() == KeyEvent.ACTION_UP) {
+                SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
+            }
+            return true;
+        }
+        return super.dispatchKeyEvent(event);
+    }
+
+    private static boolean isSystemBack(KeyEvent event) {
+        InputDevice device = event.getDevice();
+        if (device == null || device.isVirtual())
+            return true; // the gesture, the navigation bar's button
+        int sources = device.getSources();
+        if ((sources & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE)
+            return false; // a mouse's back button: SDL's activity ignores it
+        boolean controller = (sources & InputDevice.SOURCE_CLASS_JOYSTICK) != 0
+                || (sources & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD;
+        if (!controller)
+            return true;
+        boolean[] has = device.hasKeys(KeyEvent.KEYCODE_BUTTON_SELECT);
+        return has.length > 0 && has[0];
+    }
+
+    /** A Back the system gives as a call rather than a key: the same, and the game goes on. */
+    @Override
+    public void onBackPressed() {
+        if (SDLActivity.mBrokenLibraries) {
+            super.onBackPressed();
+            return;
+        }
+        Log.i(TAG, "back: the settings menu");
+        SDLActivity.onNativeKeyDown(KeyEvent.KEYCODE_BACK);
+        SDLActivity.onNativeKeyUp(KeyEvent.KEYCODE_BACK);
     }
 
     @Override

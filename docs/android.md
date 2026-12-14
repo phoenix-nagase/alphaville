@@ -154,12 +154,28 @@ A game controller is the way to play: SDL maps Android's controllers
 desktop, `controls.cfg` included, and a keyboard works as on a desktop.
 The game's vibration goes to the controller through SDL, as on a desktop.
 
+SDL's Java side lists a controller's axes in the order X, Y, RX, RY, Z,
+RZ, the triggers' after, and its mapping takes the first four for the
+sticks. A built-in controller whose triggers are RX and RY (or which has
+one stick axis fewer) has a trigger on a stick's axis, resting at its
+end: the stick rests all the way over, which KEY CONFIG's calibration
+shows. The port moves such a stick to the axes that rest in the middle,
+or reads it from its end ([controls](controls.md#the-sticks-at-rest)),
+and the log says what the controller gave (`pad:` lines), the lines to
+send for a controller that is still wrong.
+
 Without a controller, the touch controls are the way to play: a stick
 and the controller's buttons, the port's own shapes drawn over the game,
 shown while no controller is connected and hidden as soon as one is
-([controls](controls.md#touch)). Their place, size and opacity are
-settings (`touchlayout`, `touchsize`, `touchopacity`), in the settings
-menu, which their small button at the top opens.
+([controls](controls.md#touch)); `touch = always` keeps them with a
+controller too. Their place, size and opacity are settings
+(`touchlayout`, `touchsize`, `touchopacity`), in the settings menu,
+which their small button at the top opens.
+
+The settings menu is reached from a controller alone: the guide button
+where the system leaves it to the game, back and start (Select and Start)
+held together half a second, or the system's Back. The directional pad
+moves about it, A chooses and B closes it.
 
 ## The lifecycle
 
@@ -194,8 +210,17 @@ development build's `--script` loses it on a desktop
 (`SECONDS context lose`), which the `context` test does twice in a
 flight.
 
-The back button opens and closes the port's settings menu, as F1 does on a
-desktop, rather than ending the game. The game has no quit of its own (on a
+The back button and the back gesture open and close the port's settings
+menu, as F1 and Escape do on a desktop, rather than ending the game: SDL
+is asked to keep Back (`SDL_HINT_ANDROID_TRAP_BACK_BUTTON`), and
+`GameActivity` gives it to the game as the system's Back
+(`SDL_SCANCODE_AC_BACK`) and never finishes on it (`dispatchKeyEvent`,
+and `onBackPressed` for a Back the system sends as a call). A handheld's
+back button is often a key of its built-in controller, which SDL's
+activity would give the game as the controller's back button, the game's
+Select: `GameActivity` takes Back from a controller that has a Select of
+its own (`KEYCODE_BUTTON_SELECT`) as the system's, and leaves Back as the
+Select of a controller without one. The game has no quit of its own (on a
 desktop the window is closed); on Android it is closed from the recent
 apps, as other games are.
 
@@ -244,10 +269,14 @@ background with the disc: it copies the image into the app's own folder
 `debug.alphaville.losecontext`, starts the game, and twice goes home and
 comes back from the launcher. The log must say each context deleted and
 made again, by PsyCross and the platform, and the game must still run with
-no crash; the app's data, the image with it, is cleared at the end.
+no crash. Then the system's Back twice (`input keyevent KEYCODE_BACK`, as
+the gesture sends it): the log must say the settings menu opened and closed,
+and the game must still run. The app's data, the image with it, is cleared
+at the end.
 
 ## What is left
 
 - a release signing configuration and a release APK;
-- testing on devices: the refresh rates above 60 Hz, controllers,
+- testing on devices: the refresh rates above 60 Hz, controllers (the
+  sticks' axes of more handhelds, the back button of each),
   performance with antialiasing at the screen's size.

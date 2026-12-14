@@ -21,7 +21,15 @@ second value by the keys, and closes the menu with Escape, then opens and
 closes it with F1; the script's controller holds the throttle while the
 menu is open, which the game must not see: its state is the baseline's.
 
-    tests/settings.py WORK [menu]
+The settings-menu-pad test: tests/scripts/settings-menu-pad.txt does the
+same by the script's game controller alone: back and start held together
+open the menu, the direction pad moves down to filtering and to its second
+value, A chooses it, B closes the menu; then the system's Back (Android's
+back button, AC Back) and the guide button each open and close it. The
+game is given none of it (the chord's buttons, the throttle held while the
+menu is open, B held as it closes): its state is the baseline's.
+
+    tests/settings.py [menu|pad] WORK
 """
 
 import os
@@ -187,11 +195,38 @@ def menu_test(work, out):
     check("filtering=smooth\n" in cfg and "dither=console\n" in cfg, "alphaville.cfg has the menu's change")
 
 
+def pad_test(work, out):
+    seq = re.findall(r"alphaville: (menu: .*|setting: \w+=\w+|pad: the menu's buttons held together|"
+                     r"pad: moves about the menu)$", out, re.M)
+    print("the controller and the menu: " + "; ".join(seq))
+    want = ["pad: the menu's buttons held together", "menu: opened", "pad: moves about the menu",
+            "menu: at textures perspective", "menu: at filtering console", "menu: at filtering smooth",
+            "setting: filtering=smooth", "menu: closed",
+            "menu: opened", "pad: moves about the menu", "menu: closed",
+            "menu: opened", "pad: moves about the menu", "menu: closed"]
+    at = 0
+    for w in want:
+        try:
+            at = seq.index(w, at) + 1
+        except ValueError:
+            check(False, f'"{w}" in its order')
+            return
+    check(seq.count("menu: opened") == 3 and seq.count("menu: closed") == 3,
+          "opened and closed three times: the chord and B, the system's Back, the guide button")
+    check(seq.count("pad: the menu's buttons held together") == 1, "the chord held once")
+    log_repeats(out)
+    cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()
+    check("filtering=smooth\n" in cfg, "alphaville.cfg has the menu's change")
+
+
 def main():
     work = sys.argv[1] if len(sys.argv) == 2 else sys.argv[2]
-    menu = len(sys.argv) > 2 and sys.argv[1] == "menu"
+    mode = sys.argv[1] if len(sys.argv) > 2 else ""
+    menu = mode in ("menu", "pad")
     out = open(os.path.join(work, "output.txt")).read()
-    if menu:
+    if mode == "pad":
+        pad_test(work, out)
+    elif menu:
         menu_test(work, out)
     else:
         settings_test(work, out)

@@ -1317,6 +1317,21 @@ int alphaville_develop_pad(void)
         }
         if (!l->pad)
             continue;
+        /* SDL holds a guide button's release back until it has been down
+           a quarter of a second of its own clock (its
+           SDL_MINIMUM_GUIDE_BUTTON_DELAY_MS) and drops a press while it
+           waits: --fast's game seconds can be shorter, so the script's
+           release waits for that clock */
+        if (!l->pad_axis && l->pad_index == SDL_CONTROLLER_BUTTON_GUIDE)
+        {
+            static Uint32 guide_down;
+            Uint32 held = SDL_GetTicks() - guide_down;
+
+            if (l->pad_value)
+                guide_down = SDL_GetTicks();
+            else if (held < 260)
+                SDL_Delay(260 - held);
+        }
         if (l->pad_axis)
             SDL_JoystickSetVirtualAxis(pad_joystick, l->pad_index, (Sint16)l->pad_value);
         else
@@ -1520,7 +1535,18 @@ static int develop_script_args(const char *path)
         }
         else if (strcmp(word, "key") == 0)
         {
-            if (words != 3 || (l->key = SDL_GetScancodeFromName(list)) == SDL_SCANCODE_UNKNOWN)
+            /* the rest of the line: SDL's name, which may have a space
+               ("AC Back", Android's back button) */
+            char name[64];
+            int at = 0;
+            size_t n;
+
+            sscanf(line, "%*f %*s %n", &at);
+            SDL_strlcpy(name, line + at, sizeof name);
+            n = strlen(name);
+            while (n && (name[n - 1] == ' ' || name[n - 1] == '\t' || name[n - 1] == '\r' || name[n - 1] == '\n'))
+                name[--n] = 0;
+            if (words < 3 || (l->key = SDL_GetScancodeFromName(name)) == SDL_SCANCODE_UNKNOWN)
                 goto bad;
         }
         else if (strcmp(word, "every") == 0)
