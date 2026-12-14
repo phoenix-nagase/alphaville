@@ -14,9 +14,11 @@ android {
         applicationId 'io.github.phoenix_nagase.alphaville'
         minSdk 26
         targetSdk 35
-        // -PalphavilleVersion=0.7.0 (CI from a tag, as -DALPHAVILLE_VERSION); the code from it
+        // -PalphavilleVersion=0.7.0 (CI from a tag, as -DALPHAVILLE_VERSION)
         versionName project.findProperty('alphavilleVersion') ?: 'dev'
-        versionCode versionCodeOf(versionName)
+        // the build's time, which only grows: Android installs an APK over another only when its
+        // code is not lower, and a branch's build and a release's are installed in any order
+        versionCode buildMinutes()
 
         externalNativeBuild {
             cmake {
@@ -31,12 +33,24 @@ android {
         }
     }
 
+    signingConfigs {
+        // The repository's own debug key (android/debug.keystore), the same for every build, so
+        // that a newer APK installs over an older one and keeps the app's folder, saves and all.
+        // It is public on purpose: it says only that a build came from this repository's source.
+        debug {
+            storeFile rootProject.file('debug.keystore')
+            storePassword 'android'
+            keyAlias 'androiddebugkey'
+            keyPassword 'android'
+        }
+    }
+
     buildTypes {
-        // a release's signing is its own (docs/android.md); a debug APK is signed with the debug key
         release {
             minifyEnabled false
         }
         debug {
+            signingConfig signingConfigs.debug
             // the native code as a release build's: the game is too slow without the compiler's work
             externalNativeBuild {
                 cmake {
@@ -77,10 +91,8 @@ android {
     }
 }
 
-// 0.7.0 as 700, 1.2.3 as 10203; 1 for a build without a version
-static int versionCodeOf(String name) {
-    def m = name =~ /^(\d+)\.(\d+)\.(\d+)/
-    if (!m.find())
-        return 1
-    return (m.group(1) as int) * 10000 + (m.group(2) as int) * 100 + (m.group(3) as int)
+// minutes since 2026-01-01 UTC: an APK built later has the higher code (until the year 6000)
+static int buildMinutes() {
+    def start = java.time.Instant.parse('2026-01-01T00:00:00Z')
+    return (int) java.time.Duration.between(start, java.time.Instant.now()).toMinutes()
 }

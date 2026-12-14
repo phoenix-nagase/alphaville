@@ -1,0 +1,4 @@
+# A binary the repository keeps on purpose
+binary_allow = [
+  "android/debug.keystore",  # the APK's signing key, the same for every build (docs/android.md)
+]

@@ -147,7 +147,10 @@ with a request to choose again; the remembered image is forgotten.
 in the application's own folder on the shared storage,
 `Android/data/io.github.phoenix_nagase.alphaville/files/`, which needs no
 permission and can be reached from a computer over USB to edit the
-settings or copy the saves. Uninstalling the app removes it. The cards are
+settings or copy the saves. A newer APK installs over an older one and keeps
+it (see [Packaging](#packaging)). Uninstalling the app removes it, unless
+the uninstall's own question to keep the app's data is answered yes
+(`hasFragileUserData`, Android 10 and newer). The cards are
 written as on a desktop: a new file, then renamed over the old one.
 
 When the game stops unexpectedly, the first screen offers the log's last
@@ -241,10 +244,18 @@ the game's display rate follows it as on a desktop
 ## Packaging
 
 CI builds a debug APK for both ABIs on every push (the Android job) and
-uploads it as the artifact `alphaville-android`. It is signed with the
-debug key, so it installs with `adb install` or from a file manager after
-allowing unknown sources. A release APK signed with the maintainer's key
-is for later; so is a store listing. The APK contains no game data: the
+uploads it as the artifact `alphaville-android`. It installs with
+`adb install` or from a file manager after allowing unknown sources.
+
+Every build is signed with the repository's own debug key,
+`android/debug.keystore` (password `android`, alias `androiddebugkey`), so
+each APK is an update of the last: Android installs it over the one there,
+the app's folder kept, which it refuses for an APK signed with another
+key. The key is public on purpose: it says only that a build came from
+this repository's source. APKs before 0.7 were signed with a key of their
+CI run's own; going from one of those to a newer APK needs one more
+uninstall, after copying the app's folder off the device to put it back.
+There is no store listing. The APK contains no game data: the
 disc image is chosen on the device.
 
 ## Testing
@@ -282,7 +293,6 @@ at the end.
 
 ## What is left
 
-- a release signing configuration and a release APK;
 - testing on devices: the refresh rates above 60 Hz, controllers (the
   sticks' axes of more handhelds, the back button of each),
   performance with antialiasing at the screen's size.
