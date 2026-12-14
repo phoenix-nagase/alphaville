@@ -1,7 +1,8 @@
 /* The target boxes, drawn wherever the view shows their targets.
    hud_update_targets picks the targets and places their boxes from the
-   camera the game put, within the screen: the console's 4:3, or the wide
-   view's whole width and height (targets_wide, below); the game's
+   camera the game put, within the screen: the console's 4:3, or in a wide
+   view the console's share of it or its whole width and height
+   (targets_wide, below); the game's
    targeting goes by that list alone. The boxes drawn are
    those of the view: while the look turns it (fx_spawn.c, hud_init.c), each box
    the game listed is put where the turned camera shows its target, the
@@ -51,7 +52,37 @@ extern int alphaville_vertices_between; /* src/game/config.c */
 void PsyX_Nudge_Add(const void *packet, float dx, float dy);      /* PsyCross */
 
 #define MARKERS_MAX 14 /* hud_marker_prims' */
-#define MARKERS_EDGE 15 /* the console's: a box's middle this far in from the sides */
+#define TARGETS_EDGE 15 /* the console's: 0xA0 - 0x91, 0x78 - 0x69 */
+
+extern int alphaville_retarget_original; /* config.c */
+
+/* Whether a target projected at (sx, sy) is on the targets' screen, where
+   hud_update_targets lists it: the game's is within 0x91 of the console's
+   middle across and 0x69 up or down, 145/160 of its half-width and 105/120
+   of its half-height, 15 pixels in from its sides. In a wide view
+   (targets_wide, below), retarget=original keeps those shares of the
+   view's: a target is dropped as far from the edge, in proportion, as on
+   the console; auto and manual take the whole view but the same 15 pixels
+   at each side. In the console's 4:3 the two are the game's. */
+static int targets_inside(int sx, int sy)
+{
+    const int l = alphaville_view_left, r = alphaville_view_right;
+    const int t = alphaville_view_top, b = alphaville_view_bottom;
+
+    if (alphaville_retarget_original)
+        return abs(2 * sx - (l + r)) * 160 < (r - l) * 145 && abs(2 * sy - (t + b)) * 120 < (b - t) * 105;
+    return sx > l + TARGETS_EDGE && sx < r - TARGETS_EDGE && sy > t + TARGETS_EDGE && sy < b - TARGETS_EDGE;
+}
+
+/* ... the same as the distances from the middle the screen's limits are
+   at, across and up or down (the console's: 0x91 and 0x69) */
+static void targets_limits(double *across, double *up)
+{
+    const int w = alphaville_view_right - alphaville_view_left, h = alphaville_view_bottom - alphaville_view_top;
+
+    *across = alphaville_retarget_original ? w * 145.0 / 320.0 : w / 2.0 - TARGETS_EDGE;
+    *up = alphaville_retarget_original ? h * 105.0 / 240.0 : h / 2.0 - TARGETS_EDGE;
+}
 
 /* The game's projection (hud_update_targets) from camera c. */
 static void markers_project(const CamObj *c)
@@ -88,11 +119,7 @@ static int markers_place(const Actor *o, const CamObj *c, short *x, short *y)
     sv[1] = (short)dy;
     sv[2] = (short)dz;
     sv[3] = 0;
-    if (RotTransPers((SVECTOR *)sv, (int *)sxy, &p, &flag) <= 0 ||
-        sxy[0] <= alphaville_view_left + MARKERS_EDGE ||
-        sxy[0] >= alphaville_view_right - MARKERS_EDGE ||
-        sxy[1] <= alphaville_view_top + MARKERS_EDGE ||
-        sxy[1] >= alphaville_view_bottom - MARKERS_EDGE)
+    if (RotTransPers((SVECTOR *)sv, (int *)sxy, &p, &flag) <= 0 || !targets_inside(sxy[0], sxy[1]))
         return 0;
     *x = sxy[0] - 7;
     *y = sxy[1] - 7;
@@ -424,15 +451,19 @@ static int targets_wide_view(void); /* below */
    0x8D across and 0x5B up or down of the middle: a few pixels inside the
    console's screen, whose sides are at 0x91 and 0x69 (atan(0x91 / 384),
    the flight's projection, is 7 angle units past 0x8D / 0.618). In a wide
-   view (targets_wide, below) the box is as far inside the wide screen's
-   sides by angle: a target there, too far for a box (0x88B8), is in sight
-   and has none. */
+   view (targets_wide, below) the box is as far inside the targets'
+   screen's limits by angle (targets_limits): a target there, too far for
+   a box (0x88B8), is in sight and has none. */
 static int arrow_in_sight(const int *a1)
 {
     const double scale = 0.618 * 4096.0 / 6.283185307179586;
-    int across = 0x8D + (int)floor(scale * (atan2(0x91 - alphaville_view_left, 384.0) - atan2(0x91, 384.0)) + 0.5);
-    int up = 0x5B + (int)floor(scale * (atan2(0x69 - alphaville_view_top, 384.0) - atan2(0x69, 384.0)) + 0.5);
+    double lx, ly;
+    int across, up;
     short v[2];
+
+    targets_limits(&lx, &ly);
+    across = 0x8D + (int)floor(scale * (atan2(lx, 384.0) - atan2(0x91, 384.0)) + 0.5);
+    up = 0x5B + (int)floor(scale * (atan2(ly, 384.0) - atan2(0x69, 384.0)) + 0.5);
 
     v[0] = a1[1] * 618 / 1000;
     v[1] = -a1[0] * 618 / 1000;
@@ -574,8 +605,9 @@ void hud_draw_ring_pointer(int a0)
      an enemy on the screen, the nearest on the screen the player may pick
      is taken, as a press of the next target button takes it.
 
-   The screen is the console's 4:3, or in a wide view the whole of it
-   (targets_wide, below), with both settings.
+   The screen is the console's 4:3, or in a wide view the console's share
+   of it with retarget=original, the whole of it with auto and manual
+   (targets_inside, targets_wide, below).
 
    retarget=manual (config.c) holds the timer at 0 while the target can be
    taken and the HUD shows it, on the screen or by its arrow, so that it is
@@ -619,9 +651,11 @@ static int retarget_shown(int i)
    screen is wider, or taller, and a target drawn in the margins was no
    target: no box of the game's, the player's own taken away after 0x1F
    frames as off the screen, the nearest picked among those in the 4:3
-   middle alone. targets_wide is the function with the screen's sides the
-   wide view's, each limit the same 15 pixels in from them, in both
-   retarget modes:
+   middle alone. targets_wide is the function with the screen's limits
+   the wide view's (targets_inside, above): with retarget=original the
+   same shares of its half-width and half-height as the console's, nearly
+   the console's own at 16:9 and more so wider; with auto and manual the
+   same 15 pixels in from its sides. Either way:
 
    - the list: the boxes drawn, the targets the button goes through (as
      many as the console's, 14 in all);
@@ -642,10 +676,9 @@ static int retarget_shown(int i)
    have looked at further ones).
 
    With the console's screen (4:3, or widescreen=off) the game's own
-   function runs, untouched. targets_wide is Bellissima's
-   hud_update_targets as it compiles for a host but for the screen's
-   limits and that measure. */
-#define TARGETS_EDGE 15 /* the console's: 0xA0 - 0x91, 0x78 - 0x69 */
+   function runs, untouched, whichever the retarget setting.
+   targets_wide is Bellissima's hud_update_targets as it compiles for a
+   host but for the screen's limits and that measure. */
 
 /* Whether the screen is wider or taller than the console's. */
 static int targets_wide_view(void)
@@ -656,8 +689,6 @@ static int targets_wide_view(void)
 
 static int targets_wide(int mode, int *outIdx, int *outFlag)
 {
-    const int left = alphaville_view_left + TARGETS_EDGE, right = alphaville_view_right - TARGETS_EDGE;
-    const int top = alphaville_view_top + TARGETS_EDGE, bottom = alphaville_view_bottom - TARGETS_EDGE;
     short ang[4];
     int mat[8];
     HudTargetProj a;
@@ -785,9 +816,7 @@ static int targets_wide(int mode, int *outIdx, int *outFlag)
             continue;
         /* the wide view's screen, where the game has
            ABS(sxy[0] - 0xA0) >= 0x91 and ABS(sxy[1] - 0x78) >= 0x69 */
-        if (sxy[0] <= left || sxy[0] >= right)
-            continue;
-        if (sxy[1] <= top || sxy[1] >= bottom)
+        if (!targets_inside(sxy[0], sxy[1]))
             continue;
         f = o[0];
         if (f & 0x10)

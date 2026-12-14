@@ -2,8 +2,10 @@
    the player's folder, the memory card's files, the console's addresses,
    controls.cfg, the game controller's mapping (pad), the logic's clock, the times it opens (timed), the finer
    state of what it steps (fine), the turns it shares among its steps
-   (turn), PsyCross's drawing environment packet (draw_env) and the
-   readers of the player's own models (models: OBJ and glTF).
+   (turn), PsyCross's drawing environment packet (draw_env), the SPU's
+   resampling (spu), the touch controls' layout (touch) and the readers
+   of the player's own models (models: OBJ and glTF, and their PNG
+   textures).
 
        alphaville_unit WORK
 
@@ -30,7 +32,6 @@
 #include "touch.h"
 #include "clock.h"
 #include "fine.h"
-#include "glyphs.h"
 #include "timed.h"
 #include "turn.h"
 #include "memory.h"
@@ -1579,67 +1580,6 @@ static void test_spu(void)
     PsyX_SPU_SetResample(PSYX_SPU_RESAMPLE_CONSOLE);
 }
 
-/* The port's glyphs (src/game/glyphs.c): every character the game's text
-   uses has one; text fitted to a box has its strokes' middles inside it,
-   half a pen from its sides (a tail below the line it stands on, never
-   past the tail's depth), and is as wide as measured. */
-static void test_glyphs(void)
-{
-    static const char all[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,:;!?'\"-+=/%()<>*#&_";
-    static PsyX_VectorStroke strokes[512];
-    const float pen = 0.8f;
-    int i, k, n;
-
-    for (i = 0; all[i]; i++)
-    {
-        char s[2] = { all[i], 0 };
-        int inside = 1;
-
-        CHECK(alphaville_glyph_has(all[i]));
-        n = alphaville_glyphs_fit(s, 10.0f, 20.0f, 4.0f, 6.0f, pen, 1.0f, strokes, 512);
-        CHECK(n > 0 && n <= 24);
-        for (k = 0; k < n && k < 512; k++)
-        {
-            const PsyX_VectorStroke *t = &strokes[k];
-            const float tail = 20.0f + (6.0f - pen) * ALPHAVILLE_GLYPH_TAIL / ALPHAVILLE_GLYPH_CAP + pen / 2 + 0.001f;
-
-            if (t->x0 < 10.0f + pen / 2 - 0.001f || t->x1 < 10.0f + pen / 2 - 0.001f || t->x0 > 14.0f - pen / 2 + 0.001f ||
-                t->x1 > 14.0f - pen / 2 + 0.001f || t->y0 < 20.0f + pen / 2 - 0.001f || t->y1 < 20.0f + pen / 2 - 0.001f ||
-                t->y0 > tail || t->y1 > tail)
-                inside = 0;
-        }
-        if (!inside)
-            printf("glyph %c: a stroke outside its box\n", all[i]);
-        CHECK(inside);
-    }
-    CHECK(alphaville_glyph_has(' ') && !alphaville_glyph_has(0x7F) && !alphaville_glyph_has(200));
-    /* a word: its ink as wide as the box it is fitted to, and as measured */
-    {
-        float x0 = 1e9f, x1 = -1e9f, unit;
-
-        n = alphaville_glyphs_fit("OIL TANK", 3.0f, 0.0f, 34.0f, 6.0f, pen, 1.0f, strokes, 512);
-        CHECK(n > 10);
-        for (k = 0; k < n; k++)
-        {
-            x0 = strokes[k].x0 < x0 ? strokes[k].x0 : x0;
-            x0 = strokes[k].x1 < x0 ? strokes[k].x1 : x0;
-            x1 = strokes[k].x0 > x1 ? strokes[k].x0 : x1;
-            x1 = strokes[k].x1 > x1 ? strokes[k].x1 : x1;
-        }
-        CHECK(x0 > 3.0f + pen / 2 - 0.01f && x0 < 3.0f + pen / 2 + 0.01f);
-        CHECK(x1 > 37.0f - pen / 2 - 0.01f && x1 < 37.0f - pen / 2 + 0.01f);
-        /* 7 letters and a space: 26 units, 7 pens, 5 gaps */
-        unit = (34.0f - 7 * pen - 5 * 1.0f) / (alphaville_glyph_width('O') * 6 + alphaville_glyph_width('I') +
-                                                 alphaville_glyph_width(' '));
-        CHECK(alphaville_glyphs_measure("OIL TANK", unit, pen, 1.0f) > 33.99f &&
-              alphaville_glyphs_measure("OIL TANK", unit, pen, 1.0f) < 34.01f);
-        /* more strokes than there is room for: counted, none written past it */
-        strokes[3].x0 = -77.0f;
-        CHECK(alphaville_glyphs_fit("OIL TANK", 3.0f, 0.0f, 34.0f, 6.0f, pen, 1.0f, strokes, 3) == n);
-        CHECK(strokes[3].x0 == -77.0f);
-    }
-}
-
 /* The touch controls' layout (touch.h), in a phone's, a tablet's, a
    desktop's and a narrow window, at each size and on each side: every
    control inside the window, none on another (their boxes apart), each
@@ -2417,7 +2357,6 @@ int main(int argc, char **argv)
     test_turn();
     test_draw_env();
     test_spu();
-    test_glyphs();
     test_touch();
     test_png();
     test_models(argv[1]);

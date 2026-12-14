@@ -326,7 +326,7 @@ new one ([android](android.md#the-lifecycle)).
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud,target,text` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud,target,filters` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -444,20 +444,19 @@ drawn so far, which `--trace-motion` counts by:
   (`far`), the view's size in the console's pixels (`widescreen`), the
   HUD's corners at the window's (`hud`) and its lines' width (`lines`),
   the 2D primitives whose textures were drawn sharp (`sprites`),
-  those drawn as the port's shapes, the pictures and the movie's quads
-  drawn filtered (`text`, `pictures`, `movies`: `shapes N pictures N movie
-  N` at the line's end),
   the player's aircraft from its whole model (`model`), the frames the
   trace keeps (`trace`), the sound's resampling (`resample`: 0 the
   console's, 1 linear, 2 sinc), what was drawn past the console's distances
   (`distance`: `past cells N faces N objects N models N effects N`, the
   ground's cells and their faces, the map's objects, the aircraft, ground
   units and missiles, and the effects); the flight's frames, updates
-  and logic steps so far (`framerate`, `logic`); and the whole model's
-  faces lit by the sun (`model=remastered`, `sunlit N`), the corners
-  lit per pixel (`lit corners N`), and the player's own model drawn for
-  the game's and its triangles (`replaced N triangles N`,
-  [models](models.md#your-own-model)). A change during play prints
+  and logic steps so far (`framerate`, `logic`); the pictures, the
+  text's primitives and the movie's quads drawn filtered (`pictures`,
+  `text`, `movies`: `pictures N text N movie N`); and the game's models
+  of the player's aircraft drawn, the player's own model drawn for them,
+  its triangles, those textured and those lit per pixel (`player N
+  replaced N triangles N textured N pixel N` at the line's end,
+  [models](models.md)). A change during play prints
   `setting: KEY=VALUE` when it is saved and `setting: KEY=VALUE in
   effect` when it is put in effect, before the frame it is drawn with.
 - `cost`: every frame drawn in the flight, its replay and the demo, what it
@@ -471,16 +470,9 @@ drawn so far, which `--trace-motion` counts by:
   moved, cleared), the pictures read back from the GPU, and the far
   ground's averaged copies made ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)).
   The `frame-cost` tests keep them within bounds ([testing](testing.md)).
-- `text`: with `text=vector`, every frame of a screen that has shapes,
-  `text: frame: screen 1|2 drawn N missed N` (the flight's HUD or the
-  menus: the primitives drawn as shapes, and those of a page with shapes
-  that had none); when a screen is left and at the end,
-  `text: missed: screen S page P u U v V w W h H: N`, each such part and
-  how many times; with `pictures` or `movies`, `filters: frame: pictures N
-  movie N` for each frame that draws any filtered. At the end, without
-  the option too: the primitives drawn as shapes in all, the furthest a
-  shape was drawn from its sprite's place and its ink past the sprite's
-  rectangle, in the console's pixels ([sharper 2D](hud-vector.md)).
+- `filters`: `filters: frame: pictures N text N movie N` for each frame
+  that draws any of them filtered (`pictures`, `text`, `movies`;
+  [2D filters](filters.md)).
 - `hud`: every frame drawn in the flight, the HUD's packets and where each
   is drawn: `hud: frame N: update|between share N turned 0|1 nose 0|1 X Y
   parts NAME.N X Y ...`, whether the view is turned and the HUD's middle
@@ -716,18 +708,6 @@ in every build ([the log](#the-log)).
 
 `--window WxH` opens the window at that size (in the screen's points)
 instead of 640x480: what each size draws can then be tested.
-
-### The shapes beside the sprites: `--glyph-sheet`
-
-`--glyph-sheet FILE.html` writes a page of every shape `text=vector` gives
-(the HUD's 286, the menus' fonts' 446) beside the game's sprite it stands
-for and over it, with each shape's numbers, a checkbox and a note a row and
-a button that copies the marked rows as text, then quits
-([sharper 2D](hud-vector.md#checking-the-shapes)). It reaches mission 1's
-briefing and flight itself (`--mission 1`, `--press cross:3,start:5`, and
-`--quit 120` should it not get there), each of which the command line may
-give otherwise, and gives the shapes whatever the setting. The page has the
-disc's pictures in it: it stays with the player.
 
 ### What a frame costs: `--frame-times`
 

@@ -17,20 +17,18 @@ normals (the port works them out).
 One flight flown twice, with the file (WORK/output.txt) and without it
 (the baseline), both with --log state,settings: "look", the look test's
 flight with the default model=original, the model seen from behind;
-"replay", a mission won and its replay with model=remastered, the whole
+"replay", a mission won and its replay with model=replay, the whole
 models.
 
   - the file is read and said: aircraft 0, its vertices and triangles;
   - the game's state is the baseline's;
-  - where the baseline draws the player's aircraft (look: the frames with
-    the model from behind, by its lit corners; replay: the frames with
-    its whole model lit), the file's model is drawn, once a frame, and
-    nowhere else; of its TRIANGLES triangles, those that face the camera,
+  - where the baseline draws the game's model of the player's aircraft
+    (look: the model from behind; replay: its whole models), the file's
+    model is drawn, once a frame, and nowhere else; of its TRIANGLES triangles, those that face the camera,
     1 to TRIANGLES - 1;
   - it takes the game's model's place: those frames have fewer meshes
     than the baseline's (the game's model is a mesh a face, the file's
-    one mesh), and none of the game's faces of it is lit (look: no lit
-    corners; replay: no face lit by the sun);
+    one mesh), and none of the game's models of it is drawn;
   - it is where the game's model is, and as large: the middle of its box,
     placed in the camera's space as its vertices are, is within APART of
     the game model's box's diagonal of that box's middle, placed as the
@@ -52,7 +50,7 @@ PICTURE = 8
 APART = 0.02               # the two boxes' middles are fitted together
 SIZE = (0.8, 1.25)         # the dart's box against an aircraft's, fitted by length
 FRAME = re.compile(r"settings: frame (\d+) at [\d.]+ s: .*?; meshes (\d+) .*? aircraft whole (\d) .*?"
-                   r"; sunlit (\d+) lit corners (\d+); replaced (\d+) triangles (\d+) textured (\d+) pixel (\d+)")
+                   r"; player (\d+) replaced (\d+) triangles (\d+) textured (\d+) pixel (\d+)")
 
 failures = []
 
@@ -208,15 +206,14 @@ def main():
         check(own["summary"] is not None and base["summary"] is not None, "the runs' counts said")
         sys.exit(1)
 
-    # the baseline's frames with the player's aircraft: lit corners (look,
-    # the model from behind) or faces lit by the sun (replay, model=remastered)
-    drawn = [b[4] > 0 if which == "look" else b[3] > 0 for b in base["frames"]]
+    # the baseline's frames with the game's model of the player's aircraft
+    drawn = [b[3] > 0 for b in base["frames"]]
     pairs = list(zip(own["frames"], base["frames"], drawn))
     there = [(o, b) for o, b, d in pairs if d]
-    check(len(there) > 100 and all(o[5] == 1 for o, b in there),
+    check(len(there) > 100 and all(o[4] == 1 for o, b in there),
           f"the file's model drawn once in each frame the game's is ({len(there)})")
-    check(all(o[5] == 0 for o, b, d in pairs if not d), "and in no other frame")
-    faces = [o[6] for o, b in there]
+    check(all(o[4] == 0 for o, b, d in pairs if not d), "and in no other frame")
+    faces = [o[5] for o, b in there]
     check(all(1 <= n < TRIANGLES for n in faces),
           f"its triangles that face the camera: {min(faces)} to {max(faces)} of {TRIANGLES}")
     # (the meshes are counted as they are drawn, a frame after they are
@@ -225,27 +222,30 @@ def main():
     check(fewer >= len(there) - 2 and all(o[1] == b[1] for o, b, d in pairs if not d),
           f"fewer meshes in those frames than with the game's model, one mesh for a mesh a face ({fewer} of "
           f"{len(there)}), the same in the others")
-    check(all(o[3] == 0 and o[4] == 0 for o in own["frames"]), "none of the game's faces of it lit")
+    check(all(o[3] == 0 for o in own["frames"]), "none of the game's models of it drawn")
     s = own["summary"]
     check(int(s.group(1)) >= len(there), f"over the run drawn {s.group(1)} times, {s.group(2)} triangles")
     check(float(s.group(3)) <= APART,
           f"its box's middle within {APART} of the game model's box of that one's ({s.group(3)})")
     check(SIZE[0] <= float(s.group(4)) and float(s.group(5)) <= SIZE[1],
           f"its box {s.group(4)} to {s.group(5)} of the game model's (within {SIZE[0]} to {SIZE[1]})")
-    check(base["summary"].group(1) == "0" and all(b[5] == 0 for b in base["frames"]),
+    check(base["summary"].group(1) == "0" and all(b[4] == 0 for b in base["frames"]),
           "without the file, nothing replaced")
 
-    # the texture: every triangle drawn with it, and lit per pixel (where
-    # the game lights the model, shading=pixel); none without one
+    # the texture: every triangle drawn with it, and lit per pixel where
+    # the game lights the model (look, shading=pixel; the whole models of
+    # the replay have fixed shades); none without one
     if kind == "textured":
         said = own["said"]
         check(said.group(3) == str(TRIANGLES) and said.group(4) == said.group(5) == str(PICTURE),
               f"its texture read: {said.group(3)} triangles with a picture of {said.group(4)}x{said.group(5)}")
-        check(all(o[7] == o[6] for o, b in there) and all(o[7] == 0 for o, b, d in pairs if not d),
-              f"each of its triangles drawn with it ({sum(o[7] for o, b in there)} over the frames)")
-        check(all(o[8] == o[7] for o, b in there), f"and lit per pixel ({sum(o[8] for o, b in there)})")
+        check(all(o[6] == o[5] for o, b in there) and all(o[6] == 0 for o, b, d in pairs if not d),
+              f"each of its triangles drawn with it ({sum(o[6] for o, b in there)} over the frames)")
+        lit = which == "look"
+        check(all(o[7] == (o[6] if lit else 0) for o, b in there),
+              f"and lit per pixel {'each' if lit else 'none, the model not lit'} ({sum(o[7] for o, b in there)})")
     else:
-        check(all(o[7] == 0 and o[8] == 0 for o in own["frames"]), "no texture, none lit per pixel")
+        check(all(o[6] == 0 and o[7] == 0 for o in own["frames"]), "no texture, none lit per pixel")
 
     if failures:
         sys.exit(1)

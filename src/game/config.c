@@ -6,17 +6,11 @@
 
 #include "../platform/settings.h"
 #include "config.h"
-#include "text.h"
 #include "view.h"
 
-/* model=replay or remastered: the player's aircraft behind it from its
-   whole model (src/game/replace/dat00/flt_main.c); anything else, the
-   game's own for that view. */
+/* model=replay: the player's aircraft behind it from its whole model
+   (src/game/replace/dat00/flt_main.c); anything else, the game's own. */
 int alphaville_model_replay;
-/* model=remastered: that whole model, wherever it is drawn, lit by the
-   sun as the game lights the model seen from behind, on normals worked
-   out from its faces (flt_main_models.inc; docs/models.md). */
-int alphaville_model_remastered;
 
 /* framerate=display: the flight drawn at the display's rate, frames between
    the game's (src/game/replace/dat00/flt_main.c); anything else, one frame
@@ -61,10 +55,14 @@ int alphaville_shading_pixel;
 int alphaville_distance_scale = 1;
 /* retarget=manual: the game never takes a live target from the player; it
    drops one only when it is destroyed or the HUD can no longer show it
-   (src/game/replace/dat00/hud_targets.c, hud_update_targets); auto (the
-   default): the game's own rule, which also drops a target off the screen
-   for a second while an enemy is on it. Read each time the HUD picks. */
+   (src/game/replace/dat00/hud_targets.c, hud_update_targets); original
+   (the default) and auto: the game's own rule, which also drops a target
+   off the screen for a second while an enemy is on it. The screen, in a
+   wide view: original, the console's share of the view (145/160 of its
+   half-width, 105/120 of its half-height); auto and manual, the whole
+   view but 15 pixels at each side. Read each time the HUD picks. */
 int alphaville_retarget_manual;
+int alphaville_retarget_original = 1;
 
 /* The game's rows of the settings' table (src/platform/settings.h), in the
    menu's order, the platform's placed among them. */
@@ -111,14 +109,16 @@ static const AlphavilleSettingInfo config_rows[] = {
       "The HUD's lines in the flight. thin: half a console's pixel wide, at the window's "
       "resolution. console: a console's pixel wide." },
     ALPHAVILLE_SETTING_PLATFORM("sprites"),
-    { "text", "Graphics", { "console", "vector" }, ALPHAVILLE_SETTING_FRAME, apply_text,
-      "The HUD's and the menus' text and numbers. console: the game's own, from its textures, a "
-      "texel a square. vector: redrawn as Alphaville's own letters, in strokes as sharp as the "
-      "window, where the game draws them." },
     { "pictures", "Graphics", { "console", "smooth", "scale2x" }, ALPHAVILLE_SETTING_FRAME, apply_pictures,
       "The menus' pictures (the title, the briefings, the hangar). console: their texels as squares "
       "(as sprites draws them). smooth: the texels about each pixel blended. scale2x: each texel as "
       "four quarters that fill the steps of diagonal edges, a pixel-art filter." },
+    { "text", "Graphics", { "console", "smooth", "scale2x" }, ALPHAVILLE_SETTING_FRAME, apply_text,
+      "The HUD's and the menus' text and numbers, and the other small 2D pieces drawn from the "
+      "game's textures (marks, labels, icons), in the flight and in the menus. console: their "
+      "texels as squares (as sprites draws them). smooth: the texels about each pixel blended. "
+      "scale2x: each texel as four quarters that fill the steps of diagonal edges, a pixel-art "
+      "filter." },
     { "movies", "Graphics", { "console", "smooth", "cubic" }, ALPHAVILLE_SETTING_FRAME, apply_movies,
       "The movies' pictures, 320x160 on the disc. console: each pixel a square. smooth: the four "
       "pixels about each of the window's blended (bilinear). cubic: the sixteen about it "
@@ -130,11 +130,10 @@ static const AlphavilleSettingInfo config_rows[] = {
       "In a window that is not 4:3: edges puts the HUD's corners (fuel, radar, map, damage, "
       "missiles, time) in the window's corners; center keeps the whole HUD around the console's "
       "320x240." },
-    { "model", "Graphics", { "original", "replay", "remastered" }, ALPHAVILLE_SETTING_FRAME, apply_model,
+    { "model", "Graphics", { "original", "replay" }, ALPHAVILLE_SETTING_FRAME, apply_model,
       "The player's aircraft seen from behind it. original: the game's model for that view, with "
       "moving control surfaces, but no faces below or ahead of it. replay: its whole model, as the "
-      "replays draw it, complete from every side. remastered: the whole model, lit by the sun as "
-      "the original is (with vertices=native), there and in the replays." },
+      "replays draw it, complete from every side." },
     { "framerate", "Graphics", { "console", "display" }, ALPHAVILLE_SETTING_STEP, apply_framerate,
       "The flight's frames. console: one for each of the game's, 30 a second. display: as many "
       "as the display shows, drawn between the game's, whose logic keeps its 30 a second." },
@@ -146,11 +145,13 @@ static const AlphavilleSettingInfo config_rows[] = {
       "ground to 17 cells and aircraft to half that. far: twice as far, the haze moved back with "
       "it. farther: four times. You see targets sooner, so it changes the game's balance; farther "
       "takes a faster computer." },
-    { "retarget", "Gameplay", { "auto", "manual" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
-      "How the target changes without a press of the target button. auto: as the game does, "
-      "which also takes a target that is off the screen for a second while an enemy is on it, "
-      "and picks that enemy. manual: as later Ace Combat games, the target is yours until it is "
-      "destroyed; then the nearest enemy ahead is picked." },
+    { "retarget", "Gameplay", { "original", "auto", "manual" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
+      "How the target changes without a press of the target button. The game takes a target "
+      "that is off the screen for a second while an enemy is on it, and picks that enemy. "
+      "original: the screen is the console's share of the view, so a target is dropped as far "
+      "from the edge, in proportion, as on the console. auto: the screen is the whole view. "
+      "manual: as later Ace Combat games, the target is yours until it is destroyed; then the "
+      "nearest enemy ahead is picked." },
     ALPHAVILLE_SETTING_PLATFORM("resample"),
     ALPHAVILLE_SETTING_PLATFORM("touch"),
     ALPHAVILLE_SETTING_PLATFORM("touchlayout"),
@@ -210,6 +211,17 @@ static void apply_pictures(void)
                                                                             : 0);
 }
 
+static void apply_text(void)
+{
+    /* text=smooth or scale2x: the HUD's and the menus' text, the 2D
+       primitives narrower than a picture, filtered as the pictures are
+       (view.c gives PsyCross the filter in the flight and the menus);
+       anything else, as sprites draws them. */
+    alphaville_view_text(alphaville_setting_is("text", "smooth")    ? PSYX_PICTURE_SMOOTH
+                         : alphaville_setting_is("text", "scale2x") ? PSYX_PICTURE_SCALE2X
+                                                                    : 0);
+}
+
 /* PsyCross's own textures' filter, one for them all (read as they are
    drawn): with movie the movies' (movies=smooth or cubic filtered,
    anything else the nearest pixel), set when the setting changes and
@@ -231,17 +243,9 @@ static void apply_movies(void)
     alphaville_custom_filter(1);
 }
 
-static void apply_text(void)
-{
-    /* text=vector: the HUD's and the menus' text as the port's strokes;
-       anything else, the game's textures. */
-    alphaville_text_apply(alphaville_setting_is("text", "vector"));
-}
-
 static void apply_model(void)
 {
-    alphaville_model_remastered = alphaville_setting_is("model", "remastered");
-    alphaville_model_replay = alphaville_model_remastered || alphaville_setting_is("model", "replay");
+    alphaville_model_replay = alphaville_setting_is("model", "replay");
 }
 
 static void apply_framerate(void)
@@ -265,4 +269,5 @@ static void apply_filtering(void)
 static void apply_retarget(void)
 {
     alphaville_retarget_manual = alphaville_setting_is("retarget", "manual");
+    alphaville_retarget_original = alphaville_setting_is("retarget", "original");
 }
