@@ -323,6 +323,17 @@ void alphaville_view_margin_line(void)
     alphaville_view_margin_lines++;
 }
 
+unsigned int alphaville_view_margin_clouds_reached;
+unsigned int alphaville_view_margin_clouds_short;
+
+void alphaville_view_margin_clouds(int reached)
+{
+    if (reached)
+        alphaville_view_margin_clouds_reached++;
+    else
+        alphaville_view_margin_clouds_short++;
+}
+
 /* The hangar's stat bars, their frame and their labels, which the game
    draws from the console's left edge (brief_main.c, acsel_draw_gauges): placed
    as the HUD's corners are, by the hud setting, at the window's lower left
