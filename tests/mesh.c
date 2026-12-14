@@ -840,6 +840,14 @@ static int test_gpu(void)
         printf("alphaville-test: skipped: no display (%s)\n", SDL_GetError());
         return 0;
     }
+#ifdef PSYX_GLES3
+    /* asked for before the window is made, as PsyCross does: SDL chooses the
+       window's EGL configuration as it makes it (macOS's EGL through ANGLE
+       refuses an ES 3 context on one chosen otherwise) */
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 0);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_ES);
+#endif
     probe = SDL_CreateWindow("mesh", 0, 0, 64, 64, SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN);
     if (!probe)
     {
@@ -1328,6 +1336,95 @@ static int test_gpu(void)
         CHECK(far_white * 10 >= far_all * 9);
         CHECK(found2 == found1);
         CHECK(other2 > other1);
+    }
+
+    /* The far copies' smallest levels, those of the farthest ground: the
+       checker of single texels, white and not drawn, on small quads facing
+       the camera, its 64 texels across 4, 2 and 1 pixels, drawn from
+       levels 4, 5 and 6 of its copy (each texel 16 to 64 of the copy's
+       first). Every level past the first is half white, half not drawn, so
+       each pixel drawn is an even half of white over the black behind it.
+       Some GLs of OpenGL ES refuse those levels' storage where it is asked
+       for level by level (more layers than their 3D textures' side at that
+       level): the texture incomplete, the quads black, or a phone's memory
+       as it was (static). The copies' layers the GL gave storage for, and
+       no upload refused. */
+    {
+        static u_short checker[64 * 64];
+        static const float sides[3] = { 4.0f, 2.0f, 1.0f }; /* pixels */
+        RECT16 at = { TEX_X + 64, TEX_Y, 64, 64 };
+        long drawn[3] = { 0, 0, 0 }, half[3] = { 0, 0, 0 };
+        unsigned int errors = 0;
+        const int layers = PsyX_Mesh_FarStorage(&errors);
+        int size, k = 0, gx, gy;
+        MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+        for (y = 0; y < 64; y++)
+            for (x = 0; x < 64; x++)
+                checker[y * 64 + x] = ((x ^ y) & 1) ? 0xFFFF : 0;
+        LoadImage(&at, (u_long *)checker);
+        DrawSync(0);
+        SetRotMatrix(&id);
+        SetTransMatrix(&id);
+        PsyX_Mesh_SetAverage(1);
+        ClearOTag(arena.ot[1], OT_SLOTS);
+        /* a band of the screen for each size, 16 by 8 quads 40 pixels
+           apart, 1000 ahead (a pixel of the target is 1000 / GEOM_H / 4) */
+        for (size = 0; size < 3; size++)
+            for (gy = 0; gy < 8; gy++)
+                for (gx = 0; gx < 16; gx++, k++)
+                {
+                    const float unit = 1000.0f / GEOM_H / 4.0f;
+                    const float cx = (gx - 7.5f) * 40.0f * unit, cy = ((size - 1) * 300.0f + (gy - 3.5f) * 30.0f) * unit;
+                    const float half_side = sides[size] * 0.5f * unit;
+
+                    memset(v, 0, sizeof v);
+                    for (i = 0; i < 4; i++)
+                    {
+                        v[i].x = cx + ((i & 1) ? half_side : -half_side);
+                        v[i].y = cy + ((i & 2) ? half_side : -half_side);
+                        v[i].z = 1000.0f;
+                        v[i].r = v[i].g = v[i].b = 255;
+                        v[i].u = (unsigned char)((i & 1) ? 128 : 64);
+                        v[i].v = (unsigned char)((i & 2) ? 64 : 0);
+                    }
+                    PsyX_Mesh_Polygon(&arena.mesh[k], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+                    addPrim(arena.ot[1], &arena.mesh[k]);
+                }
+        frame(arena.ot[1]);
+        a = picture(&w, &h);
+        PsyX_EndScene();
+        PsyX_Mesh_SetAverage(0);
+        for (y = 0; y < h; y++)
+        {
+            /* the band: the picture's rows from the bottom */
+            const int band = (h - 1 - y) * 3 / h;
+
+            for (x = 0; x < w; x++)
+            {
+                const unsigned char *q = a + ((size_t)y * w + x) * 4;
+
+                if (!(q[0] | q[1] | q[2]))
+                    continue;
+                drawn[band]++;
+                half[band] += q[0] >= 96 && q[0] <= 160 && abs(q[0] - q[1]) <= 8 && abs(q[0] - q[2]) <= 8;
+            }
+        }
+        free(a);
+        printf("mesh: gpu: the far copies' smallest levels: %d layers given storage, %u uploads refused; quads "
+               "of the checker 4, 2 and 1 pixels wide: %ld, %ld and %ld pixels drawn, %ld, %ld and %ld of them "
+               "an even half\n",
+               layers, errors, drawn[0], drawn[1], drawn[2], half[0], half[1], half[2]);
+        CHECK(layers >= 64);
+        CHECK(errors == 0);
+        for (size = 0; size < 2; size++)
+        {
+            CHECK(drawn[size] >= 128 * (long)(sides[size] * sides[size]) / 2);
+            CHECK(half[size] * 10 >= drawn[size] * 9);
+        }
+        /* a quad of one pixel covers the middle of one pixel or two, or none */
+        CHECK(drawn[2] >= 64);
+        CHECK(half[2] * 10 >= drawn[2] * 9);
     }
 
     /* Depths (PsyX_Mesh_Depth). A table drawn in the wrong order: a green

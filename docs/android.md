@@ -55,7 +55,12 @@ their ES form beside them. What differs:
 
 - the far copies (the textures the GPU averages for distant ground) are
   half floats (`GL_RGBA16F`), as ES 3.0 does not render to 16-bit
-  normalized textures;
+  normalized textures, and their texture is given its storage with
+  `glTexStorage3D`, every level at once: some ES drivers refuse the
+  smaller levels of an array texture of many layers asked for one by
+  one, which left the farthest ground black or showing static; where
+  a driver still refuses, the copies get fewer layers, or none and the
+  far ground is averaged texel by texel, and the log says so;
 - reading the screen back (pictures, the frame report) is a plain
   `glReadPixels`, without pixel buffers;
 - the frame report's GPU times use `GL_EXT_disjoint_timer_query` where the
@@ -67,6 +72,40 @@ a web build with WebGL 2. CI's OpenGL ES 3.0 job builds the development
 build so on Linux and runs its tests with Mesa's software ES 3, where
 `mesh-gpu` draws its pictures and must not be skipped. The same build on a
 desktop is how a renderer change is tested for Android without a device.
+
+On macOS the build draws through an ES library of its own: ANGLE's or
+SwiftShader's `libEGL.dylib` and `libGLESv2.dylib`, such as the Android
+emulator's (`emulator/lib64/gles_angle` in the SDK; SwiftShader's are the
+`libswiftshader_` ones there, to be copied to those two names). The ES
+headers are the Khronos ones (the NDK's sysroot has `GLES2`, `GLES3`,
+`KHR` and `EGL`: copied to a folder of their own, as the sysroot's other
+headers are Android's):
+
+```
+cmake -S . -B build-gles -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_GLES=ON \
+  -DGLES_LIBRARY=$ES/libGLESv2.dylib -DCMAKE_C_FLAGS=-I$HEADERS -DCMAKE_CXX_FLAGS=-I$HEADERS
+cmake --build build-gles
+SDL_VIDEO_EGL_DRIVER=$ES/libEGL.dylib SDL_VIDEO_GL_DRIVER=$ES/libGLESv2.dylib \
+  SDL_OPENGL_ES_DRIVER=1 DYLD_LIBRARY_PATH=$ES \
+  build-gles/tests/alphaville_mesh build-gles/tests/work/mesh --gpu
+```
+
+The emulator's `libGLESv2.dylib` names itself `./libGLESv2.dylib`, which
+`DYLD_LIBRARY_PATH` finds for a program run directly; for ctest, whose
+scripts run through tools that drop it, each executable is pointed at it
+by its build's rpath instead (`-DCMAKE_BUILD_RPATH=$ES`, then
+`install_name_tool -change ./libGLESv2.dylib @rpath/libGLESv2.dylib`
+on `alphaville` and `tests/alphaville_mesh` after each link), with the
+`SDL_` variables set.
+
+SwiftShader is stricter than Mesa in places: it refused the far copies'
+smaller levels asked for one by one, which Mesa took. Two kinds of
+`mesh-gpu`'s checks fail on both libraries without a fault of the
+renderer's: those of the white triangle read from the window (its
+picture as macOS scales the hidden window), and with SwiftShader, whose
+arithmetic differs in the last bits, two bounds on sharp 2D at 4.5 times
+(5 of 255 off, 3 allowed). The far copies give the desktop's numbers on
+both, and sharp 2D with ANGLE.
 
 Antialiasing (the `edges` setting) is multisampling, which every ES 3.0
 GPU has; on a phone four samples at the screen's size cost more than on a
