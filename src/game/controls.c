@@ -101,7 +101,6 @@ static const AlphavilleHotkey controls_hotkeys[] = {
     { "model", "=" },
     { "depthbuffer", "" },
     { "pixellighting", "" },
-    { "farbits", "" },
     { "sharpbilinear", "" },
     { "drawdistance", "" },
     { "retarget", "" },

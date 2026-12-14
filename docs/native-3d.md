@@ -96,7 +96,7 @@ earth's curve at its own place, the frames between placed from the poses
 
 Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d-released-2026-12-11)),
 done as [settings](settings.md): shading per pixel (`pixellighting=on`, the
-default, [below](#shading-per-pixel-done)), far textures averaged (`mipmapping=on`) and the
+default, [below](#shading-per-pixel-done)), far textures averaged (`mipmapping=16`) and the
 meshes drawn by their depths (`depthbuffer=on`), both the default
 ([below](#far-textures-and-depths-done)), texture filtering
 (`bilinear=on`), smooth edges (`msaa=on`, the default since the
@@ -541,7 +541,7 @@ refresh rate in a large window, `msaa=off` gives the time back.
 
 ### Far ground filtered
 
-With `bilinear=on` and `mipmapping=on`, the far ground was averaged
+With `bilinear=on` and `mipmapping=16`, the far ground was averaged
 from the nearest texels: each of the places it takes in the texture was
 one texel, and as the ground moved each stepped from one texel to the
 next at once, so the filtered far ground shimmered where the near ground
@@ -730,7 +730,7 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   have the copies (70 faces change in the test's twelve seconds low over
   them), mission 12's hills none, which is why they looked stable; mission
   1's sea has none either, so the ground's tests never saw it. With
-  `mipmapping=on` a face has the whole picture at every distance (no face
+  `mipmapping=16` a face has the whole picture at every distance (no face
   changes: the `texels-far` test).
 - **Which needs the far ground averaged.** PsyCross now averages a mesh's
   texture where it is drawn smaller than it is: a pixel that covers more

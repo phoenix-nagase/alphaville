@@ -646,7 +646,7 @@ if(Python3_FOUND)
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same flight in mission 2's mountains, whose far faces have a
     # half-size copy of their texture in the game: with the default
-    # (mipmapping=on) no face changes its texture as it comes closer, and no
+    # (mipmapping=16) no face changes its texture as it comes closer, and no
     # place jumps; with mipmapping=off the far faces have the copy, as the
     # game's, and the check counts the faces that change (tests/texels.py).
     set(_texels2 "--mission;2;--fly;--quit;14;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/low.txt")
@@ -676,14 +676,14 @@ if(Python3_FOUND)
         "-DEXPECT=mission 16 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # The same with the far copies at 8 bits a channel (farbits=8): the
+    # The same with the far copies at 8 bits a channel (mipmapping=8): the
     # river's few bright texels among undrawn ones, the faintest shares the
     # copies' smallest levels keep, still averaged.
     add_test(NAME far-picture-8 COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/far-picture-8
         "-DARGS=${_water};${_work}/far-picture-8/shots:0.5"
         "-DBASELINE=${_water};${_work}/far-picture-8/baseline-shots:0.5"
-        "-DSETTINGS=mipmapping=off" "-DBASELINE_SETTINGS=farbits=8"
+        "-DSETTINGS=mipmapping=off" "-DBASELINE_SETTINGS=mipmapping=8"
         "-DEXPECT=mission 16 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)

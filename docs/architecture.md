@@ -1814,7 +1814,7 @@ marked, for `--log settings`.
 
 **Far textures and depths** are the fork's too
 ([what they are for](native-3d.md#far-textures-and-depths-done)).
-`PsyX_Mesh_SetAverage(1)` (`mipmapping=on`) averages a mesh's texture where
+`PsyX_Mesh_SetAverage(1)` (`mipmapping=16`) averages a mesh's texture where
 it is drawn smaller than it is: the fragment shader takes how far the
 place in the texture moves from a pixel to the next, across and down, and
 where either is more than a texel it fetches the texels at two places a
