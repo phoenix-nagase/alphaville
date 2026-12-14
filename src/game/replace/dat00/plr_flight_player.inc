@@ -116,7 +116,7 @@ static int player_target[3];
 unsigned int alphaville_player_same, alphaville_player_summed, alphaville_player_left;
 /* The mode's step count at the first game step that was not the game's
    own, in this flight; -1 for none. */
-int alphaville_player_first = -1;
+ALPHAVILLE_SHARED int alphaville_player_first = -1;
 /* Shares stepped, and frames drawn from them. */
 unsigned int alphaville_player_shares, alphaville_player_placed;
 

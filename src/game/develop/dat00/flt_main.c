@@ -328,7 +328,7 @@ static void develop_frame_logged(void)
 
 /* --log clock: the game's step counts against the logic's clock
    (src/game/clock.h), by the clock's own tests: each count's time at a
-   multiple of 30 (a second of the game's), said in the logic step it lies
+   multiple of the game's steps a second (30, 25 for PAL), said in the logic step it lies
    in, and a count the game set (a phase or a stage begun), said at the end
    of the step that did. Not while paused, when the counts stand. */
 static int *const clock_counts[] = { &sys_frame_count, &flt_phase_time, &plr_stage_time };
@@ -376,12 +376,13 @@ static void develop_logic_step(void)
     for (i = 0; i < 3; i++)
     {
         int count = *clock_counts[i];
-        int at = (count + 29) / 30 * 30;
+        int second = alphaville_clock_steps();
+        int at = (count + second - 1) / second * second;
 
         clock_before[i] = count;
         if (!(alphaville_develop_log & ALPHAVILLE_LOG_CLOCK) || clock_paused || count < 0)
             continue;
-        if (alphaville_clock_every(count, 30, 0) && clock_said[i] != at)
+        if (alphaville_clock_every(count, second, 0) && clock_said[i] != at)
         {
             clock_said[i] = at;
             alphaville_develop_clock(clock_names[i], 0, at, alphaville_clock_time());

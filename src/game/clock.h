@@ -1,7 +1,9 @@
 /* The logic's clock (docs/architecture.md, "The clock").
 
    The game's logic has no time in it: it runs one step at a time, a 30th of
-   a second, and counts the steps (sys_frame_count, flt_phase_time,
+   a second (a 25th in the PAL releases, Europe, France and Germany: their
+   steps are the 50 Hz display's every other frame, as USA's are the 60 Hz
+   one's), and counts the steps (sys_frame_count, flt_phase_time,
    plr_stage_time). The port runs logic steps of another length, dt game
    steps each (1/2 at 60 a second, 5/24 at 144), and keeps the fraction of
    a game step that the game's counts cannot hold: the time of a count is
@@ -73,6 +75,11 @@ double alphaville_clock_time_end(void);
 int alphaville_clock_crossed(int count, int n);
 int alphaville_clock_every(int count, int period, int offset);
 
+/* The game's steps a second: 30, or 25 for a PAL release (release.c sets
+   it when the disc is known); what follows takes a game step to be that. */
+void alphaville_clock_set_steps(int steps);
+int alphaville_clock_steps(void);
+
 /* A frame of the display's took `seconds`, at its refresh rate of `rate`
    a second: the logic step it makes, num/den game steps, den = rate * 64
    so that whole frames of the display's add up to game steps exactly.
@@ -80,7 +87,7 @@ int alphaville_clock_every(int count, int period, int offset);
 
    - ALPHAVILLE_FRAME_ON_TIME: within a tenth of the display's period, which
      the swap's wait comes back a little early or late from: exactly one
-     frame of the display's (30/rate), so that the steps keep the display's
+     frame of the display's (30/rate, 25/rate for PAL), so that the steps keep the display's
      count rather than drifting by a frame now and then;
    - ALPHAVILLE_FRAME_MEASURED: its time, in parts of 1/(64 x rate) of a
      game step, 1/1920 of a frame of the display's (frames dropped, vertical sync off, a display that varies);

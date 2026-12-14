@@ -3,10 +3,12 @@
 #
 #   cmake -DALPHAVILLE=... -DWORK=... -DARGS="--mission;5;..." -DEXPECT=...
 #         [-DSEQUENCE=...] [-DCHECK=...] [-DSETTINGS=...] [-DBASELINE=...]
-#         [-DBASELINE_SETTINGS=...] [-DPREPARE=...]
+#         [-DBASELINE_SETTINGS=...] [-DPREPARE=...] [-DBEFORE=...] [-DDISC=EUR]
 #         -P run.cmake
 #
-# The disc image is ALPHAVILLE_TEST_DISC's; without one the test is skipped.
+# The disc image is ALPHAVILLE_TEST_DISC's (USA's); with DISC, the release's
+# own, ALPHAVILLE_TEST_DISC_EUR, _FRA, _GER, _JPN or _JPN1 (docs/testing.md).
+# Without one the test is skipped.
 # EXPECT is a regular expression the output must match. SEQUENCE, if given,
 # is the list of mission ends ("1", "15L" for a landing) the output must
 # start with, in that order. CHECK, if given, is a command run afterwards
@@ -14,17 +16,25 @@
 # the list of alphaville.cfg's lines ("widescreen=off") the game starts
 # with (docs/settings.md). PREPARE, if given, is a command run before the
 # game with the run's folder of settings as its last argument, to put
-# files of the test's there (not the baseline's). BASELINE, if given, is the arguments of a
+# files of the test's there (not the baseline's). BEFORE, if given, is the
+# arguments of a run in the same folder of settings before the test's, its
+# output in WORK/before.txt (a save written, for the test's run to read
+# back). BASELINE, if given, is the arguments of a
 # second run, for the check to compare with: its settings in a folder of
 # their own (the defaults, or BASELINE_SETTINGS' lines), its output in
 # WORK/baseline.txt, and
 # WORK/baseline-shots for its frames, if it takes any. Any crash or report from
 # AddressSanitizer or UndefinedBehaviorSanitizer fails.
 
-if(NOT DEFINED ENV{ALPHAVILLE_TEST_DISC} OR "$ENV{ALPHAVILLE_TEST_DISC}" STREQUAL "")
-    message("alphaville-test: skipped: ALPHAVILLE_TEST_DISC names no disc image")
+set(disc_var ALPHAVILLE_TEST_DISC)
+if(DEFINED DISC AND NOT DISC STREQUAL "USA")
+    set(disc_var ALPHAVILLE_TEST_DISC_${DISC})
+endif()
+if(NOT DEFINED ENV{${disc_var}} OR "$ENV{${disc_var}}" STREQUAL "")
+    message("alphaville-test: skipped: ${disc_var} names no disc image")
     return()
 endif()
+set(disc "$ENV{${disc_var}}")
 
 file(REMOVE_RECURSE ${WORK})
 file(MAKE_DIRECTORY ${WORK} ${WORK}/shots ${WORK}/baseline-shots)
@@ -42,8 +52,18 @@ if(DEFINED PREPARE)
     endif()
 endif()
 
+if(DEFINED BEFORE)
+    execute_process(
+        COMMAND ${ALPHAVILLE} --fast --disc ${disc} ${BEFORE}
+        OUTPUT_VARIABLE fout ERROR_VARIABLE ferr RESULT_VARIABLE frc)
+    file(WRITE ${WORK}/before.txt "${fout}${ferr}")
+    if(NOT frc EQUAL 0)
+        message(FATAL_ERROR "the run before ended with ${frc} (${WORK}/before.txt):\n${ferr}")
+    endif()
+endif()
+
 execute_process(
-    COMMAND ${ALPHAVILLE} --fast --disc $ENV{ALPHAVILLE_TEST_DISC} ${ARGS}
+    COMMAND ${ALPHAVILLE} --fast --disc ${disc} ${ARGS}
     OUTPUT_VARIABLE out ERROR_VARIABLE err RESULT_VARIABLE rc)
 file(WRITE ${WORK}/output.txt "${out}${err}")
 
@@ -59,7 +79,7 @@ if(DEFINED BASELINE)
         file(WRITE ${WORK}/baseline-prefs/alphaville.cfg "${lines}\n")
     endif()
     execute_process(
-        COMMAND ${ALPHAVILLE} --fast --disc $ENV{ALPHAVILLE_TEST_DISC} ${BASELINE}
+        COMMAND ${ALPHAVILLE} --fast --disc ${disc} ${BASELINE}
         OUTPUT_VARIABLE bout ERROR_VARIABLE berr RESULT_VARIABLE brc)
     file(WRITE ${WORK}/baseline.txt "${bout}${berr}")
     if(NOT brc EQUAL 0)

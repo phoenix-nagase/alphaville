@@ -43,6 +43,7 @@ jobs:
           --repo "$GITHUB_REPOSITORY" --draft --verify-tag
           --title "Alphaville $VERSION" --generate-notes
           --notes "A native port of Ace Combat 2: you need your own disc image
-          of the game, the USA release. Each archive holds a README.txt that
+          of the game, any of its releases (USA, Europe, France, Germany,
+          Japan). Each archive holds a README.txt that
           says how to start it, the controls, and where the settings and
           saves go."

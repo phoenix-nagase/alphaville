@@ -40,6 +40,9 @@ defaults:
 | | numpad 4, 6, 8, 2 | right stick | | look around | |
 | | numpad 5, B | R3 | | look back | |
 
+The menus' buttons are the USA release's. The European and the Japanese
+releases, as on the console, choose with ○ and go back with △, ✕ or □.
+
 original+camera has the original's buttons, the right stick and the keys
 looking around as in modern, R3 looking back and L3 changing the view.
 The original has none of the look, and △ is the game's.

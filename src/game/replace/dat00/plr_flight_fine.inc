@@ -90,7 +90,7 @@ enum
 #define FINE_MOST 64
 
 static const int fine_slots[FINE_KINDS] = { 64, 16, 64, 32, 64 };
-static AlphavilleFine fine_things[FINE_KINDS][FINE_MOST];
+AlphavilleFine alphaville_fine_things[FINE_KINDS][FINE_MOST]; /* one for every release (replace.h) */
 /* What tells a thing from another in its slot: a round's and a missile's
    age, a piece's life, a sprite's age, an actor's model. */
 static int fine_key[FINE_KINDS][FINE_MOST];
@@ -130,7 +130,7 @@ static void fine_log_all(void)
     {
         for (i = 0; i < fine_slots[kind]; i++)
         {
-            const AlphavilleFine *q = &fine_things[kind][i];
+            const AlphavilleFine *q = &alphaville_fine_things[kind][i];
 
             if (q->live)
                 alphaville_develop_fine("at", alphaville_fine_time(), fine_names[kind], i, q->n, q->at,
@@ -148,7 +148,7 @@ static void fine_move_all(double part)
     for (kind = 0; kind < FINE_KINDS; kind++)
     {
         for (i = 0; i < fine_slots[kind]; i++)
-            alphaville_fine_move(&fine_things[kind][i]);
+            alphaville_fine_move(&alphaville_fine_things[kind][i]);
     }
 }
 
@@ -156,7 +156,7 @@ static void fine_move_all(double part)
    arrived or not when it is the thing it was. */
 static void fine_seat(int kind, int i, int same, int key, int n, const AlphavilleFineSeat *v)
 {
-    AlphavilleFine *q = &fine_things[kind][i];
+    AlphavilleFine *q = &alphaville_fine_things[kind][i];
     int values[ALPHAVILLE_FINE_VALUES], k;
 
     same = same && q->live;
@@ -228,7 +228,7 @@ static void rounds_seat(void)
 
         if (!(r->flags & 0x100))
         {
-            alphaville_fine_drop(&fine_things[FINE_ROUNDS][i]);
+            alphaville_fine_drop(&alphaville_fine_things[FINE_ROUNDS][i]);
             continue;
         }
         v[0] = fine_value(r->x, flies ? r->vel_x : 0);
@@ -310,7 +310,7 @@ static void missiles_seat(void)
 
         if (!(b->flags & 0x100))
         {
-            alphaville_fine_drop(&fine_things[FINE_MISSILES][i]);
+            alphaville_fine_drop(&alphaville_fine_things[FINE_MISSILES][i]);
             continue;
         }
         missile_step(b, v);
@@ -330,7 +330,7 @@ static void debris_seat(void)
 
         if (!(d->flags & 0x100))
         {
-            alphaville_fine_drop(&fine_things[FINE_DEBRIS][i]);
+            alphaville_fine_drop(&alphaville_fine_things[FINE_DEBRIS][i]);
             continue;
         }
         v[0] = fine_value(d->x, moves ? d->vx : 0);
@@ -367,7 +367,7 @@ static void sprites_seat(void)
         /* the player's shadow (3) is put under the aircraft each frame */
         if (!(s->flags & 0x100) || (s->flags & 0xF) == 3)
         {
-            alphaville_fine_drop(&fine_things[FINE_SPRITES][i]);
+            alphaville_fine_drop(&alphaville_fine_things[FINE_SPRITES][i]);
             continue;
         }
         v[0] = fine_value(s->x, drifts ? 0x2000 : 0);
@@ -588,7 +588,7 @@ static void actors_seat(void)
     for (i = 1; i < fine_slots[FINE_ACTORS]; i++)
     {
         const Actor *o = obj_table[i];
-        AlphavilleFine *q = &fine_things[FINE_ACTORS][i];
+        AlphavilleFine *q = &alphaville_fine_things[FINE_ACTORS][i];
         AlphavilleFineSeat v[6];
         int rot[3], *move = moved[i], same, moves;
 
@@ -723,12 +723,12 @@ void alphaville_fine_replay(void (*load)(void))
     fine_step_before();
     load();
     for (i = 0; i < fine_slots[FINE_ROUNDS]; i++)
-        alphaville_fine_drop(&fine_things[FINE_ROUNDS][i]);
+        alphaville_fine_drop(&alphaville_fine_things[FINE_ROUNDS][i]);
     for (i = 0; i < fine_slots[FINE_MISSILES]; i++)
-        alphaville_fine_drop(&fine_things[FINE_MISSILES][i]);
+        alphaville_fine_drop(&alphaville_fine_things[FINE_MISSILES][i]);
     for (i = 0; i < fine_slots[FINE_ACTORS]; i++)
     {
-        alphaville_fine_drop(&fine_things[FINE_ACTORS][i]);
+        alphaville_fine_drop(&alphaville_fine_things[FINE_ACTORS][i]);
         actor_was[i] = 0;
     }
     debris_seat();
@@ -988,7 +988,7 @@ void alphaville_fine_place(int share, unsigned int *between, unsigned int *newes
     {
         for (i = 0; i < fine_slots[kind]; i++)
         {
-            const AlphavilleFine *q = &fine_things[kind][i];
+            const AlphavilleFine *q = &alphaville_fine_things[kind][i];
             FinePlace *p = &fine_drawn[kind][i];
             double v[ALPHAVILLE_FINE_VALUES];
             int k, kept;

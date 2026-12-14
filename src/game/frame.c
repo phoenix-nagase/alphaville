@@ -25,9 +25,9 @@ static void sound_log(int vblanks)
     static int last;
     PsyX_SPUStats stats;
 
-    if (vblanks / 60 == last)
+    if (vblanks / alphaville_release_vblanks() == last)
         return;
-    last = vblanks / 60;
+    last = vblanks / alphaville_release_vblanks();
 
     PsyX_SPU_GetStats(&stats);
     printf("sound %d: frames %d voices %d peak %d rms %d cd peak %d rms %d queued %d ms\n",
@@ -40,6 +40,7 @@ static void sound_log(int vblanks)
 #include "extras.h"
 #include "frame.h"
 #include "frame_report.h"
+#include "release.h"
 #include "view.h"
 #include "../platform/settings.h"
 #include <stdio.h>
@@ -76,8 +77,9 @@ void alphaville_frame_unwaited(int on)
 }
 
 /* The time owed to the game, in seconds: what passed since the last
-   update, less the updates' 30ths. An update is due when it reaches one. */
-#define UPDATE_TIME (1.0 / 30)
+   update, less the updates' 30ths (25ths for PAL). An update is due when
+   it reaches one. */
+#define UPDATE_TIME (1.0 / alphaville_release_steps())
 static double owed;
 static double since; /* from the update's frame to the one to draw */
 static Uint64 last;
@@ -116,8 +118,8 @@ static int frame_between_every(int first, int *share, double update_time)
     if (first)
     {
         owed -= update_time;
-        /* Behind by more than an update (frames slower than 30 a
-           second): the next update comes at once, and the rest is let go,
+        /* Behind by more than an update (frames slower than the
+           game's): the next update comes at once, and the rest is let go,
            the game slower, as the console's. */
         if (owed > update_time)
             owed = update_time;
@@ -175,12 +177,13 @@ int alphaville_frame_step(int *num, int *den)
 
 /* --- The menus at the display's rate -------------------------------------- */
 
-/* The menus update 60 times a second (VSync(0)). With framerate=interpolation each
+/* The menus update 60 times a second (VSync(0); 50 for PAL). With framerate=interpolation each
    of their frames is drawn again by PsyCross between the last two (the
    PsyX_Between_* calls, docs/refresh-rate.md), at the time of each frame the
    display shows: the update's own frame at the display's next frame, then
    as many as the display shows before the next update. */
-#define MENUS_UPDATE_TIME (1.0 / 60)
+#define MENUS_RATE alphaville_release_vblanks()
+#define MENUS_UPDATE_TIME (1.0 / MENUS_RATE)
 #define MENUS_BETWEEN_MOST 16
 
 static int menus_on;
@@ -208,13 +211,13 @@ int alphaville_frame_menus_on(void)
 }
 
 /* A display of a given rate under virtual time (--fast): its frame j is at
-   j / rate seconds, the menus' update k at k / 60, and the frame shows the
+   j / rate seconds, the menus' update k at k / 60 (50 for PAL), and the frame shows the
    last two updates' frames at its share of the way between them. */
 static int menus_counted_share(long long j, unsigned int k)
 {
     const long long rate = alphaville_menus_rate;
 
-    return (int)((j * 60 - (long long)k * rate) * 4096 / rate);
+    return (int)((j * MENUS_RATE - (long long)k * rate) * 4096 / rate);
 }
 
 /* That display's first frame at or after the menus' update k. */
@@ -222,7 +225,7 @@ static long long menus_first_frame(unsigned int k)
 {
     const long long rate = alphaville_menus_rate;
 
-    return ((long long)k * rate + 59) / 60;
+    return ((long long)k * rate + MENUS_RATE - 1) / MENUS_RATE;
 }
 
 static void menus_label(char *label, size_t size, int between, int share)

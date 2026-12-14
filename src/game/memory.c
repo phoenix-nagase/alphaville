@@ -77,10 +77,10 @@ int alphaville_memory_clashes(unsigned long long start, unsigned long long size)
    this executable's data: PsyCross finds them in the 16 MB from its start
    (the tags' 24 bits), and the addresses the game keeps in 32 bits are
    found in it the same way (alphaville_ptr32). The web's memory starts at
-   0, and the data is in its first 16 MB. Elsewhere, the start of the
-   executable (Windows), of its data (Linux) or its data segment (macOS),
-   or the library's written segments (Android), which are smaller than
-   that. */
+   0, and the data is in its first 16 MB. Elsewhere, the executable's
+   written sections (Windows), its data (Linux) or its data segment
+   (macOS), or the library's written segments (Android), which are smaller
+   than that. */
 #if defined(__ANDROID__)
 /* Android: the game is a shared library (docs/android.md), whose data has
    no names of the linker's. Its loaded segments that are written, from the
@@ -126,12 +126,31 @@ void alphaville_memory_arena(unsigned char **start, unsigned long *size)
 void alphaville_memory_init(void)
 {
 #if defined(_WIN32)
-    /* The image's size, from its PE header: e_lfanew at 0x3C gives the NT
-       headers, whose optional header (at 0x18) has SizeOfImage at 0x38. */
+    /* The image's sections that are written, from the first to the end of
+       the last, from its PE header: e_lfanew at 0x3C gives the NT headers,
+       whose file header (at 4) has NumberOfSections at 2 and
+       SizeOfOptionalHeader at 16; the section table follows the optional
+       header (at 0x18), 40 bytes a section: VirtualSize at 8,
+       VirtualAddress at 12, Characteristics at 36 (IMAGE_SCN_MEM_WRITE,
+       0x80000000). Not the whole image: its code, every release's, would
+       take the 16 MB. */
     const unsigned char *image = (const unsigned char *)&__ImageBase;
     const unsigned char *nt = image + *(const int32_t *)(image + 0x3C);
-    arena_start = (uintptr_t)image;
-    arena_size = *(const uint32_t *)(nt + 0x18 + 0x38);
+    const unsigned char *section = nt + 0x18 + *(const uint16_t *)(nt + 4 + 16);
+    unsigned sections = *(const uint16_t *)(nt + 4 + 2), i;
+    uint32_t lo = UINT32_MAX, hi = 0;
+
+    for (i = 0; i < sections; i++, section += 40)
+    {
+        uint32_t size = *(const uint32_t *)(section + 8), address = *(const uint32_t *)(section + 12);
+
+        if (!(*(const uint32_t *)(section + 36) & 0x80000000u))
+            continue;
+        lo = address < lo ? address : lo;
+        hi = address + size > hi ? address + size : hi;
+    }
+    arena_start = (uintptr_t)image + (hi ? lo : 0);
+    arena_size = hi ? hi - lo : 0;
 #elif defined(__APPLE__)
     unsigned long size;
     arena_start = (uintptr_t)getsegmentdata(&_mh_execute_header, "__DATA", &size);

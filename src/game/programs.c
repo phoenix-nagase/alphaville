@@ -1,7 +1,7 @@
-/* The three programs in one executable (programs.h). Each program's main is
-   renamed by its game_renames.h to <program>__main; game_programs.h, written
-   by the build from Bellissima's symbol files, gives their entry points,
-   which is what an EXEC record names. */
+/* The three programs in one executable (programs.h), the release's
+   (release.h): each program's main is renamed by its build's renames
+   (usa_boot__main), and the release's table gives them with their entry
+   points, which is what an EXEC record names. */
 #define ALPHAVILLE_PROGRAMS_C
 
 #include <kernel.h>
@@ -10,34 +10,26 @@
 #include <stdio.h>
 
 #include "programs.h"
-#include "game_programs.h"
 #include "memory.h"
+#include "release.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
 
-/* As the game defines them: boot.c's main is void, pad_read.c's (dat00) int
-   and movie.c's (dat01) void. The types must agree with the definitions'
-   (WebAssembly checks them); dat00's goes through run_dat00. */
-void boot__main(void);
-int dat00__main(void);
-void dat01__main(void);
+static const char *const program_names[ALPHAVILLE_PROGRAMS] = { "boot", "dat00", "dat01" };
 
-static void run_dat00(void)
+/* The program's main, as the game defines it: boot.c's is void,
+   pad_read.c's (dat00) int and movie.c's (dat01) void, and the table's
+   types agree (WebAssembly checks them). */
+static void run_program(int program)
 {
-    dat00__main();
+    if (program == ALPHAVILLE_BOOT)
+        alphaville_release->boot_part->main();
+    else if (program == ALPHAVILLE_DAT00)
+        alphaville_release->dat00_part->main();
+    else
+        alphaville_release->dat01_part->main();
 }
-
-static const struct
-{
-    const char *name;
-    unsigned int start;
-    void (*main)(void);
-} programs[ALPHAVILLE_PROGRAMS] = {
-    { "boot", ALPHAVILLE_BOOT_START, boot__main },
-    { "dat00", ALPHAVILLE_DAT00_START, run_dat00 },
-    { "dat01", ALPHAVILLE_DAT01_START, dat01__main },
-};
 
 /* Where Exec returns to: the loop in alphaville_run_programs, so that the
    stack does not grow with each switch. */
@@ -70,9 +62,9 @@ void alphaville_run_programs(void)
        (docs/release.md, "The campaign"): it sets up what it reads, though
        some 280 of its variables then differ from a fresh start (two of
        them initialised: the CD streams' fade). */
-    printf("alphaville: %s: main\n", programs[program].name);
-    programs[program].main();
-    printf("alphaville: %s: main returned\n", programs[program].name);
+    printf("alphaville: %s: main\n", program_names[program]);
+    run_program(program);
+    printf("alphaville: %s: main returned\n", program_names[program]);
 }
 
 int alphaville_Exec(struct EXEC *exec, int argc, char **argv)
@@ -84,7 +76,7 @@ int alphaville_Exec(struct EXEC *exec, int argc, char **argv)
 
     for (i = 0; i < ALPHAVILLE_PROGRAMS; i++)
     {
-        if (exec && exec->pc0 == programs[i].start)
+        if (exec && exec->pc0 == alphaville_release->starts[i])
         {
 #ifdef ALPHAVILLE_DEVELOPMENT
             /* On the way to a mission (--mission) or the title's menu
@@ -93,7 +85,7 @@ int alphaville_Exec(struct EXEC *exec, int argc, char **argv)
             if (i == ALPHAVILLE_DAT01 && (alphaville_develop_mission || alphaville_develop_title))
                 i = ALPHAVILLE_DAT00;
 #endif
-            printf("alphaville: Exec %s\n", programs[i].name);
+            printf("alphaville: Exec %s\n", program_names[i]);
             if (program_switch_set)
                 longjmp(program_switch, i + 1);
         }

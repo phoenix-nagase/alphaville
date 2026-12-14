@@ -14,7 +14,7 @@ counts (`the menus at the display's rate: ...`).
   same results: the game is the same; and as many of the menus' updates;
 - framerate=console: every frame of the menus the game's own, nothing
   kept, drawn again or drawn between: the console's picture;
-- framerate=interpolation: RATE / 60 frames shown for each of the game's, less
+- framerate=interpolation: RATE / 60 (50 for a PAL release) frames shown for each of the game's, less
   one at most at each screen's change; every scene of the menus but the
   first kept and drawn again; at least 95 in 100 of their primitives found
   in the scene before or kept in place; each change of screen a cut.
@@ -45,6 +45,8 @@ import collections
 import os
 import re
 import sys
+
+import release_rates
 
 VIEW = re.compile(r"view: program (\d+) mode (-?\d+) display (\d+)x(\d+) margins (\d+) rows (\d+) menus (\d)")
 COUNTS = re.compile(r"the menus at the display's rate: (\d+) frames shown for (\d+) of the game's, (\d+) of "
@@ -91,7 +93,8 @@ def counts(rate, work):
     check(c["frames"] == c["updates"] and c["between"] == 0 and c["kept"] == 0 and c["drawn_between"] == 0,
           f"framerate=console: {c['frames']} frames for {c['updates']} updates, none between, none kept")
 
-    want = d["updates"] * rate // 60
+    menus = release_rates.vblanks(open(os.path.join(work, "output.txt")).read())
+    want = d["updates"] * rate // menus
     check(want - changes <= d["frames"] <= want + 1,
           f"framerate=interpolation: {d['frames']} frames for {d['updates']} updates, {want} at {rate} a second")
     check(d["between"] == d["drawn_between"] == d["frames"] - d["updates"],

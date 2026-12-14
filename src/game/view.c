@@ -13,10 +13,12 @@
 #include "develop.h"
 #endif
 
-/* The game program's mode (Bellissima's sys.h): 2 the title and its menus,
-   3 the briefings, the hangar and the debriefing, 4 the flight, 5 the demo
-   after the title, which flies a mission too. */
-extern int sys_mode;
+#include "release.h"
+
+/* The game program's mode (Bellissima's sys.h), the release's: 2 the title
+   and its menus, 3 the briefings, the hangar and the debriefing, 4 the
+   flight, 5 the demo after the title, which flies a mission too. */
+#define sys_mode (*alphaville_release->dat00_part->sys_mode)
 
 #define VIEW_TITLE 2
 #define VIEW_MENU 3

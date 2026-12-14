@@ -1,0 +1,18 @@
+Shinonome (東雲フォント), the 16-dot font for JIS X 0208
+http://openlab.ring.gr.jp/efont/shinonome/
+
+Alphaville draws the Japanese releases' menu captions, which the console
+drew from its BIOS's Kanji ROM, with the glyphs of Shinonome's 16-dot font
+(shnmk16.bdf of shinonome-0.9.11p1), made into a table of C
+(src/game/kanji_shinonome.c, by tools/shinonome.py).
+
+The original was designed by Yasuyuki Furukawa (2000); it is modified and
+maintained by /efont/, the Electronic Font Open Laboratory.
+
+Its licence (the archive's LICENSE, 2001, The Electronic Font Open
+Laboratory), in short: every font, document and script in the archive is
+in the public domain. Since copyright cannot at present be given up under
+Japanese law, the authors listed in its AUTHORS declare that they will not
+exercise their rights, which makes it public domain in effect. It may be
+freely modified, converted to other formats, built in and redistributed.
+It comes with no warranty at all.

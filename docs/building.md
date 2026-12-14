@@ -66,6 +66,12 @@ does, instead of OpenGL 3.3: on Linux through the system's ES libraries
 Android SDK, on the web with WebGL 2. It is
 for testing the Android renderer on a desktop ([Android](android.md#drawing-opengl-es-30)).
 
+The game is compiled for all six of its releases
+([architecture](architecture.md#every-release-in-one-binary));
+`-DALPHAVILLE_RELEASES=usa` (or a list, `usa;eur`, of `usa`, `eur`, `fra`,
+`ger`, `jpn` and `jpn1`) builds fewer, faster, and refuses the others'
+discs.
+
 ## Android
 
 The APK is built by Gradle from `android/`, its native libraries by this

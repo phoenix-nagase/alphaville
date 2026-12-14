@@ -62,6 +62,18 @@ int alphaville_clock_whole(int num, int den)
     return (int)((rescaled(at, dt_den, den) + num) / den);
 }
 
+static int clock_steps = 30;
+
+void alphaville_clock_set_steps(int steps)
+{
+    clock_steps = steps > 0 ? steps : 30;
+}
+
+int alphaville_clock_steps(void)
+{
+    return clock_steps;
+}
+
 int alphaville_clock_frame(double seconds, int rate, int *num, int *den)
 {
     double period;
@@ -71,24 +83,24 @@ int alphaville_clock_frame(double seconds, int rate, int *num, int *den)
         rate = 60;
     period = 1.0 / rate;
     *den = rate * 64;
-    if (seconds <= 0 || seconds > 4.0 / 30)
+    if (seconds <= 0 || seconds > 4.0 / clock_steps)
     {
-        *num = 30 * 64;
+        *num = clock_steps * 64;
         kind = ALPHAVILLE_FRAME_WAIT;
     }
     else if (seconds > period * 0.9 && seconds < period * 1.1)
     {
-        *num = 30 * 64;
+        *num = clock_steps * 64;
         kind = ALPHAVILLE_FRAME_ON_TIME;
     }
     else
     {
-        *num = (int)(seconds * 30 * *den + 0.5);
+        *num = (int)(seconds * clock_steps * *den + 0.5);
         kind = ALPHAVILLE_FRAME_MEASURED;
     }
     if (*num > *den)
     {
-        /* a display slower than 30 a second lands here every frame */
+        /* a display slower than the game's steps lands here every frame */
         *num = *den;
         if (kind == ALPHAVILLE_FRAME_MEASURED)
             kind = ALPHAVILLE_FRAME_CAPPED;
