@@ -43,7 +43,7 @@ void alphaville_camera_fix(const CamObj *c, double v[3], double per); /* flt_mai
 int alphaville_boxes_listed, alphaville_boxes_shown, alphaville_boxes_added;
 /* The first box drawn, its target and its corner, -1 for none (a
    development build logs it each frame). */
-int alphaville_box_first[3] = { -1 };
+ALPHAVILLE_SHARED int alphaville_box_first[3] = { -1 };
 
 /* The first box's corner with its part of a pixel, in 256ths (the log). */
 int alphaville_box_first_at[2];

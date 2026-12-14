@@ -60,9 +60,9 @@ static void usage(void)
 {
     const AlphavilleDiscInfo *disc = alphaville_disc_expected();
 
-    printf("Alphaville %s, a native port of %s (%s) that\n"
+    printf("Alphaville %s, a native port of %s that\n"
            "plays from your own disc image.\n",
-           ALPHAVILLE_VERSION, disc->title, disc->release);
+           ALPHAVILLE_VERSION, disc->title);
     fputs("\n"
           "  alphaville [--disc IMAGE]\n"
           "\n"

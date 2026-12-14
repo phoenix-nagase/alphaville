@@ -85,7 +85,7 @@ extern int alphaville_distance_scale; /* src/game/config.c */
    map's objects in their two-unit steps, of all else in units. */
 #define DISTANCE_SQUARED 0x120F7800
 
-static u32 distance_table[2][DISTANCE_ENTRIES * (DISTANCE_MOST - 1)];
+u32 alphaville_distance_table[2][DISTANCE_ENTRIES * (DISTANCE_MOST - 1)]; /* one for every release (replace.h) */
 static int distance_now = 1;
 
 /* What was drawn past the console's distances since the start: the
@@ -124,7 +124,7 @@ static int distance_depth(void)
 
 static u32 *distance_entry(Scratch3F24 *w, int entry)
 {
-    return entry < DISTANCE_ENTRIES ? w->ot + entry : &distance_table[disp_buf][entry - DISTANCE_ENTRIES];
+    return entry < DISTANCE_ENTRIES ? w->ot + entry : &alphaville_distance_table[disp_buf][entry - DISTANCE_ENTRIES];
 }
 
 /* A scene begins (map_draw, which the flight's and the demo's frames call
@@ -140,8 +140,8 @@ static void distance_begin(void)
     if (distance_now == 1)
         return;
     n = DISTANCE_ENTRIES * (distance_now - 1);
-    ClearOTagR((u_long *)distance_table[disp_buf], n);
-    addPrims(ot + DISTANCE_ENTRIES - 1, &distance_table[disp_buf][n - 1], &distance_table[disp_buf][0]);
+    ClearOTagR((u_long *)alphaville_distance_table[disp_buf], n);
+    addPrims(ot + DISTANCE_ENTRIES - 1, &alphaville_distance_table[disp_buf][n - 1], &alphaville_distance_table[disp_buf][0]);
 }
 
 static void distance_cells(Scratch3F24 *w, int h, int high);
@@ -225,9 +225,9 @@ static void aircraft_places(void)
 /* The faces' backs, in packets of their own, a frame's for each display
    buffer as the game's (prim_gt3_buf). */
 #define BACK_MAX 1024
-static POLY_GT3 back_gt3[2][BACK_MAX];
-static POLY_GT4 back_gt4[2][BACK_MAX];
-static POLY_F4 back_f4[2][BACK_MAX];
+POLY_GT3 alphaville_back_gt3[2][BACK_MAX]; /* one for every release (replace.h) */
+POLY_GT4 alphaville_back_gt4[2][BACK_MAX]; /* one for every release (replace.h) */
+POLY_F4 alphaville_back_f4[2][BACK_MAX]; /* one for every release (replace.h) */
 static int back_n3, back_n4, back_nf;
 
 /* PsyCross's meshes (PsyX_public.h; docs/architecture.md): the ground's
@@ -308,7 +308,7 @@ static void back_faces(unsigned char *a, Scratch3F24 *w)
         m = back_entry(w, idx, 3, &away);
         if (!away || !m || back_n3 >= BACK_MAX)
             continue;
-        prim = &back_gt3[disp_buf][back_n3++];
+        prim = &alphaville_back_gt3[disp_buf][back_n3++];
         setPolyGT3(prim);
         code = 0x34808080;
         gte_ldrgb(&code);
@@ -338,7 +338,7 @@ static void back_faces(unsigned char *a, Scratch3F24 *w)
 
             if (back_n4 >= BACK_MAX)
                 continue;
-            prim = &back_gt4[disp_buf][back_n4++];
+            prim = &alphaville_back_gt4[disp_buf][back_n4++];
             setPolyGT4(prim);
             code = 0x3C808080;
             gte_ldrgb(&code);
@@ -365,7 +365,7 @@ static void back_faces(unsigned char *a, Scratch3F24 *w)
 
             if (back_nf >= BACK_MAX)
                 continue;
-            prim = &back_f4[disp_buf][back_nf++];
+            prim = &alphaville_back_f4[disp_buf][back_nf++];
             setPolyF4(prim);
             *(u_long *)&prim->r0 = q->nv;
             *(int *)&prim->x0 = w->s.mdl.sxy[idx[0]];
@@ -819,7 +819,7 @@ unsigned int alphaville_flight_updates, alphaville_flight_frames;
    prints it when it quits). */
 unsigned int alphaville_flight_spread[BETWEEN_MAX + 1];
 /* The share of the frame being drawn (a development build logs it). */
-int alphaville_drawn_share = 4096;
+ALPHAVILLE_SHARED int alphaville_drawn_share = 4096;
 
 extern int alphaville_framerate_display; /* src/game/config.c */
 extern int alphaville_logic_display;     /* src/game/config.c */

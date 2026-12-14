@@ -72,7 +72,7 @@ enum
 
 /* The meshes' packets, a frame's for each display buffer. */
 #define EFFECT_MAX 512
-static DR_PSYX_MESH effect_packets[2][EFFECT_MAX];
+DR_PSYX_MESH alphaville_effect_packets[2][EFFECT_MAX]; /* one for every release (replace.h) */
 static int effect_count;
 
 /* The effects given as meshes since the start, by their kind (the
@@ -107,7 +107,7 @@ static DR_PSYX_MESH *effect_begin(int object)
         alphaville_effect_full++;
         return NULL;
     }
-    p = &effect_packets[disp_buf][effect_count++];
+    p = &alphaville_effect_packets[disp_buf][effect_count++];
     PsyX_Trace_Object(ALPHAVILLE_TRACE_EFFECTS, object);
     PsyX_Mesh_Begin(p);
     /* in the game's order, unless its kind says otherwise (ground_depth_mode) */

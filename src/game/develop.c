@@ -34,6 +34,7 @@
 #include "../platform/touch.h"
 #include "../platform/trace.h"
 #include "view.h"
+#include "release.h"
 
 int alphaville_develop_mission;
 int alphaville_develop_fly;
@@ -710,7 +711,7 @@ static void develop_gpudump(void)
 {
     if (!gpudump_path[0] || develop_ms() < gpudump_at * 1000)
         return;
-    if (PsyX_GPUDump_Begin(gpudump_path, GPUDUMP_VBLANKS, "SLUS-00404"))
+    if (PsyX_GPUDump_Begin(gpudump_path, GPUDUMP_VBLANKS, alphaville_release_code()))
         printf("alphaville: develop: %.1f s: GPU dump to %s\n", develop_ms() / 1000.0, gpudump_path);
     else
         alphaville_error("cannot write %s", gpudump_path);
@@ -1190,7 +1191,7 @@ static double steer_stick[2], steer_fired = -1;
 #define STEER_FIRE 1500
 #define STEER_HOLD 200
 int alphaville_develop_steer(double stick[2], double at[3], int *target);
-int alphaville_hud_locked(void); /* replace/dat00/hud_targets.c */
+int alphaville_hud_locked(void); /* replace/dat00/hud_targets.c, through release.c */
 
 #if SDL_VERSION_ATLEAST(2, 24, 0)
 static int develop_steer(double now)

@@ -55,8 +55,8 @@ static int mov_port_sectors;
 static POLY_FT4 mov_port_quads[2];
 static DR_PSYX_TEX mov_port_textures[3];
 static OT_TAG mov_port_ot[2];
-static unsigned char mov_port_slice[16 * MOV_MAX_H * 3];
-static unsigned char mov_port_image[MOV_MAX_W * MOV_MAX_H * 3];
+unsigned char alphaville_mov_port_slice[16 * MOV_MAX_H * 3]; /* one for every release (replace.h) */
+unsigned char alphaville_mov_port_image[MOV_MAX_W * MOV_MAX_H * 3]; /* one for every release (replace.h) */
 static unsigned int mov_port_tex[2];
 
 /* Texture coordinates are bytes, so the picture is drawn in two halves,
@@ -82,14 +82,14 @@ static void mov_port_decode(AlphavilleMovieFrame *frame, int *w, int *h)
     DecDCTvlc((u_int *)frame->bitstream, (u_int *)mov_vlcbuf0);
     DecDCTin((u_int *)mov_vlcbuf0, 1);
     for (x = 0; x < *w; x += 16) {
-        DecDCTout((u_int *)mov_port_slice, 16 * rows * 3 / 4);
+        DecDCTout((u_int *)alphaville_mov_port_slice, 16 * rows * 3 / 4);
         for (y = 0; y < *h; y++) {
             for (i = 0; i < 16 && x + i < *w; i++)
-                memcpy(&mov_port_image[(y * *w + x + i) * 3], &mov_port_slice[(y * 16 + i) * 3], 3);
+                memcpy(&alphaville_mov_port_image[(y * *w + x + i) * 3], &alphaville_mov_port_slice[(y * 16 + i) * 3], 3);
         }
     }
 
-    alphaville_movie_picture(mov_port_image, *w, *h, mov_port_half(*w), mov_port_tex);
+    alphaville_movie_picture(alphaville_mov_port_image, *w, *h, mov_port_half(*w), mov_port_tex);
 }
 
 /* Draws the frame, centred in 320 by 240 on black, and shows it. */

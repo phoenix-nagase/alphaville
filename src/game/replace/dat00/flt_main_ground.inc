@@ -201,7 +201,7 @@ static void ground_depth_mode(int mode, float nearer)
 
 /* The meshes' packets, a frame's for each display buffer. */
 #define GROUND_MAX 16384
-static DR_PSYX_MESH ground_packets[2][GROUND_MAX];
+DR_PSYX_MESH alphaville_ground_packets[2][GROUND_MAX]; /* one for every release (replace.h) */
 static int ground_count;
 
 /* The ground's and the map objects' faces given as meshes since the
@@ -399,7 +399,7 @@ static DR_PSYX_MESH *ground_packet(void)
         return NULL;
     }
     alphaville_ground_faces++;
-    return &ground_packets[disp_buf][ground_count++];
+    return &alphaville_ground_packets[disp_buf][ground_count++];
 }
 
 /* A cell past the console's distance (distance=far, flt_main_distance.inc)
