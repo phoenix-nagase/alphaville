@@ -15,7 +15,9 @@ end, what the menus drew in a wide view (`the menus in a wide view: ...`).
   program's screens and the movies none, the flight its own; in a window
   not 4:3 the menus drew their 3D past the display, and widened lines and
   shapes to the margins, and their grids' lines past the console's screen
-  (`wide` only: the grids' lines are 30 apart across, 60 down);
+  (`wide` only: the grids' lines are 30 apart across, 60 down), and the
+  title's clouds to the window's sides in every frame of its menu (`wide`
+  only; none in a tall or 4:3 window);
 - widescreen=off: no screen has margins, and nothing was cut, widened or
   drawn past the display: the menus as the console's 4:3, as before;
 - both: the same screens in the same order, the same mission ends and the
@@ -39,7 +41,7 @@ import sys
 VIEW = re.compile(r"view: program (\d+) mode (-?\d+) display (\d+)x(\d+) margins (\d+) rows (\d+) menus (\d)")
 COUNTS = re.compile(r"the menus in a wide view: (\d+) frames; their 2D cut at the display's edges (\d+), "
                     r"widened to the margins (\d+); their 3D drawn past the display (\d+); lines past "
-                    r"the console's screen (\d+)")
+                    r"the console's screen (\d+); the title's clouds to the edges (\d+), short (\d+)")
 GAME = re.compile(r"(mission \d+ (?:flies|ends as \w+)|results: .*)")
 
 failures = []
@@ -139,21 +141,26 @@ def main():
     check(all(v[4] == 0 and v[5] == 0 and v[6] == 0 for v in others),
           "the boot program's screens and the movies at 4:3")
 
-    frames, cut, widened, projected, lines = on_counts
-    print("menus in a wide view: %d frames, 2D cut %d, widened %d, 3D past the display %d, grid lines past %d"
-          % on_counts)
+    frames, cut, widened, projected, lines, clouds, short = on_counts
+    print("menus in a wide view: %d frames, 2D cut %d, widened %d, 3D past the display %d, grid lines past %d, "
+          "title's clouds to the edges %d, short %d" % on_counts)
     check(frames > 1000, "the menus' frames counted (%d)" % frames)
     if kind == "square":
-        check(cut == widened == projected == lines == 0, "nothing cut, widened or drawn past the display")
+        check(cut == widened == projected == lines == clouds == short == 0,
+              "nothing cut, widened or drawn past the display")
     else:
         check(projected > 0, "the menus' 3D drawn into the margins (%d primitives)" % projected)
         check(widened > 0, "lines and shapes to the display's edges widened to the margins (%d)" % widened)
         check(cut > 0, "the 2D past the display cut at its edges, as the console's (%d)" % cut)
         if kind == "wide":
             check(lines > 0, "the grids' lines past the console's screen shown in the margins (%d)" % lines)
+            check(clouds > 0 and short == 0, "the title's clouds in the margins to the window's edges in "
+                  "every frame (%d, short %d)" % (clouds, short))
+        else:
+            check(clouds == short == 0, "no title clouds in rows above and below (%d, %d)" % (clouds, short))
 
     check(all(v[4] == 0 and v[5] == 0 and v[6] == 0 for v in off), "widescreen=off: no screen with margins")
-    check(off_counts == (0, 0, 0, 0, 0), "widescreen=off: nothing cut, widened or drawn past the display %s"
+    check(off_counts == (0, 0, 0, 0, 0, 0, 0), "widescreen=off: nothing cut, widened or drawn past the display %s"
           % (off_counts,))
 
     if hud:

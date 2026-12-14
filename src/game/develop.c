@@ -873,8 +873,9 @@ void alphaville_develop_vsync(void)
             PsyX_WideKeep2DCounts(&cut, &widened, &projected);
             printf("alphaville: develop: the menus in a wide view: %u frames; their 2D cut at the display's "
                    "edges %u, widened to the margins %u; their 3D drawn past the display %u; lines past "
-                   "the console's screen %u\n",
-                   alphaville_view_menu_frames, cut, widened, projected, alphaville_view_margin_lines);
+                   "the console's screen %u; the title's clouds to the edges %u, short %u\n",
+                   alphaville_view_menu_frames, cut, widened, projected, alphaville_view_margin_lines,
+                   alphaville_view_margin_clouds_reached, alphaville_view_margin_clouds_short);
         }
         {
             unsigned int between[PSYX_BETWEEN_COUNTS];
