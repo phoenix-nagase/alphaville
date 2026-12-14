@@ -177,7 +177,7 @@ surface). A device that loses it anyway (rare on current Android) has SDL
 make another as the game comes back (`SDL_RENDER_DEVICE_RESET`), and
 PsyCross makes every object of the old one again in it: its textures (the
 video memory's, uploaded again from its copy on the CPU, the colour
-table, the far ground's copies, the vector shapes' masks), its shaders,
+table, the far ground's copies), its shaders,
 framebuffers, render targets and buffers, and its timer queries; the
 overlay makes Dear ImGui's again, and the movies' pictures are made again
 at their next frame. The game's state is untouched; what the GPU had drawn

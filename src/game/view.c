@@ -8,8 +8,10 @@
 #include "config.h"
 #include "frame.h"
 #include "programs.h"
-#include "text.h"
 #include "view.h"
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
 
 /* The game program's mode (Bellissima's sys.h): 2 the title and its menus,
    3 the briefings, the hangar and the debriefing, 4 the flight, 5 the demo
@@ -130,10 +132,16 @@ void alphaville_view_drawn(int *width, int *height, int *anchored, float *line)
 }
 
 static int view_pictures;
+static int view_text;
 
 void alphaville_view_pictures(int filter)
 {
     view_pictures = filter;
+}
+
+void alphaville_view_text(int filter)
+{
+    view_text = filter;
 }
 
 void alphaville_view_lines(int thin)
@@ -192,16 +200,32 @@ void alphaville_view_frame(void)
        window's resolution (PsyX_SetLineWidth); the menus' as the console's. */
     view_line = view_thin_lines && flight ? 0.5f : 1.0f;
     PsyX_SetLineWidth(view_line);
-    /* pictures=smooth, scale2x: the menus' pictures filtered. */
+    /* pictures=smooth, scale2x: the menus' pictures filtered; text=smooth,
+       scale2x: the flight's and the menus' text. */
     PsyX_SetPictureFilter(menus ? view_pictures : 0);
-    /* text=vector: the screen's text as the port's strokes (text.h). */
-    alphaville_text_frame(flight ? ALPHAVILLE_TEXT_FLIGHT : menus ? ALPHAVILLE_TEXT_MENUS : ALPHAVILLE_TEXT_NONE);
+    PsyX_SetTextFilter(flight || menus ? view_text : 0);
     /* The HUD's ranges are the flight's: in other screens the memory holds
        other things. */
     view_anchored = view_hud_edges && flight && (margin > 0 || rows > 0);
     PsyX_Anchor_Enable(view_anchored);
 
 #ifdef ALPHAVILLE_DEVELOPMENT
+    /* --log filters: the frame's pictures, text and movie quads drawn
+       filtered (pictures, text, movies; PsyCross's counts), when there are
+       any. */
+    if (alphaville_develop_log & ALPHAVILLE_LOG_FILTERS)
+    {
+        static unsigned int pictures_before, text_before, movie_before;
+        const unsigned int pictures = PsyX_PictureFilterCount(), text = PsyX_TextFilterCount();
+        const unsigned int movie = PsyX_RGBAFilterCount();
+
+        if (pictures != pictures_before || text != text_before || movie != movie_before)
+            printf("alphaville: filters: frame: pictures %u text %u movie %u\n", pictures - pictures_before,
+                   text - text_before, movie - movie_before);
+        pictures_before = pictures;
+        text_before = text;
+        movie_before = movie;
+    }
     /* What each screen is shown with, said when it changes: the program,
        the game's mode, the display's size, the wide view's margins and
        rows, and whether its 2D keeps to the display (the menus). */

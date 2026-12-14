@@ -55,6 +55,11 @@ void alphaville_view_lines(int thin);
    for none. The flight's HUD is never filtered so. */
 void alphaville_view_pictures(int filter);
 
+/* text=smooth, scale2x: the same filters (PsyX_SetTextFilter's) for the
+   2D primitives narrower than a picture, the HUD's and the menus' text,
+   numbers and marks, in the flight and in the menus; 0 for none. */
+void alphaville_view_text(int filter);
+
 /* A range of the HUD's packets kept to the edges of the wide view its side
    names (Bellissima's HUD_ANCHOR, which the prelude maps here). */
 void alphaville_hud_anchor(int slot, const void *start, const void *end, int side);

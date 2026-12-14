@@ -14,7 +14,6 @@ add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
     ${PROJECT_SOURCE_DIR}/src/game/timed.c
     ${PROJECT_SOURCE_DIR}/src/game/fine.c
     ${PROJECT_SOURCE_DIR}/src/game/turn.c
-    ${PROJECT_SOURCE_DIR}/src/game/glyphs.c
     ${PROJECT_SOURCE_DIR}/src/game/models.c ${PROJECT_SOURCE_DIR}/src/game/cgltf.c
     ${PROJECT_SOURCE_DIR}/src/game/png.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src/platform ${PROJECT_SOURCE_DIR}/src/game
@@ -273,8 +272,8 @@ if(Python3_FOUND)
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/context
         "-DARGS=${_context};${CMAKE_CURRENT_SOURCE_DIR}/scripts/context.txt;--shots;${_work}/context/shots:0.5:4"
         "-DBASELINE=${_context};${CMAKE_CURRENT_SOURCE_DIR}/scripts/context-baseline.txt;--shots;${_work}/context/baseline-shots:0.5:4"
-        "-DSETTINGS=text=vector"
-        "-DBASELINE_SETTINGS=text=vector"
+        "-DSETTINGS=text=scale2x"
+        "-DBASELINE_SETTINGS=text=scale2x"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/context.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -321,59 +320,14 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/settings.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # text=vector (tests/text.py): mission 1's combat flight in a 1440x1080
-    # window (four and a half times the console's) and mission 4's, where
-    # missiles home on the player, in 1920x1080 with hud=edges, with the
-    # setting and without: the HUD's text drawn as the port's shapes in every
-    # frame, no part of its page drawn that is neither a shape's nor named
-    # as kept, each shape within a pixel of its sprite, the game's state the
-    # same.
-    foreach(test vector:1:1440x1080:30:hud=center vector-wide:4:1920x1080:45:hud=edges)
-        string(REPLACE ":" ";" parts ${test})
-        list(GET parts 0 _name)
-        list(GET parts 1 _mission)
-        list(GET parts 2 _window)
-        list(GET parts 3 _quit)
-        list(GET parts 4 _hud)
-        set(_text "--mission;${_mission};--fly;--window;${_window};--quit;${_quit};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt;--log")
-        add_test(NAME text-${_name} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/text-${_name}
-            "-DARGS=${_text};state,text"
-            "-DSETTINGS=text=vector;${_hud}"
-            "-DBASELINE=${_text};state"
-            "-DBASELINE_SETTINGS=${_hud}"
-            "-DEXPECT=mission ${_mission} flies"
-            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/text.py"
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    endforeach()
-    # The same from mission 1's briefing, through the hangar, the flight won
-    # five seconds in and the debriefing: the menus' text as shapes too.
-    set(_text "--mission;1;--window;1440x1080;--finish;won:5;--press;cross:3,start:5;--quit;75;--log")
-    add_test(NAME text-menus COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/text-menus
-        "-DARGS=${_text};state,text"
-        "-DSETTINGS=text=vector"
-        "-DBASELINE=${_text};state"
-        "-DEXPECT=mission 1 flies"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/text.py;menus"
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # --glyph-sheet (tests/glyph_sheet.py): the page of every shape beside
-    # its sprite, written in the test's folder (never anywhere else: it
-    # holds the disc's pictures), from the option alone, without the
-    # setting: a row for each of the HUD's 286 shapes and the menus' 446,
-    # each with its three pictures.
-    add_test(NAME glyph-sheet COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/glyph-sheet
-        "-DARGS=--glyph-sheet;${_work}/glyph-sheet/glyph-sheet.html"
-        "-DEXPECT=glyph sheet: .* written"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/glyph_sheet.py"
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The picture filters (tests/filters.py): the menus' pictures with
     # pictures=scale2x through mission 1's briefing, flight and debriefing
-    # (filtered in the menus, not in the flight; the state the same), and
-    # the movie after the logos with movies=cubic (its two halves filtered
-    # in every frame).
-    set(_pictures "--mission;1;--window;1440x1080;--finish;won:5;--press;cross:3,start:5;--quit;75;--log;state,text")
+    # (filtered in the menus, not in the flight; the state the same); the
+    # text with text=scale2x through the same (filtered in the menus and
+    # in the flight, the pictures not; the state the same), against
+    # text=console, which filters none; and the movie after the logos with
+    # movies=cubic (its two halves filtered in every frame).
+    set(_pictures "--mission;1;--window;1440x1080;--finish;won:5;--press;cross:3,start:5;--quit;75;--log;state,filters")
     add_test(NAME filters-pictures COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/filters-pictures
         "-DARGS=${_pictures}"
@@ -382,11 +336,20 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/filters.py;pictures"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME filters-text COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/filters-text
+        "-DARGS=${_pictures}"
+        "-DSETTINGS=text=scale2x"
+        "-DBASELINE=${_pictures}"
+        "-DBASELINE_SETTINGS=text=console"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/filters.py;text"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     add_test(NAME filters-movies COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/filters-movies
-        "-DARGS=--window;1440x1080;--quit;30;--log;text"
+        "-DARGS=--window;1440x1080;--quit;30;--log;filters"
         "-DSETTINGS=movies=cubic"
-        "-DBASELINE=--window;1440x1080;--quit;30;--log;text"
+        "-DBASELINE=--window;1440x1080;--quit;30;--log;filters"
         "-DEXPECT=alphaville"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/filters.py;movies"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -431,15 +394,18 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/distance.py;${_wants}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
-    # retarget (tests/retarget.py): mission 4's flight, shooting, where the
-    # game takes an off-screen target away at 33 seconds, then the target
-    # button pressed (tests/scripts/retarget.txt). auto against no setting:
-    # the same game and the same changes; manual against auto: the target
-    # kept until the press, which changes it.
+    # retarget (tests/retarget.py): mission 4's flight in a 4:3 window,
+    # shooting, where the game takes an off-screen target away at 33
+    # seconds, then the target button pressed (tests/scripts/retarget.txt).
+    # original against no setting, and auto against original (the two the
+    # game's at 4:3): the same game and the same changes; manual against
+    # auto: the target kept until the press, which changes it.
     set(_retarget "--mission;4;--fly;--quit;45;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/retarget.txt")
-    foreach(_value auto manual)
+    foreach(_value original auto manual)
         if(_value STREQUAL "manual")
             set(_against "-DBASELINE_SETTINGS=retarget=auto")
+        elseif(_value STREQUAL "auto")
+            set(_against "-DBASELINE_SETTINGS=retarget=original")
         else()
             unset(_against)
         endif()
@@ -452,19 +418,34 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;${_value}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
-    # retarget-wide: mission 4's flight in a 2560x1080 window, widescreen
-    # turned on at 13 seconds (tests/scripts/retarget-wide.txt), against the
-    # same in a 4:3 window: the target 4:3 takes away at 17 seconds is in the
-    # wide window's margin, boxed there and kept (the targets over the wide
-    # view).
+    # retarget-wide: mission 4's flight in a 2560x1080 window with
+    # retarget=auto, widescreen turned on at 13 seconds
+    # (tests/scripts/retarget-wide.txt), against the same in a 4:3 window:
+    # the target 4:3 takes away at 17 seconds is in the wide window's
+    # margin, boxed there and kept (the targets over the wide view).
     set(_wide "--mission;4;--fly;--quit;20;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/retarget-wide.txt")
     add_test(NAME retarget-wide COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/retarget-wide
         "-DARGS=${_wide};--window;2560x1080"
         "-DBASELINE=${_wide};--window;1280x960"
-        "-DSETTINGS=widescreen=off"
+        "-DSETTINGS=widescreen=off;retarget=auto"
         "-DEXPECT=mission 4 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;wide"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # retarget-original-wide: mission 1's flight, shooting
+    # (tests/scripts/combat.txt), in a 2560x1080 window with
+    # retarget=original against the same with auto: the target original
+    # takes away at 14.5 seconds, past the console's share of the window,
+    # is boxed there with auto and kept.
+    set(_original "--mission;1;--fly;--quit;16;--window;2560x1080;--log;state,target;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
+    add_test(NAME retarget-original-wide COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/retarget-original-wide
+        "-DARGS=${_original}"
+        "-DBASELINE=${_original}"
+        "-DSETTINGS=retarget=original"
+        "-DBASELINE_SETTINGS=retarget=auto"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/retarget.py;original-wide"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     set(_menu "--mission;1;--fly;--log;state;--quit;13;--script")
     add_test(NAME settings-menu COMMAND ${CMAKE_COMMAND}
@@ -701,33 +682,10 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/look.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
-    # model=remastered (docs/models.md): the player's whole model lit by the
-    # sun on normals worked out from its faces, against model=replay, the
-    # same model with the game's fixed shades: the look test's flight, and
-    # 25 seconds of mission 1 won with its replay, which sees the aircraft
-    # from far too (tests/model_remastered.py).
-    foreach(_which look replay)
-        if(_which STREQUAL "look")
-            set(_remastered "--mission;1;--fly;--quit;27;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/look.txt")
-            set(_expect "mission 1 flies")
-        else()
-            set(_remastered "--mission;1;--fly;--finish;won:25;--quit;75;--log;state,settings;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/combat.txt")
-            set(_expect "mission 1 replays")
-        endif()
-        add_test(NAME model-remastered-${_which} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/model-remastered-${_which}
-            "-DARGS=${_remastered}"
-            "-DBASELINE=${_remastered}"
-            "-DSETTINGS=model=remastered" "-DBASELINE_SETTINGS=model=replay"
-            "-DEXPECT=${_expect}"
-            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/model_remastered.py;${_which}"
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    endforeach()
-
     # The player's own model for an aircraft (docs/models.md): a file the
     # test writes, models/0.obj, drawn for the A-4's model seen from behind
     # (the look test's flight) and for its whole models (a mission won and
-    # its replay, model=remastered), against the same without the file
+    # its replay, model=replay), against the same without the file
     # (tests/model_file.py); and the same dart as glTF, a .gltf with its
     # data in a .bin beside it in the look test's flight and a .glb in the
     # replay, and a .glb with a texture in the replay.
@@ -746,7 +704,7 @@ if(Python3_FOUND)
         else()
             set(_file "--mission;1;--fly;--finish;won:5;--quit;40;--log;state,settings")
             set(_expect "mission 1 replays")
-            set(_model "model=remastered")
+            set(_model "model=replay")
         endif()
         add_test(NAME model-file-${_test} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/model-file-${_test}
