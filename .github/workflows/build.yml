@@ -8,7 +8,15 @@ on:
   push:
     branches: ['**']
   pull_request:
+  # By hand (Actions, build, Run workflow), which also builds macOS: the
+  # version a package is named and built with, for a release's macOS build
+  # made after it (docs/release.md); empty, git's description.
   workflow_dispatch:
+    inputs:
+      version:
+        description: The version (1.0.0), for a release's packages; empty for git's description
+        type: string
+        required: false
   workflow_call:
     inputs:
       version:
