@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that a far texture is averaged, not the nearest texel (mipmapping=on,
+"""Checks that a far texture is averaged, not the nearest texel (mipmapping=16,
 the default; docs/settings.md): the far-picture test, tests/CMakeLists.txt.
 Mission 16's flight, level along its canyon over the river, in a 1280x960
 window, a frame every half second, twice: with mipmapping=off (WORK/shots)

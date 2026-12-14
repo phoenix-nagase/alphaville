@@ -38,7 +38,7 @@ The modes, by the vertices setting the run had (docs/settings.md):
     texels-far test). The game's far faces there have a half-size copy of
     their texture (bit 30 of a face's flags, Bellissima's map_draw_tris):
     two cells from the camera the ground changed from the copy to the
-    whole picture. With mipmapping=on, the default, a face has the whole
+    whole picture. With mipmapping=16, the default, a face has the whole
     picture at every distance: no face's places in its texture change
     from one frame to the next (tools/motion.py's texture_changes), far
     faces were drawn with the whole picture, and no place jumps.

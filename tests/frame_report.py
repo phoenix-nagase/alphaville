@@ -24,7 +24,7 @@ LINE = re.compile(
     r"gpu median ([\d.]+) 90% ([\d.]+);((?: \w+ median [\d.]+ 90% [\d.]+;)*) draws median (\d+) 90% (\d+); "
     r"vertices median (\d+) 90% (\d+); farcopies (\d+)$")
 PART = re.compile(r" (\w+) median ([\d.]+) 90% ([\d.]+);")
-SETTINGS = ("drawdistance", "mipmapping", "farbits", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer",
+SETTINGS = ("drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer",
             "framerate", "widescreen", "trace")
 PARTS = ("game", "parse", "far", "upload", "draw", "vram", "readback", "swap")
 

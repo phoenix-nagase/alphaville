@@ -35,7 +35,8 @@ static char *settings_copy(const char *s)
    read as the setting it was renamed to, and written back under its new name.
    framerate and logic are one setting now: logic=display is
    framerate=deltatime, whatever the framerate line says (settings_load);
-   logic=console is left to framerate's line. */
+   logic=console is left to framerate's line. far and farbits are one too,
+   mipmapping: far=console is mipmapping=off, else farbits=8 is 8. */
 static const struct
 {
     const char *old;
@@ -45,8 +46,10 @@ static const struct
     { "textures=console", "perspective=off" },
     { "filtering=smooth", "bilinear=on" },
     { "filtering=console", "bilinear=off" },
-    { "far=smooth", "mipmapping=on" },
+    { "far=smooth", "mipmapping=16" },
     { "far=console", "mipmapping=off" },
+    { "farbits=16", "mipmapping=16" },
+    { "farbits=8", "mipmapping=8" },
     { "depth=on", "depthbuffer=on" },
     { "depth=off", "depthbuffer=off" },
     { "shading=pixel", "pixellighting=on" },
@@ -113,12 +116,16 @@ static void settings_load(void)
     {
         line[strcspn(line, "\r\n")] = 0;
         const char *now = settings_rename(line);
-        int at = strncmp(now, "framerate=", 10) == 0 ? settings_find("framerate") : -1;
+        int at = strncmp(now, "framerate=", 10) == 0    ? settings_find("framerate")
+                 : strncmp(now, "mipmapping=", 11) == 0 ? settings_find("mipmapping")
+                                                        : -1;
 
         if (at >= 0)
         {
-            /* an older file's framerate and logic lines: deltatime wins */
-            if (strcmp(now, "framerate=deltatime") == 0)
+            /* an older file's framerate and logic lines: deltatime wins; its
+               far and farbits lines: far=console (off) wins, then 8 */
+            if (strcmp(now, "framerate=deltatime") == 0 || strcmp(now, "mipmapping=off") == 0 ||
+                (strcmp(now, "mipmapping=8") == 0 && strcmp(settings_lines[at], "mipmapping=off") != 0))
             {
                 char *copy = settings_copy(now);
 
@@ -217,7 +224,6 @@ int alphaville_setting_set(const char *key, const char *value)
    platform and PsyCross do. */
 
 static void apply_edges(void);
-static void apply_farbits(void);
 static void apply_dither(void);
 static void apply_sprites(void);
 static void apply_resample(void);
@@ -226,40 +232,23 @@ static void apply_touch(void);
 
 static const AlphavilleSettingInfo platform_rows[] = {
     { "msaa", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
-      "Multisample anti-aliasing (MSAA, four samples a pixel). on: every polygon's edges "
-      "smoothed. off: each pixel drawn whole, which gives a slower GPU a few milliseconds a "
-      "frame back." },
-    { "farbits", "Graphics", { "16", "8" }, ALPHAVILLE_SETTING_FRAME, apply_farbits,
-      "The far ground's mipmaps (mipmapping=on) in the GPU's memory. 16: sixteen bits a "
-      "channel, which keeps the faintest edges of the farthest ground. 8: eight bits, half the "
-      "memory, in the one format every graphics driver stores alike; try it if the far ground "
-      "shows static or wrong textures." },
+      "4x multisample anti-aliasing." },
     { "dithering", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_dither,
-      "on: shaded polygons drawn with the console's 4x4 dither pattern. off: drawn plain." },
+      "on: PSX 4x4 dither pattern." },
     { "sharpbilinear", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_sprites,
-      "Sharp bilinear scaling of the HUD's and the menus' 2D, in a window that is not a whole "
-      "number of times the console's 320x240. on: every texel the same width, the pixels "
-      "between two blended. off: the nearest texel, some a pixel wider than others." },
+      "Sharp bilinear scaling of 2D elements in HUD and menu." },
     { "resample", "Sound", { "gaussian", "sinc", "linear" }, ALPHAVILLE_SETTING_FRAME, apply_resample,
-      "How the sounds are played at their pitch, and the music taken to the output's rate. "
-      "gaussian: as the console's sound chip does, its highs soft. sinc: clear to the top of "
-      "each sound, nothing added above it. linear: as before 0.5, brighter, with a harsh edge "
-      "(aliasing) on high sounds." },
+      "gaussian: PSX original." },
     { "trace", "Debug", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_trace,
-      "on: the last frames drawn kept for F9 to write to a file, to find what moves unevenly." },
+      "on: the last frames drawn kept for F9 to write to a file." },
     { "touch", "Controls", { "auto", "always", "off" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
-      "A stick and the controller's buttons drawn over the game for a touch screen. auto: shown "
-      "while no game controller is connected, on a touch screen (on a computer, once it is "
-      "touched). always: shown with a game controller connected too, and on any screen. off: "
-      "never shown." },
+      "On-screen controller. auto: hide when controller detected." },
     { "touchlayout", "Controls", { "right", "left" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
-      "Where the touch controls' buttons are. right: the buttons on the right, the stick on the "
-      "left. left: the other way about. L1, L2, R1 and R2 keep their sides." },
+      "Touch control face button position." },
     { "touchsize", "Controls", { "medium", "small", "large" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
-      "How large the touch controls are: small is four fifths of medium, large a fifth more." },
+      "Touch control size." },
     { "touchopacity", "Controls", { "50", "25", "75", "100" }, ALPHAVILLE_SETTING_FRAME, apply_touch,
-      "How much the touch controls cover the game, in percent: 25 faint, 100 their outlines "
-      "solid." },
+      "Touch control opacity." },
 };
 
 #define PLATFORM_ROWS ((int)(sizeof(platform_rows) / sizeof(platform_rows[0])))
@@ -474,14 +463,6 @@ static void apply_edges(void)
        anything else (smooth, the default), four. The target is made again
        at the next frame. */
     PsyX_SetScreenSamples(alphaville_setting_is("msaa", "off") ? 1 : 4);
-}
-
-static void apply_farbits(void)
-{
-    /* farbits=8: the far ground's copies GL_RGBA8 on every GL; anything
-       else (16, the default), 16 bits a channel. The texture is made again
-       at the next table drawn. */
-    PsyX_SetFarBits(alphaville_setting_is("farbits", "8") ? 8 : 16);
 }
 
 static void apply_dither(void)

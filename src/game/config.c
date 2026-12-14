@@ -29,7 +29,7 @@ int alphaville_vertices_native;
 /* vertices=native or precise: what is drawn is placed between the
    console's pixels (the HUD's target boxes with it, hud_targets.c). */
 int alphaville_vertices_between;
-/* mipmapping=on (the default): with vertices=native, the ground's far faces
+/* mipmapping=16 (the default): with vertices=native, the ground's far faces
    keep the whole picture of their texture, and PsyCross averages a mesh's
    texture where it is drawn smaller than it is; console: the game's
    half-size copies far, and the nearest texel
@@ -80,80 +80,44 @@ static void apply_retarget(void);
 
 static const AlphavilleSettingInfo config_rows[] = {
     { "vertices", "Graphics", { "native", "precise", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
-      "How the 3D is drawn. native: the GPU draws the ground, the models and the effects in 3D, "
-      "as a modern game does. precise: the game's own polygons, between the console's pixels. "
-      "console: the game's polygons at whole pixels of 320x240, wobbling as on the console." },
+      "native: accurate 3D vertices. precise: adjusted console logic. console: PSX accurate "
+      "vertex wobble." },
     { "perspective", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
-      "Perspective-correct textures. on: textures lie on polygons as on a surface seen at an "
-      "angle. off: across the screen, as the console draws them, sliding and bending on large "
-      "polygons up close (vertices=native then draws as precise)." },
+      "Perspective-correct textures." },
     { "bilinear", "Graphics", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_filtering,
-      "Bilinear filtering of the 3D's textures, with vertices=native. on: the four texels about "
-      "each pixel blended, none taken from outside the polygon's own part of the texture. off: "
-      "each texel a square, as on the console." },
-    { "mipmapping", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
-      "Mipmapping, with trilinear and anisotropic filtering, for textures drawn smaller than "
-      "they are, with vertices=native. on: each pixel the average of the texels it covers, and "
-      "the ground one picture at every distance. off: the nearest texel, and the game's "
-      "half-size copies far." },
-    ALPHAVILLE_SETTING_PLATFORM("farbits"),
+      "Bilinear texture filtering." },
+    { "mipmapping", "Graphics", { "16", "8", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+      "Set to 8 if you see static in ground textures." },
     { "depthbuffer", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
-      "A depth buffer, with vertices=native. on: what is drawn in 3D is drawn by its depth, so "
-      "the nearer of two things shows. off: the game's drawing order alone, as on the console." },
+      "on: proper 3D draw order. off: original game behavior" },
     { "pixellighting", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
-      "Per-pixel lighting, with vertices=native. on: the sun's light on your aircraft seen from "
-      "behind and the ground's fade into the haze worked out at every pixel. off: at a "
-      "polygon's corners and a face at a time, as the console does." },
+      "Per-pixel lighting. on: smooth lighting. off: per-poly lighting." },
     ALPHAVILLE_SETTING_PLATFORM("msaa"),
     ALPHAVILLE_SETTING_PLATFORM("dithering"),
     { "thinlines", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_lines,
-      "The HUD's lines in the flight. on: half a console's pixel wide, at the window's "
-      "resolution. off: a console's pixel wide." },
+      "Makes the HUD sharper, good for high resolutions." },
     ALPHAVILLE_SETTING_PLATFORM("sharpbilinear"),
     { "pictures", "Graphics", { "nearest", "bilinear", "scale2x" }, ALPHAVILLE_SETTING_FRAME, apply_pictures,
-      "The filter for the menus' pictures (the title, the briefings, the hangar). nearest: "
-      "their texels as squares (as sharpbilinear draws them). bilinear: the texels about each "
-      "pixel blended. scale2x: each texel as four quarters that fill the steps of diagonal "
-      "edges, a pixel-art filter." },
+      "Scaling filter for pictures in the menu." },
     { "text", "Graphics", { "nearest", "bilinear", "scale2x" }, ALPHAVILLE_SETTING_FRAME, apply_text,
-      "The filter for the HUD's and the menus' text and numbers, and the other small 2D pieces "
-      "drawn from the game's textures (marks, labels, icons). nearest: their texels as squares "
-      "(as sharpbilinear draws them). bilinear: the texels about each pixel blended. scale2x: "
-      "each texel as four quarters that fill the steps of diagonal edges, a pixel-art filter." },
+      "Scaling filter for text in HUD and menu." },
     { "movies", "Graphics", { "nearest", "bilinear", "bicubic" }, ALPHAVILLE_SETTING_FRAME, apply_movies,
-      "The filter for the movies' pictures, 320x160 on the disc. nearest: each pixel a square. "
-      "bilinear: the four pixels about each of the window's blended. bicubic: the sixteen about "
-      "it (Catmull-Rom), crisper than bilinear." },
+      "Scaling filter for FMVs." },
     { "widescreen", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_view,
-      "on: the flight fills the window, whatever its shape, with more of the world at the sides "
-      "(or above and below). off: the console's 4:3, with black bars." },
+      "Dynamically fills the window dimensions. Should work at ultrawide ratios." },
     { "hud", "Graphics", { "center", "edges" }, ALPHAVILLE_SETTING_FRAME, apply_view,
-      "In a window that is not 4:3: edges puts the HUD's corners (fuel, radar, map, damage, "
-      "missiles, time) in the window's corners; center keeps the whole HUD around the console's "
-      "320x240." },
+      "Adjust HUD element anchor points. center: original 4:3 look." },
     { "model", "Graphics", { "original", "replay" }, ALPHAVILLE_SETTING_FRAME, apply_model,
-      "The player's aircraft seen from behind it. original: the game's model for that view, "
-      "with moving control surfaces, but no faces below or ahead of it. replay: its whole "
-      "model, as the replays draw it, complete from every side." },
-    { "framerate", "Graphics", { "console", "interpolation", "deltatime" }, ALPHAVILLE_SETTING_STEP,
-      apply_framerate,
-      "The frames a second. console: the flight at 30, one frame for each of the game's steps, "
-      "and the menus at 60. interpolation: as many as the display shows, drawn between the "
-      "game's, whose logic keeps its 30 steps a second in the flight and 60 in the menus. "
-      "deltatime: the flight's logic stepped once for each frame the display shows, the "
-      "controls read for every frame, and the menus interpolated." },
+      "Change the in-flight player models. Original models have missing textures in the front "
+      "and underside. Replay models have missing animations and lower detail." },
+    { "framerate", "Graphics", { "console", "interpolation", "deltatime" }, ALPHAVILLE_SETTING_STEP, apply_framerate,
+      "Original game logic runs at 30hz. Deltatime adjusts game logic to run at screen refresh "
+      "rate while maintaining old behavior. Tested up to 240hz." },
     { "drawdistance", "Graphics", { "console", "far", "farther" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
-      "Draw distance, with vertices=native. console: as the console draws it, the ground to 17 "
-      "cells and aircraft to half that. far: twice as far, the haze moved back with it. "
-      "farther: four times. You see targets sooner, so it changes the game's balance; farther "
-      "takes a faster computer." },
+      "far: 2x, farther: 4x" },
     { "retarget", "Graphics", { "original", "auto", "manual" }, ALPHAVILLE_SETTING_FRAME, apply_retarget,
-      "How the target changes without a press of the target button. The game takes a target "
-      "that is off the screen for a second while an enemy is on it, and picks that enemy. "
-      "original: the screen is the console's share of the view, so a target is dropped as far "
-      "from the edge, in proportion, as on the console. auto: the screen is the whole view. "
-      "manual: as later Ace Combat games, the target is yours until it is destroyed; then the "
-      "nearest enemy ahead is picked." },
+      "auto: targets are selected automatically. original is like auto, but has a smaller "
+      "bounding box, accurate to the PSX original. manual: like modern AC games." },
     ALPHAVILLE_SETTING_PLATFORM("resample"),
     ALPHAVILLE_SETTING_PLATFORM("touch"),
     ALPHAVILLE_SETTING_PLATFORM("touchlayout"),
@@ -175,8 +139,12 @@ static void apply_geometry(void)
     alphaville_vertices_between = !alphaville_setting_is("vertices", "console");
     alphaville_vertices_native =
         alphaville_setting_is("vertices", "native") && !alphaville_setting_is("perspective", "off");
-    alphaville_far_smooth = alphaville_vertices_native && alphaville_setting_is("mipmapping", "on");
+    alphaville_far_smooth = alphaville_vertices_native && !alphaville_setting_is("mipmapping", "off");
     PsyX_Mesh_SetAverage(alphaville_far_smooth);
+    /* mipmapping=8: the far ground's copies at 8 bits a channel (GL_RGBA8 on
+       every GL), half the memory; 16 (and off, for when it is turned on
+       again) at 16. */
+    PsyX_SetFarBits(alphaville_setting_is("mipmapping", "8") ? 8 : 16);
     alphaville_depth_on = alphaville_vertices_native && alphaville_setting_is("depthbuffer", "on");
     alphaville_shading_pixel = alphaville_vertices_native && alphaville_setting_is("pixellighting", "on");
     alphaville_distance_scale = !alphaville_vertices_native                     ? 1
