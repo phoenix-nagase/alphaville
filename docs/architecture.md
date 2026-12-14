@@ -1961,10 +1961,17 @@ display. An area so moved is drawn on the screen, clipped there, though the
 margins take it past the display's edges, where the console would take it
 for one off the screen, rendered aside and copied into VRAM (the
 `map-resize` test). Anchors are on only in a flight with a wide view's margins:
-elsewhere that memory holds other things.
+elsewhere that memory holds other things. Off, a range still keeps its
+packets out of a moved set (the HUD's middle with the look keeps its
+corners in place so, below), so the ranges are cleared when the flight
+ends: the next screens' packets take over the heap, and the hangar's stat
+bars, kept out of their set where a range was left, were drawn at the
+console's place in the frames of one of the game's two buffers and placed
+by the `hud` setting in the other's: with `hud=edges`, a flicker (in the
+hangar before mission 3, the `menus-bars-later-*` tests).
 
 The hangar's stat bars (Bellissima's `acsel_draw_gauges`, which the port
-replaces in `src/game/replace/dat00/70DCC.c`) start at the console's left
+replaces in `src/game/replace/dat00/brief_main.c`) start at the console's left
 edge, where a flat shape drawn to the display's edge would be widened to
 the margins and the bars would run on past where the console's screen
 ended them. Their quads, their frame's tiles and their labels' sprites,

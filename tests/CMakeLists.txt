@@ -183,6 +183,31 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_wide.py;${_check}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # The hangar's stat bars after two flights: the campaign to the hangar
+    # before mission 3, where the flights' HUD had left its anchors' ranges
+    # over the bars' packets, with hud=edges and center, at framerate=console
+    # and display (120 a second), the hangar's frames traced: the bars steady
+    # where the hud setting puts them (tests/hangar_bars.py).
+    foreach(_case edges:console:8200:250 center:console:8200:250 edges:display:16450:400 center:display:16450:400)
+        string(REPLACE ":" ";" _case ${_case})
+        list(GET _case 0 _hud)
+        list(GET _case 1 _rate)
+        list(GET _case 2 _start)
+        list(GET _case 3 _count)
+        set(_test menus-bars-later-${_hud})
+        set(_extra "")
+        if(_rate STREQUAL "display")
+            set(_test ${_test}-display)
+            set(_extra "--menus-rate;120;")
+        endif()
+        add_test(NAME ${_test} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${_test}
+            "-DARGS=--window;1280x720;--finish;won:5;--press;cross:3,start:5;--quit;189;${_extra}--trace-menus;--trace-motion;${_work}/${_test}/motion.txt:${_start}:${_count}"
+            "-DSETTINGS=widescreen=on;hud=${_hud};framerate=${_rate}"
+            "-DEXPECT=mission 3 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hangar_bars.py;${_hud};1280x720"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
 
     # The menus at the display's rate: the campaign's start, as above, with
     # framerate=display on a display of 60, 120 and 144 frames a second,
