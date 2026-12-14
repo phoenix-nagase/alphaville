@@ -452,6 +452,8 @@ endforeach()
 # A bare return in a function with a result, which the console's compiler
 # let pass and France's and Germany's keycfg_calib_update has: an error by
 # default in newer compilers (Clang 16, GCC 14), as MSVC's C4716 below.
+# GCC 14 names it -Wreturn-mismatch, Clang -Wreturn-type (Clang takes any
+# -Wno- it does not know without complaint, so both are given).
 include(CheckCCompilerFlag)
 check_c_compiler_flag(-Wno-return-mismatch GAME_NO_RETURN_MISMATCH)
 
@@ -494,6 +496,7 @@ foreach(build ${GAME_BUILDS})
         if(GAME_NO_RETURN_MISMATCH)
             target_compile_options(game_${build} PRIVATE -Wno-return-mismatch)
         endif()
+        target_compile_options(game_${build} PRIVATE -Wno-return-type)
         # Android's C library, fortified (the NDK's -D_FORTIFY_SOURCE=2),
         # declares sprintf and its kind as overloads, which the game's own
         # declarations of them (by the console's types) then clash with.
