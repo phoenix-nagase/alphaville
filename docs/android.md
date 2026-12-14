@@ -50,7 +50,7 @@ writable segments, found with `dl_iterate_phdr` (`src/game/memory.c`).
 
 PsyCross draws with OpenGL 3.3 on a desktop and OpenGL ES 3.0 on Android,
 from the same code: the shaders are written once, with a header for each
-(`#version 330` or `#version 300 es`), and the few calls ES lacks have
+(`#version 140` or `#version 300 es`), and the few calls ES lacks have
 their ES form beside them. What differs:
 
 - the far copies (the textures the GPU averages for distant ground) are
@@ -73,30 +73,22 @@ build so on Linux and runs its tests with Mesa's software ES 3, where
 `mesh-gpu` draws its pictures and must not be skipped. The same build on a
 desktop is how a renderer change is tested for Android without a device.
 
-On macOS the build draws through an ES library of its own: ANGLE's or
-SwiftShader's `libEGL.dylib` and `libGLESv2.dylib`, such as the Android
-emulator's (`emulator/lib64/gles_angle` in the SDK; SwiftShader's are the
-`libswiftshader_` ones there, to be copied to those two names). The ES
-headers are the Khronos ones (the NDK's sysroot has `GLES2`, `GLES3`,
-`KHR` and `EGL`: copied to a folder of their own, as the sysroot's other
-headers are Android's):
+On macOS the same option draws through ANGLE, Google's OpenGL ES over the
+Mac's own GPU, from the copy the Android SDK's emulator carries
+(`emulator/lib64/gles_angle`), with the Khronos headers from the NDK's
+sysroot; both are found in the SDK's usual place, `~/Library/Android/sdk`
+(else `-DANGLE_DIR=` and `-DGLES_INCLUDE_DIR=`):
 
 ```
-cmake -S . -B build-gles -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_GLES=ON \
-  -DGLES_LIBRARY=$ES/libGLESv2.dylib -DCMAKE_C_FLAGS=-I$HEADERS -DCMAKE_CXX_FLAGS=-I$HEADERS
+cmake -S . -B build-gles -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_GLES=ON
 cmake --build build-gles
-SDL_VIDEO_EGL_DRIVER=$ES/libEGL.dylib SDL_VIDEO_GL_DRIVER=$ES/libGLESv2.dylib \
-  SDL_OPENGL_ES_DRIVER=1 DYLD_LIBRARY_PATH=$ES \
-  build-gles/tests/alphaville_mesh build-gles/tests/work/mesh --gpu
 ```
 
-The emulator's `libGLESv2.dylib` names itself `./libGLESv2.dylib`, which
-`DYLD_LIBRARY_PATH` finds for a program run directly; for ctest, whose
-scripts run through tools that drop it, each executable is pointed at it
-by its build's rpath instead (`-DCMAKE_BUILD_RPATH=$ES`, then
-`install_name_tool -change ./libGLESv2.dylib @rpath/libGLESv2.dylib`
-on `alphaville` and `tests/alphaville_mesh` after each link), with the
-`SDL_` variables set.
+The build copies ANGLE's two libraries into its folder (`angle/`), named
+for its rpath (the emulator's copies name themselves `./`, found only from
+the folder a program starts in), and PsyCross tells SDL to load its EGL
+from there, so the game and ctest run as any build does. The log names the
+renderer: `ANGLE (Apple, ...)`, `OpenGL ES 3.0.0`.
 
 SwiftShader is stricter than Mesa in places: it refused the far copies'
 smaller levels asked for one by one, which Mesa took. Two kinds of
