@@ -56,8 +56,7 @@ REPLACES(map_draw_rows)
 REPLACES(map_draw_rows_high)
 REPLACES(map_draw_objs)
 
-extern int alphaville_model_replay; /* src/game/config.c: model=replay or remastered */
-extern int alphaville_model_remastered;
+extern int alphaville_model_replay; /* src/game/config.c: model=replay */
 
 /* The motion trace (src/platform/trace.h, PsyCross): what the GTE's projections
    that follow belong to, for each group by its object. */
@@ -574,10 +573,6 @@ static int model_precise(Scratch3F24 *w, int k, double t[3])
 enum { MODEL_FT, MODEL_GT, MODEL_LIT };
 static int models_native(void);
 static void models_begin(void);
-static int model_sun;
-/* model=remastered: the player's near model drawn for its middle or far
-   one, since the start. */
-unsigned int alphaville_model_nearer;
 static void model_draw(const unsigned char *a, Scratch3F24 *w, int kind, const double *place, int turned);
 
 static void objects_draw(void)
@@ -620,35 +615,6 @@ static void objects_draw(void)
     whole_ready = 0;
 }
 
-/* model=remastered: the player's whole model a (its near one) lit by the
-   sun (flt_main_models.inc), the light turned into the aircraft's axes as
-   obj_draw_all turns it for the model seen from behind: the game's light
-   matrix times the aircraft's attitude, here the one the model is drawn
-   by. The GTE's rotation is the model's and is left alone. */
-static void model_draw_sun(const unsigned char *a, Scratch3F24 *w, const double *place)
-{
-    const short *sun = gte_light_matrix;
-    const PS *ob = (const PS *)obj_table[0];
-    MATRIX light, own, saved;
-    SVECTOR sv;
-    int i, j;
-
-    sv.vx = ob->m.rot.pitch;
-    sv.vy = ob->m.rot.yaw;
-    sv.vz = ob->m.rot.roll;
-    RotMatrixYXZ(&sv, &own);
-    for (i = 0; i < 3; i++)
-        for (j = 0; j < 3; j++)
-            light.m[i][j] = (short)((sun[i * 3] * own.m[0][j] + sun[i * 3 + 1] * own.m[1][j] +
-                                     sun[i * 3 + 2] * own.m[2][j]) >> 12);
-    gte_ReadLightMatrix(&saved);
-    SetLightMatrix(&light);
-    model_sun = 1;
-    model_draw(a, w, MODEL_GT, place, 0);
-    model_sun = 0;
-    SetLightMatrix(&saved);
-}
-
 /* Counts the player's whole model drawn, for the camera log. */
 void mdl_draw_gt(unsigned char *a, Scratch3F24 *w)
 {
@@ -659,17 +625,10 @@ void mdl_draw_gt(unsigned char *a, Scratch3F24 *w)
         alphaville_aircraft_whole = 1;
     placed = model_precise(w, trace_models, place);
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, trace_models++);
-    if (!models_native())
-    {
+    if (models_native())
+        model_draw(a, w, MODEL_GT, placed ? place : NULL, 0);
+    else
         BELLISSIMA(mdl_draw_gt)(a, w);
-        return;
-    }
-    if (alphaville_model_remastered && a == obj_model_lods[obj_table[0]->lod_slot].lod_near)
-    {
-        model_draw_sun(a, w, placed ? place : NULL);
-        return;
-    }
-    model_draw(a, w, MODEL_GT, placed ? place : NULL, 0);
 }
 
 void mdl_draw_ft(unsigned char *a, Scratch3F24 *w)
@@ -678,32 +637,10 @@ void mdl_draw_ft(unsigned char *a, Scratch3F24 *w)
     int placed = model_precise(w, trace_models, place);
 
     PsyX_Trace_Object(ALPHAVILLE_TRACE_OBJECTS, trace_models++);
-    if (!models_native())
-    {
+    if (models_native())
+        model_draw(a, w, MODEL_FT, placed ? place : NULL, 0);
+    else
         BELLISSIMA(mdl_draw_ft)(a, w);
-        return;
-    }
-    if (alphaville_model_remastered && placed)
-    {
-        /* model=remastered: the player's aircraft from its near model at
-           every distance, lit, where the game changes to its middle and
-           far models with their fixed shades 1000 and 3000 units away: at
-           its place in the near model's quarter units */
-        const ModelLods *t = &obj_model_lods[obj_table[0]->lod_slot];
-
-        if ((a == t->lod_mid || a == t->lod_far) && t->lod_near)
-        {
-            double near_place[3];
-            int i;
-
-            for (i = 0; i < 3; i++)
-                near_place[i] = place[i] * 4.0;
-            alphaville_model_nearer++;
-            model_draw_sun(t->lod_near, w, near_place);
-            return;
-        }
-    }
-    model_draw(a, w, MODEL_FT, placed ? place : NULL, 0);
 }
 
 /* A part of the aircraft behind it: where obj_set_part_trans puts it,
