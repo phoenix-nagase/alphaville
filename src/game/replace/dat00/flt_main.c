@@ -3299,8 +3299,27 @@ static void sky_reach_begin(void)
     }
 }
 
-/* A row's two ends (-0xCD and 0xCD across, vy and y_part up and down) */
-static void sky_row(int vy, double y_part)
+/* The flat top of the sky (the POLY_F4 above the shaded band) reaches
+   0x190 from the horizon, past the console's corners whatever the roll
+   while the horizon is within 0xC8 of the middle. Past it is the drawing
+   area's clear colour. A tall view's rows, or a wide one's columns turned
+   up by the roll, reach further from the middle: the clear colour showed
+   at the view's top as a flat ceiling over the sky, the more the further
+   the horizon was below the middle (the nose up, or flying high). In a
+   wide or tall view the top's far row is placed no nearer the middle than
+   the view's corners (sky_reach), so that it covers them; the flat top's
+   colour is the same everywhere, so only where it ends changes. */
+static double sky_far(double fy, int out)
+{
+    if (sky_reach && out && fy * out < sky_reach)
+        fy = out * sky_reach;
+    return fy;
+}
+
+/* A row's two ends (-0xCD and 0xCD across, vy and y_part up and down);
+   out, -1 or 1, the side away from the horizon for the flat top's far
+   row, which is placed past the view's corners (sky_far), or 0 */
+static void sky_row(int vy, double y_part, int out)
 {
     int k;
 
@@ -3313,7 +3332,7 @@ static void sky_row(int vy, double y_part)
     for (k = 0; k < 2; k++)
     {
         int vx = k ? 0xCD : -0xCD;
-        double fx = k ? sky_reach : -sky_reach, fy = vy + y_part;
+        double fx = k ? sky_reach : -sky_reach, fy = sky_far(vy + y_part, out);
         SVECTOR v;
         VECTOR o;
 
@@ -3378,7 +3397,7 @@ static void sky_precise(void)
     side = abs(pitch) < 0x400 ? 1 : -1;
     /* x[0], x[1]: the top of the shaded band (p4) */
     sky_part(SKY_TOP);
-    sky_row(-side * 0x78 + b + c, bf + cf);
+    sky_row(-side * 0x78 + b + c, bf + cf, 0);
     if (lim < pitch && pitch < 0x800 - lim)
     {
         if (map_high)
@@ -3417,18 +3436,18 @@ static void sky_precise(void)
     else
     {
         sky_part(SKY_LOW);
-        sky_row(-side * 0x190 + b + c, bf + cf);
+        sky_row(-side * 0x190 + b + c, bf + cf, -side);
     }
     /* the bottom of the shaded band, and of the fog's (pf) */
     sky_part(SKY_BOTTOM);
-    sky_row(b + c, bf + cf);
+    sky_row(b + c, bf + cf, 0);
     {
         int fog = SKY_FOG_DEPTH(h / 0xB8000 - 4);
 
         if (abs(pitch) < 0x400)
             fog = -fog;
         sky_part(SKY_FOG);
-        sky_row(fog + b + c, bf + cf);
+        sky_row(fog + b + c, bf + cf, 0);
     }
     if ((flt_mission_flags & 0x8000) || map_high)
         return;

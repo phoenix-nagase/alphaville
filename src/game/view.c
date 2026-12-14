@@ -122,6 +122,9 @@ static int view_thin_lines;
 /* What the frame is drawn with (alphaville_view_drawn). */
 static float view_line = 1.0f;
 static int view_anchored;
+static int view_flight; /* the frame before was the flight's or the demo's */
+/* PsyCross's anchors' slots (PsyX_Anchor_Set: 0 to 31) */
+#define VIEW_ANCHOR_SLOTS 32
 
 void alphaville_view_drawn(int *width, int *height, int *anchored, float *line)
 {
@@ -205,9 +208,24 @@ void alphaville_view_frame(void)
     PsyX_SetPictureFilter(menus ? view_pictures : 0);
     PsyX_SetTextFilter(flight || menus ? view_text : 0);
     /* The HUD's ranges are the flight's: in other screens the memory holds
-       other things. */
+       other things. Off, an anchor's range still keeps its packets out of
+       a moved set (the flight's HUD middle with the look, hud_init.c, whose
+       corners stay), so the ranges are cleared once the flight ends: the
+       hangar's stat bars (alphaville_view_panel_begin), given the heap the
+       flight's HUD had, were kept out of their set where a range was left
+       and drawn at the console's place: with hud=edges, the bars of one of
+       the game's two buffers in a range and the other's not, they
+       flickered between the two places from frame to frame. */
     view_anchored = view_hud_edges && flight && (margin > 0 || rows > 0);
     PsyX_Anchor_Enable(view_anchored);
+    if (view_flight && !flight)
+    {
+        int slot;
+
+        for (slot = 0; slot < VIEW_ANCHOR_SLOTS; slot++)
+            PsyX_Anchor_Set(slot, 0, 0, 0);
+    }
+    view_flight = flight;
 
 #ifdef ALPHAVILLE_DEVELOPMENT
     /* --log filters: the frame's pictures, text and movie quads drawn
@@ -304,7 +322,7 @@ void alphaville_view_margin_line(void)
 }
 
 /* The hangar's stat bars, their frame and their labels, which the game
-   draws from the console's left edge (70DCC.c, acsel_draw_gauges): placed
+   draws from the console's left edge (brief_main.c, acsel_draw_gauges): placed
    as the HUD's corners are, by the hud setting, at the window's lower left
    with hud=edges and the console's with hud=center, and in either drawn as
    the console drew them, the bars neither widened to the margins nor cut

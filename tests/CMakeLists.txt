@@ -129,16 +129,18 @@ if(Python3_FOUND)
     endforeach()
 
     # The sky in a wide window while the aircraft rolls: the shaded band's
-    # rows on the clouds' line and reaching past the view at both ends, at
-    # 21:9 and 48:9 (tests/sky_wide.py, tests/scripts/sky-roll.txt).
-    foreach(test 2520x1080:21x9 5760x1080:48x9)
+    # rows on the clouds' line and reaching past the view at both ends, and
+    # the flat top past the view's corners, at 21:9 and 48:9; and in a tall
+    # window and the 48:9 one while it climbs and rolls (tests/sky_wide.py,
+    # tests/scripts/sky-roll.txt, sky-climb.txt).
+    foreach(test 2520x1080:sky-wide-21x9:sky-roll 5760x1080:sky-wide-48x9:sky-roll 720x1280:sky-tall-9x16:sky-climb 5760x1080:sky-climb-48x9:sky-climb)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 size)
-        list(GET parts 1 kind)
-        set(name sky-wide-${kind})
+        list(GET parts 1 name)
+        list(GET parts 2 script)
         add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
-            "-DARGS=--mission;1;--fly;--window;${size};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/sky-roll.txt;--trace-motion;${_work}/${name}/motion.txt:140:150;--quit;9"
+            "-DARGS=--mission;1;--fly;--window;${size};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/${script}.txt;--trace-motion;${_work}/${name}/motion.txt:140:150;--quit;9"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/sky_wide.py;${size}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -178,6 +180,31 @@ if(Python3_FOUND)
             "-DSETTINGS=widescreen=on;hud=${_hud}" "-DBASELINE_SETTINGS=widescreen=off;hud=${_hud}"
             "-DEXPECT=mission 1 ends as won"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_wide.py;${_check}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # The hangar's stat bars after two flights: the campaign to the hangar
+    # before mission 3, where the flights' HUD had left its anchors' ranges
+    # over the bars' packets, with hud=edges and center, at framerate=console
+    # and display (120 a second), the hangar's frames traced: the bars steady
+    # where the hud setting puts them (tests/hangar_bars.py).
+    foreach(_case edges:console:8200:250 center:console:8200:250 edges:display:16450:400 center:display:16450:400)
+        string(REPLACE ":" ";" _case ${_case})
+        list(GET _case 0 _hud)
+        list(GET _case 1 _rate)
+        list(GET _case 2 _start)
+        list(GET _case 3 _count)
+        set(_test menus-bars-later-${_hud})
+        set(_extra "")
+        if(_rate STREQUAL "display")
+            set(_test ${_test}-display)
+            set(_extra "--menus-rate;120;")
+        endif()
+        add_test(NAME ${_test} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${_test}
+            "-DARGS=--window;1280x720;--finish;won:5;--press;cross:3,start:5;--quit;189;${_extra}--trace-menus;--trace-motion;${_work}/${_test}/motion.txt:${_start}:${_count}"
+            "-DSETTINGS=widescreen=on;hud=${_hud};framerate=${_rate}"
+            "-DEXPECT=mission 3 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hangar_bars.py;${_hud};1280x720"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 

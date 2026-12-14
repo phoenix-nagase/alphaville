@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Checks the sky in a wide view while the aircraft rolls (the sky-wide
-tests, tests/CMakeLists.txt): mission 1's flight rolled right and back
-(tests/scripts/sky-roll.txt) in a window wider than 4:3, its frames traced
+"""Checks the sky in a wide or tall view while the aircraft rolls (the
+sky-wide, sky-tall and sky-climb tests, tests/CMakeLists.txt): mission 1's
+flight rolled right and back (tests/scripts/sky-roll.txt), or climbing and
+then rolled (sky-climb.txt), in a window not 4:3, its frames traced
 (--trace-motion, WORK/motion.txt). In every frame drawn:
 
   - the shaded band's bottom row (the sky's part SKY_BOTTOM, flt_main.c)
@@ -15,6 +16,11 @@ tests, tests/CMakeLists.txt): mission 1's flight rolled right and back
     (the console's 320 columns and the margins, 240 rows): its ends were
     the console's 205 pixels from the middle, inside a wide view's margins
     once turned;
+  - the flat top's far row (SKY_LOW: the sky's top colour from the
+    shaded band up) past every corner of the view, columns and rows, from
+    the horizon: past it is the clear colour, which showed as a flat
+    ceiling at the top of a tall view, and of a wide one rolled, once the
+    view's corner reached further from the middle than the row;
   - the aircraft rolled: the rows at a slope of ROLLED or more in some
     frames.
 
@@ -56,12 +62,18 @@ def main(argv):
     w, h = (int(v) for v in argv[1].split("x"))
     work = argv[2]
     # PsyCross's margins (GR_FillMargin): the view's columns past the console's 320
-    margin = math.ceil((320 * (w / h) * 0.75 - 320) / 2)
+    margin = max(0, math.ceil((320 * (w / h) * 0.75 - 320) / 2))
     left, right = -margin, 320 + margin
+    # and its rows above and below the console's 240 in a window taller than 4:3 (GR_FillRows)
+    rows = max(0, -(-(240 * h * 4 - 240 * w * 3) // (w * 3 * 2)))
+    above, below = -rows, 240 + rows
+    corners = [(left, above), (right, above), (left, below), (right, below)]
     failures = []
     seen = rolled = 0
     worst_line = 0.0
     short = 0
+    ceiling = 0     # frames with a corner of the view past the flat top's far row
+    deepest = 0.0   # how far past it, in pixels
     for f in frames(os.path.join(work, "motion.txt")):
         bottom = f.get("a", {})
         if "0" not in bottom or "1" not in bottom:
@@ -82,10 +94,24 @@ def main(argv):
             if "0" not in ends or "1" not in ends:
                 continue
             for x, y in (ends["0"], ends["1"]):
-                if left <= x <= right and 0 <= y <= 240:
+                if left <= x <= right and above <= y <= below:
                     short += 1
-    print(f"sky-wide: {w}x{h} (margins {margin}): {seen} frames, {rolled} rolled; the clouds' lower edge up to "
-          f"{worst_line:.3f} of a pixel off the shaded band's bottom row; {short} row ends inside the view")
+        far = f.get("9", {})
+        if "0" in far and "1" in far:
+            (fx0, fy0), (fx1, fy1) = far["0"], far["1"]
+            flen = math.hypot(fx1 - fx0, fy1 - fy0)
+
+            def side(p):
+                return ((fx1 - fx0) * (p[1] - fy0) - (fy1 - fy0) * (p[0] - fx0)) / flen
+
+            horizon = side(((x0 + x1) / 2, (y0 + y1) / 2))
+            past = [-side(c) if horizon > 0 else side(c) for c in corners]
+            if max(past) > 0:
+                ceiling += 1
+                deepest = max(deepest, max(past))
+    print(f"sky-wide: {w}x{h} (margins {margin}, rows {rows}): {seen} frames, {rolled} rolled; the clouds' lower edge up to "
+          f"{worst_line:.3f} of a pixel off the shaded band's bottom row; {short} row ends inside the view; "
+          f"{ceiling} frames with a corner of the view past the flat top (by up to {deepest:.1f} pixels)")
     if seen < 60:
         failures.append(f"{seen} frames of the sky traced, too few")
     if rolled < 20:
@@ -94,6 +120,8 @@ def main(argv):
         failures.append(f"the clouds' lower edge {worst_line:.3f} of a pixel off the shaded band's row, more than {LINE}")
     if short:
         failures.append(f"{short} ends of the shaded band's rows inside the view")
+    if ceiling:
+        failures.append(f"{ceiling} frames with a corner of the view past the flat top's far row, the clear colour there")
     for f in failures:
         print("sky-wide: " + f, file=sys.stderr)
     return 1 if failures else 0
