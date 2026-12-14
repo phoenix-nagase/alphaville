@@ -97,6 +97,12 @@ void alphaville_view_margin_packets(int slot, const void *start, const void *end
 extern unsigned int alphaville_view_menu_frames;
 extern unsigned int alphaville_view_margin_lines;
 void alphaville_view_margin_line(void);
+/* The title's frames whose clouds the margins showed to the shown area's
+   edges, and those where they fell short (alphaville_view_margin_clouds
+   counts one of either, title_main.c). */
+extern unsigned int alphaville_view_margin_clouds_reached;
+extern unsigned int alphaville_view_margin_clouds_short;
+void alphaville_view_margin_clouds(int reached);
 
 /* What the frame being drawn is drawn with: the view's width and height in
    the console's pixels (320x240 at 4:3), whether the HUD's corners are at
