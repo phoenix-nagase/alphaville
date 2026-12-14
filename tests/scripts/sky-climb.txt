@@ -1,0 +1,13 @@
+# A climb, then a roll right and back (the sky-tall-9x16 and
+# sky-climb-48x9 tests, tests/sky_wide.py): mission 1's flight, which
+# starts at about 3.5 seconds; the left stick pressed (L3), pulled back for
+# most of a second, the nose then held up with the horizon below the
+# middle, pushed right for two seconds and left for one.
+4.0 pad leftstick 1
+4.1 pad leftstick 0
+4.6 pad lefty 1
+5.4 pad lefty 0
+5.6 pad leftx 1
+7.6 pad leftx 0
+8.0 pad leftx -1
+9.0 pad leftx 0

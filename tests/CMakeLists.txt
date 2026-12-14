@@ -130,16 +130,18 @@ if(Python3_FOUND)
     endforeach()
 
     # The sky in a wide window while the aircraft rolls: the shaded band's
-    # rows on the clouds' line and reaching past the view at both ends, at
-    # 21:9 and 48:9 (tests/sky_wide.py, tests/scripts/sky-roll.txt).
-    foreach(test 2520x1080:21x9 5760x1080:48x9)
+    # rows on the clouds' line and reaching past the view at both ends, and
+    # the flat top past the view's corners, at 21:9 and 48:9; and in a tall
+    # window and the 48:9 one while it climbs and rolls (tests/sky_wide.py,
+    # tests/scripts/sky-roll.txt, sky-climb.txt).
+    foreach(test 2520x1080:sky-wide-21x9:sky-roll 5760x1080:sky-wide-48x9:sky-roll 720x1280:sky-tall-9x16:sky-climb 5760x1080:sky-climb-48x9:sky-climb)
         string(REPLACE ":" ";" parts ${test})
         list(GET parts 0 size)
-        list(GET parts 1 kind)
-        set(name sky-wide-${kind})
+        list(GET parts 1 name)
+        list(GET parts 2 script)
         add_test(NAME ${name} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${name}
-            "-DARGS=--mission;1;--fly;--window;${size};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/sky-roll.txt;--trace-motion;${_work}/${name}/motion.txt:140:150;--quit;9"
+            "-DARGS=--mission;1;--fly;--window;${size};--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/${script}.txt;--trace-motion;${_work}/${name}/motion.txt:140:150;--quit;9"
             "-DEXPECT=mission 1 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/sky_wide.py;${size}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)

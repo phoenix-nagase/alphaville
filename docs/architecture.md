@@ -1936,7 +1936,16 @@ the console's view, and Bellissima names those choices too (its
   view leaves them there: moved straight out by the margins as other flat
   shapes are, a rolled band's rows turned toward level, off the clouds at
   the window's sides, and a row's end the roll brought inside the display
-  showed in the margin.
+  showed in the margin;
+- the sky's flat top, above the shaded band, reaches 400 of the console's
+  pixels from the horizon, past the console's corners at any roll while
+  the horizon is within 200 of the middle; past it is the clear colour. A
+  tall view's rows, and a wide view's columns turned up by the roll, reach
+  further, and the clear colour showed at the view's top as a flat ceiling
+  over the sky, the more the further the horizon was below the middle
+  (the nose up, or flying high). In a wide or tall view the top's far row
+  is placed no nearer the horizon's middle than the view's corners
+  (`sky_far`); the top is one colour, so only where it ends changes.
 
 **The HUD at the edges.** With `hud=edges`, the HUD's corners keep to the
 window's: the fuel at the top left, the radar and the map at the bottom
