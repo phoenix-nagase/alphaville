@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the GL context lost and made again (PsyX_LoseContext, a script's
 "context lose" lines; docs/android.md, "The lifecycle"): mission 1's flight
-in a 640x480 window with text=vector and the touch controls shown, the
+in a 640x480 window with text=scale2x and the touch controls shown, the
 context lost at five and at six seconds (tests/scripts/context.txt), and
 again without the losses (context-baseline.txt), a frame every half second
 from four seconds on (--shots).

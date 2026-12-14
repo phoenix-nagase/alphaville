@@ -54,13 +54,6 @@ target_compile_definitions(psycross PRIVATE PSYX_SPU_SDL)
 # the LZMA SDK (public domain), miniz (MIT), zstd (BSD, of its BSD and GPLv2)
 # and dr_flac (public domain or MIT-0). PsyCross reads CHD with USE_CHD.
 set(LIBCHDR_DIR ${PROJECT_SOURCE_DIR}/extern/libchdr CACHE PATH "libchdr's source")
-# A development build's --glyph-sheet writes PNGs with miniz's compression,
-# which libchdr leaves out (it only decompresses): on there, by a variable
-# its option() takes under CMP0077's new behaviour.
-if(ALPHAVILLE_DEVELOPMENT)
-    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
-    set(MINIZ_DEFLATE_APIS ON)
-endif()
 add_subdirectory(${LIBCHDR_DIR} ${CMAKE_BINARY_DIR}/libchdr EXCLUDE_FROM_ALL)
 target_link_libraries(psycross PRIVATE chdr-static)
 target_compile_definitions(psycross PRIVATE USE_CHD)

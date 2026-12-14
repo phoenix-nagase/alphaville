@@ -191,8 +191,7 @@ endif()
 # (src/platform/game.h), config.c its settings, controls.c its controls;
 # memory.c has the console's memory the game reaches by address, cd.c the
 # CD calls the port adapts, frame.c what it does once a frame, view.c the
-# flight's wide view, glyphs.c the port's own letters and text.c the text
-# drawn with them (text=vector), assets.c what the game's C takes from the disc,
+# flight's wide view, assets.c what the game's C takes from the disc,
 # extras.c the level select's and the model viewer's requests and what the
 # game says of them, extras_menu.cpp their rows in the settings menu;
 # models.c reads the player's own aircraft models, glTF through cgltf
@@ -201,7 +200,7 @@ endif()
 target_sources(alphaville PRIVATE
     src/game/game.c src/game/config.c src/game/controls.c src/game/extras_menu.cpp
     src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c src/game/extras.c
-    src/game/models.c src/game/cgltf.c src/game/png.c src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/glyphs.c src/game/text.c src/game/assets.c src/game/music.c src/game/movie.c
+    src/game/models.c src/game/cgltf.c src/game/png.c src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c
     src/game/frame_report.c)
 target_link_libraries(alphaville PRIVATE game_boot game_dat00 game_dat01)
 target_include_directories(alphaville PRIVATE extern/cgltf)
@@ -211,14 +210,9 @@ target_include_directories(alphaville PRIVATE ${MINIZ_DIR})
 target_link_libraries(alphaville PRIVATE miniz)
 # develop.c reads a development build's options, which the port's
 # development versions of game code (src/game/develop/, cmake/Game.cmake)
-# act on; glyph_sheet.c writes --glyph-sheet's page, its pictures PNGs by
-# miniz (libchdr's, with its compression: cmake/PsyCross.cmake).
+# act on.
 if(ALPHAVILLE_DEVELOPMENT)
-    target_sources(alphaville PRIVATE src/game/develop.c src/game/glyph_sheet.c)
-    # miniz's header as libchdr's copy is built (linked through it)
-    get_target_property(_miniz_dir miniz SOURCE_DIR)
-    target_include_directories(alphaville PRIVATE ${_miniz_dir})
-    target_compile_definitions(alphaville PRIVATE $<TARGET_PROPERTY:miniz,INTERFACE_COMPILE_DEFINITIONS>)
+    target_sources(alphaville PRIVATE src/game/develop.c)
     target_compile_definitions(alphaville PRIVATE ALPHAVILLE_DEVELOPMENT)
     if(NOT EMSCRIPTEN AND NOT ANDROID)
         enable_testing()

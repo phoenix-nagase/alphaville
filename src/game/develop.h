@@ -119,8 +119,7 @@ enum
     ALPHAVILLE_LOG_COST = 8192,     /* each frame drawn: its draw calls, vertices, uploads (PsyX_FrameCost) */
     ALPHAVILLE_LOG_HUD = 16384,     /* each frame drawn in the flight: where the HUD's packets are drawn */
     ALPHAVILLE_LOG_TARGET = 32768,  /* each change of the player's target, and each press of its button */
-    ALPHAVILLE_LOG_TEXT = 65536     /* text=vector: each frame's primitives drawn as shapes, and when a screen is
-                                       left the parts of its pages drawn without one */
+    ALPHAVILLE_LOG_FILTERS = 65536  /* each frame's pictures, text and movie quads drawn filtered (view.c) */
 };
 extern int alphaville_develop_log;
 
@@ -355,9 +354,6 @@ void alphaville_develop_shot(void);
 /* At each wait for a vblank (frame.c): --quit SECONDS ends the program,
    with status 0, once the game's time reaches SECONDS. */
 void alphaville_develop_vsync(void);
-/* The program ended at the next wait for a vblank, as --quit ends it (with
-   its lines): --glyph-sheet once written. */
-void alphaville_develop_quit_soon(void);
 
 /* Reads the options from the command line (on the web, from the page's
    address: ?mission=N, ?finish=won, ?press=cross:3). Returns 0, having

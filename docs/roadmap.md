@@ -49,12 +49,9 @@ enhancement is a setting, sorted [by kind](#enhancement-kinds).
   the console's share of a wide window or the whole of it, or the target
   kept until a press, as in later games (done: `retarget`,
   [settings](settings.md)).
-- Sharper 2D ([started](hud-vector.md)): the HUD's and the menus' text
-  as the port's own vector letters (`text=vector`), filters for the menus'
-  pictures and the movies (`pictures`, `movies`); the HUD's marks and
-  scales as strokes to come.
-- Remastered aircraft models, worked out from the game's own as it runs
-  ([started](models.md): the player's whole model lit by the sun).
+- Sharper 2D: filters for the HUD's and the menus' text, the menus'
+  pictures and the movies (done: `text`, `pictures`, `movies`,
+  [2D filters](filters.md)).
 - Android: the APK ([android](android.md)), touch controls for playing
   without a controller (done: [controls](controls.md#touch)).
 
