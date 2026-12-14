@@ -339,6 +339,7 @@ static void test_controls(const char *work)
 static SDL_JoystickID pad_opening = -1;
 static const Sint16 *pad_opening_rest;
 static int pad_opening_axes;
+static int pad_attached; /* the controllers attached so far */
 
 static void SDLCALL pad_update(void *userdata)
 {
@@ -364,6 +365,12 @@ static SDL_Joystick *pad_attach(const char *name, int axes, const Sint16 *rest)
     desc.naxes = (Uint16)axes;
     desc.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
     desc.name = name;
+    /* a USB vendor and product of its own (pid.codes' test ones), as a
+       real controller has: without them SDL's GUID holds the name's first
+       bytes, the same for every one of these, and SDL 2.30 (Linux's) can
+       give one the mapping made for another */
+    desc.vendor_id = 0x1209;
+    desc.product_id = (Uint16)(++pad_attached);
     desc.Update = pad_update;
     index = SDL_JoystickAttachVirtualEx(&desc);
     pad_opening = index < 0 ? -1 : SDL_JoystickGetDeviceInstanceID(index);
