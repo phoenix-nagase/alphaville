@@ -186,8 +186,9 @@ CPU from its copy of VRAM and uploaded (some 0.03 ms), when a face first
 needs it and again when the words it was made from change: the sea's
 palette, changed at every step of the game's, makes 18 copies a step in
 mission 1 (none in the frames between); the first frame of a flight with `farther` some 800. 1,024
-copies are kept, 44 MB of the GPU's memory, and one drawn in the last 16
-frames is not given to another. Larger parts (1 to 2 averaged faces in
+copies are kept, 44 MB of the GPU's memory at 16 bits a channel (22 MB
+at 8, `farbits=8`), cleared when the texture is made, and one drawn in the
+last 16 frames is not given to another. Larger parts (1 to 2 averaged faces in
 100) are averaged texel by texel as before; OpenGL ES (the web) has no
 array textures and averages all of them so. `--log cost` counts the
 copies made a frame (`farcopies`), and `frame-cost` and

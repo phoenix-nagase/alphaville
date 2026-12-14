@@ -102,6 +102,7 @@ static const AlphavilleHotkey controls_hotkeys[] = {
     { "model", "=" },
     { "depth", "" },
     { "shading", "" },
+    { "farbits", "" },
     { "sprites", "" },
     { "distance", "" },
     { "retarget", "" },
