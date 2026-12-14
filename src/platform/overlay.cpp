@@ -16,6 +16,7 @@
 #include "PsyX/PsyX_public.h"
 
 #include "input.h"
+#include "log.h"
 #include "overlay.h"
 #include "settings.h"
 #include "touch.h"
@@ -156,7 +157,7 @@ void alphaville_overlay_menu(int open)
     /* PsyCross hides the pointer in its window; the menu takes the mouse
        too. */
     SDL_ShowCursor(open ? SDL_ENABLE : SDL_DISABLE);
-    printf("alphaville: menu: %s\n", open ? "opened" : "closed");
+    alphaville_log("menu: %s", open ? "opened" : "closed");
 }
 
 int alphaville_overlay_menu_open(void)
@@ -529,7 +530,7 @@ static void overlay_draw(void)
         if (menu_open && menu_pad_wait && pad && alphaville_input_pad_idle())
         {
             menu_pad_wait = 0;
-            printf("alphaville: pad: moves about the menu\n");
+            alphaville_log("pad: moves about the menu");
         }
         ImGui_ImplSDL2_SetGamepadMode(ImGui_ImplSDL2_GamepadMode_Manual, &pad,
                                       menu_open && !menu_pad_wait && pad ? 1 : 0);

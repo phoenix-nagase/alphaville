@@ -28,6 +28,16 @@ void alphaville_error(const char *format, ...)
 #endif
     ;
 
+/* A line for the player's report: on the standard output as the port's
+   other lines, "alphaville: " before it, in the log, and on Android in its
+   own log (logcat) too. Seldom: what a player may be asked to send (a game
+   controller's axes, the menu opened). */
+void alphaville_log(const char *format, ...)
+#if defined(__GNUC__) || defined(__clang__)
+    __attribute__((format(printf, 1, 2)))
+#endif
+    ;
+
 #ifdef __cplusplus
 }
 #endif

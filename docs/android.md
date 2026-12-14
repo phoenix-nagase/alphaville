@@ -230,7 +230,10 @@ background with the disc: it copies the image into the app's own folder
 `debug.alphaville.losecontext`, starts the game, and twice goes home and
 comes back from the launcher. The log must say each context deleted and
 made again, by PsyCross and the platform, and the game must still run with
-no crash; the app's data, the image with it, is cleared at the end.
+no crash. Then the system's Back twice (`input keyevent KEYCODE_BACK`, as
+the gesture sends it): the log must say the settings menu opened and closed,
+and the game must still run. The app's data, the image with it, is cleared
+at the end.
 
 ## What is left
 

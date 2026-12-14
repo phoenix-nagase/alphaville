@@ -817,7 +817,7 @@ static SDL_GameController *input_controller(void)
                     input_pad_used = 1;
                     input_pad_prev = ~0u;
                     input_motor_sent = 0;
-                    printf("alphaville: game controller: %s\n", SDL_GameControllerName(input_pad));
+                    alphaville_log("game controller: %s", SDL_GameControllerName(input_pad));
                     break;
                 }
             }
@@ -831,7 +831,7 @@ static SDL_GameController *input_controller(void)
         input_pad_used = 0;
         input_motor_sent = 0;
         input_pad_fresh();
-        printf("alphaville: game controller disconnected\n");
+        alphaville_log("game controller disconnected");
     }
     if (!input_pad && SDL_WasInit(SDL_INIT_GAMECONTROLLER))
     {
@@ -845,7 +845,7 @@ static SDL_GameController *input_controller(void)
             input_pad_fresh();
             input_pad_used = 1;
             input_pad_prev = ~0u; /* what is held now is not a new press */
-            printf("alphaville: game controller: %s\n", SDL_GameControllerName(input_pad));
+            alphaville_log("game controller: %s", SDL_GameControllerName(input_pad));
         }
     }
     return input_pad;
@@ -1068,7 +1068,7 @@ static int input_remap(SDL_GameController *pad, const int slot[6])
     if (!ok)
         alphaville_error("game controller: its axes could not be mapped again: %s", SDL_GetError());
     else
-        printf("alphaville: pad: mapped again: %s\n", out);
+        alphaville_log("pad: mapped again: %s", out);
     return ok;
 }
 
@@ -1110,7 +1110,7 @@ static void input_rest_look(SDL_GameController *pad)
     input_rest_done = 1;
 
     /* the log: what to send when a controller's sticks are wrong */
-    SDL_snprintf(line, sizeof line, "alphaville: pad: %s: %d axes at rest:", SDL_GameControllerName(pad), count);
+    SDL_snprintf(line, sizeof line, "pad: %s: %d axes at rest:", SDL_GameControllerName(pad), count);
     for (j = 0; j < count; j++)
     {
         char v[16];
@@ -1129,13 +1129,13 @@ static void input_rest_look(SDL_GameController *pad)
         SDL_snprintf(v, sizeof v, " %s a%d", input_slot_names[i], slot[i]);
         SDL_strlcat(line, slot[i] >= 0 ? v : "", sizeof line);
     }
-    printf("%s\n", line);
+    alphaville_log("%s", line);
     {
         char *mapping = SDL_GameControllerMapping(pad);
 
         if (mapping)
         {
-            printf("alphaville: pad: mapping: %s\n", mapping);
+            alphaville_log("pad: mapping: %s", mapping);
             SDL_free(mapping);
         }
     }
@@ -1178,8 +1178,8 @@ static void input_rest_look(SDL_GameController *pad)
             if (taken)
                 fixed[i] = j < freed_count ? freed[j++] : -1;
         }
-        printf("alphaville: pad: %d of the sticks' axes rest at an end: the sticks on a%d a%d a%d a%d, the "
-               "triggers on a%d a%d\n",
+        alphaville_log("pad: %d of the sticks' axes rest at an end: the sticks on a%d a%d a%d a%d, the "
+               "triggers on a%d a%d",
                bad_count, fixed[0], fixed[1], fixed[2], fixed[3], fixed[4], fixed[5]);
         if (input_remap(pad, fixed))
             return;
@@ -1190,7 +1190,7 @@ static void input_rest_look(SDL_GameController *pad)
 
         input_rest_end[s] = rest[slot[s]] < 0 ? -32767 : 32767;
         input_rest_middle[s] = 0;
-        printf("alphaville: pad: %s rests at %d, with no other axis for it: read from there\n", input_slot_names[s],
+        alphaville_log("pad: %s rests at %d, with no other axis for it: read from there", input_slot_names[s],
                rest[slot[s]]);
     }
 }
@@ -1216,7 +1216,7 @@ static void input_rest_check(SDL_GameController *pad, Uint32 now)
         else if (now - input_rest_middle[i] >= 3000)
         {
             input_rest_end[i] = 0;
-            printf("alphaville: pad: %s rests in the middle after all\n", input_slot_names[i]);
+            alphaville_log("pad: %s rests in the middle after all", input_slot_names[i]);
         }
     }
 }
@@ -1306,7 +1306,7 @@ static void input_chords(SDL_GameController *pad, Uint32 now)
             e.type = input_menu_type;
             SDL_PushEvent(&e);
         }
-        printf("alphaville: pad: the menu's buttons held together\n");
+        alphaville_log("pad: the menu's buttons held together");
     }
 }
 
