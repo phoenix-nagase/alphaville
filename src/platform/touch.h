@@ -5,7 +5,8 @@
    They are shown while no game controller is connected, on a touch screen:
    on Android from the start, elsewhere from the first touch of the screen
    (a trackpad's fingers are not the screen's), and hidden as soon as a
-   game controller is connected, or with touch = off (alphaville.cfg). The
+   game controller is connected, or with touch = off (alphaville.cfg); with
+   touch = always they are shown with a game controller too. The
    settings touchlayout, touchsize and touchopacity place them, size them
    and make them more or less see-through.
 
@@ -82,10 +83,16 @@ unsigned int alphaville_touch_buttons(void);
    up and left negative; 0 at rest. */
 int alphaville_touch_stick(int *x, int *y);
 
-/* The settings (settings.c's apply): touch = auto or off; touchlayout =
-   right or left; touchsize = medium, small or large; touchopacity = 50,
-   25, 75 or 100 (percent). */
-void alphaville_touch_settings(int on, int left, float size, float opacity);
+/* The settings (settings.c's apply): touch = auto, always or off (mode,
+   below); touchlayout = right or left; touchsize = medium, small or large;
+   touchopacity = 50, 25, 75 or 100 (percent). */
+enum
+{
+    ALPHAVILLE_TOUCH_OFF,
+    ALPHAVILLE_TOUCH_AUTO,  /* on a touch screen, while no game controller is connected */
+    ALPHAVILLE_TOUCH_ALWAYS /* with a game controller too, on any screen */
+};
+void alphaville_touch_settings(int mode, int left, float size, float opacity);
 
 /* The middle of the control of that name in the window now, as fractions
    of its width and height: 1, or 0 for no such control. For a script's

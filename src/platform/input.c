@@ -23,12 +23,14 @@
 #define INPUT_BINDS 4
 
 /* A controller's input: a button, or an axis past half way, in one
-   direction (sign 1 or -1). */
+   direction (sign 1 or -1); or two buttons held together (a chord,
+   "back+start"), for the menu's alone. */
 typedef struct
 {
     int axis; /* 1 for an axis, 0 for a button */
     int index;
     int sign;
+    int with; /* a chord's second button, else -1 */
 } InputPadBind;
 
 typedef struct
@@ -56,7 +58,8 @@ static int input_button_count;
 #define INPUT_BUTTONS input_button_count
 
 static const AlphavilleButton input_menu_button = {
-    "menu", INPUT_MENU, "F1", "guide, misc1", "the port's: the settings menu, opened and closed"
+    "menu", INPUT_MENU, "F1", "guide, misc1, back+start",
+    "the port's: the settings menu, opened and closed (back+start: both held half a second)"
 };
 
 /* Which kind of controller the game is shown. */
@@ -161,6 +164,37 @@ static unsigned char input_motor_frames;
 static int input_motor_sent;
 static Uint32 input_motor_time;
 
+/* The game controller's sticks at rest (input_rest_look): the axes are
+   looked at once SDL has had a first value of each of them, which on
+   Android is at the controller's first move. A stick's axis that rests at
+   an end is a trigger's: the sticks are moved to axes that rest in the
+   middle where the controller has them, or else read from that end, so
+   that the game sees 128 at rest. */
+static int input_rest_done;
+static int input_rest_end[4];        /* leftx to righty: the end it rests at (-32767, 32767), else 0 */
+static Uint32 input_rest_middle[4];  /* since when it has been in the middle, for one taken at an end wrongly */
+
+/* The menu's chords (pad.menu = back+start): each button's state, so that
+   the game is not given a chord's buttons (input_chords). */
+#define INPUT_CHORD_GRACE 100 /* ms a chord's first button waits for the other before the game has it */
+#define INPUT_CHORD_HOLD 500  /* ms both are held to open or close the menu */
+#define INPUT_CHORD_TAP 70    /* ms the game has a button let go within the grace */
+
+enum
+{
+    CHORD_UP,     /* not held */
+    CHORD_WAIT,   /* held alone, within the grace: kept from the game */
+    CHORD_ALONE,  /* held alone past the grace: the game's */
+    CHORD_HELD,   /* held with the chord's other: kept from the game until let go */
+    CHORD_TAPPED  /* let go within the grace: the game has it a moment */
+};
+
+static unsigned char input_chord_state[SDL_CONTROLLER_BUTTON_MAX];
+static Uint32 input_chord_at[SDL_CONTROLLER_BUTTON_MAX];
+static Uint32 input_chord_since; /* a chord held whole since, or 0 */
+static int input_chord_fired;
+static Uint32 input_menu_type = (Uint32)-1; /* the event a chord sends (alphaville_input_menu_event) */
+
 static char *input_trim(char *s)
 {
     char *end;
@@ -200,6 +234,30 @@ static void input_bind(InputButton *b, int pad, const char *name)
         }
         bind.sign = sign;
         bind.axis = 0;
+        bind.with = -1;
+        /* a chord: two buttons, the menu's alone (alphaville_input_read
+           holds them back from the game) */
+        if (strchr(name, '+'))
+        {
+            char first[64];
+            const char *plus = strchr(name, '+');
+            size_t n = (size_t)(plus - name);
+
+            if (n >= sizeof first)
+                n = sizeof first - 1;
+            memcpy(first, name, n);
+            first[n] = 0;
+            bind.index = SDL_GameControllerGetButtonFromString(input_trim(first));
+            bind.with = SDL_GameControllerGetButtonFromString(plus + 1);
+            if (b->bit != INPUT_MENU)
+                alphaville_error(INPUT_CONFIG ": two buttons together (\"%s\") are for pad.menu alone", name);
+            else if (bind.index == SDL_CONTROLLER_BUTTON_INVALID || bind.with == SDL_CONTROLLER_BUTTON_INVALID ||
+                     bind.index == bind.with)
+                alphaville_error(INPUT_CONFIG ": no two controller buttons are called \"%s\"", name);
+            else if (b->pad_count < INPUT_BINDS)
+                b->padbind[b->pad_count++] = bind;
+            return;
+        }
         bind.index = SDL_GameControllerGetButtonFromString(name);
         if (bind.index == SDL_CONTROLLER_BUTTON_INVALID)
         {
@@ -430,6 +488,8 @@ static void input_print_pad(FILE *f, const InputButton *b)
         fprintf(f, "%s%s%s", i ? ", " : "", p->axis && p->sign < 0 ? "-" : "",
                 p->axis ? SDL_GameControllerGetStringForAxis((SDL_GameControllerAxis)p->index)
                         : SDL_GameControllerGetStringForButton((SDL_GameControllerButton)p->index));
+        if (!p->axis && p->with >= 0)
+            fprintf(f, "+%s", SDL_GameControllerGetStringForButton((SDL_GameControllerButton)p->with));
     }
     if (!b->pad_count)
         fputs("none", f);
@@ -479,7 +539,9 @@ static void input_config_write(const char *path)
             "# pad.BUTTON = a game controller's buttons or axes, by SDL's names (a, b,\n"
             "#   x, y, back, start, leftshoulder, dpup, leftstick; lefttrigger,\n"
             "#   righttrigger, leftx, lefty, rightx, righty). An axis presses the\n"
-            "#   button past half way; -lefty is the left stick up.\n"
+            "#   button past half way; -lefty is the left stick up. pad.menu takes\n"
+            "#   two buttons held together too (back+start), which the game is\n"
+            "#   not given.\n"
             "# mode = auto, digital or analog: the controller the game sees. auto is\n"
             "#   analog while the game controller is the one played with (it was\n"
             "#   used last, or just connected), its sticks the controller's, and\n"
@@ -701,6 +763,19 @@ void alphaville_input_init(void)
 
     if (!SDL_WasInit(SDL_INIT_GAMECONTROLLER) && SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) < 0)
         alphaville_error("no game controllers: %s", SDL_GetError());
+    if (input_menu_type == (Uint32)-1)
+        input_menu_type = SDL_RegisterEvents(1);
+}
+
+/* A game controller opened or let go: its axes looked at again, its
+   chords from the start. */
+static void input_pad_fresh(void)
+{
+    input_rest_done = 0;
+    memset(input_rest_end, 0, sizeof input_rest_end);
+    memset(input_chord_state, 0, sizeof input_chord_state);
+    input_chord_since = 0;
+    input_chord_fired = 0;
 }
 
 /* The first game controller connected, opened; NULL if there is none. One
@@ -725,6 +800,7 @@ static SDL_GameController *input_controller(void)
                     if (input_pad)
                         SDL_GameControllerClose(input_pad);
                     input_pad = SDL_GameControllerOpen(i);
+                    input_pad_fresh();
                     input_pad_used = 1;
                     input_pad_prev = ~0u;
                     input_motor_sent = 0;
@@ -741,6 +817,7 @@ static SDL_GameController *input_controller(void)
         input_pad = NULL;
         input_pad_used = 0;
         input_motor_sent = 0;
+        input_pad_fresh();
         printf("alphaville: game controller disconnected\n");
     }
     if (!input_pad && SDL_WasInit(SDL_INIT_GAMECONTROLLER))
@@ -752,6 +829,7 @@ static SDL_GameController *input_controller(void)
         }
         if (input_pad)
         {
+            input_pad_fresh();
             input_pad_used = 1;
             input_pad_prev = ~0u; /* what is held now is not a new press */
             printf("alphaville: game controller: %s\n", SDL_GameControllerName(input_pad));
@@ -765,13 +843,40 @@ int alphaville_input_connected(void)
     return input_pad != NULL;
 }
 
+/* A controller's axis as the port reads it: SDL's, but a stick's axis
+   that rests at an end (input_rest_end) from that end, half its travel,
+   so 0 at rest. */
+static int input_pad_axis(SDL_GameController *pad, int axis)
+{
+    int v = SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)axis);
+
+    if (axis >= SDL_CONTROLLER_AXIS_LEFTX && axis <= SDL_CONTROLLER_AXIS_RIGHTY && input_rest_end[axis])
+        v = (v - input_rest_end[axis]) / 2;
+    return v;
+}
+
+/* A button as the game is given it: a chord's (input_chords) kept from
+   it, or held a moment after a tap. */
+static int input_pad_button(SDL_GameController *pad, int button)
+{
+    if (button >= 0 && button < SDL_CONTROLLER_BUTTON_MAX)
+    {
+        if (input_chord_state[button] == CHORD_WAIT || input_chord_state[button] == CHORD_HELD)
+            return 0;
+        if (input_chord_state[button] == CHORD_TAPPED)
+            return 1;
+    }
+    return SDL_GameControllerGetButton(pad, (SDL_GameControllerButton)button);
+}
+
 static int input_pad_pressed(SDL_GameController *pad, const InputPadBind *bind)
 {
+    if (!bind->axis && bind->with >= 0)
+        return 0; /* a chord: the menu's, read by input_chords */
     if (!bind->axis)
-        return SDL_GameControllerGetButton(pad, (SDL_GameControllerButton)bind->index);
+        return input_pad_button(pad, bind->index);
 
-    return SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)bind->index) * bind->sign >
-           16384;
+    return input_pad_axis(pad, bind->index) * bind->sign > 16384;
 }
 
 /* An analog input of the controller's axes: -32767 to 32767. */
@@ -781,7 +886,7 @@ static int input_axis_value(SDL_GameController *pad, const InputAxis *a)
     int i;
 
     for (i = 0; i < a->count; i++)
-        v += SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)a->axis[i]) * a->sign[i];
+        v += input_pad_axis(pad, a->axis[i]) * a->sign[i];
     return v > 32767 ? 32767 : v < -32767 ? -32767 : v;
 }
 
@@ -891,10 +996,329 @@ static void input_rumble_update(SDL_GameController *pad)
     input_motor_sent = strength;
 }
 
+/* An axis's value, -32768 to 32767, as the console's controller gives a
+   stick: 0 to 255, 128 at rest. */
+static unsigned char input_pad_byte(int v)
+{
+    v = v < -32768 ? -32768 : v > 32767 ? 32767 : v;
+    return (unsigned char)((v + 32768) >> 8);
+}
+
 /* A stick's axis as the console's controller gives it: 0 to 255. */
 static unsigned char input_axis(SDL_GameController *pad, SDL_GameControllerAxis axis)
 {
-    return (unsigned char)((SDL_GameControllerGetAxis(pad, axis) + 32768) >> 8);
+    return input_pad_byte(input_pad_axis(pad, axis));
+}
+
+static const char *const input_slot_names[6] = { "leftx", "lefty", "rightx", "righty", "lefttrigger", "righttrigger" };
+
+/* The controller's mapping with the six axes' entries given (-1: none):
+   SDL's own string, those entries put in place of its. Applied to the
+   controller at once. */
+static int input_remap(SDL_GameController *pad, const int slot[6])
+{
+    char *old = SDL_GameControllerMapping(pad);
+    char out[2048];
+    char *field, *save = NULL;
+    int n = 0, i, ok;
+
+    if (!old)
+        return 0;
+    out[0] = 0;
+    for (field = SDL_strtokr(old, ",", &save); field; field = SDL_strtokr(NULL, ",", &save), n++)
+    {
+        int skip = 0;
+
+        for (i = 0; n >= 2 && i < 6; i++)
+        {
+            size_t len = strlen(input_slot_names[i]);
+
+            if (strncmp(field, input_slot_names[i], len) == 0 && field[len] == ':')
+                skip = 1;
+        }
+        if (skip || !field[0])
+            continue;
+        SDL_strlcat(out, field, sizeof out);
+        SDL_strlcat(out, ",", sizeof out);
+    }
+    SDL_free(old);
+    for (i = 0; i < 6; i++)
+    {
+        char entry[32];
+
+        if (slot[i] < 0)
+            continue;
+        SDL_snprintf(entry, sizeof entry, "%s:a%d,", input_slot_names[i], slot[i]);
+        SDL_strlcat(out, entry, sizeof out);
+    }
+    ok = SDL_GameControllerAddMapping(out) >= 0;
+    if (!ok)
+        alphaville_error("game controller: its axes could not be mapped again: %s", SDL_GetError());
+    else
+        printf("alphaville: pad: mapped again: %s\n", out);
+    return ok;
+}
+
+/* The controller's axes at rest, once SDL has had a first value of each
+   axis a stick is on (on Android, the controller's first move): written to
+   the log, the axes' values when SDL first had them and which axis each of
+   SDL's six is on; then a stick's axis that rests at an end (a trigger's,
+   0 to full that Android gives as -1 to 1) is put right. If other axes
+   rest in the middle that no stick is on (the triggers', or none's), the
+   sticks are moved to them, the triggers to the axes the sticks leave;
+   else that axis is read from its end. */
+static void input_rest_look(SDL_GameController *pad)
+{
+    SDL_Joystick *joy = SDL_GameControllerGetJoystick(pad);
+    int count = SDL_JoystickNumAxes(joy);
+    Sint16 rest[32];
+    int known[32];
+    int slot[6], fixed[6];
+    int bad[4], bad_count = 0;
+    int spare[32], spare_count = 0;
+    char line[512];
+    int i, j;
+
+    if (count > 32)
+        count = 32;
+    for (j = 0; j < count; j++)
+    {
+        rest[j] = 0;
+        known[j] = SDL_JoystickGetAxisInitialState(joy, j, &rest[j]) == SDL_TRUE;
+    }
+    for (i = 0; i < 6; i++)
+    {
+        SDL_GameControllerButtonBind bind = SDL_GameControllerGetBindForAxis(pad, (SDL_GameControllerAxis)i);
+
+        slot[i] = bind.bindType == SDL_CONTROLLER_BINDTYPE_AXIS && bind.value.axis < count ? bind.value.axis : -1;
+        if (i < 4 && slot[i] >= 0 && !known[slot[i]])
+            return; /* not yet */
+    }
+    input_rest_done = 1;
+
+    /* the log: what to send when a controller's sticks are wrong */
+    SDL_snprintf(line, sizeof line, "alphaville: pad: %s: %d axes at rest:", SDL_GameControllerName(pad), count);
+    for (j = 0; j < count; j++)
+    {
+        char v[16];
+
+        if (known[j])
+            SDL_snprintf(v, sizeof v, " %d", rest[j]);
+        else
+            SDL_strlcpy(v, " ?", sizeof v);
+        SDL_strlcat(line, v, sizeof line);
+    }
+    SDL_strlcat(line, "; on", sizeof line);
+    for (i = 0; i < 6; i++)
+    {
+        char v[32];
+
+        SDL_snprintf(v, sizeof v, " %s a%d", input_slot_names[i], slot[i]);
+        SDL_strlcat(line, slot[i] >= 0 ? v : "", sizeof line);
+    }
+    printf("%s\n", line);
+    {
+        char *mapping = SDL_GameControllerMapping(pad);
+
+        if (mapping)
+        {
+            printf("alphaville: pad: mapping: %s\n", mapping);
+            SDL_free(mapping);
+        }
+    }
+
+    for (i = 0; i < 4; i++)
+        if (slot[i] >= 0 && (rest[slot[i]] <= -24576 || rest[slot[i]] >= 24576))
+            bad[bad_count++] = i;
+    if (!bad_count)
+        return;
+
+    /* axes at rest in the middle that no stick is on, in SDL's order */
+    for (j = 0; j < count; j++)
+    {
+        int on_stick = 0;
+
+        for (i = 0; i < 4; i++)
+            on_stick |= slot[i] == j;
+        if (known[j] && rest[j] > -8192 && rest[j] < 8192 && !on_stick)
+            spare[spare_count++] = j;
+    }
+    if (spare_count >= bad_count)
+    {
+        int freed[4], freed_count = 0, used = 0;
+
+        memcpy(fixed, slot, sizeof fixed);
+        for (i = 0; i < bad_count; i++)
+        {
+            freed[freed_count++] = slot[bad[i]];
+            fixed[bad[i]] = spare[used++];
+        }
+        /* the triggers whose axes the sticks took (or none's) take those
+           the sticks left */
+        for (i = 4, j = 0; i < 6; i++)
+        {
+            int taken = fixed[i] < 0;
+            int k;
+
+            for (k = 0; k < used; k++)
+                taken |= fixed[i] == spare[k];
+            if (taken)
+                fixed[i] = j < freed_count ? freed[j++] : -1;
+        }
+        printf("alphaville: pad: %d of the sticks' axes rest at an end: the sticks on a%d a%d a%d a%d, the "
+               "triggers on a%d a%d\n",
+               bad_count, fixed[0], fixed[1], fixed[2], fixed[3], fixed[4], fixed[5]);
+        if (input_remap(pad, fixed))
+            return;
+    }
+    for (i = 0; i < bad_count; i++)
+    {
+        int s = bad[i];
+
+        input_rest_end[s] = rest[slot[s]] < 0 ? -32767 : 32767;
+        input_rest_middle[s] = 0;
+        printf("alphaville: pad: %s rests at %d, with no other axis for it: read from there\n", input_slot_names[s],
+               rest[slot[s]]);
+    }
+}
+
+/* A stick's axis read from an end (input_rest_end) that has stayed in the
+   middle three seconds: a stick held all the way as it was first read, and
+   not a trigger after all. */
+static void input_rest_check(SDL_GameController *pad, Uint32 now)
+{
+    int i;
+
+    for (i = 0; i < 4; i++)
+    {
+        int v;
+
+        if (!input_rest_end[i])
+            continue;
+        v = SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)i);
+        if (v <= -2048 || v >= 2048)
+            input_rest_middle[i] = 0;
+        else if (!input_rest_middle[i])
+            input_rest_middle[i] = now ? now : 1;
+        else if (now - input_rest_middle[i] >= 3000)
+        {
+            input_rest_end[i] = 0;
+            printf("alphaville: pad: %s rests in the middle after all\n", input_slot_names[i]);
+        }
+    }
+}
+
+/* The menu's chords (pad.menu = back+start), at each read: a chord's
+   button held alone waits a moment for the other (CHORD_WAIT) before the
+   game has it; both held, neither is the game's until let go, and held
+   half a second they open or close the menu (an event of input_menu_type,
+   which alphaville_input_menu_event takes). A button tapped and let go
+   within the wait is the game's a moment after. */
+static void input_chords(SDL_GameController *pad, Uint32 now)
+{
+    const InputButton *menu = input_button("menu");
+    unsigned int members = 0, whole = 0;
+    int i, b;
+
+    for (i = 0; menu && i < menu->pad_count; i++)
+    {
+        const InputPadBind *p = &menu->padbind[i];
+
+        if (p->axis || p->with < 0)
+            continue;
+        members |= 1u << p->index | 1u << p->with;
+        if (pad && SDL_GameControllerGetButton(pad, (SDL_GameControllerButton)p->index) &&
+            SDL_GameControllerGetButton(pad, (SDL_GameControllerButton)p->with))
+            whole |= 1u << p->index | 1u << p->with;
+    }
+    for (b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++)
+    {
+        unsigned char *state = &input_chord_state[b];
+        int down;
+
+        if (!(members >> b & 1))
+        {
+            *state = CHORD_UP;
+            continue;
+        }
+        down = pad && SDL_GameControllerGetButton(pad, (SDL_GameControllerButton)b);
+        if (whole >> b & 1)
+        {
+            *state = CHORD_HELD;
+            continue;
+        }
+        switch (*state)
+        {
+        case CHORD_UP:
+        case CHORD_TAPPED:
+            if (down)
+            {
+                *state = CHORD_WAIT;
+                input_chord_at[b] = now;
+            }
+            else if (*state == CHORD_TAPPED && now - input_chord_at[b] >= INPUT_CHORD_TAP)
+                *state = CHORD_UP;
+            break;
+        case CHORD_WAIT:
+            if (!down)
+            {
+                *state = CHORD_TAPPED;
+                input_chord_at[b] = now;
+            }
+            else if (now - input_chord_at[b] >= INPUT_CHORD_GRACE)
+                *state = CHORD_ALONE;
+            break;
+        default: /* alone, or held with the other, which is let go */
+            if (!down)
+                *state = CHORD_UP;
+            break;
+        }
+    }
+    if (!whole)
+    {
+        input_chord_since = 0;
+        input_chord_fired = 0;
+        return;
+    }
+    if (!input_chord_since)
+        input_chord_since = now ? now : 1;
+    if (!input_chord_fired && now - input_chord_since >= INPUT_CHORD_HOLD)
+    {
+        input_chord_fired = 1;
+        if (input_menu_type != (Uint32)-1)
+        {
+            SDL_Event e;
+
+            SDL_zero(e);
+            e.type = input_menu_type;
+            SDL_PushEvent(&e);
+        }
+        printf("alphaville: pad: the menu's buttons held together\n");
+    }
+}
+
+void *alphaville_input_controller(void)
+{
+    return input_pad;
+}
+
+int alphaville_input_pad_idle(void)
+{
+    int i;
+
+    if (!input_pad)
+        return 1;
+    for (i = 0; i < SDL_CONTROLLER_BUTTON_MAX; i++)
+        if (SDL_GameControllerGetButton(input_pad, (SDL_GameControllerButton)i))
+            return 0;
+    for (i = 0; i < SDL_CONTROLLER_AXIS_MAX; i++)
+    {
+        int v = input_pad_axis(input_pad, i);
+
+        if (i >= SDL_CONTROLLER_AXIS_TRIGGERLEFT ? v > 16384 : v < -16384 || v > 16384)
+            return 0;
+    }
+    return 1;
 }
 
 void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
@@ -908,7 +1332,14 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
     unsigned char lx = 128, ly = 128, rx = 128, ry = 128;
     int touch_shown, touch_stick, touch_x, touch_y;
     unsigned int touch_held;
+    Uint32 now = SDL_GetTicks();
     int i, j;
+
+    if (pad && !input_rest_done)
+        input_rest_look(pad);
+    if (pad)
+        input_rest_check(pad, now);
+    input_chords(pad, now);
 
     for (i = 0; i < INPUT_BUTTONS; i++)
     {
@@ -921,8 +1352,8 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
             if (input_pad_pressed(pad, &b->padbind[j]))
                 pad_held |= b->bit;
     }
-    /* The touch controls' buttons and stick, while they are shown (they
-       are hidden while a game controller is connected). */
+    /* The touch controls' buttons and stick, while they are shown (with
+       touch = auto, hidden while a game controller is connected). */
     touch_shown = alphaville_touch_shown();
     touch_held = alphaville_touch_buttons();
     touch_stick = alphaville_touch_stick(&touch_x, &touch_y);
@@ -940,7 +1371,7 @@ void alphaville_input_read(unsigned char record[ALPHAVILLE_PAD_RECORD])
 
         for (i = 0; i < SDL_CONTROLLER_AXIS_MAX; i++)
         {
-            int v = SDL_GameControllerGetAxis(pad, (SDL_GameControllerAxis)i);
+            int v = input_pad_axis(pad, i);
 
             if (v > 16384)
                 moved |= 0x10000u << (2 * i);
@@ -1043,9 +1474,13 @@ int alphaville_input_menu_event(const void *event)
     const InputButton *b = input_button("menu");
     int i;
 
-    /* Android's back button, always (android.c keeps it from ending the
-       game). */
+    /* The system's Back, always: Android's back button and gesture
+       (android.c keeps it from ending the game; GameActivity sends a
+       handheld's back button as this, not as the controller's Select). */
     if (e->type == SDL_KEYDOWN && !e->key.repeat && e->key.keysym.scancode == SDL_SCANCODE_AC_BACK)
+        return 1;
+    /* a chord held (input_chords) */
+    if (input_menu_type != (Uint32)-1 && e->type == input_menu_type)
         return 1;
     if (!b)
         return 0;
@@ -1058,7 +1493,7 @@ int alphaville_input_menu_event(const void *event)
     else if (e->type == SDL_CONTROLLERBUTTONDOWN)
     {
         for (i = 0; i < b->pad_count; i++)
-            if (!b->padbind[i].axis && b->padbind[i].index == e->cbutton.button)
+            if (!b->padbind[i].axis && b->padbind[i].with < 0 && b->padbind[i].index == e->cbutton.button)
                 return 1;
     }
     return 0;

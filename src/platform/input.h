@@ -151,9 +151,22 @@ unsigned int alphaville_input_bit(const char *name);
    cycles, or NULL. */
 const char *alphaville_input_hotkey(int scancode);
 
-/* Whether an SDL event (an SDL_Event*) presses the settings menu's key or
-   game controller button (controls.cfg's key.menu and pad.menu). */
+/* Whether an SDL event (an SDL_Event*) opens or closes the settings menu:
+   its key or game controller button (controls.cfg's key.menu and
+   pad.menu), the system's Back (SDL_SCANCODE_AC_BACK: Android's back
+   button and gesture), or the event a chord of pad.menu (back+start) sends
+   when it has been held half a second. A controller's own back button
+   (Select) is the game's. */
 int alphaville_input_menu_event(const void *event);
+
+/* The game controller played with (an SDL_GameController*), or NULL: the
+   settings menu is moved about with it (overlay.cpp). */
+void *alphaville_input_controller(void);
+
+/* Whether nothing is held on that controller: no button, no stick past
+   half way, no trigger past half. The menu takes the controller only once
+   it is, so what opened it does nothing in it. */
+int alphaville_input_pad_idle(void);
 
 /* While on, the game is given nothing held and the sticks at rest: a menu
    of the port's has the keys and the controller. What is held when it goes

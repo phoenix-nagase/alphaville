@@ -36,6 +36,10 @@ static int style_height; /* the window's height the style was scaled for */
 static int menu_focus = -1;
 static int menu_focus_value = -1;
 static int menu_opening; /* its first frame: the window given the focus */
+/* Opened: the game controller is ImGui's once nothing on it is held
+   (alphaville_input_pad_idle), so that what opened the menu (a chord, the
+   guide button, a button the game had held) does nothing in it. */
+static int menu_pad_wait;
 
 /* The menu's focus on an item of a group's (alphaville_overlay_item), in
    place of a setting's index: its help. */
@@ -138,6 +142,7 @@ void alphaville_overlay_menu(int open)
         return;
     menu_open = open;
     menu_opening = open;
+    menu_pad_wait = open;
     alphaville_input_block(open);
     alphaville_touch_menu(open);
     /* ImGui sees nothing while the menu is closed: what it had held is let
@@ -513,6 +518,22 @@ static void overlay_draw(void)
         io->ConfigFlags = ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     else
         io->ConfigFlags = ImGuiConfigFlags_NoMouse | ImGuiConfigFlags_NoMouseCursorChange;
+    /* The game controller ImGui reads is the game's (input.c), given at
+       each frame: the backend's own would be the first connected when it
+       started, and would miss one connected while the menu was closed
+       (its events go to ImGui only while it is open). None while the menu
+       is closed, nor until nothing on it is held. */
+    {
+        SDL_GameController *pad = (SDL_GameController *)alphaville_input_controller();
+
+        if (menu_open && menu_pad_wait && pad && alphaville_input_pad_idle())
+        {
+            menu_pad_wait = 0;
+            printf("alphaville: pad: moves about the menu\n");
+        }
+        ImGui_ImplSDL2_SetGamepadMode(ImGui_ImplSDL2_GamepadMode_Manual, &pad,
+                                      menu_open && !menu_pad_wait && pad ? 1 : 0);
+    }
 
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();

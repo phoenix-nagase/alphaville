@@ -10,7 +10,7 @@
 #include "touch.h"
 
 /* The settings (alphaville_touch_settings). */
-static int touch_on = 1;
+static int touch_mode = ALPHAVILLE_TOUCH_AUTO;
 static int touch_left;
 static float touch_size = 1.0f;
 static float touch_opacity = 0.5f;
@@ -240,7 +240,8 @@ void alphaville_touch_menu(int open)
 
 int alphaville_touch_shown(void)
 {
-    int shown = touch_on && touch_screen && !touch_connected() && !touch_menu_open;
+    int shown = !touch_menu_open && (touch_mode == ALPHAVILLE_TOUCH_ALWAYS ||
+                                     (touch_mode == ALPHAVILLE_TOUCH_AUTO && touch_screen && !touch_connected()));
 
     if (shown != touch_was_shown)
     {
@@ -390,11 +391,11 @@ int alphaville_touch_stick(int *x, int *y)
     return 0;
 }
 
-void alphaville_touch_settings(int on, int left, float size, float opacity)
+void alphaville_touch_settings(int mode, int left, float size, float opacity)
 {
-    int changed = touch_on != on || touch_left != left || touch_size != size || touch_opacity != opacity;
+    int changed = touch_mode != mode || touch_left != left || touch_size != size || touch_opacity != opacity;
 
-    touch_on = on;
+    touch_mode = mode;
     touch_left = left;
     touch_size = size;
     touch_opacity = opacity;
