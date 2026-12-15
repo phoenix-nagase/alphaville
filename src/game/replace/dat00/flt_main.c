@@ -449,6 +449,7 @@ void obj_draw_all(void)
    the game reads, are the game's. */
 
 #include <math.h>
+#include "fmath.h"
 
 void PsyX_GTE_SetPreciseTranslation(double x, double y, double z); /* PsyCross */
 
@@ -848,6 +849,7 @@ extern int alphaville_develop_dt_num, alphaville_develop_dt_den, alphaville_deve
 /* --- Poses */
 
 #include <math.h>
+#include "fmath.h"
 #include <stddef.h>
 #include "clock.h"
 #include "frame_report.h"
@@ -1900,8 +1902,8 @@ static double angle_part(int a, int b, int share, int placed)
 static void turn_from_angles(double pitch, double yaw, double roll, Turn *out)
 {
     const double k = 6.283185307179586 / 4096.0;
-    const double sp = sin(pitch * k), cp = cos(pitch * k), sy = sin(yaw * k), cy = cos(yaw * k);
-    const double sr = sin(roll * k), cr = cos(roll * k);
+    const double sp = alphaville_sin(pitch * k), cp = alphaville_cos(pitch * k), sy = alphaville_sin(yaw * k), cy = alphaville_cos(yaw * k);
+    const double sr = alphaville_sin(roll * k), cr = alphaville_cos(roll * k);
 
     out->m[0][0] = cy * cr + sy * sp * sr;
     out->m[0][1] = -cy * sr + sy * sp * cr;
@@ -2092,8 +2094,8 @@ static void angles_toward(const VECTOR *from, const VECTOR *to, double *pitch, d
     const double k = 4096.0 / 6.283185307179586;
     const double x = (double)to->vx - from->vx, y = (double)to->vy - from->vy, z = (double)to->vz - from->vz;
 
-    *yaw = atan2(x, z) * k;
-    *pitch = -atan2(y, sqrt(x * x + z * z)) * k;
+    *yaw = alphaville_atan2(x, z) * k;
+    *pitch = -alphaville_atan2(y, sqrt(x * x + z * z)) * k;
 }
 
 static double angle_apart(double a, int b)
@@ -3351,7 +3353,7 @@ static void sky_row(int vy, double y_part, int out)
    RotMatrixYXZ's by -roll about the view, [c -s; s c]. */
 static void sky_turn_precise(int roll)
 {
-    double t = -(roll + cam_roll_part) * (6.283185307179586 / 4096.0), c = cos(t), s = sin(t);
+    double t = -(roll + cam_roll_part) * (6.283185307179586 / 4096.0), c = alphaville_cos(t), s = alphaville_sin(t);
 
     sky_m[0][0] = c;
     sky_m[0][1] = -s;

@@ -392,10 +392,10 @@ REPLACES(hud_draw_ring_pointer)
 void PsyX_Nudge_Corner(const void *packet, const void *corner, float dx, float dy); /* PsyCross */
 int alphaville_camera_view_turn(double m[3][3]);                                     /* flt_main.c */
 extern double alphaville_hud_fine[5];                                                /* hud_msg.c */
-double cos(double);
-double sin(double);
+double alphaville_cos(double);
+double alphaville_sin(double);
 double sqrt(double);
-double atan2(double, double);
+double alphaville_atan2(double, double);
 double fmod(double, double);
 
 #define TURNED_MOST 4.0 /* pixels: further is not the same drawing */
@@ -462,8 +462,8 @@ static int arrow_in_sight(const int *a1)
     short v[2];
 
     targets_limits(&lx, &ly);
-    across = 0x8D + (int)floor(scale * (atan2(lx, 384.0) - atan2(0x91, 384.0)) + 0.5);
-    up = 0x5B + (int)floor(scale * (atan2(ly, 384.0) - atan2(0x69, 384.0)) + 0.5);
+    across = 0x8D + (int)floor(scale * (alphaville_atan2(lx, 384.0) - alphaville_atan2(0x91, 384.0)) + 0.5);
+    up = 0x5B + (int)floor(scale * (alphaville_atan2(ly, 384.0) - alphaville_atan2(0x69, 384.0)) + 0.5);
 
     v[0] = a1[1] * 618 / 1000;
     v[1] = -a1[0] * 618 / 1000;
@@ -513,10 +513,10 @@ void hud_draw_target_arrow(int *a1)
     if (v[0] == 0 && v[1] == 0)
         return;
     /* -ratan2(dy, dx) + 0x400 with dx = v[0], dy = -v[1] */
-    a = atan2(v[1], v[0]) + 6.283185307179586 / 4;
+    a = alphaville_atan2(v[1], v[0]) + 6.283185307179586 / 4;
     r = hud_data->circle_r + 10;
     {
-        double cs = cos(a), sn = sin(a), x = hud_center_x + r * sn, y = hud_center_y - r * cs;
+        double cs = alphaville_cos(a), sn = alphaville_sin(a), x = hud_center_x + r * sn, y = hud_center_y - r * cs;
 
         for (k = 0; k < 3; k++)
         {
@@ -576,7 +576,7 @@ void hud_draw_ring_pointer(int a0)
         alphaville_poses_frame(0);
     a = (diff + 0x800) * TURN_UNIT;
     {
-        double cs = cos(a), sn = sin(a), x = -(hud_data->circle_r + 1);
+        double cs = alphaville_cos(a), sn = alphaville_sin(a), x = -(hud_data->circle_r + 1);
         short *const corners[3] = { &obj->ring_ptr.x0, &obj->ring_ptr.x1, &obj->ring_ptr.x2 };
 
         turned_corners(&obj->ring_ptr, corners, hud_ring_ptr_shape, 3, hud_center_x - x * sn, hud_center_y + x * cs,

@@ -1,6 +1,7 @@
 /* Finer state: the fraction of a game step's amount that the game's
    records cannot hold (fine.h). */
 #include "fine.h"
+#include "fmath.h"
 
 #include <math.h>
 
@@ -155,7 +156,7 @@ int alphaville_fine_at(const AlphavilleFine *q, double time, double *out)
 
 double alphaville_fine_eased(double keep, double part)
 {
-    return pow(keep, part);
+    return alphaville_pow(keep, part);
 }
 
 void alphaville_fine_reset(void)

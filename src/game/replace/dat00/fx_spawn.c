@@ -398,8 +398,8 @@ static void look_advance(double step, int goal_pitch, int goal_yaw, int target_w
    game's matrix is the whole numbers' as before. Each axis is a column,
    as the game's matrices have them, of length 1. */
 double sqrt(double);
-double sin(double);
-double atan2(double, double);
+double alphaville_sin(double);
+double alphaville_atan2(double, double);
 
 static double look_target_f[3][3];
 static int look_target_f_set;
@@ -437,7 +437,7 @@ static void lf_slerp(const double a[3], const double b[3], double w, const doubl
 
     lf_cross(a, b, c);
     sn = sqrt(lf_dot(c, c));
-    angle = atan2(sn, lf_dot(a, b));
+    angle = alphaville_atan2(sn, lf_dot(a, b));
     if (angle < 16 * unit)
     {
         for (i = 0; i < 3; i++)
@@ -453,7 +453,7 @@ static void lf_slerp(const double a[3], const double b[3], double w, const doubl
     }
     else
     {
-        double fa = sin((1 - w) * angle), fb = sin(w * angle), fs = sin(angle);
+        double fa = alphaville_sin((1 - w) * angle), fb = alphaville_sin(w * angle), fs = alphaville_sin(angle);
 
         for (i = 0; i < 3; i++)
             out[i] = (fa * a[i] + fb * b[i]) / fs;
