@@ -637,6 +637,211 @@ void alphaville_develop_others(const char *kind, const char *what, int frame, do
     printf("\n");
 }
 
+/* --movie and --log trace (develop.h). */
+int alphaville_develop_trace_every = 15;
+int alphaville_develop_trace_dump = -1;
+int alphaville_develop_trace_own;
+
+typedef struct
+{
+    int step;
+    unsigned char record[8];
+} MovieLine;
+
+static MovieLine *movie;
+static int movie_lines;
+static int movie_seeded;           /* the movie has a start line */
+static unsigned int movie_seed;
+/* its init lines: records word for word, to start from */
+typedef struct
+{
+    char kind[8]; /* "actor", "tgt" */
+    int index;
+    int count;
+    int *at;             /* each word's place in the record, in words */
+    unsigned int *words;
+} MovieInit;
+static MovieInit *movie_inits;
+static int movie_init_count;
+
+/* A trace's lines, anywhere in a line: its `pad` lines ("trace: STEP pad
+   RECORD", in the order of their steps), its `start` line's seed and its
+   `init` lines' words. */
+static int movie_load(const char *path)
+{
+    FILE *f = fopen(path, "r");
+    char line[4096]; /* an init line: a record's 93 words */
+    int room = 0;
+
+    if (!f)
+    {
+        alphaville_error("--movie: cannot read %s", path);
+        return 0;
+    }
+    while (fgets(line, sizeof line, f))
+    {
+        const char *t = strstr(line, "trace: ");
+        char hex[17];
+        int step, i;
+        unsigned int b;
+
+        if (!strchr(line, '\n') && !feof(f))
+        {
+            alphaville_error("--movie: %s has a line longer than %d characters", path, (int)sizeof line - 1);
+            fclose(f);
+            return 0;
+        }
+        if (t && sscanf(t, "trace: %d start seed=%x", &step, &b) == 2)
+        {
+            movie_seeded = 1;
+            movie_seed = b;
+            continue;
+        }
+        {
+            char kind[8];
+            int index, n = 0;
+            const char *w;
+            MovieInit *in;
+
+            if (t && sscanf(t, "trace: %d init%7[a-z]%d", &step, kind, &index) == 3)
+            {
+                movie_inits = (MovieInit *)realloc(movie_inits, (movie_init_count + 1) * sizeof *movie_inits);
+                in = &movie_inits[movie_init_count++];
+                SDL_strlcpy(in->kind, kind, sizeof in->kind);
+                in->index = index;
+                in->at = (int *)malloc(128 * sizeof *in->at);
+                in->words = (unsigned int *)malloc(128 * sizeof *in->words);
+                for (w = strstr(t, " w"); w && n < 128; w = strstr(w + 1, " w"))
+                {
+                    char *eq;
+                    long at = strtol(w + 2, &eq, 10);
+
+                    if (*eq == '=' && at >= 0)
+                    {
+                        in->at[n] = (int)at;
+                        in->words[n++] = (unsigned int)strtoul(eq + 1, NULL, 16);
+                    }
+                }
+                in->count = n;
+                continue;
+            }
+        }
+        if (!t || sscanf(t, "trace: %d pad %16[0-9a-fA-F]", &step, hex) != 2 || strlen(hex) != 16)
+            continue;
+        if (movie_lines && step < movie[movie_lines - 1].step)
+        {
+            alphaville_error("--movie: %s goes back to step %d", path, step);
+            fclose(f);
+            return 0;
+        }
+        if (movie_lines == room)
+        {
+            room = room ? 2 * room : 1024;
+            movie = (MovieLine *)realloc(movie, room * sizeof *movie);
+        }
+        movie[movie_lines].step = step;
+        for (i = 0; i < 8; i++)
+        {
+            sscanf(hex + 2 * i, "%2x", &b);
+            movie[movie_lines].record[i] = (unsigned char)b;
+        }
+        movie_lines++;
+    }
+    fclose(f);
+    if (!movie_lines)
+    {
+        alphaville_error("--movie: %s has no \"trace: STEP pad RECORD\" line", path);
+        return 0;
+    }
+    printf("alphaville: movie: %d lines from step %d to %d\n", movie_lines, movie[0].step,
+           movie[movie_lines - 1].step);
+    return 1;
+}
+
+void alphaville_develop_trace_words(int step, const char *name, int slot, const unsigned int *words, int n)
+{
+    int i;
+
+    printf("alphaville: trace: %d %s%d", step, name, slot);
+    for (i = 0; i < n; i++)
+        printf(" w%d=%08x", i, words[i]);
+    printf("\n");
+}
+
+int alphaville_develop_movie_seed(unsigned int *seed)
+{
+    if (movie_seeded)
+        *seed = movie_seed;
+    return movie_seeded;
+}
+
+int alphaville_develop_movie_init(int i, const char **kind, int *index, const int **at,
+                                  const unsigned int **words)
+{
+    if (i < 0 || i >= movie_init_count)
+        return -1;
+    *kind = movie_inits[i].kind;
+    *index = movie_inits[i].index;
+    *at = movie_inits[i].at;
+    *words = movie_inits[i].words;
+    return movie_inits[i].count;
+}
+
+void alphaville_develop_trace_start(int step, unsigned int seed, const int choices[9])
+{
+    printf("alphaville: trace: %d start seed=%08x level=%d ac_set=%d stage=%d alt_route=%d mission=%d "
+           "aircraft=%d wingman=%d wingman_ac=%d expert=%d\n", step, seed, choices[0], choices[1],
+           choices[2], choices[3], choices[4], choices[5], choices[6], choices[7], choices[8]);
+}
+
+int alphaville_develop_movie_playing(void)
+{
+    return movie_lines > 0;
+}
+
+int alphaville_develop_movie(int step, unsigned char record[8])
+{
+    static int at;
+    int lo = 0, hi = movie_lines - 1;
+
+    if (!movie_lines || step < movie[0].step)
+        return 0;
+    /* the last line at or before the step; the steps go on, so from the last */
+    if (at < movie_lines && movie[at].step <= step && (at + 1 == movie_lines || movie[at + 1].step > step))
+        lo = hi = at;
+    while (lo < hi)
+    {
+        int mid = (lo + hi + 1) / 2;
+
+        if (movie[mid].step <= step)
+            lo = mid;
+        else
+            hi = mid - 1;
+    }
+    at = lo;
+    memcpy(record, movie[at].record, 8);
+    return 1;
+}
+
+void alphaville_develop_trace_pad(int step, const unsigned char record[8])
+{
+    printf("alphaville: trace: %d pad %02x%02x%02x%02x%02x%02x%02x%02x\n", step, record[0], record[1],
+           record[2], record[3], record[4], record[5], record[6], record[7]);
+}
+
+void alphaville_develop_trace_state(int step, unsigned int seed, int phase)
+{
+    printf("alphaville: trace: %d state seed=%08x phase=%x\n", step, seed, (unsigned int)phase);
+}
+
+void alphaville_develop_trace_actor(int step, int slot, const int v[11], int has_hdg)
+{
+    printf("alphaville: trace: %d actor%d flags=%x hp=%d target=%d x=%d y=%d z=%d pitch=%d yaw=%d roll=%d "
+           "speed=%d\n", step, slot, (unsigned int)v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8], v[9]);
+    if (has_hdg)
+        printf("alphaville: trace: %d tgt%d hdg=%d\n", step, slot, v[10]);
+}
+
 void alphaville_develop_player_input(double logic, int held, const int axes[4])
 {
     printf("alphaville: player: input logic %.4f ms %.2f: held %x axes %d %d %d %d\n", logic,
@@ -2047,6 +2252,8 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_unlock = 1;
             if (strcmp(argv[i], "--trace-menus") == 0)
                 motion_menus = 1;
+            if (strcmp(argv[i], "--trace-own") == 0)
+                alphaville_develop_trace_own = 1;
         }
 #ifdef __EMSCRIPTEN__
         {
@@ -2133,10 +2340,12 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_log |= ALPHAVILLE_LOG_TARGET;
             else if (strcmp(name, "filters") == 0)
                 alphaville_develop_log |= ALPHAVILLE_LOG_FILTERS;
+            else if (strcmp(name, "trace") == 0)
+                alphaville_develop_log |= ALPHAVILLE_LOG_TRACE;
             else
             {
                 alphaville_error("--log takes state, camera, speed, drawn, clock, events, player, placed, "
-                                 "others, replay, aim, settings, display, cost, hud, target and filters, comma-separated");
+                                 "others, replay, aim, settings, display, cost, hud, target, filters and trace, comma-separated");
                 return 0;
             }
         }
@@ -2206,6 +2415,25 @@ int alphaville_develop_args(int argc, char **argv)
                 alphaville_develop_camera_game = 1;
         }
     }
+
+    value = develop_option(argc, argv, "trace-every");
+    if (value)
+    {
+        char *end;
+
+        alphaville_develop_trace_every = (int)strtol(value, &end, 10);
+        if (end == value || *end || alphaville_develop_trace_every < 1)
+        {
+            alphaville_error("--trace-every takes the game steps between two traces of the actors, 1 or more");
+            return 0;
+        }
+    }
+    value = develop_option(argc, argv, "trace-dump");
+    if (value)
+        alphaville_develop_trace_dump = atoi(value);
+    value = develop_option(argc, argv, "movie");
+    if (value && !movie_load(value))
+        return 0;
 
     value = develop_option(argc, argv, "trace-draw");
     if (value)

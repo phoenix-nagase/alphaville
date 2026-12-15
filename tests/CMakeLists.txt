@@ -438,21 +438,37 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/distance.py;${_wants}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
-    # console-paths (tests/console_paths.py): mission 10's formation flies
-    # where the console's does, nobody at the keys, on the console's logic
-    # and on steps half the game's (the game's state the console's at every
-    # game step).
-    foreach(kind console half)
-        set(_paths "--mission;10;--fly;--quit;80;--log;others")
-        if(kind STREQUAL "half")
-            set(_paths "${_paths};--logic-dt;1/2;--pad-steps")
+    # console-NAME (tests/console_traces.py): a mission's flight against a
+    # trace of the console's own game that an emulator recorded
+    # (tests/console/NAME.txt: N.txt with nobody at the keys, N-WHAT.txt
+    # with a recorded controller), played with the same controller from the
+    # same start (--movie, the reference itself: the seed, and the words of
+    # the console's leftover memory the flight reads): the state, the actors
+    # and their target records the console's at every step the reference
+    # keeps. Mission 10's again with steps half the game's, the controller
+    # at the game's steps.
+    file(GLOB _references ${CMAKE_CURRENT_SOURCE_DIR}/console/*.txt)
+    foreach(_ref ${_references})
+        get_filename_component(_name ${_ref} NAME_WE)
+        string(REGEX MATCH "^[0-9]+" _mission ${_name})
+        set(_kinds console)
+        if(_name STREQUAL "10")
+            list(APPEND _kinds half)
         endif()
-        add_test(NAME console-paths-${kind} COMMAND ${CMAKE_COMMAND}
-            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/console-paths-${kind}
-            "-DARGS=${_paths}"
-            "-DEXPECT=mission 10 flies"
-            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/console_paths.py"
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        foreach(_kind ${_kinds})
+            set(_trace "--mission;${_mission};--fly;--quit;100;--movie;${_ref};--log;trace;--trace-every;150")
+            set(_test console-${_name})
+            if(_kind STREQUAL "half")
+                set(_trace "${_trace};--logic-dt;1/2;--pad-steps")
+                set(_test console-${_name}-half)
+            endif()
+            add_test(NAME ${_test} COMMAND ${CMAKE_COMMAND}
+                -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${_test}
+                "-DARGS=${_trace}"
+                "-DEXPECT=mission ${_mission} flies"
+                "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/console_traces.py;${_ref}"
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+        endforeach()
     endforeach()
     # retarget (tests/retarget.py): mission 4's flight in a 4:3 window,
     # shooting, where the game takes an off-screen target away at 33

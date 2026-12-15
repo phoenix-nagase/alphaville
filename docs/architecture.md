@@ -215,18 +215,30 @@ ceiling where the console's levels off. So PsyCross's libgte
 
 Sums that pass 2^31 wrap there, as the console's do, rather than leaving
 it to the compiler. The `unit` test checks these against the console's
-values and the `console-paths` tests the formation's places against the
-console's (PCSX-Redux's).
+values, and the `console-N` tests every actor, step by step, against a
+trace of the console's own game an emulator recorded with the same
+controller ([releases](release.md#the-consoles-game-a-trace-and-a-movie)).
 
 ### Memory the game reads before writing
 
 The game reads a few things before it has written them: a target record's
-heading difference in the step an actor first takes a target, words of
-an actor's record its reset leaves alone. On the console that is whatever
-the memory held before (a menu's, another mission's), which no two plays
-need share. The port starts from memory set to zero, on every platform,
-so it reads 0 there: the same game everywhere, if not the console's
-leftovers.
+heading difference and its bearing to the target in the step an actor
+first takes a target, words of an actor slot's record its reset leaves
+alone. On the console that is whatever the memory held before, in a
+flight started from the menus words of the menus' last drawing, which no
+two ways through the menus need share. The port starts from memory set to
+zero, on every platform, so it reads 0 there: the same game everywhere,
+if not the console's leftovers. In mission 10, after the menus, the close
+enemy's target record held 0xE6000000 on the console: for the few steps
+until the game writes the difference, the enemy speeds up there where the
+port's slows down. To compare with the console, a trace of the console's
+game carries the words it started with and the port sets them
+([releases](release.md#the-consoles-game-a-trace-and-a-movie)); then all
+of the 30 missions with a flight fly as the console's do, actor for
+actor, for the minute and a half traced (mission 33's replay aside: a
+flight whose heap leaves less than the replay's 210 steps has a shorter
+replay on a host, whose records are larger).
+
 ## The same numbers on every platform
 
 The game's own arithmetic is on whole numbers, which every platform does

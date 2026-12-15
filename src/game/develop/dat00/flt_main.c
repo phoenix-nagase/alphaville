@@ -657,3 +657,118 @@ int alphaville_develop_steer(double stick[2], double at[3], int *target)
     *target = t;
     return 1;
 }
+
+/* --log trace and --movie (develop.h): from the flight's first read
+   (flt_phase not 0, the game's mode the flight's) to its last, as the
+   emulator's trace goes. The state is the one the game's step about to
+   run starts from. */
+void alphaville_develop_trace_read(unsigned char record[8])
+{
+    static int started, ended, last;
+    int step = sys_frame_count;
+    int i, rec, has;
+
+    if (ended)
+        return;
+    if (!started)
+    {
+        unsigned int seed;
+        int records = tgt_records ? (int)flt_placement_count + 2 : 0;
+        const char *kind;
+        const int *at;
+        const unsigned int *words;
+        int index, n;
+
+        if (flt_phase == 0 || sys_mode != 4)
+            return;
+        started = 1;
+
+        if (alphaville_develop_trace_own)
+        {
+            for (i = 1; i < 64; i++)
+                if (obj_table[i])
+                    alphaville_develop_trace_words(step, "ownactor", i, (const unsigned int *)obj_table[i],
+                                                   (int)(sizeof(Actor) / 4));
+            for (i = 0; i < records; i++)
+                alphaville_develop_trace_words(step, "owntgt", i, (const unsigned int *)&tgt_records[i],
+                                               (int)(sizeof(TgtRecord) / 4));
+        }
+        if (alphaville_develop_movie_seed(&seed))
+            psx_srand(seed);
+        /* the console's records, leftover memory and all */
+        for (i = 0; (n = alphaville_develop_movie_init(i, &kind, &index, &at, &words)) >= 0; i++)
+        {
+            unsigned int *to = NULL;
+            int k, size = 0;
+
+            /* (the game's own string functions are declared here, not the C library's) */
+            if (kind[0] == 'a' && index > 0 && index < 64 && obj_table[index])
+            {
+                to = (unsigned int *)obj_table[index];
+                size = (int)(sizeof(Actor) / 4);
+            }
+            else if (kind[0] == 't' && index >= 0 && index < records)
+            {
+                to = (unsigned int *)&tgt_records[index];
+                size = (int)(sizeof(TgtRecord) / 4);
+            }
+            for (k = 0; k < n; k++)
+                if (at[k] < size)
+                    to[at[k]] = words[k];
+        }
+        if (alphaville_develop_log & ALPHAVILLE_LOG_TRACE)
+        {
+            int choices[9] = { game_state->level, game_state->ac_set, game_state->stage,
+                               game_state->alt_route, game_state->mission, game_state->aircraft,
+                               game_state->wingman, game_state->wingman_ac, game_state->expert_ctrl };
+
+            alphaville_develop_trace_start(step, psx_rand_seed(), choices);
+        }
+    }
+    else if (sys_mode != 4 || step < last)
+    {
+        /* the game has left the flight (its mode, flt_run's, is over: the
+           next mode's reads count on), or the count starts again */
+        ended = 1;
+        return;
+    }
+    last = step;
+    alphaville_develop_movie(step, record);
+    if (!(alphaville_develop_log & ALPHAVILLE_LOG_TRACE))
+        return;
+    alphaville_develop_trace_pad(step, record);
+    if (step % alphaville_develop_trace_every)
+        return;
+    alphaville_develop_trace_state(step, psx_rand_seed(), flt_phase);
+    for (i = 0; i < 64; i++)
+    {
+        const Actor *o = obj_table[i];
+        int v[11];
+
+        /* in use: an unused slot is leftover memory on the console */
+        if (!o || !o->flags)
+            continue;
+        v[0] = o->flags;
+        v[1] = o->hp;
+        v[2] = o->target;
+        v[3] = o->m.pos.vx;
+        v[4] = o->m.pos.vy;
+        v[5] = o->m.pos.vz;
+        v[6] = o->m.rot.pitch;
+        v[7] = o->m.rot.yaw;
+        v[8] = o->m.rot.roll;
+        v[9] = o->m.speed;
+        /* its target record's heading difference: the player's is record 0
+           (its record is no Actor); an actor not placed (a missile, debris)
+           has none, its tgt past the records */
+        rec = i == 0 ? 0 : o->tgt;
+        has = tgt_records && rec >= 0 && rec <= (int)flt_placement_count + 1;
+        v[10] = has ? tgt_records[rec].hdg_diff : 0;
+        alphaville_develop_trace_actor(step, i, v, has);
+    }
+    if (alphaville_develop_trace_dump >= 0 && alphaville_develop_trace_dump < 64 &&
+        obj_table[alphaville_develop_trace_dump])
+        alphaville_develop_trace_words(step, "dump", alphaville_develop_trace_dump,
+                                       (const unsigned int *)obj_table[alphaville_develop_trace_dump],
+                                       (int)(sizeof(Actor) / 4));
+}

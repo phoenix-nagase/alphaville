@@ -125,9 +125,68 @@ enum
     ALPHAVILLE_LOG_COST = 8192,     /* each frame drawn: its draw calls, vertices, uploads (PsyX_FrameCost) */
     ALPHAVILLE_LOG_HUD = 16384,     /* each frame drawn in the flight: where the HUD's packets are drawn */
     ALPHAVILLE_LOG_TARGET = 32768,  /* each change of the player's target, and each press of its button */
-    ALPHAVILLE_LOG_FILTERS = 65536  /* each frame's pictures, text and movie quads drawn filtered (view.c) */
+    ALPHAVILLE_LOG_FILTERS = 65536, /* each frame's pictures, text and movie quads drawn filtered (view.c) */
+    ALPHAVILLE_LOG_TRACE = 131072   /* the controller and the actors at the game's reads (below) */
 };
 extern int alphaville_develop_log;
+
+/* --log trace and --movie FILE: an emulator running the console's game
+   traces it from the same code point, so the two compare line for line
+   (Stagecoach's dtcheck.py `same --each`; docs/release.md, "The console's
+   game"). From the flight's first controller read (pad_decode_all;
+   flt_phase not 0) to its last (sys_mode 4), each read of a game step
+   logs
+
+     trace: STEP start seed=S level=L ...  once, at the first
+     trace: STEP pad RECORD         the controller's record, in hex
+     trace: STEP state seed=S phase=P
+     trace: STEP actorN flags=F hp= target= x= y= z= pitch= yaw= roll= speed=
+     trace: STEP tgtN hdg=D          its target record's heading difference
+
+   the last three every --trace-every steps (15). An emulator's trace adds
+   `initactorN` and `inittgtN` lines after `start` (wK=V: word K of the
+   record as the flight started with it), which a movie sets. --movie
+   FILE plays a recorded controller, as tool-assisted runs do: the `pad`
+   lines of a trace (this program's or the emulator's), each record from
+   its step until the next, given to the game in the place of the
+   controllers; and the port's own additions to the controls (the
+   throttle's axis, the target view's hold) are left out, as the console
+   has none. */
+extern int alphaville_develop_trace_every;
+/* --trace-dump N: actor N's whole record, in words, with the actors
+   (`trace: STEP dumpN w0=... w1=...`) */
+extern int alphaville_develop_trace_dump;
+/* --trace-own: at the start, before a movie's init lines are set, the
+   records as the port's own memory holds them (`trace: STEP ownactorN`,
+   `owntgtN`, all their words), for tools to tell which of the console's
+   words differ */
+extern int alphaville_develop_trace_own;
+void alphaville_develop_trace_words(int step, const char *name, int slot, const unsigned int *words, int n);
+/* At each of the game's reads of a game step (src/game/replace/dat00/pad_init.c),
+   with the record it is about to decode (develop/dat00/flt_main.c). */
+void alphaville_develop_trace_read(unsigned char record[8]);
+/* The movie's record for a step into record; 0 without a movie. */
+int alphaville_develop_movie(int step, unsigned char record[8]);
+int alphaville_develop_movie_playing(void);
+/* The movie's start line, `trace: STEP start seed=S`: the random seed the
+   console's game flew with, which its menus left (the game seeds it
+   nowhere before a flight), set at the first read; 0 without one. */
+int alphaville_develop_movie_seed(unsigned int *seed);
+/* with what the menus chose for the flight (game_state's level, ac_set,
+   stage, alt_route, mission, aircraft, wingman, wingman_ac, expert_ctrl;
+   not its flags, whose free mission bit, which --fly sets, the flight
+   does not read): --fly must choose what the console's menus did */
+void alphaville_develop_trace_start(int step, unsigned int seed, const int choices[9]);
+/* The movie's i-th init line, `trace: STEP initKINDN wK=V ...`: words of
+   a record as the console's game started the flight with it (KIND actor
+   or tgt, N its index; word K of it, V in hex), leftover memory and all,
+   set at the first read; the count of its words (at: their places), -1
+   past the last line. A line may give all the record's words or a few. */
+int alphaville_develop_movie_init(int i, const char **kind, int *index, const int **at,
+                                  const unsigned int **words);
+void alphaville_develop_trace_pad(int step, const unsigned char record[8]);
+void alphaville_develop_trace_state(int step, unsigned int seed, int phase);
+void alphaville_develop_trace_actor(int step, int slot, const int values[11], int has_hdg);
 
 /* --log hud (src/game/replace/dat00/1CEC8.c): a field of one of the HUD's
    blocks of packets, an array of `each` bytes an element, `at` bytes into
