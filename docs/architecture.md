@@ -192,6 +192,42 @@ for the game's units) and replaces each kind:
   object for a host (Bellissima's `docs/port.md`). The port needs nothing of
   its own for them.
 
+## The console's numbers
+
+The game's decisions are made on whole numbers, many of them from libgte's
+math: the sines the rotations are built from, the arctangents of the
+bearings, the square roots of the distances. PsyCross is the SDK, and where
+its math is not the console's to the unit the actors steer elsewhere: with
+its own sine table and arctangent, mission 10's formation climbed past the
+ceiling where the console's levels off. So PsyCross's libgte
+(`src/psx/LIBGTE.C`) is the console's:
+
+- its tables are the ones the game links (Bellissima's `src/dat00/libgpu.c`):
+  `rsin_tbl` for `rsin` and `rcos`, `rcossin_tbl` (Sony's, whose cosines
+  are not `rsin`'s) for the `RotMatrix` family, `ratan_tbl`, `sqrt_tbl`
+  and `inv_sqrt_tbl` (the `gte-tables` test holds them to it);
+- `catan` is Sony's twelve CORDIC steps, not `ratan2`'s table (they are a
+  unit or two apart on most tangents; `catan(0)` is 1);
+- `RotMatrix` builds the matrix product for product as the library does,
+  each one shifted on its own; the `VectorNormal` family is the GTE's, by
+  `inv_sqrt_tbl` on whole numbers, not a square root in floating point;
+- the GTE's leading-zero count counts a negative number's leading ones.
+
+Sums that pass 2^31 wrap there, as the console's do, rather than leaving
+it to the compiler. The `unit` test checks these against the console's
+values and the `console-paths` tests the formation's places against the
+console's (PCSX-Redux's).
+
+### Memory the game reads before writing
+
+The game reads a few things before it has written them: a target record's
+heading difference in the step an actor first takes a target, words of
+an actor's record its reset leaves alone. On the console that is whatever
+the memory held before (a menu's, another mission's), which no two plays
+need share. The port starts from memory set to zero, on every platform,
+so it reads 0 there: the same game everywhere, if not the console's
+leftovers.
+
 ## Compiling the game
 
 `cmake/Game.cmake` compiles the C of the three programs for each of the six
