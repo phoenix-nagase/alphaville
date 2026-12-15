@@ -66,6 +66,12 @@ if(Python3_FOUND)
         $<TARGET_FILE:alphaville> ${_work}/disc-refused)
 endif()
 
+# PsyCross's libgte tables, without the game or a disc (tests/gte_tables.py):
+# each one the copy the game links, as Bellissima has it.
+if(Python3_FOUND)
+    add_test(NAME gte-tables COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/gte_tables.py ${PROJECT_SOURCE_DIR})
+endif()
+
 # The campaign from a fresh start, nobody at the keys: every flight won five
 # seconds in, the first choice of every menu. Its first branches give these
 # missions, the landings of 15 and 30, then the ending, the title and a new
@@ -429,6 +435,22 @@ if(Python3_FOUND)
             "-DSETTINGS=${_with}" ${_without}
             "-DEXPECT=mission ${_mission} flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/distance.py;${_wants}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    endforeach()
+    # console-paths (tests/console_paths.py): mission 10's formation flies
+    # where the console's does, nobody at the keys, on the console's logic
+    # and on steps half the game's (the game's state the console's at every
+    # game step).
+    foreach(kind console half)
+        set(_paths "--mission;10;--fly;--quit;80;--log;others")
+        if(kind STREQUAL "half")
+            set(_paths "${_paths};--logic-dt;1/2;--pad-steps")
+        endif()
+        add_test(NAME console-paths-${kind} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/console-paths-${kind}
+            "-DARGS=${_paths}"
+            "-DEXPECT=mission 10 flies"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/console_paths.py"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
     # retarget (tests/retarget.py): mission 4's flight in a 4:3 window,

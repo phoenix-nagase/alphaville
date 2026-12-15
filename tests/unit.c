@@ -1282,6 +1282,59 @@ static void test_turn(void)
     CHECK(fabs(alphaville_fine_eased(2.0 / 3, 0.5) * alphaville_fine_eased(2.0 / 3, 0.5) - 2.0 / 3) < 1e-12);
 }
 
+/* libgte's math as the console has it (PsyCross's src/psx/LIBGTE.C): the
+   numbers the game's own code reaches, which steer its actors. catan is
+   Sony's twelve CORDIC steps (Bellissima's src/dat00/libgpu.c, which
+   matches the console's), not ratan2's table: 1 at 0, and a tangent past
+   the steps' range wraps as the console's sums do. The RotMatrix family
+   reads rcossin_tbl, whose cosine of 45 degrees is 2892 where rsin's sine
+   is 2896. VectorNormal is the GTE's: whole numbers by inv_sqrt_tbl, each
+   component taken as 16 bits. */
+static void test_gte(void)
+{
+    static const int tangent[][2] = {
+        {0, 1}, {1, 1}, {-1, -1}, {4096, 511}, {-4096, -511}, {2048, 301},
+        {40960, 959}, {-123456, -1001}, {0x7FFFFFFF, 493},
+    };
+    static const int normal[][6] = {
+        {1000, 0, 0, 4095, 0, 0},
+        {3000, 4000, 0, 2461, 3282, 0},
+        {-300, 200, -100, -3292, 2194, -1098},
+        {70000, 0, 0, 4095, 0, 0},
+        {1, 1, 1, 2364, 2364, 2364},
+    };
+    SVECTOR r = {0, 512, 0, 0};
+    MATRIX m;
+    VECTOR v, n;
+    size_t i;
+
+    for (i = 0; i < sizeof tangent / sizeof tangent[0]; i++)
+        CHECK(catan(tangent[i][0]) == tangent[i][1]);
+
+    CHECK(rsin(512) == 2896 && rcos(512) == 2896 && rsin(-512) == -2896 && rcos(-1536) == -2896);
+    CHECK(rsin(1024) == 4096 && rcos(2048) == -4096 && rsin(-4096) == 0);
+
+    RotMatrixYXZ(&r, &m);
+    CHECK(m.m[0][0] == 2892 && m.m[0][2] == 2896 && m.m[2][0] == -2896 && m.m[2][2] == 2892);
+    CHECK(m.m[1][1] == 4096 && m.m[1][0] == 0 && m.m[1][2] == 0);
+    RotMatrix(&r, &m);
+    CHECK(m.m[0][0] == 2892 && m.m[0][2] == 2896 && m.m[2][0] == -2896 && m.m[2][2] == 2892);
+    r.vx = 512;
+    r.vy = 0;
+    RotMatrix(&r, &m);
+    /* -(4096 * 2896) >> 12, the library's order */
+    CHECK(m.m[1][2] == -2896 && m.m[2][1] == 2896 && m.m[1][1] == 2892);
+
+    for (i = 0; i < sizeof normal / sizeof normal[0]; i++)
+    {
+        v.vx = normal[i][0];
+        v.vy = normal[i][1];
+        v.vz = normal[i][2];
+        VectorNormal(&v, &n);
+        CHECK(n.vx == normal[i][3] && n.vy == normal[i][4] && n.vz == normal[i][5]);
+    }
+}
+
 /* SetDrawEnv's packet as the console's libgpu builds it (Bellissima's
    libgpu.c, and a GPU dump of the console's flight): the clip area, the
    offset, the drawing mode, the texture window, the mask, and with isbg a
@@ -2499,6 +2552,7 @@ int main(int argc, char **argv)
     test_timed();
     test_fine();
     test_turn();
+    test_gte();
     test_draw_env();
     test_spu();
     test_touch();

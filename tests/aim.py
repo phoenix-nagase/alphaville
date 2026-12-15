@@ -32,7 +32,9 @@ frames draw them (--trace-fine with --log placed).
   console's two frames place it within BOX_SLACK pixels and BOX_SHARE of
   its move over the step, but in a step the player's aircraft was left to
   the game's step in (above). The slack is the curve of the projection over
-  a step and the parts of a pixel the frames are drawn at (a box at the
+  a step (a target passing close, its box 53 pixels across the screen in a
+  step, 0.114 of that off the line in mission 5) and the parts of a pixel
+  the frames are drawn at (a box at the
   game's whole pixel, its part lost where the game's projection from the
   camera's whole angles was more than a pixel and a half from the
   scene's, was up to 1.9 pixels off: src/game/replace/dat00/hud_targets.c,
@@ -75,7 +77,7 @@ SCREEN = (160, 120)   # pixels from the middle of the screen to its sides
 BOX_WHOLE = 0.05      # pixels
 BOX_ENTERING = 4      # game steps
 BOX_SLACK = 0.25    # pixels
-BOX_SHARE = 0.1
+BOX_SHARE = 0.12
 MISSILE_PASS = 1.0    # of the closing in the step
 NEAR = 1e-3
 
