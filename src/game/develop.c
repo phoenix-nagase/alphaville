@@ -214,9 +214,20 @@ void alphaville_develop_saved(int status, unsigned int digest)
            develop_ms() / 1000.0, status, digest);
 }
 
-void alphaville_develop_flies(int n)
+void alphaville_develop_flies(int n, const unsigned char *targets)
 {
-    printf("alphaville: develop: %.1f s: mission %d flies\n", develop_ms() / 1000.0, n);
+    int i;
+
+    printf("alphaville: develop: %.1f s: mission %d flies, ", develop_ms() / 1000.0, n);
+    if (!targets)
+        printf("no targets");
+    else
+    {
+        printf("its targets");
+        for (i = 0; i < 16; i++)
+            printf(" %02x", targets[i]);
+    }
+    printf("\n");
 }
 
 void alphaville_develop_results(const int values[6], const unsigned int digests[3])
