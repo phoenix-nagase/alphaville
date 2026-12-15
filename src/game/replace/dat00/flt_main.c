@@ -1987,7 +1987,7 @@ static double turn_apart(const Turn *t, const MATRIX *m)
 
 static void turn_times(const Turn *a, const Turn *b, Turn *out)
 {
-    Turn r;
+    Turn r = {{{0}}};
     int i, j;
 
     for (i = 0; i < 3; i++)
@@ -3770,6 +3770,7 @@ int map_draw_objs(int *pos, Scratch3F24 *w)
                 map_draw_quads_near((MapFaceQ *)(a + m->ntri * 0x24), v, m->nquad, w);
         }
     }
+    return 0; /* no caller reads it */
 }
 
 void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)

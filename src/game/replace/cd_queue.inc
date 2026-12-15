@@ -72,7 +72,7 @@ int cdq_load_list(intptr_t *ids, unsigned int n, intptr_t arg)
     int *e;
     unsigned int v;
     unsigned int len;
-    uintptr_t pos;
+    uintptr_t pos = 0; /* a mode other than 0 or 1 leaves it so on every platform */
     uintptr_t x;
     uintptr_t y;
 

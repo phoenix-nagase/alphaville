@@ -313,3 +313,16 @@ python3 extern/bellissima/tools/hostlint.py --baseline tests/hostlint-baseline.t
 
 It needs clang. A new finding is read, then fixed in Bellissima or, if it
 is harmless, added to the baseline with the reason.
+
+The same job runs `tools/game_warnings.py`: clang's warnings for a local
+read before it is set and a function left without its result, on the
+game's C (`-Wuninitialized`, `-Wsometimes-uninitialized`,
+`-Wconditional-uninitialized`, `-Wreturn-type`, `-Wreturn-mismatch`). Each is
+a value that differs from platform to platform, so the job allows none: a
+new one gets a value in Bellissima ([Memory the game reads before
+writing](architecture.md#memory-the-game-reads-before-writing)). On a build
+of your own:
+
+```
+python3 tools/game_warnings.py build-dev
+```

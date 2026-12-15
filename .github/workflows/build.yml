@@ -112,8 +112,10 @@ jobs:
           if-no-files-found: error
 
   # A development build's checks, which need no disc (docs/testing.md):
-  # the port's unit tests, and Bellissima's hostlint against the findings
-  # read before (tests/hostlint-baseline.txt). The game's runs are skipped:
+  # the port's unit tests, Bellissima's hostlint against the findings read
+  # before (tests/hostlint-baseline.txt), and tools/game_warnings.py, which
+  # allows no local read unset and no result left unset in the game's C.
+  # The game's runs are skipped:
   # there is no disc here.
   checks:
     name: Checks
@@ -147,6 +149,8 @@ jobs:
         run: ccache -s
       - name: hostlint
         run: python3 extern/bellissima/tools/hostlint.py --baseline tests/hostlint-baseline.txt build
+      - name: Unset values
+        run: python3 tools/game_warnings.py build
       # Under both sanitizers: a report stops the unit test.
       - name: Tests
         env:
