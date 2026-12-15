@@ -17,7 +17,8 @@
    Flown at once (the menu's Fly, a development build's --fly), the game
    goes from there to the flight (its mode 4), as the aircraft selection
    does when its aircraft is chosen (brief_main.c), without the menus between:
-   the mission and no wingman as brief_init sets them, and the aircraft
+   the mission, its targets and no wingman as brief_init sets them (the
+   debriefing looks each kill up among the targets), and the aircraft
    chosen, or the one the selection's cursor starts on (the save's last if
    it is offered, else the first offered, as acsel's init finds them). The
    game's state is then the menus' at the flight's start, but for what
@@ -223,6 +224,8 @@ static void extras_start(int i, int level, int aircraft, int fly)
             ac = k < 16 ? k : 0;
         }
         W->aircraft = ((unsigned char *)menu_ac_types)[ac];
+        menu_mission = W->mission;
+        menu_targets = (unsigned char *)menu_mission_targets(menu_mission);
         W->wingman = -1;
         W->wingman_ac = -1;
         W->wingman_order = -1;

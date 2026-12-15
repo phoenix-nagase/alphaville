@@ -33,6 +33,7 @@ REPLACES(map_find_rows_high)
 
 #include <math.h>
 
+#include "dat00/menu.h"
 #include "dat00/tgt.h"
 #include "develop.h"
 
@@ -241,7 +242,7 @@ static void develop_frame_update(void)
     {
         flies_said = 1;
         develop_results();
-        alphaville_develop_flies(flt_mission);
+        alphaville_develop_flies(flt_mission, (const unsigned char *)menu_targets);
     }
     else if (flt_phase != 1 && !landing)
         flies_said = 0;

@@ -93,12 +93,12 @@ foreach(n RANGE 1 33)
     add_test(NAME mission-${n} COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/mission-${n}
         "-DARGS=--mission;${n};--finish;won:5;--press;cross:3,start:5;--quit;60"
-        "-DEXPECT=mission ${n} ends as won"
+        "-DEXPECT=mission ${n} flies, its targets.*mission ${n} ends as won"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     add_test(NAME fly-${n} COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/fly-${n}
         "-DARGS=--mission;${n};--fly;--finish;won:5;--quit;30"
-        "-DEXPECT=mission ${n} flies.*mission ${n} ends as won"
+        "-DEXPECT=mission ${n} flies, its targets.*mission ${n} ends as won"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 endforeach()
 
