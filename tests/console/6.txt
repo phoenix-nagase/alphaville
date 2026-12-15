@@ -1,0 +1,364 @@
+# Mission 6's flight on the console's own game (PCSX-Redux), nobody at the keys, traced
+# from the flight's first controller read: its start, the words of its records
+# the flight reads before writing (the menus' leftovers), its controller where
+# it changes, the state, the actors and the target records every 150 steps.
+trace: 0 start seed=3c11a040 level=1 ac_set=0 stage=4 alt_route=0 mission=5 aircraft=0 wingman=-1 wingman_ac=-1 expert=1
+trace: 0 inittgt0 w5=2c7f7f7f
+trace: 0 inittgt1 w5=0000b4ce
+trace: 0 inittgt2 w5=001ca071
+trace: 0 inittgt3 w5=2c606060
+trace: 0 inittgt4 w5=00009753
+trace: 0 inittgt5 w5=001c8642
+trace: 0 inittgt6 w5=2c606060
+trace: 0 inittgt7 w5=0000805f
+trace: 0 inittgt8 w5=001c8642
+trace: 0 inittgt9 w5=2c909090
+trace: 0 inittgt10 w5=0000995c
+trace: 0 inittgt11 w5=001c7fd0
+trace: 0 inittgt12 w5=0000003c
+trace: 0 inittgt13 w5=fffa0000
+trace: 0 inittgt14 w5=ffdafffa
+trace: 0 inittgt15 w5=ffc6007e
+trace: 0 inittgt16 w5=0002005e
+trace: 0 pad 0041ffff80808080
+trace: 0 state seed=3c11a040 phase=2
+trace: 0 actor0 flags=10741 hp=200 target=-1 x=8331264 y=-4096000 z=-614400000 pitch=0 yaw=0 roll=0 speed=98304
+trace: 0 tgt0 hdg=746553215
+trace: 0 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 0 tgt2 hdg=1876081
+trace: 0 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt3 hdg=744513632
+trace: 0 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt4 hdg=38739
+trace: 0 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt5 hdg=1869378
+trace: 0 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt6 hdg=744513632
+trace: 0 actor7 flags=10245d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt7 hdg=32863
+trace: 0 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt8 hdg=1869378
+trace: 0 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt9 hdg=747671696
+trace: 0 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt10 hdg=39260
+trace: 0 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt11 hdg=1867728
+trace: 0 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt12 hdg=60
+trace: 0 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt13 hdg=-393216
+trace: 0 actor14 flags=10245d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt14 hdg=-2424838
+trace: 0 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt15 hdg=-3800962
+trace: 0 state seed=3c11a040 phase=2
+trace: 0 actor0 flags=10741 hp=200 target=-1 x=8331264 y=-4096000 z=-614400000 pitch=0 yaw=0 roll=0 speed=98304
+trace: 0 tgt0 hdg=746553215
+trace: 0 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 0 tgt2 hdg=1876081
+trace: 0 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt3 hdg=744513632
+trace: 0 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt4 hdg=38739
+trace: 0 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt5 hdg=1869378
+trace: 0 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt6 hdg=744513632
+trace: 0 actor7 flags=10245d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt7 hdg=32863
+trace: 0 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt8 hdg=1869378
+trace: 0 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt9 hdg=747671696
+trace: 0 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt10 hdg=39260
+trace: 0 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt11 hdg=1867728
+trace: 0 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt12 hdg=60
+trace: 0 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt13 hdg=-393216
+trace: 0 actor14 flags=10245d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt14 hdg=-2424838
+trace: 0 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 0 tgt15 hdg=-3800962
+trace: 150 state seed=3c11a040 phase=1
+trace: 150 actor0 flags=10741 hp=200 target=-1 x=8331264 y=-4096000 z=-584908800 pitch=0 yaw=0 roll=0 speed=98304
+trace: 150 tgt0 hdg=0
+trace: 150 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 150 tgt2 hdg=1876081
+trace: 150 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt3 hdg=744513632
+trace: 150 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt4 hdg=38739
+trace: 150 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt5 hdg=1869378
+trace: 150 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt6 hdg=744513632
+trace: 150 actor7 flags=10245d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt7 hdg=32863
+trace: 150 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt8 hdg=1869378
+trace: 150 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt9 hdg=747671696
+trace: 150 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt10 hdg=39260
+trace: 150 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt11 hdg=1867728
+trace: 150 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt12 hdg=60
+trace: 150 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt13 hdg=-393216
+trace: 150 actor14 flags=10247d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt14 hdg=-2424838
+trace: 150 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 150 tgt15 hdg=-3800962
+trace: 300 state seed=3c11a040 phase=1
+trace: 300 actor0 flags=10741 hp=200 target=-1 x=8331264 y=-4096000 z=-555417600 pitch=0 yaw=0 roll=0 speed=98304
+trace: 300 tgt0 hdg=0
+trace: 300 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 300 tgt2 hdg=1876081
+trace: 300 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt3 hdg=744513632
+trace: 300 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt4 hdg=38739
+trace: 300 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt5 hdg=1869378
+trace: 300 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt6 hdg=744513632
+trace: 300 actor7 flags=10245d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt7 hdg=32863
+trace: 300 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt8 hdg=1869378
+trace: 300 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt9 hdg=747671696
+trace: 300 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt10 hdg=39260
+trace: 300 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt11 hdg=1867728
+trace: 300 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt12 hdg=60
+trace: 300 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt13 hdg=-393216
+trace: 300 actor14 flags=10247d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt14 hdg=-2424838
+trace: 300 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 300 tgt15 hdg=-3800962
+trace: 450 state seed=3c11a040 phase=1
+trace: 450 actor0 flags=10741 hp=200 target=-1 x=8331264 y=-4096000 z=-525926400 pitch=0 yaw=0 roll=0 speed=98304
+trace: 450 tgt0 hdg=0
+trace: 450 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 450 tgt2 hdg=1876081
+trace: 450 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt3 hdg=744513632
+trace: 450 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt4 hdg=38739
+trace: 450 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt5 hdg=1869378
+trace: 450 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt6 hdg=744513632
+trace: 450 actor7 flags=10245d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt7 hdg=32863
+trace: 450 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt8 hdg=1869378
+trace: 450 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt9 hdg=747671696
+trace: 450 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt10 hdg=39260
+trace: 450 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt11 hdg=1867728
+trace: 450 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt12 hdg=60
+trace: 450 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt13 hdg=-393216
+trace: 450 actor14 flags=10247d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt14 hdg=-2424838
+trace: 450 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 450 tgt15 hdg=-3800962
+trace: 600 state seed=d390806c phase=1
+trace: 600 actor0 flags=10741 hp=193 target=-1 x=8331264 y=-4096000 z=-496435200 pitch=0 yaw=0 roll=0 speed=98304
+trace: 600 tgt0 hdg=0
+trace: 600 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 600 tgt2 hdg=1876081
+trace: 600 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt3 hdg=744513632
+trace: 600 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt4 hdg=38739
+trace: 600 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt5 hdg=1869378
+trace: 600 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt6 hdg=744513632
+trace: 600 actor7 flags=10245d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt7 hdg=32863
+trace: 600 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt8 hdg=1869378
+trace: 600 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt9 hdg=747671696
+trace: 600 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt10 hdg=39260
+trace: 600 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt11 hdg=1867728
+trace: 600 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt12 hdg=60
+trace: 600 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt13 hdg=-393216
+trace: 600 actor14 flags=10247d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt14 hdg=-2424838
+trace: 600 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 600 tgt15 hdg=-3800962
+trace: 750 state seed=d390806c phase=1
+trace: 750 actor0 flags=10741 hp=193 target=-1 x=8331264 y=-4096000 z=-466944000 pitch=0 yaw=0 roll=0 speed=98304
+trace: 750 tgt0 hdg=0
+trace: 750 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 750 tgt2 hdg=1876081
+trace: 750 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt3 hdg=744513632
+trace: 750 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt4 hdg=38739
+trace: 750 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt5 hdg=1869378
+trace: 750 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt6 hdg=744513632
+trace: 750 actor7 flags=10245d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt7 hdg=32863
+trace: 750 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt8 hdg=1869378
+trace: 750 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt9 hdg=747671696
+trace: 750 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt10 hdg=39260
+trace: 750 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt11 hdg=1867728
+trace: 750 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt12 hdg=60
+trace: 750 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt13 hdg=-393216
+trace: 750 actor14 flags=10247d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt14 hdg=-2424838
+trace: 750 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 750 tgt15 hdg=-3800962
+trace: 900 state seed=d390806c phase=1
+trace: 900 actor0 flags=10741 hp=193 target=-1 x=8331264 y=-4096000 z=-437452800 pitch=0 yaw=0 roll=0 speed=98304
+trace: 900 tgt0 hdg=0
+trace: 900 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 900 tgt2 hdg=1876081
+trace: 900 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt3 hdg=744513632
+trace: 900 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt4 hdg=38739
+trace: 900 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt5 hdg=1869378
+trace: 900 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt6 hdg=744513632
+trace: 900 actor7 flags=10247d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt7 hdg=32863
+trace: 900 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt8 hdg=1869378
+trace: 900 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt9 hdg=747671696
+trace: 900 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt10 hdg=39260
+trace: 900 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt11 hdg=1867728
+trace: 900 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt12 hdg=60
+trace: 900 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt13 hdg=-393216
+trace: 900 actor14 flags=10245d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt14 hdg=-2424838
+trace: 900 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 900 tgt15 hdg=-3800962
+trace: 1050 state seed=d390806c phase=1
+trace: 1050 actor0 flags=10741 hp=193 target=-1 x=8331264 y=-4096000 z=-407961600 pitch=0 yaw=0 roll=0 speed=98304
+trace: 1050 tgt0 hdg=0
+trace: 1050 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 1050 tgt2 hdg=1876081
+trace: 1050 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt3 hdg=744513632
+trace: 1050 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt4 hdg=38739
+trace: 1050 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt5 hdg=1869378
+trace: 1050 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt6 hdg=744513632
+trace: 1050 actor7 flags=10247d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt7 hdg=32863
+trace: 1050 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt8 hdg=1869378
+trace: 1050 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt9 hdg=747671696
+trace: 1050 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt10 hdg=39260
+trace: 1050 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt11 hdg=1867728
+trace: 1050 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt12 hdg=60
+trace: 1050 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt13 hdg=-393216
+trace: 1050 actor14 flags=10245d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt14 hdg=-2424838
+trace: 1050 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 1050 tgt15 hdg=-3800962
+trace: 1200 state seed=d390806c phase=8
+trace: 1200 actor0 flags=10341 hp=-1 target=-1 x=8331264 y=-4587520 z=-393412608 pitch=0 yaw=0 roll=0 speed=98304
+trace: 1200 tgt0 hdg=0
+trace: 1200 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 1200 tgt2 hdg=1876081
+trace: 1200 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt3 hdg=744513632
+trace: 1200 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt4 hdg=38739
+trace: 1200 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt5 hdg=1869378
+trace: 1200 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt6 hdg=744513632
+trace: 1200 actor7 flags=10247d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt7 hdg=32863
+trace: 1200 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt8 hdg=1869378
+trace: 1200 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt9 hdg=747671696
+trace: 1200 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt10 hdg=39260
+trace: 1200 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt11 hdg=1867728
+trace: 1200 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt12 hdg=60
+trace: 1200 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt13 hdg=-393216
+trace: 1200 actor14 flags=10245d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt14 hdg=-2424838
+trace: 1200 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 1200 tgt15 hdg=-3800962
+trace: 1350 state seed=d390806c phase=8
+trace: 1350 actor0 flags=10341 hp=-1 target=-1 x=8331264 y=-4587520 z=-393412608 pitch=0 yaw=0 roll=0 speed=98304
+trace: 1350 tgt0 hdg=0
+trace: 1350 actor2 flags=10245d2 hp=80 target=-1 x=9775104 y=-856064 z=417587200 pitch=0 yaw=-2048 roll=0 speed=0
+trace: 1350 tgt2 hdg=1876081
+trace: 1350 actor3 flags=10245d2 hp=10 target=-1 x=41422848 y=-1052672 z=-81674240 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt3 hdg=744513632
+trace: 1350 actor4 flags=10245d2 hp=10 target=-1 x=14575616 y=-856064 z=7880704 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt4 hdg=38739
+trace: 1350 actor5 flags=10245d2 hp=10 target=-1 x=3379200 y=-397312 z=360448000 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt5 hdg=1869378
+trace: 1350 actor6 flags=10249d2 hp=40 target=-1 x=10944512 y=-1331200 z=426082304 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt6 hdg=744513632
+trace: 1350 actor7 flags=10247d2 hp=10 target=-1 x=20961280 y=-790528 z=-369868800 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt7 hdg=32863
+trace: 1350 actor8 flags=10245d2 hp=10 target=-1 x=22290432 y=-921600 z=-318898176 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt8 hdg=1869378
+trace: 1350 actor9 flags=10245d2 hp=10 target=-1 x=18577408 y=-790528 z=-312944640 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt9 hdg=747671696
+trace: 1350 actor10 flags=10245d2 hp=10 target=-1 x=21395456 y=-659456 z=-25511936 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt10 hdg=39260
+trace: 1350 actor11 flags=10245d2 hp=10 target=-1 x=-643072 y=-397312 z=84905984 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt11 hdg=1867728
+trace: 1350 actor12 flags=10245d2 hp=10 target=-1 x=3008512 y=-790528 z=390633472 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt12 hdg=60
+trace: 1350 actor13 flags=10245d2 hp=10 target=-1 x=2910208 y=-856064 z=195379200 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt13 hdg=-393216
+trace: 1350 actor14 flags=10245d2 hp=10 target=-1 x=8962048 y=-724992 z=-514742272 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt14 hdg=-2424838
+trace: 1350 actor15 flags=10245d2 hp=10 target=-1 x=10700800 y=-921600 z=345497600 pitch=0 yaw=0 roll=0 speed=0
+trace: 1350 tgt15 hdg=-3800962

@@ -335,7 +335,7 @@ new one ([android](android.md#the-lifecycle)).
 
 ### Logs of the flight: `--log`
 
-`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud,target,filters` (any of them) prints a line once a frame
+`--log state,camera,speed,drawn,clock,events,placed,player,others,replay,aim,settings,display,cost,hud,target,filters,trace` (any of them) prints a line once a frame
 of the game while the player flies, in the replay after a mission and in
 the title's demo, numbered by the game's frames (`drawn` once a frame
 drawn). A development build also says when the replay starts (`mission N
@@ -503,6 +503,74 @@ drawn so far, which `--trace-motion` counts by:
   a target, where its box's middle is in the console's pixels (past 0 and
   320, 240 in a wide view's margins): `target box: frame N: T at X Y`, or
   `T off` when it has none (it is not on the screen). The `retarget` tests check it.
+- `trace`: the game as an emulator traces the console's
+  ([below](#the-consoles-game-a-trace-and-a-movie)).
+
+### The console's game: a trace and a movie
+
+`--log trace` prints, from the flight's first controller read (the
+game's `pad_decode_all`, with the flight's phase not 0) to its last (the
+game's mode is the flight's, `sys_mode` 4: after it the next mode's reads
+count on), at each read of a game step:
+
+    trace: STEP start seed=S level=L ac_set=A stage=S ... expert=E
+    trace: STEP pad RECORD
+    trace: STEP state seed=S phase=P
+    trace: STEP actorN flags=F hp=H target=T x=X y=Y z=Z pitch=P yaw=Y roll=R speed=V
+    trace: STEP tgtN hdg=D
+
+`start` comes once, at the first read: the random seed and what the
+menus chose for the flight (the game state's difficulty, aircraft,
+wingman, route, controls and so on), which `--fly` must choose alike.
+`RECORD` is the controller's eight bytes as the
+game decodes them (the status, the controller's type, the buttons, the
+analog bytes), in hex. The `state` and `actor` lines come every
+`--trace-every N` steps (15), for each actor the game's table has in use
+(its flags not 0; 0 is the player's record), with the values the game's
+next step starts from; `tgtN` is the heading difference its target record
+keeps, if it has one (the player's is record 0; an actor not placed by
+the mission, a missile or debris, has none). The game leaves that as the
+memory held it until it writes it, and can read it before
+([architecture](architecture.md#memory-the-game-reads-before-writing)),
+so it has a line of its own.
+
+An emulator running the console's own game prints the same lines from
+the same point, so the two compare line for line with Stagecoach's
+`dtcheck.py same CONSOLE PORT --line 'trace: (?P<step>\d+)
+(?P<key>(?!pad|init)[a-z]\w*) .*' --each`, which says for each actor the
+first step it differs and how
+([Stagecoach](https://github.com/phoenix-nagase/stagecoach/blob/main/docs/console-traces.md)).
+The emulator's trace adds `initactorN` and `inittgtN` lines after
+`start`: the actor slots' records (but the player's), used or not, and
+the target records, word for word as the flight starts with them
+(`wK=V`, word K in hex). The flight's resets leave some of their words as
+the memory held them, and the game reads them before writing them (a
+target record's heading difference and its bearing to the target, a slot
+an actor is placed in later), so on the console they hold what the menus
+left there: words of the menus' drawing.
+
+`--trace-dump N` adds actor N's whole record, in words: `trace: STEP
+dumpN w0=... w1=...` (its layout, whole numbers only, is the console's).
+`--trace-own` prints, once at the start, the records as the port's own
+memory holds them before a movie's init lines are set (`ownactorN`,
+`owntgtN`), for tools to tell which of the console's words differ.
+
+`--movie FILE` plays a recorded controller, as tool-assisted runs do:
+the `pad` lines of a trace (this program's or the emulator's), each
+record given to the game from its step until the next, in the place of
+the controllers. While it plays, the port's own additions to the
+controls (the throttle's and the rudder's axes, the target view's hold)
+are left out, as the console has none. A trace's `start` and `init`
+lines are set at the first read: the random seed the console's game flew
+with (the game seeds its generator nowhere before a flight, so the seed
+is what the console's menus left, which `--fly` skips) and its records'
+words, leftover memory and all, so that the two start alike; an `init`
+line may give all of a record's words or a few. A flight scripted with
+`--script` and traced is a movie: played on the console's game, it gives
+the same flight there. The settings that change the game (`framerate`,
+`drawdistance`, `retarget`) must be the console's for the two to agree.
+The `console-N` tests check missions against traces of the console's
+game ([testing](testing.md)).
 
 ### The logic's steps: `--logic-dt`
 

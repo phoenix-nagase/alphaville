@@ -7,6 +7,11 @@ REPLACES(pad_decode_all)
 REPLACES(pad_set_act)
 
 #include "../../../platform/input.h"
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+
+extern int alphaville_pad_between;
+#endif
 
 void pad_decode_all(void)
 {
@@ -16,6 +21,11 @@ void pad_decode_all(void)
     int i;
 
     alphaville_input_read((unsigned char *)record);
+#ifdef ALPHAVILLE_DEVELOPMENT
+    /* --movie and --log trace, at the reads of the game's steps */
+    if (!alphaville_pad_between)
+        alphaville_develop_trace_read((unsigned char *)record);
+#endif
     pad_multitap = 0;
     pad_decode(record, 0);
     for (i = 1; i < 8; i++)

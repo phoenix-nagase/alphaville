@@ -25,6 +25,9 @@ REPLACES(pad_read)
 #include "../../../platform/input.h"
 #include "clock.h"
 #include "controls.h"
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "develop.h"
+#endif
 
 int alphaville_target_view; /* the view is turned to the target */
 /* This read is of a logic step that runs no game step (flt_main.c). */
@@ -109,6 +112,11 @@ void pad_read(void)
     }
     else
         BELLISSIMA(pad_read)();
+#ifdef ALPHAVILLE_DEVELOPMENT
+    /* a movie is the console's controller alone (develop.h) */
+    if (alphaville_develop_movie_playing())
+        return;
+#endif
     target_hold();
     if (pad_type == 0)
         return;
