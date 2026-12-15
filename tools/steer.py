@@ -35,11 +35,16 @@ def main():
     p.add_argument("--seconds", type=int, default=45)
     a = p.parse_args()
     with tempfile.TemporaryDirectory() as prefs:
+        # the console's logic, which steer lines need, and the game's own
+        # retargeting, as the tests that fly the scripts have them (1.0's
+        # defaults are framerate=deltatime and retarget=manual)
+        with open(os.path.join(prefs, "alphaville.cfg"), "w") as f:
+            f.write("framerate=console\nretarget=original\n")
         r = subprocess.run([os.path.abspath(a.alphaville), "--fast", "--disc", a.disc, "--mission", str(a.mission),
                             "--fly", "--quit", str(a.seconds), "--script", a.script, "--log", "aim"],
                            capture_output=True, text=True, errors="replace",
                            env=dict(os.environ, ALPHAVILLE_PREFS=prefs))
-    if r.returncode:
+    if r.returncode or "--script:" in r.stderr:
         print(r.stdout[-2000:] + r.stderr[-2000:])
         return 1
     steered = [(float(m[1]), f"{m[1]} pad {m[2]} {m[3]}") for m in STEER.finditer(r.stdout)]
