@@ -249,6 +249,17 @@ which can round an angle unit the other way. So:
 The `unit` test holds their bits to the same values on every platform it
 runs on.
 
+Its locals are the same: a few the game reads before setting, and some
+functions that end without their result, where the console reads what a
+register or a stack slot held from earlier code. A host compiler's value
+there is undefined and differs from platform to platform. So Bellissima
+gives each a value for a host, empty in the console's build: `UNSET_INIT`
+on the local, `FELL_OFF` at the function's end, `RETURN_UNSET` for a bare
+`return`. The value is the console's where its code fixes one and a caller
+reads it (`vec_len_near_unit`'s 0x3FE8, from a branch's delay slot), else
+0. `tools/game_warnings.py` finds them with clang's warnings and CI allows
+none ([Testing](testing.md)).
+
 ## Compiling the game
 
 `cmake/Game.cmake` compiles the C of the three programs for each of the six
