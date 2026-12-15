@@ -34,6 +34,7 @@
 #include "fine.h"
 #include "timed.h"
 #include "turn.h"
+#include "fmath.h"
 #include "memory.h"
 #include "models.h"
 #include "png.h"
@@ -1335,6 +1336,78 @@ static void test_gte(void)
     }
 }
 
+static uint64_t bits_of(double d)
+{
+    uint64_t u;
+
+    memcpy(&u, &d, sizeof u);
+    return u;
+}
+
+/* The port's own sine, cosine, arctangent and power (src/game/fmath.c),
+   which every platform computes to the same bits: these bits, worked out
+   once, on every platform the unit test runs on (CI's Linux and Windows
+   too); a build that fused a multiply and an add, or a C library's
+   function in their place, gives others. And near the C library's: the
+   sine and cosine within 2.5e-16 over a hundred turns either way, the
+   arctangent within 4 units in the last place, the power within 32. */
+static void test_fmath(void)
+{
+    static const struct { double x; uint64_t s, c; } trig[] = {
+        {1, 0x3FEAED548F090CEEULL, 0x3FE14A280FB5068CULL},
+        {-2.5, 0xBFE326AF0DCFCAB0ULL, 0xBFE9A2F7EF858B7DULL},
+        {100.3, 0xBFCD4D2653B399CEULL, 0x3FEF267825DDB65FULL},
+        {0.001, 0x3F50624DA5218A62ULL, 0x3FEFFFFEF390876CULL},
+        {3.14159, 0x3EC6428A6AA44CD1ULL, 0xBFEFFFFFFFFF8420ULL},
+        {-1000.25, 0xBFEE1702343C0531ULL, 0x3FD5C7D948A31CF2ULL},
+    };
+    static const struct { double y, x; uint64_t a; } arc[] = {
+        {1, 2, 0x3FDDAC670561BB4EULL},
+        {-3, -0.5, 0xBFFBC66E44CBC074ULL},
+        {0.1, 7, 0x3F8D4151B1F50976ULL},
+        {5, -1e-3, 0x3FF922CD0B5B5711ULL},
+        {-0.0, -1, 0xC00921FB54442D18ULL},
+        {2, 0, 0x3FF921FB54442D18ULL},
+    };
+    static const struct { double a, b; uint64_t p; } power[] = {
+        {2.0 / 3.0, 0.5, 0x3FEA20BD700C2C3EULL},
+        {2.0 / 3.0, 0.125, 0x3FEE6B26618D4B47ULL},
+        {0.9, 7.25, 0x3FDDD0B2EDD48058ULL},
+        {1e-6, 0.3, 0x3F903AB3D12BC2C6ULL},
+    };
+    double worst_trig = 0, worst_arc = 0, worst_pow = 0;
+    size_t i;
+    int n;
+
+    for (i = 0; i < sizeof trig / sizeof trig[0]; i++)
+        CHECK(bits_of(alphaville_sin(trig[i].x)) == trig[i].s && bits_of(alphaville_cos(trig[i].x)) == trig[i].c);
+    for (i = 0; i < sizeof arc / sizeof arc[0]; i++)
+        CHECK(bits_of(alphaville_atan2(arc[i].y, arc[i].x)) == arc[i].a);
+    for (i = 0; i < sizeof power / sizeof power[0]; i++)
+        CHECK(bits_of(alphaville_pow(power[i].a, power[i].b)) == power[i].p);
+
+    for (n = 0; n < 200000; n++)
+    {
+        /* a sweep of the plane and a hundred turns, the same everywhere */
+        double t = (n - 100000) * 0.00631;
+        double x = (n % 977 - 488) * 0.37, y = (n % 613 - 306) * 0.53;
+        double a = (n % 1000 + 1) * 0.001, b = (n % 37) * 0.25;
+        double d, e;
+
+        d = fabs(alphaville_sin(t) - sin(t)) + fabs(alphaville_cos(t) - cos(t));
+        worst_trig = d > worst_trig ? d : worst_trig;
+        e = atan2(y, x);
+        d = e != 0 ? fabs(alphaville_atan2(y, x) - e) / (fabs(e) * 2.220446049250313e-16) : fabs(alphaville_atan2(y, x));
+        worst_arc = d > worst_arc ? d : worst_arc;
+        e = pow(a, b);
+        d = fabs(alphaville_pow(a, b) - e) / (e * 2.220446049250313e-16);
+        worst_pow = d > worst_pow ? d : worst_pow;
+    }
+    CHECK(worst_trig < 2.5e-16);
+    CHECK(worst_arc < 4);
+    CHECK(worst_pow < 32);
+}
+
 /* SetDrawEnv's packet as the console's libgpu builds it (Bellissima's
    libgpu.c, and a GPU dump of the console's flight): the clip area, the
    offset, the drawing mode, the texture window, the mask, and with isbg a
@@ -2553,6 +2626,7 @@ int main(int argc, char **argv)
     test_fine();
     test_turn();
     test_gte();
+    test_fmath();
     test_draw_env();
     test_spu();
     test_touch();

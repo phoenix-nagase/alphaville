@@ -1,11 +1,14 @@
 cmake_minimum_required(VERSION 3.20)
 
 # A 32-bit build on a 64-bit Linux: -m32. Set before project() so that
-# compiler checks and library searches see it.
+# compiler checks and library searches see it. Its doubles in SSE2's
+# registers, not the x87's 80 bits, which would round them otherwise than
+# every other platform (docs/architecture.md, "The same numbers on every
+# platform").
 option(ALPHAVILLE_M32 "Build 32-bit with -m32 (Linux)" OFF)
 if(ALPHAVILLE_M32)
-    set(CMAKE_C_FLAGS_INIT "-m32")
-    set(CMAKE_CXX_FLAGS_INIT "-m32")
+    set(CMAKE_C_FLAGS_INIT "-m32 -msse2 -mfpmath=sse")
+    set(CMAKE_CXX_FLAGS_INIT "-m32 -msse2 -mfpmath=sse")
     set(CMAKE_EXE_LINKER_FLAGS_INIT "-m32")
     set(CMAKE_SHARED_LINKER_FLAGS_INIT "-m32")
 endif()
@@ -59,6 +62,14 @@ file(CONFIGURE OUTPUT ${PROJECT_BINARY_DIR}/alphaville_version.h
 # port (docs/release.md, "Development builds"): --mission, --finish, F7
 # and F8, --press, --shots, --fast, --quit; and the tests (docs/testing.md).
 option(ALPHAVILLE_DEVELOPMENT "Development build (--mission, --finish, --press, --shots, --fast, tests)" OFF)
+
+# The same doubles on every platform (docs/architecture.md, "The same
+# numbers on every platform"): a multiply and an add each rounded, never
+# fused into one (GCC and clang fuse them on ARM64, where x86-64 cannot).
+# MSVC fuses nothing without /fp:contract.
+if(NOT MSVC)
+    add_compile_options(-ffp-contract=off)
+endif()
 
 # AddressSanitizer on everything built here, the game's C included: a test
 # run then stops at the first read or write outside an object.
@@ -204,7 +215,7 @@ endif()
 target_sources(alphaville PRIVATE
     src/game/game.c src/game/config.c src/game/controls.c src/game/extras_menu.cpp
     src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c src/game/extras.c
-    src/game/models.c src/game/cgltf.c src/game/png.c src/game/timed.c src/game/fine.c src/game/turn.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c
+    src/game/models.c src/game/cgltf.c src/game/png.c src/game/timed.c src/game/fine.c src/game/turn.c src/game/fmath.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c
     src/game/frame_report.c src/game/release.c ${GAME_BINARY_DIR}/game_releases.c
     src/game/kanji.c src/game/kanji_shinonome.c)
 target_link_libraries(alphaville PRIVATE ${GAME_LIBRARIES})

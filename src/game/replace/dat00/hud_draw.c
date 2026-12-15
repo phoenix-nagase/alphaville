@@ -41,8 +41,8 @@ extern int alphaville_hud_angles[3];    /* hud_msg.c */
 extern double alphaville_hud_fine[5];
 void PsyX_Nudge_Add(const void *packet, float dx, float dy);                   /* PsyCross */
 void PsyX_Nudge_Corner(const void *packet, const void *corner, float dx, float dy);
-double cos(double);
-double sin(double);
+double alphaville_cos(double);
+double alphaville_sin(double);
 double fabs(double);
 
 #define MAIN_NUDGE_MOST 2.0 /* pixels: more is not the same place (a tape's strip gone a step on) */
@@ -101,8 +101,8 @@ static void main_ladder(HudPrims *b)
     t5 %= 34;
     /* the turn by the roll (rcos(-f20), rsin(-f20)) */
     a = -(hud_data->f20 + roll) * (6.283185307179586 / 4096.0);
-    c = cos(a);
-    s = sin(a);
+    c = alphaville_cos(a);
+    s = alphaville_sin(a);
     for (i = 0; i < 7; i++)
     {
         int yv = t5 - 0x66 + i * 34, d = (nn + 0x5D - i) % 72, v;

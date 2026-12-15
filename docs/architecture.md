@@ -227,6 +227,27 @@ the memory held before (a menu's, another mission's), which no two plays
 need share. The port starts from memory set to zero, on every platform,
 so it reads 0 there: the same game everywhere, if not the console's
 leftovers.
+## The same numbers on every platform
+
+The game's own arithmetic is on whole numbers, which every platform does
+alike: 32 bits that wrap as the console's (`-fwrapv`), `char` signed, `u_long`
+32 bits. The port's own code keeps finer state in doubles (the player's
+turns with steps shorter than the game's, `src/game/turn.c`, which reach
+the game's whole angles; the camera's and the HUD's places between steps),
+and a double can come out a unit in the last place apart on two platforms,
+which can round an angle unit the other way. So:
+
+- a multiply and an add are each rounded, never fused into one
+  (`-ffp-contract=off`: GCC and clang fuse them on ARM64, which x86-64
+  cannot; MSVC fuses nothing unasked);
+- the 32-bit Linux build does its doubles in SSE2's registers, not the
+  x87's 80 bits (`-msse2 -mfpmath=sse`);
+- sine, cosine, arctangent and power are the port's own
+  (`src/game/fmath.c`), made of IEEE 754's basic operations and the square
+  root, which every platform rounds alike, not each C library's.
+
+The `unit` test holds their bits to the same values on every platform it
+runs on.
 
 ## Compiling the game
 

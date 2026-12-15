@@ -15,6 +15,7 @@ add_executable(alphaville_unit unit.c ${PROJECT_SOURCE_DIR}/src/platform/card.c
     ${PROJECT_SOURCE_DIR}/src/game/timed.c
     ${PROJECT_SOURCE_DIR}/src/game/fine.c
     ${PROJECT_SOURCE_DIR}/src/game/turn.c
+    ${PROJECT_SOURCE_DIR}/src/game/fmath.c
     ${PROJECT_SOURCE_DIR}/src/game/models.c ${PROJECT_SOURCE_DIR}/src/game/cgltf.c
     ${PROJECT_SOURCE_DIR}/src/game/png.c)
 target_include_directories(alphaville_unit PRIVATE ${PROJECT_SOURCE_DIR}/src/platform ${PROJECT_SOURCE_DIR}/src/game

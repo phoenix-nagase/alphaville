@@ -1,5 +1,6 @@
 /* Turns in finer state: rotations as unit quaternions (turn.h). */
 #include "turn.h"
+#include "fmath.h"
 
 #include <math.h>
 
@@ -136,9 +137,9 @@ AlphavilleTurn alphaville_turn_part(AlphavilleTurn q, double part)
     s = sqrt(q.x * q.x + q.y * q.y + q.z * q.z);
     if (s < 1e-15)
         return alphaville_turn_none();
-    half = atan2(s, q.w) * part;
-    q.w = cos(half);
-    s = sin(half) / s;
+    half = alphaville_atan2(s, q.w) * part;
+    q.w = alphaville_cos(half);
+    s = alphaville_sin(half) / s;
     q.x *= s;
     q.y *= s;
     q.z *= s;
@@ -149,7 +150,7 @@ double alphaville_turn_angle(AlphavilleTurn q)
 {
     double s = sqrt(q.x * q.x + q.y * q.y + q.z * q.z);
 
-    return 2 * atan2(s, fabs(q.w)) * UNITS;
+    return 2 * alphaville_atan2(s, fabs(q.w)) * UNITS;
 }
 
 void alphaville_turn_angles(AlphavilleTurn q, double *pitch, double *yaw, double *roll)
@@ -161,24 +162,24 @@ void alphaville_turn_angles(AlphavilleTurn q, double *pitch, double *yaw, double
        cos pitch cos roll, -sin pitch) */
     alphaville_turn_to(q, m);
     level = sqrt(m[0][2] * m[0][2] + m[2][2] * m[2][2]);
-    *pitch = atan2(-m[1][2], level) * UNITS;
+    *pitch = alphaville_atan2(-m[1][2], level) * UNITS;
     if (level < 1e-9)
     {
         *roll = 0;
-        *yaw = atan2(-m[2][0], m[0][0]) * UNITS;
+        *yaw = alphaville_atan2(-m[2][0], m[0][0]) * UNITS;
     }
     else
     {
-        *yaw = atan2(m[0][2], m[2][2]) * UNITS;
-        *roll = atan2(m[1][0], m[1][1]) * UNITS;
+        *yaw = alphaville_atan2(m[0][2], m[2][2]) * UNITS;
+        *roll = alphaville_atan2(m[1][0], m[1][1]) * UNITS;
     }
 }
 
 AlphavilleTurn alphaville_turn_of_angles(double pitch, double yaw, double roll)
 {
-    AlphavilleTurn x = { cos(pitch / UNITS / 2), sin(pitch / UNITS / 2), 0, 0 };
-    AlphavilleTurn y = { cos(yaw / UNITS / 2), 0, sin(yaw / UNITS / 2), 0 };
-    AlphavilleTurn z = { cos(roll / UNITS / 2), 0, 0, sin(roll / UNITS / 2) };
+    AlphavilleTurn x = { alphaville_cos(pitch / UNITS / 2), alphaville_sin(pitch / UNITS / 2), 0, 0 };
+    AlphavilleTurn y = { alphaville_cos(yaw / UNITS / 2), 0, alphaville_sin(yaw / UNITS / 2), 0 };
+    AlphavilleTurn z = { alphaville_cos(roll / UNITS / 2), 0, 0, alphaville_sin(roll / UNITS / 2) };
 
     return alphaville_turn_then(alphaville_turn_then(y, x), z);
 }
