@@ -73,6 +73,15 @@ if(Python3_FOUND)
     add_test(NAME gte-tables COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/gte_tables.py ${PROJECT_SOURCE_DIR})
 endif()
 
+# The console's sizes the build counts the heap's blocks at, without the
+# game or a disc (tools/console_sizes.py --check): src/game/console_sizes.txt
+# what clang, for the console's processor, measures in Bellissima's units.
+find_program(ALPHAVILLE_CLANG clang)
+if(Python3_FOUND AND ALPHAVILLE_CLANG)
+    add_test(NAME console-sizes COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tools/console_sizes.py --check
+        --bellissima ${BELLISSIMA_DIR})
+endif()
+
 # The campaign from a fresh start, nobody at the keys: every flight won five
 # seconds in, the first choice of every menu. Its first branches give these
 # missions, the landings of 15 and 30, then the ending, the title and a new

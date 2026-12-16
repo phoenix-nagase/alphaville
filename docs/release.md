@@ -514,6 +514,7 @@ game's mode is the flight's, `sys_mode` 4: after it the next mode's reads
 count on), at each read of a game step:
 
     trace: STEP start seed=S level=L ac_set=A stage=S ... expert=E
+    trace: STEP heap used=U replay=R
     trace: STEP pad RECORD
     trace: STEP state seed=S phase=P
     trace: STEP actorN flags=F hp=H target=T x=X y=Y z=Z pitch=P yaw=Y roll=R speed=V
@@ -522,6 +523,10 @@ count on), at each read of a game step:
 `start` comes once, at the first read: the random seed and what the
 menus chose for the flight (the game state's difficulty, aircraft,
 wingman, route, controls and so on), which `--fly` must choose alike.
+`heap` follows it: the bytes the flight took from the game's heap,
+counted at the console's sizes, and the steps the replay records, which
+the rest of the heap gives
+([architecture](architecture.md#the-heap-at-the-consoles-sizes)).
 `RECORD` is the controller's eight bytes as the
 game decodes them (the status, the controller's type, the buttons, the
 analog bytes), in hex. The `state` and `actor` lines come every

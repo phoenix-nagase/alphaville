@@ -39,7 +39,11 @@
    and so are the effects: the gun's rounds, the smoke, the explosions,
    the shadow, the exhausts, the rain, the stars and the debris
    (flt_main_effects.inc). As meshes they can be drawn further out than
-   the console draws them (drawdistance=far, flt_main_distance.inc). */
+   the console draws them (drawdistance=far, flt_main_distance.inc).
+
+   And the replay's length, flt_init: from what the heap has left at the
+   console's sizes (memory.h), as the console's game has it, rather than at
+   the host's, which leave less (at the end). */
 REPLACES(flt_frame)
 REPLACES(flt_draw)
 REPLACES(obj_draw_all)
@@ -55,6 +59,7 @@ REPLACES(map_draw)
 REPLACES(map_draw_rows)
 REPLACES(map_draw_rows_high)
 REPLACES(map_draw_objs)
+REPLACES(flt_init)
 
 extern int alphaville_model_replay; /* src/game/config.c: model=replay */
 
@@ -3934,3 +3939,27 @@ void map_draw_rows(Scratch3F24 *w, int y, int idx, int h)
 #include "flt_main_models.inc"
 #include "flt_main_effects.inc"
 #include "flt_main_distance.inc"
+
+/* The game's flight setup, then the replay's buffer again, of the length
+   the console's heap leaves: the game takes it last, as many steps
+   (0x480 bytes each) as fit below 0x138800, 210 at most. The host's
+   records beyond their console sizes are not counted (memory.h): in
+   mission 33, whose heap is fullest, the console's 209 steps, where the
+   host's sizes would leave 206. */
+void flt_init(void)
+{
+    long start;
+    unsigned int n;
+
+    BELLISSIMA(flt_init)();
+    start = replay_fx_buf - sys_heap;
+    n = (unsigned int)(0x138800 - (start - alphaville_heap_over())) / 24 / 0x30;
+    if (n >= 0xD3)
+        n = 0xD2;
+    if ((int)n == replay_capacity)
+        return;
+    sys_heap_used = start;
+    replay_capacity = n;
+    replay_fx_buf = sys_heap_alloc(replay_capacity * 0x480);
+    replay_fx_events = (Rec24 *)replay_fx_buf;
+}

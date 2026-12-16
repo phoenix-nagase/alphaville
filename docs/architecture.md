@@ -235,9 +235,8 @@ port's slows down. To compare with the console, a trace of the console's
 game carries the words it started with and the port sets them
 ([releases](release.md#the-consoles-game-a-trace-and-a-movie)); then all
 of the 30 missions with a flight fly as the console's do, actor for
-actor, for the minute and a half traced (mission 33's replay aside: a
-flight whose heap leaves less than the replay's 210 steps has a shorter
-replay on a host, whose records are larger).
+actor, for the minute and a half traced, with the console's heap
+([below](#the-heap-at-the-consoles-sizes)).
 
 ## The same numbers on every platform
 
@@ -583,6 +582,42 @@ differs is handled where it lives:
   in ten or so). The `logic` tests ([testing](testing.md)), which play
   each mission twice and compare the states, found it; Bellissima now
   reads the missile by its fields (bellissima#85).
+- **The heap** counts those records at their console sizes as well
+  ([below](#the-heap-at-the-consoles-sizes)).
+
+### The heap at the console's sizes
+
+The game takes its records and a mission's files from its heap, 0x138800
+bytes (`sys_heap_alloc`), and reads how much is left once: the replay
+after a flight records as many steps as the rest of the heap holds, 210
+at most (`flt_init`). The records the game allocates by their C size
+take more of it on a host, some 3 KB in a flight (the display slots, the
+pointer tables, the player's record, the effect sprites, the missiles,
+the HUD's block, the fonts), and the port draws the sky's band with twice
+the console's primitives. In mission 33, whose heap is the fullest, the
+replay then held 206 steps where the console's holds 209, and started
+three steps later.
+
+So the port counts every block at its console size beside its own. The
+build writes each of the game's `sys_heap_alloc(SIZE);` calls whose SIZE
+has a `sizeof`, or a macro the port changes (`SKY_BAND_PRIMS`), as
+`ALPHAVILLE_HEAP_COUNTED(SIZE, CONSOLE)`, CONSOLE the same expression
+with the console's numbers (`cmake/Game.cmake`). Those numbers are in
+`src/game/console_sizes.txt`, which `tools/console_sizes.py` writes: it
+finds every such allocation in Bellissima's units and measures each
+`sizeof` and macro with clang for the console's processor, as
+Bellissima's own syntax check compiles them, in every release (the
+`console-sizes` test checks the table is current). A `sizeof` the table
+lacks stops the build. The port's `sys_heap_alloc` (the game program's
+`font_kanji.c` replacement) keeps, for each block whose sizes differ,
+where it is and the bytes beyond the console's, forgetting the blocks the
+game takes the heap back below (`src/game/memory.c`). The game's limit,
+0x138800, applies to the console's count; the heap is 16 KB larger, for
+the host's bytes beyond it. `flt_init`'s replacement sizes the replay's
+buffer by the console's count. A trace of the console's game says the
+heap the flight took and the replay's length (`heap used= replay=`), and
+the `console-N` tests hold the port's count to it, byte for byte, in
+every mission.
 
 ## The frame
 

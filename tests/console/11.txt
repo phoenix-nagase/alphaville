@@ -1,8 +1,9 @@
 # Mission 11's flight on the console's own game (PCSX-Redux), nobody at the keys, traced
-# from the flight's first controller read: its start, the words of its records
-# the flight reads before writing (the menus' leftovers), its controller where
+# from the flight's first controller read: its start, its heap, the words of its
+# records the flight reads before writing (the menus' leftovers), its controller where
 # it changes, the state, the actors and the target records every 150 steps.
 trace: 0 start seed=8f7e7280 level=1 ac_set=0 stage=7 alt_route=0 mission=10 aircraft=0 wingman=-1 wingman_ac=-1 expert=1
+trace: 0 heap used=1061736 replay=210
 trace: 0 initactor1 w6=200d8828 w21=004e4d4a
 trace: 0 initactor32 w6=0000d4fa w21=00008750
 trace: 0 initactor33 w6=2c909090 w21=0000606f

@@ -13,7 +13,49 @@
 REPLACES(font_kanji_glyph16)
 REPLACES(font_kanji_glyph12)
 
+/* The heap's blocks at the console's sizes.
+
+   Why: a record with a pointer is larger on a host, so the game's blocks
+   take more of its heap than on the console, and the game reads how much
+   is left (the replay's length, flt_init). Each block is counted at its
+   console size as well (memory.h): the game's limit, 0x138800, applies to
+   that count, and the host's bytes beyond it go in the room the port's heap
+   has after the console's (ALPHAVILLE_HEAP_ROOM). A development build's
+   --trace-draw also says each block: where, how long, and which function
+   took it (as an offset from this function), so that tools/drawtrace.py
+   names what the drawing changed in the heap by the function that
+   allocated it. */
+REPLACES(sys_heap_alloc)
+
 #include "../../kanji.h"
+
+#ifdef ALPHAVILLE_DEVELOPMENT
+#include "../../develop.h"
+#ifdef _MSC_VER
+#include <intrin.h>
+#pragma intrinsic(_ReturnAddress)
+#define RETURN_ADDRESS() _ReturnAddress()
+#else
+#define RETURN_ADDRESS() __builtin_return_address(0)
+#endif
+#endif
+
+/* Bellissima's, with the console's count of the heap beside the host's. */
+char *sys_heap_alloc(int n)
+{
+    char *p = sys_heap + sys_heap_used;
+    int over = alphaville_heap_taken(sys_heap_used, n);
+
+    if (n == 0)
+        return p;
+    sys_heap_used += n;
+    if ((unsigned)(sys_heap_used - over) > 0x138800 || (unsigned)sys_heap_used > ALPHAVILLE_HEAP_SIZE)
+        return 0;
+#ifdef ALPHAVILLE_DEVELOPMENT
+    alphaville_develop_heap(p, n, (const char *)RETURN_ADDRESS() - (const char *)&sys_heap_alloc);
+#endif
+    return p;
+}
 
 /* 15 rows of 16 pixels, two to a byte (7 the left one, 0x70 the right
    one), 120 bytes, then cleared to 0x80. */
