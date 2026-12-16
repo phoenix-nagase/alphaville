@@ -1,8 +1,9 @@
 # Mission 6's flight on the console's own game (PCSX-Redux), nobody at the keys, traced
-# from the flight's first controller read: its start, the words of its records
-# the flight reads before writing (the menus' leftovers), its controller where
+# from the flight's first controller read: its start, its heap, the words of its
+# records the flight reads before writing (the menus' leftovers), its controller where
 # it changes, the state, the actors and the target records every 150 steps.
 trace: 0 start seed=3c11a040 level=1 ac_set=0 stage=4 alt_route=0 mission=5 aircraft=0 wingman=-1 wingman_ac=-1 expert=1
+trace: 0 heap used=1074436 replay=210
 trace: 0 inittgt0 w5=2c7f7f7f
 trace: 0 inittgt1 w5=0000b4ce
 trace: 0 inittgt2 w5=001ca071

@@ -4,7 +4,8 @@
 
    - PsyCross's SDK headers in place of Bellissima's include/psyq/ ones;
    - the forms Bellissima keeps for a host (its docs/port.md): SCRATCHPAD and
-     FIXED_RAM mapped to memory the port allocates (memory.c), and the
+     FIXED_RAM mapped to memory the port allocates (memory.c), the heap's
+     blocks counted at the console's sizes (ALPHAVILLE_HEAP_COUNTED), and the
      screen's edges for the flight's culling, DISP_CLIP_LEFT, DISP_CLIP_RIGHT,
      DISP_CLIP_TOP and DISP_CLIP_BOTTOM, to the wide view's, the world chosen for it
      (MAP_VIEW_*, SKY_BAND_*, SKY_FOG_DEPTH) to its width, and the HUD's
@@ -87,6 +88,12 @@ typedef struct DIRENTRY DIRENTRY;
 #include "memory.h"
 #define SCRATCHPAD(off) ((char *)alphaville_scratchpad + (off))
 #define FIXED_RAM(addr) ALPHAVILLE_FIXED_RAM(addr)
+/* A block of the heap whose size is written with sizeof, and its size on
+   the console: the build writes the game's calls so (cmake/Game.cmake,
+   src/game/console_sizes.txt), and the port's sys_heap_alloc counts it
+   (memory.h). */
+#define ALPHAVILLE_HEAP_COUNTED(host, console) \
+    (alphaville_heap_console_next = (console), sys_heap_alloc(host))
 
 /* The flight's clip masks cull at the wide view's edges (view.c). */
 #include "view.h"

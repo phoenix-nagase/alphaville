@@ -1,13 +1,10 @@
 # Mission 33's flight on the console's own game (PCSX-Redux), nobody at the keys, traced
-# from the flight's first controller read: its start, the words of its records
-# the flight reads before writing (the menus' leftovers), its controller where
+# from the flight's first controller read: its start, its heap, the words of its
+# records the flight reads before writing (the menus' leftovers), its controller where
 # it changes, the state, the actors and the target records every 150 steps.
-# known: actor0 from 1350: the replay (from step 1340, the player down) starts 3 steps later in the
-# flight: its length is the heap the flight leaves over 1,152 bytes a step, under its 210 steps
-# only in this mission, and a host's records are larger (209 steps on the console, 206 here)
-# known: actor1 from 1350: the same replay
 trace: 0 start seed=62d7ef60 level=1 ac_set=0 stage=20 alt_route=0 mission=32 aircraft=0 wingman=-1 wingman_ac=-1 expert=1
-trace: 0 initactor1 w34=11111111 w35=00000000
+trace: 0 heap used=1279788 replay=209
+trace: 0 initactor1 w6=11033333 w21=33300021 w34=11111111 w35=00000000
 trace: 0 initactor2 w34=00010000
 trace: 0 initactor8 w0=000207d1 w34=01010002
 trace: 0 initactor12 w0=000204d1 w34=01010000
@@ -29,28 +26,29 @@ trace: 0 initactor36 w34=12010002
 trace: 0 initactor37 w34=11010002
 trace: 0 initactor39 w34=11010002
 trace: 0 initactor40 w34=11010002
-trace: 0 initactor41 w34=00012112 w35=11111111
-trace: 0 initactor42 w34=01111111 w35=00000000
-trace: 0 initactor43 w34=eeeeeee1 w35=1125deee
-trace: 0 initactor44 w34=11157669 w35=11111121
-trace: 0 initactor45 w34=12111111 w35=00000001
-trace: 0 initactor46 w34=00000000 w35=00000000
-trace: 0 initactor47 w34=11111111 w35=11101111
-trace: 0 initactor48 w34=11110000 w35=11142221
-trace: 0 initactor49 w35=00000000
-trace: 0 initactor50 w34=00000000 w35=52000100
-trace: 0 initactor51 w34=00000000 w35=00000000
-trace: 0 initactor52 w34=11121111 w35=11011111
-trace: 0 initactor53 w34=dddddddd w35=dddddddd
-trace: 0 initactor54 w35=42addb00
-trace: 0 initactor55 w34=00000000 w35=00000101
-trace: 0 initactor56 w34=00000111 w35=02000000
-trace: 0 initactor57 w34=14131111 w35=41211112
-trace: 0 initactor58 w34=00ee0fe7 w35=11111000
-trace: 0 initactor59 w34=0eeeeeee w35=0fdb9bdf
-trace: 0 initactor61 w34=12221112 w35=00001112
-trace: 0 initactor62 w34=11121121 w35=11111111
-trace: 0 initactor63 w34=11111111 w35=11111111
+trace: 0 initactor41 w6=11211111 w21=11111111 w34=00012112 w35=11111111
+trace: 0 initactor42 w6=00001111 w21=11112112 w34=01111111 w35=00000000
+trace: 0 initactor43 w6=00000000 w21=01111111 w34=eeeeeee1 w35=1125deee
+trace: 0 initactor44 w6=5deeeeee w21=eee21111 w34=11157669 w35=11111121
+trace: 0 initactor45 w6=11111121 w21=11100000 w34=12111111 w35=00000001
+trace: 0 initactor46 w6=11220000 w21=01111111 w34=00000000 w35=00000000
+trace: 0 initactor47 w6=c33ea25d w21=83ff83ff w34=11111111 w35=11101111
+trace: 0 initactor48 w6=11121111 w21=11111111 w34=11110000 w35=11142221
+trace: 0 initactor49 w6=11114111 w21=11110000 w35=00000000
+trace: 0 initactor50 w6=00000001 w21=00000010 w34=00000000 w35=52000100
+trace: 0 initactor51 w21=00000000 w34=00000000 w35=00000000
+trace: 0 initactor52 w6=00000310 w21=00000000 w34=11121111 w35=11011111
+trace: 0 initactor53 w6=11000000 w21=00000000 w34=dddddddd w35=dddddddd
+trace: 0 initactor54 w6=dddddddd w21=dddddddd w35=42addb00
+trace: 0 initactor55 w6=dfbbbb00 w21=00000000 w34=00000000 w35=00000101
+trace: 0 initactor56 w6=01200000 w21=11100000 w34=00000111 w35=02000000
+trace: 0 initactor57 w6=00000000 w21=00111111 w34=14131111 w35=41211112
+trace: 0 initactor58 w6=34444444 w21=41121211 w34=00ee0fe7 w35=11111000
+trace: 0 initactor59 w6=10000000 w21=00999999 w34=0eeeeeee w35=0fdb9bdf
+trace: 0 initactor60 w6=0fda8adf w21=02222222
+trace: 0 initactor61 w6=00000011 w21=00010000 w34=12221112 w35=00001112
+trace: 0 initactor62 w6=11111111 w21=12221111 w34=11121121 w35=11111111
+trace: 0 initactor63 w6=11221112 w21=11121121 w34=11111111 w35=11111111
 trace: 0 inittgt0 w5=9aaccc10
 trace: 0 inittgt1 w5=15450154
 trace: 0 inittgt2 w5=ccc9cc55

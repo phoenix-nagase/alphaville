@@ -722,7 +722,10 @@ void alphaville_develop_trace_read(unsigned char record[8])
                                game_state->alt_route, game_state->mission, game_state->aircraft,
                                game_state->wingman, game_state->wingman_ac, game_state->expert_ctrl };
 
-            alphaville_develop_trace_start(step, psx_rand_seed(), choices);
+            /* the heap at the console's sizes (memory.h), as the console's
+               game counts it */
+            alphaville_develop_trace_start(step, psx_rand_seed(), choices,
+                                           sys_heap_used - alphaville_heap_over(), replay_capacity);
         }
     }
     else if (sys_mode != 4 || step < last)

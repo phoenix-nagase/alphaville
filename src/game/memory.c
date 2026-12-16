@@ -38,6 +38,56 @@ unsigned int *const alphaville_filetab = D_80016800;
 
 /* The arena: the executable's data, where the game's own data and the
    memory above are (memory.h). */
+/* The game's heap: each release's units define sys_heap, 0x138800 bytes, as
+   a common (cmake/Game.cmake, SHARES), and the linker keeps the largest of
+   the definitions, this one. */
+#if defined(_MSC_VER)
+char sys_heap[ALPHAVILLE_HEAP_SIZE];
+#else
+__attribute__((common, aligned(8))) char sys_heap[ALPHAVILLE_HEAP_SIZE];
+#endif
+
+int alphaville_heap_console_next = -1;
+
+/* The blocks whose host size is not their console size, in the order taken
+   (so by offset): where, and the bytes beyond the console's. A flight has
+   a few dozen. */
+static struct
+{
+    long offset;
+    int over;
+} heap_blocks[512];
+static int heap_count;
+static int heap_over;
+
+int alphaville_heap_taken(long offset, int host)
+{
+    int console = alphaville_heap_console_next;
+
+    alphaville_heap_console_next = -1;
+    while (heap_count > 0 && heap_blocks[heap_count - 1].offset >= offset)
+        heap_over -= heap_blocks[--heap_count].over;
+    if (console >= 0 && console != host && host > 0)
+    {
+        if (heap_count == (int)(sizeof(heap_blocks) / sizeof(heap_blocks[0])))
+        {
+            alphaville_log("memory: more than %d blocks of the heap larger than the console's",
+                           heap_count);
+            return heap_over;
+        }
+        heap_blocks[heap_count].offset = offset;
+        heap_blocks[heap_count].over = host - console;
+        heap_count++;
+        heap_over += host - console;
+    }
+    return heap_over;
+}
+
+int alphaville_heap_over(void)
+{
+    return heap_over;
+}
+
 static uintptr_t arena_start;
 static uintptr_t arena_size;
 

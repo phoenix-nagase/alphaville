@@ -787,11 +787,13 @@ int alphaville_develop_movie_init(int i, const char **kind, int *index, const in
     return movie_inits[i].count;
 }
 
-void alphaville_develop_trace_start(int step, unsigned int seed, const int choices[9])
+void alphaville_develop_trace_start(int step, unsigned int seed, const int choices[9], int heap_used,
+                                    int replay)
 {
     printf("alphaville: trace: %d start seed=%08x level=%d ac_set=%d stage=%d alt_route=%d mission=%d "
            "aircraft=%d wingman=%d wingman_ac=%d expert=%d\n", step, seed, choices[0], choices[1],
            choices[2], choices[3], choices[4], choices[5], choices[6], choices[7], choices[8]);
+    printf("alphaville: trace: %d heap used=%d replay=%d\n", step, heap_used, replay);
 }
 
 int alphaville_develop_movie_playing(void)

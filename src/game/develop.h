@@ -138,6 +138,7 @@ extern int alphaville_develop_log;
    logs
 
      trace: STEP start seed=S level=L ...  once, at the first
+     trace: STEP heap used=U replay=R  once, after it
      trace: STEP pad RECORD         the controller's record, in hex
      trace: STEP state seed=S phase=P
      trace: STEP actorN flags=F hp= target= x= y= z= pitch= yaw= roll= speed=
@@ -175,8 +176,11 @@ int alphaville_develop_movie_seed(unsigned int *seed);
 /* with what the menus chose for the flight (game_state's level, ac_set,
    stage, alt_route, mission, aircraft, wingman, wingman_ac, expert_ctrl;
    not its flags, whose free mission bit, which --fly sets, the flight
-   does not read): --fly must choose what the console's menus did */
-void alphaville_develop_trace_start(int step, unsigned int seed, const int choices[9]);
+   does not read): --fly must choose what the console's menus did; and
+   `trace: STEP heap used=U replay=R`, the heap the flight took at the
+   console's sizes (memory.h) and the replay's length, which it left */
+void alphaville_develop_trace_start(int step, unsigned int seed, const int choices[9], int heap_used,
+                                    int replay);
 /* The movie's i-th init line, `trace: STEP initKINDN wK=V ...`: words of
    a record as the console's game started the flight with it (KIND actor
    or tgt, N its index; word K of it, V in hex), leftover memory and all,

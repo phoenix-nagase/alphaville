@@ -1,0 +1,24 @@
+# The console's sizes in the game's heap allocations (sizeof, and the
+# macros in capitals), measured with the console's compiler: written by
+# tools/console_sizes.py, read by cmake/Game.cmake.
+SKY_BAND_PRIMS 8
+sizeof(Bullet) 96
+sizeof(DispSlot) 1704
+sizeof(FontEntry) 24
+sizeof(FontState) 76
+sizeof(FontTextList) 28
+sizeof(FxSprite) 204
+sizeof(HudData) 2872
+sizeof(KanjiCache) 1052
+sizeof(Missile) 96
+sizeof(ModelLods) 28
+sizeof(MuzzleFlash) 204
+sizeof(POLY_FT4) 40
+sizeof(PS) 1016
+sizeof(RadarPrims) 3228
+sizeof(TgtRecord) 88
+sizeof(Win) 44
+sizeof(char*) 4
+sizeof(int*) 4
+sizeof(short*) 4
+sizeof(unsigned char*) 4

@@ -307,6 +307,67 @@ file(CONFIGURE OUTPUT ${GAME_BINARY_DIR}/game_releases.c CONTENT "${text}" @ONLY
 # REPLACES line (replace.h) when the compiler or the link finds no such
 # function.
 #
+# The heap's blocks at the console's sizes (docs/architecture.md, "The heap
+# at the console's sizes"): the game's sys_heap_alloc(SIZE); calls whose
+# SIZE has a sizeof, or a macro the port gives another value, are written
+# ALPHAVILLE_HEAP_COUNTED(SIZE, CONSOLE); (prelude.h), CONSOLE the same with
+# the numbers src/game/console_sizes.txt gives for them, which
+# tools/console_sizes.py measures with the console's compiler. A sizeof the
+# table does not have stops the build. A call is one line, a statement of
+# its own (`p = (T *)sys_heap_alloc(n * sizeof(T));`), as all of the game's
+# are.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${GAME_DIR}/console_sizes.txt)
+file(STRINGS ${GAME_DIR}/console_sizes.txt lines REGEX "^[^#]")
+set(GAME_CONSOLE_SIZE_KEYS "")
+set(GAME_CONSOLE_SIZE_VALUES "")
+foreach(line ${lines})
+    string(REGEX MATCH "^(.*) ([0-9]+)$" _ "${line}")
+    list(APPEND GAME_CONSOLE_SIZE_KEYS "${CMAKE_MATCH_1}")
+    list(APPEND GAME_CONSOLE_SIZE_VALUES ${CMAKE_MATCH_2})
+endforeach()
+
+function(game_heap_counted text_var shown)
+    set(text "${${text_var}}")
+    string(REGEX MATCHALL "sys_heap_alloc\\([^;\n]*\\)" calls "${text}")
+    foreach(call ${calls})
+        string(REGEX REPLACE "^sys_heap_alloc\\((.*)\\)$" "\\1" host "${call}")
+        set(console "${host}")
+        set(counted FALSE)
+        string(REGEX MATCHALL "sizeof\\([^()]*\\)" sizes "${host}")
+        foreach(size ${sizes})
+            # The key as tools/console_sizes.py writes it: one space
+            # between words, none before a star.
+            string(REGEX REPLACE "^sizeof\\((.*)\\)$" "\\1" type "${size}")
+            string(REGEX REPLACE "[ \t\r\n]+" " " type "${type}")
+            string(STRIP "${type}" type)
+            string(REPLACE " *" "*" type "${type}")
+            list(FIND GAME_CONSOLE_SIZE_KEYS "sizeof(${type})" i)
+            if(i LESS 0)
+                message(FATAL_ERROR
+                    "${shown}: ${call}: src/game/console_sizes.txt has no "
+                    "sizeof(${type}): run tools/console_sizes.py.")
+            endif()
+            list(GET GAME_CONSOLE_SIZE_VALUES ${i} value)
+            string(REPLACE "${size}" "${value}" console "${console}")
+            set(counted TRUE)
+        endforeach()
+        set(i 0)
+        foreach(key ${GAME_CONSOLE_SIZE_KEYS})
+            if(NOT key MATCHES "^sizeof\\(" AND console MATCHES "(^|[^A-Za-z0-9_])${key}([^A-Za-z0-9_]|$)")
+                list(GET GAME_CONSOLE_SIZE_VALUES ${i} value)
+                string(REGEX REPLACE "(^|[^A-Za-z0-9_])${key}([^A-Za-z0-9_]|$)" "\\1${value}\\2"
+                    console "${console}")
+                set(counted TRUE)
+            endif()
+            math(EXPR i "${i} + 1")
+        endforeach()
+        if(counted)
+            string(REPLACE "${call};" "ALPHAVILLE_HEAP_COUNTED(${host}, ${console});" text "${text}")
+        endif()
+    endforeach()
+    set(${text_var} "${text}" PARENT_SCOPE)
+endfunction()
+
 # A development build (ALPHAVILLE_DEVELOPMENT) also takes the files of
 # src/game/develop/<program>/, written the same way: what only those who
 # test the port use (src/game/develop.c). A unit may have a file in each
@@ -421,12 +482,13 @@ function(game_replacements program sources_var)
                 "\n\\1${name}\\2; \\1BELLISSIMA(${name})\\2\\3" text "${text}")
             list(APPEND names ${name})
         endforeach()
+        game_heap_counted(text "${original_shown}")
         string(SUBSTRING "${text}" 1 -1 text)
         set(output ${GAME_BINARY_DIR}/${program}/replace/${unit})
         file(WRITE ${output}.in
             "/* Written by cmake/Game.cmake: Bellissima's ${original_shown} with the\n"
-            "   definitions of the functions replaced renamed and the objects shared\n"
-            "   marked,\n"
+            "   definitions of the functions replaced renamed, the objects shared\n"
+            "   marked and the heap's blocks counted at the console's sizes,\n"
             "   then the replacements. */\n"
             "#line 1 \"${original}\"\n${text}\n"
             "${includes}")
@@ -446,7 +508,35 @@ foreach(program ${GAME_PROGRAMS})
     file(GLOB sources CONFIGURE_DEPENDS ${GAME_${program}_SRC}/*.c)
     list(FILTER sources EXCLUDE REGEX "/lib[^/]*\\.c$")
     game_replacements(${program} sources)
-    set(GAME_${program}_SOURCES ${sources})
+    # The units not copied for a replacement, copied where their heap's
+    # blocks are counted at the console's sizes (above).
+    set(counted_sources "")
+    foreach(source ${sources})
+        string(FIND "${source}" "${GAME_${program}_SRC}/" at)
+        if(NOT at EQUAL 0)
+            list(APPEND counted_sources ${source})
+            continue()
+        endif()
+        file(READ ${source} text)
+        set(before "${text}")
+        file(RELATIVE_PATH shown ${BELLISSIMA_DIR} ${source})
+        game_heap_counted(text "${shown}")
+        if(text STREQUAL before)
+            list(APPEND counted_sources ${source})
+            continue()
+        endif()
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${source})
+        get_filename_component(unit ${source} NAME)
+        set(output ${GAME_BINARY_DIR}/${program}/counted/${unit})
+        file(WRITE ${output}.in
+            "/* Written by cmake/Game.cmake: Bellissima's ${shown} with the heap's\n"
+            "   blocks counted at the console's sizes. */\n"
+            "#line 1 \"${source}\"\n${text}")
+        configure_file(${output}.in ${output} COPYONLY)
+        list(APPEND counted_sources ${output})
+        message(STATUS "Game: ${program}/${unit}: the heap's blocks counted")
+    endforeach()
+    set(GAME_${program}_SOURCES ${counted_sources})
 endforeach()
 
 # A bare return in a function with a result, which the console's compiler
