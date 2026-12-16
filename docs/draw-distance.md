@@ -162,42 +162,59 @@ second), and 3.5 with `farther` and `mipmapping=off`. What `farther` cost was
 the far ground's averaged textures, up to 64 texels a pixel over the
 wider ring of ground, below.
 
-### The far ground's averaged copies
+### The meshes' mipmapped copies
 
-With `mipmapping=16` a pixel of the far ground is the mean of the texels it
-covers ([settings](settings.md)). PsyCross took that mean at every pixel:
-up to 64 texels, each looked up in VRAM, then in its palette, then in the
-table of colours, one after the other. Looking level at the horizon, a
-wide window has the most far ground in view, each pixel of it covering
-the most texels, and many thin far faces whose pixels the GPU shades in
-blocks of four whatever they cover: the cost grew with the distance and
-with the window's width. A playtest at 240 frames a second in a wide
-window on a fast GPU had 240 with the console's distance, 76 with `far`
-and 20 with `farther`.
+With `mipmapping=on` a pixel of the far ground is the mean of the texels it
+covers ([settings](settings.md)). PsyCross first took that mean at every
+pixel: up to 64 texels, each looked up in VRAM, then in its palette, then
+in the table of colours, one after the other. Looking level at the
+horizon, a wide window has the most far ground in view, each pixel of it
+covering the most texels, and many thin far faces whose pixels the GPU
+shades in blocks of four whatever they cover: the cost grew with the
+distance and with the window's width. A playtest at 240 frames a second in
+a wide window on a fast GPU had 240 with the console's distance, 76 with
+`far` and 20 with `farther`.
 
-Now a face's part of the texture (64 texels or fewer each way; the
-ground's tiles are 32 and 64) is copied once, through its palette, into a
-layer of an array texture of 64 by 64, with its mipmaps, each level's
-texel the mean of four of the level before, and the GPU filters those
-(trilinear, anisotropic: a few lookups a pixel at any distance). Each
-texel keeps the share of its texels the console draws as its alpha, so
-undrawn texels still have no part in the colour. A copy is made on the
-CPU from its copy of VRAM and uploaded (some 0.03 ms), when a face first
-needs it and again when the words it was made from change: the sea's
-palette, changed at every step of the game's, makes 18 copies a step in
-mission 1 (none in the frames between); the first frame of a flight with `farther` some 800. 1,024
-copies are kept, 44 MB of the GPU's memory at 16 bits a channel (22 MB
-at 8, `mipmapping=8`), cleared when the texture is made, and one drawn in the
-last 16 frames is not given to another. Larger parts (1 to 2 averaged faces in
-100) are averaged texel by texel as before; OpenGL ES (the web) has no
-array textures and averages all of them so. `--log cost` counts the
-copies made a frame (`farcopies`), and `frame-cost` and
-`frame-cost-horizon` keep them within bounds ([testing](testing.md)).
+Now a face's part of the texture (any size, up to the page's 256 texels;
+the ground's tiles are 32 and 64) is copied once, through its palette,
+into a layer of an array texture of 64 by 64 (a larger part averaged down
+to it), with its mipmaps, each level's texel the mean of four of the level
+before, and the GPU filters those (trilinear, anisotropic: a few lookups a
+pixel at any distance). Each texel keeps the share of its texels the
+console draws as its alpha, so undrawn texels still have no part in the
+colour. A copy is made on the CPU from its copy of VRAM and uploaded (some
+0.03 ms), when a face first needs it and again when the words it was made
+from change: the sea's palette, changed at every step of the game's, makes
+18 copies a step in mission 1 (none in the frames between); the first
+frame of a flight with `farther` some 800. 1,024 copies are kept, 22 MB of
+the GPU's memory in `GL_RGBA8`, the one format every driver (OpenGL 3.3,
+OpenGL ES 3.0, WebGL 2) stores and filters alike, cleared when the texture
+is made, and one drawn in the last 16 frames is not given to another. A
+face that finds none free is drawn with the nearest texel (none in the
+tests' flights). `--log cost` counts the copies made a frame
+(`farcopies`), and `frame-cost` and `frame-cost-horizon` keep them within
+bounds ([testing](testing.md)).
 
-The look is the same: the `texels-far`, `far-picture` and `drawdistance`
-tests pass unchanged; a checker of single texels drawn a third of a texel
-nearer changes by 22 of 255 a pixel, where the nearest texel changes by
-103 (`mesh-gpu`).
+Where a pixel covers a texel or less the face is the console's own texel,
+read from VRAM word by word as the console's GPU reads it (`texelFetch`),
+not the copy's first level, which stretches a part smaller than 64 texels.
+Which one a pixel is, and the copy's level, come from how far the place in
+the texture moves from one pixel to the next (the derivatives), which the
+fragment shader takes first, before the fog's end discards anything: once a
+pixel of the GPU's block of four is discarded, OpenGL ES leaves the others'
+derivatives undefined, and a phone's driver may then pick any level (the
+far ground warped, or static, along the fog's end). `shader-order` checks
+that ([testing](testing.md)).
+
+The look is the same as the averaging's before them: the `texels-far` and
+`drawdistance` tests pass unchanged; in `far-picture` the river's glints
+are 0.04 to 0.20% of the pixels (0.72 to 0.91% with the nearest texel); a
+checker of single texels drawn a third of a texel nearer changes by 22 of
+255 a pixel, where the nearest texel changes by 103 (`mesh-gpu`). OpenGL ES
+(through ANGLE) gives the same numbers. Without the 64-texel average for parts larger
+than a copy, the `frame-cost-horizon` flight's GPU time on an M1 at 2560x1080
+fell from 5.3 to 4.75 ms a frame with `farther`, and from 4.0 to 3.75 with
+the console's distance.
 
 `tools/frametime.py --scenes sea,hills --sizes 2560x1080,3440x1440
 --settings default,drawdistance=far,drawdistance=farther`: mission 1's start over

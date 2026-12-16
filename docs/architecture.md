@@ -1708,9 +1708,9 @@ as meshes instead of projecting them
   nor, for a far cell, from 0x880; past entry 0x780 a far face has the
   neutral colour and its palette's faded copy, a step every 16 entries,
   and a far quad of level 4 is fanned in four, each piece faded by its own
-  depth; with `mipmapping=off` a far face with the flag for it has its
-  second, half-size set of texture places, and with the default its first
-  at every distance (below). Each face is a mesh of its own, linked at its
+  depth; with `mipmapping=console` a far face with the flag for it has its
+  second, half-size set of texture places, and with `on` (the default) or
+  `off` its first at every distance (below). Each face is a mesh of its own, linked at its
   entry in the order the game adds its polygons, so what covers what is
   unchanged with `depthbuffer=off`, and decided by the depths with the default.
 - **Nothing is cut.** The game cuts a near face in four, up to four times
@@ -1929,23 +1929,20 @@ marked, for `--log settings`.
 
 **Far textures and depths** are the fork's too
 ([what they are for](native-3d.md#far-textures-and-depths-done)).
-`PsyX_Mesh_SetAverage(1)` (`mipmapping=16`) averages a mesh's texture where
-it is drawn smaller than it is: the fragment shader takes how far the
-place in the texture moves from a pixel to the next, across and down, and
-where either is more than a texel it fetches the texels at two places a
-texel along each (up to 16, and 64 in all), within the polygon's
-rectangle, each through its palette; the colour is the mean of those the
-console draws, and the fragment's alpha their share, by which the pixel
-is blended over what is there (a blend of its own, for polygons that are
-not see-through). Filtered too (`bilinear=on`), each of those places
-is the four texels about it weighed by nearness, at one place a texel
-along each way (up to 8, and 16 in all): a box of bilinear taps, the
-equivalent of a mipmap's trilinear filtering for textures that are
-palettes' indices and lie in VRAM beside others, which moves smoothly as
-the place in the texture does where the nearest texels step from one to
-the next (the filtered far ground's shimmer), and meets the filtered
-texel near. With it the port gives a far face of the ground its
-first set of places in the texture, not the game's half-size copy
+`PsyX_Mesh_SetAverage(1)` (`mipmapping=on`) mipmaps a mesh's texture where
+it is drawn smaller than it is: each polygon's rectangle of the texture is
+copied through its palette into a layer of an array texture with its
+mipmaps, the share of its texels the console draws as each texel's alpha
+([draw distance](draw-distance.md#the-meshes-mipmapped-copies)). The
+fragment shader takes how far the place in the texture moves from a pixel
+to the next, across and down, before anything is discarded; where either
+is more than a texel it is the GPU's filtering of the copy (`textureGrad`,
+trilinear and anisotropic), the colour over the share and the fragment's
+alpha the share, by which the pixel is blended over what is there (a blend
+of its own, for polygons that are not see-through); else the console's
+texel, filtered with `bilinear=on`. Every texel of VRAM is read as the
+console's GPU reads it, by whole words (`texelFetch`). With `mipmapping=on`
+or `off` the port gives a far face of the ground its first set of places in the texture, not the game's half-size copy
 (`flt_main_ground.inc`). `PsyX_Mesh_Depth(mode, nearer)` (`depthbuffer=on`)
 sets the depth test of what is added to meshes from then on: written,
 tested only, or none. Depth-tested meshes are drawn in runs of their own

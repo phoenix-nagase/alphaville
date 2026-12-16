@@ -53,15 +53,13 @@ from the same code: the shaders are written once, with a header for each
 (`#version 140` or `#version 300 es`), and the few calls ES lacks have
 their ES form beside them. What differs:
 
-- the far copies (the textures the GPU averages for distant ground) are
-  half floats (`GL_RGBA16F`), as ES 3.0 does not render to 16-bit
-  normalized textures, and their texture is given its storage with
-  `glTexStorage3D`, every level at once: some ES drivers refuse the
-  smaller levels of an array texture of many layers asked for one by
-  one, which left the farthest ground black or showing static; where
-  a driver still refuses, the copies get fewer layers, or none and the
-  far ground is averaged texel by texel, and the log says so (with
-  `mipmapping=8` they are `GL_RGBA8` on both, below);
+- the mipmapped copies (the textures the GPU filters for distant
+  ground) are given their storage with `glTexStorage3D`, every level at
+  once: some ES drivers refuse the smaller levels of an array texture of
+  many layers asked for one by one, which left the farthest ground black
+  or showing static; where a driver still refuses, the copies get fewer
+  layers, or none and the far ground is the nearest texel, and the log
+  says so;
 - reading the screen back (pictures, the frame report) is a plain
   `glReadPixels`, without pixel buffers;
 - the frame report's GPU times use `GL_EXT_disjoint_timer_query` where the
@@ -74,11 +72,14 @@ copies too, since a desktop driver mostly gives zeroed memory and a
 phone's whatever it held; the ES shaders ask for full precision for
 their textures, which ES otherwise reads at as few as 8 bits; and VRAM's
 bytes, read as a palette's index, are rounded to whole ones, so that they
-come out right at any precision. `mipmapping=8`
-([settings](settings.md)) keeps the far copies in `GL_RGBA8`, the one
-format every driver stores and filters alike, in place of 16 bits
-(`GL_RGBA16`, or `GL_RGBA16F` on ES), for a driver that draws the far
-ground wrongly with those.
+come out right at any precision; VRAM is read by whole words
+(`texelFetch`), not at places a driver rounds. The mipmapped copies are
+`GL_RGBA8`, the one format every driver stores and filters alike, and
+the fragment shader takes its derivatives (which mipmap level a pixel
+needs) before anything is discarded, where ES defines them
+([draw distance](draw-distance.md#the-meshes-mipmapped-copies)): a
+phone's driver drew the far ground's textures warped or as static with
+either otherwise.
 
 Any desktop build can draw the Android way: `-DALPHAVILLE_GLES=ON` makes a
 Linux build draw with OpenGL ES 3.0 (through EGL or GLX's ES profile), and

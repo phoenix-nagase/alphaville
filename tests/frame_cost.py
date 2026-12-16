@@ -16,11 +16,10 @@ with the console's distance (WORK/baseline.txt). In every frame of each:
   the buffer's 65,536;
 - with farther, the draw calls about as many as without (the far ground is
   in the same runs: at most 60 more at the median);
-- the far ground's averaged copies (PsyX_Mesh_FarCounts) made seldom: at
+- the meshes' mipmapped copies (PsyX_Mesh_FarCounts) made seldom: at
   most FAR_MEDIAN at the median, FAR_MOST in one frame (a texture newly in
-  view, or its texels or palette written), and with farther the averaged
-  polygons mostly drawn from them (FAR_SHARE), none left without one for
-  want of a free copy.
+  view, or its texels or palette written), and every mipmapped polygon
+  given one: none left without for want of a free copy.
 
     tests/frame_cost.py WORK
     tests/frame_cost.py horizon WORK
@@ -29,10 +28,8 @@ with the console's distance (WORK/baseline.txt). In every frame of each:
 as a playtest flew it, mission 1's start level over the sea toward the
 horizon in a wide window (2560x1080), with drawdistance=farther and with the
 console's distance, each frame timed (--frame-times, printed, no limit:
-the times are the host's) and counted. Besides the bounds above, the
-averaged polygons with farther drawn from the copies: before them each
-pixel of the far ground looked up to 64 texels, which grows with the
-distance and the window (docs/draw-distance.md); and the main thread's work
+the times are the host's) and counted. Besides the bounds above, the main
+thread's work
 for a frame, its parts but the swap (the game's drawing to the draw calls,
 --frame-times' "frame parts"), within CPU_PER_THOUSAND milliseconds for
 each thousand vertices at the median, or a millisecond in all (the frame's
@@ -44,7 +41,7 @@ import re
 import sys
 
 COST = re.compile(r"alphaville: cost: frame (\d+) (.*)")
-FAR = re.compile(r"averaged polygons from the far copies (\d+), larger (\d+), none free (\d+); copies made (\d+)")
+FAR = re.compile(r"mipmapped polygons from the copies (\d+), none free (\d+); copies made (\d+)")
 TIMES = re.compile(r"frame times at (\d+x\d+), (\d+) frames: (.*)")
 # the most a frame, a half again over the most seen (mission 4's combat: 115
 # draw calls, 95 changes of state, 1,100 uniforms, 3 tables, 31 thousand
@@ -53,14 +50,11 @@ MOST = {"draws": 180, "states": 150, "uniforms": 1700, "tables": 4, "vertices": 
         "uploads": 0, "readbacks": 0, "farcopies": 1500}
 FRAMES = 1000
 # the most copies made in one frame (above: the first frame of a flight
-# makes them all, some 800 with farther), the most at the median (the sea's
-# palette changes at every step of the game's, and its copies are made
-# again: 18 a step in mission 1), and the share of the averaged polygons drawn
-# from them with farther (those whose rectangle in the texture is larger
-# than a copy, 64 texels, are averaged texel by texel: 1 to 2 in 100)
+# makes them all, some 800 with farther) and the most at the median (the
+# sea's palette changes at every step of the game's, and its copies are made
+# again: 18 a step in mission 1)
 FAR_MOST = MOST["farcopies"]
 FAR_MEDIAN = 40
-FAR_SHARE = 0.95
 # the main thread's milliseconds a frame for each thousand vertices drawn, its
 # parts but the swap, at the median: some 0.08 on an M1 with farther; the
 # 0.6 release's frames on Windows took 1.0 a thousand in all (docs/native-3d.md)
@@ -129,17 +123,13 @@ def main():
                 print("frame-cost: %s at %s, %d frames: %s" % (name, t[0], t[1], t[2]))
         far = far_counts(path)
         if not far:
-            print("frame-cost: %s: no count of the far copies" % name)
+            print("frame-cost: %s: no count of the mipmapped copies" % name)
             ok = False
         else:
-            found, other, missed, made = far
-            print("frame-cost: %s: averaged polygons from the far copies %d, larger %d, none free %d; "
-                  "copies made %d" % (name, found, other, missed, made))
+            found, missed, made = far
+            print("frame-cost: %s: mipmapped polygons from the copies %d, none free %d; copies made %d"
+                  % (name, found, missed, made))
             ok &= missed == 0
-            if name == "farther" and found < FAR_SHARE * (found + other + missed):
-                print("frame-cost: farther: under %d%% of the averaged polygons from the far copies"
-                      % (FAR_SHARE * 100))
-                ok = False
         rows = frames(path)
         if len(rows) < least:
             print("frame-cost: %s: %d frames logged, fewer than %d" % (name, len(rows), least))
@@ -153,7 +143,7 @@ def main():
                 ", %d frames over, the first %d" % (len(over), over[0]) if over else ""))
             ok &= not over
             if key == "farcopies" and median(values) > FAR_MEDIAN:
-                print("frame-cost: %s: over %d far copies made in most frames" % (name, FAR_MEDIAN))
+                print("frame-cost: %s: over %d mipmapped copies made in most frames" % (name, FAR_MEDIAN))
                 ok = False
         medians[name] = median([r["draws"] for r in rows])
         if horizon:

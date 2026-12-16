@@ -1186,7 +1186,7 @@ static int test_gpu(void)
        nearer. In the far ground's rows, where a pixel covers one to four
        texels down, the pixels that change between the two: the nearest
        texel, or the filtered four, glitter (a pixel white, then nothing);
-       averaged, little changes. The checker's rectangle fits a far copy
+       averaged, little changes. The checker's rectangle has a mipmapped copy
        (PsyX_Mesh_FarCounts), so averaged it is drawn from it, filtered or
        not: the same, and under a quarter of the nearest texel's (22 of
        103). */
@@ -1252,20 +1252,20 @@ static int test_gpu(void)
         CHECK(change[3] * 4 < change[1]);
     }
 
-    /* The far copies (PsyX_Mesh_FarCounts): the checker's far ground is
-       drawn from them, and the copy is made again when VRAM is written
-       there. The checker drawn, then its texels all white: the far
+    /* The mipmapped copies (PsyX_Mesh_FarCounts): the checker's far
+       ground is drawn from them, and the copy is made again when VRAM is
+       written there. The checker drawn, then its texels all white: the far
        ground white too, not the even half of the copy before; and a
-       polygon whose rectangle is larger than a copy (128 texels across)
-       is averaged texel by texel, as before, given no copy. */
+       polygon whose rectangle is larger than a copy's first level (128
+       texels across) is given one too, its texels two to one, white. */
     {
         static u_short white_tex[64 * 64];
         RECT16 at = { TEX_X + 64, TEX_Y, 64, 64 };
-        unsigned int found0, found1, found2, made0, made1, other1, other2;
-        long far_white = 0, far_all = 0;
+        unsigned int found0, found1, found2, made0, made1, missed1, missed2;
+        long far_white = 0, far_all = 0, wide_white = 0, wide_all = 0;
         int row, pass;
 
-        PsyX_Mesh_FarCounts(&found0, NULL, NULL, &made0);
+        PsyX_Mesh_FarCounts(&found0, NULL, &made0);
         PsyX_Mesh_SetAverage(1);
         for (pass = 0; pass < 2; pass++)
         {
@@ -1303,12 +1303,15 @@ static int test_gpu(void)
                     }
             free(a);
         }
-        PsyX_Mesh_FarCounts(&found1, &other1, NULL, &made1);
+        PsyX_Mesh_FarCounts(&found1, &missed1, &made1);
 
-        /* larger than a copy: 128 texels across */
+        /* larger than a copy's first level: 128 texels across, all white */
         {
             MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+            RECT16 beside = { TEX_X + 128, TEX_Y, 64, 64 };
 
+            LoadImage(&beside, (u_long *)white_tex);
+            DrawSync(0);
             SetRotMatrix(&id);
             SetTransMatrix(&id);
             ClearOTag(arena.ot[1], OT_SLOTS);
@@ -1324,21 +1327,32 @@ static int test_gpu(void)
             frame(arena.ot[1]);
             a = picture(&w, &h);
             PsyX_EndScene();
+            for (row = 2; row < 12; row++)
+                for (x = w / 2 - 40; x < w / 2 + 40; x++)
+                {
+                    const unsigned char *px = a + ((long)(h - (SCREEN_H / 2 + 4) * 4 - row) * w + x) * 4;
+
+                    wide_all++;
+                    wide_white += px[0] > 215;
+                }
             free(a);
         }
-        PsyX_Mesh_FarCounts(&found2, &other2, NULL, NULL);
+        PsyX_Mesh_FarCounts(&found2, &missed2, NULL);
         PsyX_Mesh_SetAverage(0);
-        printf("mesh: gpu: the far copies: %u polygons drawn from them, %u copies made; the checker made white: "
-               "%ld of %ld of the far ground white; a polygon larger than a copy: %u from them, %u texel by texel\n",
-               found1 - found0, made1 - made0, far_white, far_all, found2 - found1, other2 - other1);
+        printf("mesh: gpu: the mipmapped copies: %u polygons drawn from them, %u copies made; the checker made white: "
+               "%ld of %ld of the far ground white; a polygon of 128 texels across: %u from them, %u without, "
+               "%ld of %ld white\n",
+               found1 - found0, made1 - made0, far_white, far_all, found2 - found1, missed2 - missed1, wide_white,
+               wide_all);
         CHECK(found1 - found0 >= 2);
         CHECK(made1 - made0 >= 1); /* made again; the first, by the tests before */
         CHECK(far_white * 10 >= far_all * 9);
-        CHECK(found2 == found1);
-        CHECK(other2 > other1);
+        CHECK(found2 > found1);
+        CHECK(missed2 == missed1);
+        CHECK(wide_white * 10 >= wide_all * 9);
     }
 
-    /* The far copies' smallest levels, those of the farthest ground: the
+    /* The mipmapped copies' smallest levels, those of the farthest ground: the
        checker of single texels, white and not drawn, on small quads facing
        the camera, its 64 texels across 4, 2 and 1 pixels, drawn from
        levels 4, 5 and 6 of its copy (each texel 16 to 64 of the copy's
@@ -1348,19 +1362,15 @@ static int test_gpu(void)
        for level by level (more layers than their 3D textures' side at that
        level): the texture incomplete, the quads black, or a phone's memory
        as it was (static). The copies' layers the GL gave storage for, and
-       no upload refused. With 16 bits a channel and again with 8
-       (PsyX_SetFarBits: the texture made again, its copies with it). */
+       no upload refused. */
     {
-        int want;
-
-        for (want = 16; want >= 8; want -= 8)
         {
             static u_short checker[64 * 64];
             static const float sides[3] = { 4.0f, 2.0f, 1.0f }; /* pixels */
             RECT16 at = { TEX_X + 64, TEX_Y, 64, 64 };
             long drawn[3] = { 0, 0, 0 }, half[3] = { 0, 0, 0 };
             unsigned int errors = 0;
-            int layers, bits, size, k = 0, gx, gy;
+            int layers, size, k = 0, gx, gy;
             MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
 
             for (y = 0; y < 64; y++)
@@ -1371,7 +1381,6 @@ static int test_gpu(void)
             SetRotMatrix(&id);
             SetTransMatrix(&id);
             PsyX_Mesh_SetAverage(1);
-            PsyX_SetFarBits(want);
             ClearOTag(arena.ot[1], OT_SLOTS);
             /* a band of the screen for each size, 16 by 8 quads 40 pixels
                apart, 1000 ahead (a pixel of the target is 1000 / GEOM_H / 4) */
@@ -1401,7 +1410,6 @@ static int test_gpu(void)
             PsyX_EndScene();
             PsyX_Mesh_SetAverage(0);
             layers = PsyX_Mesh_FarStorage(&errors);
-            bits = PsyX_Mesh_FarBits();
             for (y = 0; y < h; y++)
             {
                 /* the band: the picture's rows from the bottom */
@@ -1418,11 +1426,10 @@ static int test_gpu(void)
                 }
             }
             free(a);
-            printf("mesh: gpu: the far copies' smallest levels at %d bits: %d layers given storage, %u uploads refused; "
+            printf("mesh: gpu: the mipmapped copies' smallest levels: %d layers given storage, %u uploads refused; "
                    "quads of the checker 4, 2 and 1 pixels wide: %ld, %ld and %ld pixels drawn, %ld, %ld and %ld of "
                    "them an even half\n",
-                   bits, layers, errors, drawn[0], drawn[1], drawn[2], half[0], half[1], half[2]);
-            CHECK(bits == want);
+                   layers, errors, drawn[0], drawn[1], drawn[2], half[0], half[1], half[2]);
             CHECK(layers >= 64);
             CHECK(errors == 0);
             for (size = 0; size < 2; size++)
@@ -1434,7 +1441,6 @@ static int test_gpu(void)
             CHECK(drawn[2] >= 64);
             CHECK(half[2] * 10 >= drawn[2] * 9);
         }
-        PsyX_SetFarBits(16);
     }
 
     /* Depths (PsyX_Mesh_Depth). A table drawn in the wrong order: a green

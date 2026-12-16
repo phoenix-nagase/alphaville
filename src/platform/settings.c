@@ -39,7 +39,10 @@ static char *settings_copy(const char *s)
    framerate and logic are one setting now: logic=display is
    framerate=deltatime, whatever the framerate line says (settings_load);
    logic=console is left to framerate's line. far and farbits are one too,
-   mipmapping: far=console is mipmapping=off, else farbits=8 is 8. */
+   mipmapping: far=console is mipmapping=console, else on. 1.0's
+   mipmapping values 16 and 8 (the far copies' bits a channel) are on; its
+   off, the game's own far textures, is console where the file's preset is
+   console (settings_load), else the new off, the nearest texel. */
 static const struct
 {
     const char *old;
@@ -49,10 +52,12 @@ static const struct
     { "textures=console", "perspective=off" },
     { "filtering=smooth", "bilinear=on" },
     { "filtering=console", "bilinear=off" },
-    { "far=smooth", "mipmapping=16" },
-    { "far=console", "mipmapping=off" },
-    { "farbits=16", "mipmapping=16" },
-    { "farbits=8", "mipmapping=8" },
+    { "far=smooth", "mipmapping=on" },
+    { "far=console", "mipmapping=console" },
+    { "farbits=16", "mipmapping=on" },
+    { "farbits=8", "mipmapping=on" },
+    { "mipmapping=16", "mipmapping=on" },
+    { "mipmapping=8", "mipmapping=on" },
     { "depth=on", "depthbuffer=on" },
     { "depth=off", "depthbuffer=off" },
     { "shading=pixel", "pixellighting=on" },
@@ -135,9 +140,8 @@ static void settings_load(void)
         if (at >= 0)
         {
             /* an older file's framerate and logic lines: deltatime wins; its
-               far and farbits lines: far=console (off) wins, then 8 */
-            if (strcmp(now, "framerate=deltatime") == 0 || strcmp(now, "mipmapping=off") == 0 ||
-                (strcmp(now, "mipmapping=8") == 0 && strcmp(settings_lines[at], "mipmapping=off") != 0))
+               far and farbits lines: far=console wins */
+            if (strcmp(now, "framerate=deltatime") == 0 || strcmp(now, "mipmapping=console") == 0)
             {
                 char *copy = settings_copy(now);
 
@@ -153,6 +157,25 @@ static void settings_load(void)
             settings_count++;
     }
     fclose(f);
+
+    /* 1.0's mipmapping=off, the game's own far textures, under its console
+       preset: console (the preset's now); a file written since has no such
+       pair, the preset being custom where mipmapping is off */
+    {
+        const int preset = settings_find(ALPHAVILLE_SETTING_PRESET), mip = settings_find("mipmapping");
+
+        if (preset >= 0 && mip >= 0 && strcmp(settings_lines[preset], "preset=console") == 0 &&
+            strcmp(settings_lines[mip], "mipmapping=off") == 0)
+        {
+            char *copy = settings_copy("mipmapping=console");
+
+            if (copy)
+            {
+                free(settings_lines[mip]);
+                settings_lines[mip] = copy;
+            }
+        }
+    }
 
     if (settings_find(ALPHAVILLE_SETTING_PRESET) < 0)
     {
