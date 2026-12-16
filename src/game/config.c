@@ -29,12 +29,14 @@ int alphaville_vertices_native;
 /* vertices=native or precise: what is drawn is placed between the
    console's pixels (the HUD's target boxes with it, hud_targets.c). */
 int alphaville_vertices_between;
-/* mipmapping=16 (the default): with vertices=native, the ground's far faces
-   keep the whole picture of their texture, and PsyCross averages a mesh's
-   texture where it is drawn smaller than it is; console: the game's
-   half-size copies far, and the nearest texel
-   (src/game/replace/dat00/flt_main_ground.inc). */
-int alphaville_far_smooth;
+/* mipmapping (with vertices=native; docs/settings.md): on (the default), the
+   ground's far faces keep the whole picture of their texture and PsyCross
+   mipmaps a mesh's texture where it is drawn smaller than it is
+   (PsyX_Mesh_SetAverage); off, the whole picture and the nearest texel at
+   every distance; console, the game's half-size copies far and the nearest
+   texel (src/game/replace/dat00/flt_main_ground.inc). alphaville_far_whole:
+   the whole picture. */
+int alphaville_far_whole;
 /* depthbuffer=on (the default): with vertices=native, the meshes are drawn by
    their depths (PsyX_Mesh_Depth; flt_main_ground.inc's ground_depth_mode);
    off: in the game's order alone. */
@@ -90,8 +92,8 @@ static const AlphavilleSettingInfo config_rows[] = {
       "Perspective-correct textures." },
     { "bilinear", "Graphics", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_filtering,
       "Bilinear texture filtering." },
-    { "mipmapping", "Graphics", { "16", "8", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
-      "Set to 8 if you see static in ground textures." },
+    { "mipmapping", "Graphics", { "on", "off", "console" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
+      "PLACEHOLDER on: smooth far textures. off: none. console: the game's own." },
     { "depthbuffer", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
       "on: proper 3D draw order. off: original game behavior" },
     { "pixellighting", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
@@ -134,7 +136,7 @@ static const AlphavilleSettingInfo config_rows[] = {
    console's picture and behaviour; each with controls.cfg's preset of its
    kind (src/game/controls.c). */
 static const char *const preset_modern[] = {
-    "vertices=native", "perspective=on", "bilinear=off", "mipmapping=16", "depthbuffer=on",
+    "vertices=native", "perspective=on", "bilinear=off", "mipmapping=on", "depthbuffer=on",
     "pixellighting=on", "msaa=on", "dithering=off", "thinlines=on", "sharpbilinear=on",
     "pictures=scale2x", "text=scale2x", "movies=bicubic", "widescreen=on", "hud=edges",
     "model=original", "framerate=deltatime", "drawdistance=far", "retarget=manual", "resample=gaussian",
@@ -142,7 +144,7 @@ static const char *const preset_modern[] = {
 };
 
 static const char *const preset_console[] = {
-    "vertices=console", "perspective=off", "bilinear=off", "mipmapping=off", "depthbuffer=off",
+    "vertices=console", "perspective=off", "bilinear=off", "mipmapping=console", "depthbuffer=off",
     "pixellighting=off", "msaa=off", "dithering=on", "thinlines=off", "sharpbilinear=off",
     "pictures=nearest", "text=nearest", "movies=nearest", "widescreen=off", "hud=center",
     "model=original", "framerate=console", "drawdistance=console", "retarget=original", "resample=gaussian",
@@ -168,12 +170,8 @@ static void apply_geometry(void)
     alphaville_vertices_between = !alphaville_setting_is("vertices", "console");
     alphaville_vertices_native =
         alphaville_setting_is("vertices", "native") && !alphaville_setting_is("perspective", "off");
-    alphaville_far_smooth = alphaville_vertices_native && !alphaville_setting_is("mipmapping", "off");
-    PsyX_Mesh_SetAverage(alphaville_far_smooth);
-    /* mipmapping=8: the far ground's copies at 8 bits a channel (GL_RGBA8 on
-       every GL), half the memory; 16 (and off, for when it is turned on
-       again) at 16. */
-    PsyX_SetFarBits(alphaville_setting_is("mipmapping", "8") ? 8 : 16);
+    alphaville_far_whole = alphaville_vertices_native && !alphaville_setting_is("mipmapping", "console");
+    PsyX_Mesh_SetAverage(alphaville_vertices_native && alphaville_setting_is("mipmapping", "on"));
     alphaville_depth_on = alphaville_vertices_native && alphaville_setting_is("depthbuffer", "on");
     alphaville_shading_pixel = alphaville_vertices_native && alphaville_setting_is("pixellighting", "on");
     alphaville_distance_scale = !alphaville_vertices_native                     ? 1

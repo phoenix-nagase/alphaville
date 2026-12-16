@@ -73,6 +73,13 @@ if(Python3_FOUND)
     add_test(NAME gte-tables COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/gte_tables.py ${PROJECT_SOURCE_DIR})
 endif()
 
+# PsyCross's fragment shaders take their derivatives (dFdx, dFdy, the
+# mipmapped copies' level) before anything is discarded, where OpenGL ES
+# defines them, without the game or a disc (tests/shader_order.py).
+if(Python3_FOUND)
+    add_test(NAME shader-order COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/shader_order.py ${PROJECT_SOURCE_DIR})
+endif()
+
 # The console's sizes the build counts the heap's blocks at, without the
 # game or a disc (tools/console_sizes.py --check): src/game/console_sizes.txt
 # what clang, for the console's processor, measures in Bellissima's units.
@@ -694,9 +701,10 @@ if(Python3_FOUND)
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The same flight in mission 2's mountains, whose far faces have a
     # half-size copy of their texture in the game: with the default
-    # (mipmapping=16) no face changes its texture as it comes closer, and no
-    # place jumps; with mipmapping=off the far faces have the copy, as the
-    # game's, and the check counts the faces that change (tests/texels.py).
+    # (mipmapping=on) and with mipmapping=off no face changes its texture as
+    # it comes closer, and no place jumps; with mipmapping=console the far
+    # faces have the copy, as the game's, and the check counts the faces
+    # that change (tests/texels.py).
     set(_texels2 "--mission;2;--fly;--quit;14;--draws;4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/low.txt")
     add_test(NAME texels-far COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels-far
@@ -704,34 +712,30 @@ if(Python3_FOUND)
         "-DEXPECT=mission 2 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;far"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME texels-far-off COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels-far-off
+        "-DARGS=${_texels2};--trace-motion;${_work}/texels-far-off/motion.txt:900:600"
+        "-DSETTINGS=mipmapping=off"
+        "-DEXPECT=mission 2 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;far"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     add_test(NAME texels-far-console COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/texels-far-console
         "-DARGS=${_texels2};--trace-motion;${_work}/texels-far-console/motion.txt:900:600"
-        "-DSETTINGS=mipmapping=off"
+        "-DSETTINGS=mipmapping=console"
         "-DEXPECT=mission 2 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/texels.py;far-console"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Mission 16's river, a texture of a few bright texels among undrawn
     # ones, seen along its plane: with mipmapping=off (the nearest texel) the
     # far water is bright lines a pixel high, another set each frame; with
-    # the default it is averaged (tests/far_picture.py).
+    # the default it is mipmapped (tests/far_picture.py).
     set(_water "--mission;16;--fly;--quit;7;--window;1280x960;--shots")
     add_test(NAME far-picture COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/far-picture
         "-DARGS=${_water};${_work}/far-picture/shots:0.5"
         "-DBASELINE=${_water};${_work}/far-picture/baseline-shots:0.5"
         "-DSETTINGS=mipmapping=off"
-        "-DEXPECT=mission 16 flies"
-        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
-        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
-    # The same with the far copies at 8 bits a channel (mipmapping=8): the
-    # river's few bright texels among undrawn ones, the faintest shares the
-    # copies' smallest levels keep, still averaged.
-    add_test(NAME far-picture-8 COMMAND ${CMAKE_COMMAND}
-        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/far-picture-8
-        "-DARGS=${_water};${_work}/far-picture-8/shots:0.5"
-        "-DBASELINE=${_water};${_work}/far-picture-8/baseline-shots:0.5"
-        "-DSETTINGS=mipmapping=off" "-DBASELINE_SETTINGS=mipmapping=8"
         "-DEXPECT=mission 16 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/far_picture.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
@@ -897,8 +901,8 @@ if(Python3_FOUND)
     # smooth, msaa=off and dithering=off each run and change the picture
     # as far as they should.
     set(_options "--mission;1;--fly;--quit;8.5;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/turn.txt;--window;1280x960;--shots")
-    # mipmapping=off and depthbuffer=off, the game's far textures and its order
-    # alone, are each another picture than the default, by a little.
+    # mipmapping=off and depthbuffer=off, the nearest texel far and the game's
+    # order alone, are each another picture than the default, by a little.
     # thinlines=off, the HUD's lines a console's pixel wide, another by
     # the HUD's lines.
     foreach(_kind default filtering edges dither far depth lines)
@@ -1047,6 +1051,23 @@ if(Python3_FOUND)
         "-DSETTINGS=textures=perspective;dither=off;distance=far;logic=display;framerate=console;pictures=smooth;edges=console;hud=edges;far=smooth;farbits=8"
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/presets.py;old"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # 1.0's alphaville.cfg, its mipmapping values 16, 8 and off: off, the
+    # game's own far textures, under the console preset is console; 8 is on
+    # (tests/presets.py).
+    add_test(NAME presets-1.0-console COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/presets-1.0-console
+        "-DARGS=${_presets}" -DFRESH=ON
+        "-DSETTINGS=preset=console;vertices=console;perspective=off;bilinear=off;mipmapping=off;depthbuffer=off;pixellighting=off;msaa=off;dithering=on;thinlines=off;sharpbilinear=off;pictures=nearest;text=nearest;movies=nearest;widescreen=off;hud=center;model=original;framerate=console;drawdistance=console;retarget=original;resample=gaussian"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/presets.py;1.0-console"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME presets-1.0-8 COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/presets-1.0-8
+        "-DARGS=${_presets}" -DFRESH=ON
+        "-DSETTINGS=preset=modern;mipmapping=8"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/presets.py;1.0-8"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
     # The HUD's corner elements: with hud=center (the default) where the

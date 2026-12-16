@@ -96,7 +96,7 @@ earth's curve at its own place, the frames between placed from the poses
 
 Then what the meshes make possible ([roadmap](roadmap.md#05-native-3d-released-2026-12-11)),
 done as [settings](settings.md): shading per pixel (`pixellighting=on`, the
-default, [below](#shading-per-pixel-done)), far textures averaged (`mipmapping=16`) and the
+default, [below](#shading-per-pixel-done)), far textures mipmapped (`mipmapping=on`) and the
 meshes drawn by their depths (`depthbuffer=on`), both the default
 ([below](#far-textures-and-depths-done)), texture filtering
 (`bilinear=on`), smooth edges (`msaa=on`, the default since the
@@ -429,7 +429,7 @@ few tenths of a millisecond, and a row within that of the default's
   16 texels a pixel along the far ground; the meshes themselves cost
   about what `vertices=precise`'s polygons do, a millisecond or so more.
   The far ground is now drawn from averaged copies, a few lookups a pixel
-  ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)):
+  ([draw distance](draw-distance.md#the-meshes-mipmapped-copies)):
   at the draw distance's horizon in a wide window the averaging cost more
   than the rest of the frame.
 - **Smooth edges cost 1.3 to 3.6 ms at 1280x960 and 5.5 to 6.6 at
@@ -476,7 +476,7 @@ The uploads and read-backs, some seven to nine milliseconds of the main
 thread's a frame, are gone; the CPU's time is a third of what it was. What
 is left of a frame is the GPU's (the swap waits for it): the far ground's
 averaged textures most of all, which were later drawn from averaged
-copies ([draw distance](draw-distance.md#the-far-grounds-averaged-copies)).
+copies ([draw distance](draw-distance.md#the-meshes-mipmapped-copies)).
 
 ### The frame's CPU on Windows
 
@@ -541,7 +541,7 @@ refresh rate in a large window, `msaa=off` gives the time back.
 
 ### Far ground filtered
 
-With `bilinear=on` and `mipmapping=16`, the far ground was averaged
+With `bilinear=on` and mipmapping on, the far ground was averaged
 from the nearest texels: each of the places it takes in the texture was
 one texel, and as the ground moved each stepped from one texel to the
 next at once, so the filtered far ground shimmered where the near ground
@@ -556,7 +556,7 @@ nearest texels and 103 filtered alone (the `mesh-gpu` test).
 
 Since then the far ground is drawn from mipmaps after all: copies of each
 polygon's part of the texture, through its palette, made ahead of time
-([draw distance](draw-distance.md#the-far-grounds-averaged-copies)). The GPU
+([draw distance](draw-distance.md#the-meshes-mipmapped-copies)). The GPU
 filters those (trilinear, anisotropic) whatever `bilinear` says, and the
 checker changes by 22 a pixel; a texture larger than a copy (over 64
 texels either way, few of the ground's) is averaged as above.
@@ -730,8 +730,8 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   have the copies (70 faces change in the test's twelve seconds low over
   them), mission 12's hills none, which is why they looked stable; mission
   1's sea has none either, so the ground's tests never saw it. With
-  `mipmapping=16` a face has the whole picture at every distance (no face
-  changes: the `texels-far` test).
+  `mipmapping=on` (or `off`) a face has the whole picture at every distance
+  (no face changes: the `texels-far` and `texels-far-off` tests).
 - **Which needs the far ground averaged.** PsyCross now averages a mesh's
   texture where it is drawn smaller than it is: a pixel that covers more
   than a texel, across or down, is the mean of the texels it covers, each
@@ -739,7 +739,7 @@ drawn in the wrong order (a nozzle over the wing). What they were:
   texture. Texels the console does not draw take no part in the colour,
   and the pixel is drawn by the share of those that are. The means are
   made ahead of time, in mipmaps of a copy of each face's part of the
-  texture ([draw distance](draw-distance.md#the-far-grounds-averaged-copies));
+  texture ([draw distance](draw-distance.md#the-meshes-mipmapped-copies));
   a part larger than a copy takes the mean of up to 64 texels a pixel.
 - **The river is a few bright texels among undrawn ones**, over the
   canyon's walls drawn again below the water's level, upside down: the

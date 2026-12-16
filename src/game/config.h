@@ -23,7 +23,7 @@ extern int alphaville_framerate_display;
 extern int alphaville_logic_display;
 extern int alphaville_vertices_native;
 extern int alphaville_vertices_between;
-extern int alphaville_far_smooth;
+extern int alphaville_far_whole;
 extern int alphaville_depth_on;
 extern int alphaville_shading_pixel;
 extern int alphaville_distance_scale;

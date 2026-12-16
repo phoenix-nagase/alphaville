@@ -22,18 +22,26 @@ names and no preset line. Every frame has its values, the defaults before
 1.0 where it had no line, and the preset row says custom; the file is
 written back under the new names with preset=custom.
 
-    tests/presets.py fresh|switch|old WORK
+The presets-1.0 tests: an alphaville.cfg as 1.0 wrote it, whose
+mipmapping was 16, 8 or off. console: the console preset's lines with
+mipmapping=off (1.0's off was the game's own far textures): every frame
+has the console preset's values, mipmapping=console, and the preset row
+says console; the file is written back so. 8: the modern preset's lines
+with mipmapping=8 (the far copies' bits): every frame has the modern
+preset's values, mipmapping=on, and the preset row says modern.
+
+    tests/presets.py fresh|switch|old|1.0-console|1.0-8 WORK
 """
 
 import os
 import re
 import sys
 
-MODERN = dict(vertices="native", perspective="on", bilinear="off", mipmapping="16", depthbuffer="on",
+MODERN = dict(vertices="native", perspective="on", bilinear="off", mipmapping="on", depthbuffer="on",
               pixellighting="on", msaa="on", dithering="off", thinlines="on", sharpbilinear="on",
               pictures="scale2x", text="scale2x", movies="bicubic", widescreen="on", hud="edges",
               model="original", framerate="deltatime", drawdistance="far", retarget="manual", resample="gaussian")
-CONSOLE = dict(vertices="console", perspective="off", bilinear="off", mipmapping="off", depthbuffer="off",
+CONSOLE = dict(vertices="console", perspective="off", bilinear="off", mipmapping="console", depthbuffer="off",
                pixellighting="off", msaa="off", dithering="on", thinlines="off", sharpbilinear="off",
                pictures="nearest", text="nearest", movies="nearest", widescreen="off", hud="center",
                model="original", framerate="console", drawdistance="console", retarget="original",
@@ -41,7 +49,7 @@ CONSOLE = dict(vertices="console", perspective="off", bilinear="off", mipmapping
 # tests/CMakeLists.txt's presets-old file: its lines by their new names, and
 # the defaults before 1.0 where it has none
 OLD = dict(MODERN, perspective="on", dithering="off", drawdistance="far", framerate="deltatime",
-           pictures="bilinear", msaa="off", hud="edges", mipmapping="8", text="nearest", movies="nearest",
+           pictures="bilinear", msaa="off", hud="edges", mipmapping="on", text="nearest", movies="nearest",
            retarget="original")
 
 FRAME = re.compile(r"alphaville: settings: frame (\d+) at ([\d.]+) s: (.*?); ")
@@ -136,10 +144,22 @@ def old(work, out):
                   for l in lines), "under the new names")
 
 
+def v10(work, out, preset, name):
+    drawn = frames(out)
+    check(len(drawn) > 100, f"--log settings has the frames drawn ({len(drawn)})")
+    off = [has(v, dict(preset, preset=name)) for t, v in drawn]
+    off = [x for x in off if x]
+    check(not off, f"every frame drawn with the {name} preset's values, mipmapping={preset['mipmapping']} ({off[:1]})")
+    lines = cfg_lines(work)
+    check(f"preset={name}" in lines and f"mipmapping={preset['mipmapping']}" in lines,
+          f"alphaville.cfg written back with preset={name} and mipmapping={preset['mipmapping']} ({lines})")
+
+
 def main():
     mode, work = sys.argv[1], sys.argv[2]
     out = read(work, "output.txt")
-    {"fresh": fresh, "switch": switch, "old": old}[mode](work, out)
+    {"fresh": fresh, "switch": switch, "old": old, "1.0-console": lambda w, o: v10(w, o, CONSOLE, "console"),
+     "1.0-8": lambda w, o: v10(w, o, MODERN, "modern")}[mode](work, out)
     if failures:
         sys.exit(1)
 

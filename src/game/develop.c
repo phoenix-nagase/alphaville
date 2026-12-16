@@ -1177,12 +1177,11 @@ void alphaville_develop_vsync(void)
             printf("alphaville: develop: %u far faces of the ground with the whole picture, not its half-size copy\n",
                    alphaville_ground_whole);
             {
-                unsigned int found, larger, missed, made;
+                unsigned int found, missed, made;
 
-                PsyX_Mesh_FarCounts(&found, &larger, &missed, &made);
-                printf("alphaville: develop: averaged polygons from the far copies %u, larger %u, none free %u; "
-                       "copies made %u\n",
-                       found, larger, missed, made);
+                PsyX_Mesh_FarCounts(&found, &missed, &made);
+                printf("alphaville: develop: mipmapped polygons from the copies %u, none free %u; copies made %u\n",
+                       found, missed, made);
             }
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);

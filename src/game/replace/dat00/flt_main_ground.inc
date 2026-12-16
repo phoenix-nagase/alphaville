@@ -43,17 +43,19 @@
      fade is each pixel's, by its own depth, from the first palette and
      the face's own colour (ground_fog): no fan, and a face that reaches
      past the fog's end is drawn up to it;
-   - with far=smooth (the default, docs/settings.md) a face has its first
+   - with mipmapping=on or off (docs/settings.md) a face has its first
      set of places in the texture at every distance.
      The game's far face with bit 30 of its flags has the second set, a
      half-size copy of the same picture beside it in the page (the
      console's GPU takes the nearest texel, and a far face of the whole
      picture would glitter): two cells from the camera the ground changed
      from one picture to the other, the copy's texels twice as large and
-     not quite the same. PsyCross averages a mesh's texture where it is
-     drawn smaller than it is (docs/architecture.md), so the whole picture
-     serves far too. With far=console the far faces have the copy, as the
-     game's;
+     not quite the same. With mipmapping=on PsyCross mipmaps a mesh's
+     texture where it is drawn smaller than it is (docs/architecture.md),
+     so the whole picture serves far too; with off the far ground is the
+     nearest texel of the whole picture, which glitters, but does not
+     change as it comes closer. With mipmapping=console the far faces have
+     the copy, as the game's;
    - no face is cut: where the game cuts a near face in four, again and
      again as it comes closer (map_subdiv_quad, map_subdiv_tri), it is
      drawn whole, with its own places in the texture;
@@ -75,7 +77,7 @@
    the quad's number. */
 
 extern int alphaville_vertices_native; /* src/game/config.c */
-extern int alphaville_far_smooth, alphaville_depth_on;
+extern int alphaville_far_whole, alphaville_depth_on;
 extern int alphaville_shading_pixel;
 
 /* shading=pixel (docs/settings.md), where PsyCross can: the fog and the
@@ -651,7 +653,7 @@ static void ground_faces(Scratch3F24 *w, const MapModel *m, int near)
                picture: here it keeps the first, as near (above) */
             if (flags & 0x40000000)
             {
-                if (alphaville_far_smooth)
+                if (alphaville_far_whole)
                     alphaville_ground_whole++;
                 else
                     t = (const u32 *)(quad ? q->uv[1] : ((const MapFaceT *)q)->uv[1]);

@@ -35,14 +35,14 @@ The modes, by the vertices setting the run had (docs/settings.md):
     piece with the fog of its own depth, and drawn whole nearer: their
     textures must not move where that changes).
   far: native, in mission 2's mountains flown the same way (the
-    texels-far test). The game's far faces there have a half-size copy of
+    texels-far and texels-far-off tests). The game's far faces there have a half-size copy of
     their texture (bit 30 of a face's flags, Bellissima's map_draw_tris):
     two cells from the camera the ground changed from the copy to the
-    whole picture. With mipmapping=16, the default, a face has the whole
+    whole picture. With mipmapping=on, the default (or off), a face has the whole
     picture at every distance: no face's places in its texture change
     from one frame to the next (tools/motion.py's texture_changes), far
     faces were drawn with the whole picture, and no place jumps.
-  far-console: the same with mipmapping=off, the far faces with the copy as
+  far-console: the same with mipmapping=console, the far faces with the copy as
     the game's (the texels-far-console test): faces do change, which is
     what the check above would see.
   buildings: native, the buildings' textures (the map's objects, drawn
@@ -126,7 +126,7 @@ def main(argv):
         if mode == "far" and (not w or int(w.group(1)) < 1000):
             failures.append("no far faces were drawn with the whole picture in place of the game's half-size copy")
         elif mode == "far-console" and (not w or int(w.group(1))):
-            failures.append("far faces were drawn with the whole picture with mipmapping=off")
+            failures.append("far faces were drawn with the whole picture with mipmapping=console")
     for f in failures:
         print("texels: " + f, file=sys.stderr)
     return 1 if failures else 0
