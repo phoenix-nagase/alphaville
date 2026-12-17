@@ -242,7 +242,12 @@ static void develop_frame_update(void)
     {
         flies_said = 1;
         develop_results();
-        alphaville_develop_flies(flt_mission, (const unsigned char *)menu_targets);
+        /* a row of 16 bytes, the last's 8: the table is 520 */
+        extern char menu_mission_target_tbl[520];
+        const char *row = (const char *)menu_targets;
+        const long left = row ? (long)(menu_mission_target_tbl + sizeof menu_mission_target_tbl - row) : 0;
+
+        alphaville_develop_flies(flt_mission, (const unsigned char *)menu_targets, left < 16 ? (int)left : 16);
     }
     else if (flt_phase != 1 && !landing)
         flies_said = 0;

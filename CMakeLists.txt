@@ -103,6 +103,11 @@ if(ALPHAVILLE_POISON)
     endif()
     add_compile_options(-ftrivial-auto-var-init=pattern)
     add_compile_definitions(ALPHAVILLE_POISON)
+    # macOS's allocator leaves MallocPreScribble's fill out (seen on macOS 15.6: a new block reads 0):
+    # there only AddressSanitizer's fills the allocations
+    if(APPLE AND NOT ALPHAVILLE_ASAN)
+        message(WARNING "ALPHAVILLE_POISON on macOS fills allocations only with ALPHAVILLE_ASAN=ON")
+    endif()
 endif()
 # A release build's debug information, for a crash's stack in the log
 # (src/platform/log.c): MSVC's in a .pdb beside the program.

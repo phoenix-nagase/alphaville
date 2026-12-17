@@ -301,9 +301,15 @@ everywhere:
   (`-ftrivial-auto-var-init=pattern`, clang and GCC; not MSVC). The
   game's own reads of unset locals have their console values already
   (`UNSET_INIT`, `FELL_OFF`; the Checks job's `tools/game_warnings.py`);
-- the tests run with every allocation filled with `0xA5` (macOS's
-  `MallocPreScribble`, glibc's `MALLOC_PERTURB_`, or AddressSanitizer's
-  `malloc_fill_byte`), and freed memory scribbled over too;
+- the tests run with every allocation filled with `0xA5` (glibc's
+  `MALLOC_PERTURB_`, or AddressSanitizer's `malloc_fill_byte`), and freed
+  memory scribbled over too. macOS's own allocator leaves its
+  `MallocPreScribble` fill out (a new block read 0 on macOS 15.6), so on a
+  Mac the allocations are poisoned only with `-DALPHAVILLE_ASAN=ON` too
+  (CMake warns without it);
+- PsyCross's copy of VRAM starts as a pattern, not cleared: what the game
+  draws from VRAM it never wrote shows (the console's VRAM is not blank at
+  power-on either);
 - PsyCross fills every texture and buffer it makes without contents with a
   pattern (`PsyX_SetPoison`; in RGBA8 a purple at a third of its alpha).
   Every texture and render target is cleared or given its contents when it
@@ -313,7 +319,7 @@ A test whose trace or picture changes under poison has read something it
 never wrote. The suite with poison:
 
 ```
-cmake -S . -B build-poison -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_POISON=ON
+cmake -S . -B build-poison -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_POISON=ON -DALPHAVILLE_ASAN=ON
 cmake --build build-poison -j
 cd build-poison
 ALPHAVILLE_TEST_DISC="path/to/Ace Combat 2 (USA).cue" ctest -j6
