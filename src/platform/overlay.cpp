@@ -66,6 +66,14 @@ static struct
     void (*draw)(void);
 } menu_groups[MENU_GROUPS];
 static int menu_group_count;
+static const char *tab_name;
+static void (*tab_draw)(void);
+
+void alphaville_overlay_tab(const char *name, void (*draw)(void))
+{
+    tab_name = name;
+    tab_draw = draw;
+}
 
 /* The game's hook for events while the menu is closed. */
 static int (*overlay_hook)(const void *event);
@@ -284,6 +292,8 @@ static void menu_setting(int i)
         ImGui::SameLine(v == 0 ? ImGui::GetFontSize() * 7.0f : 0.0f);
         if (ImGui::RadioButton(s->values[v], s->values[v] == saved))
             alphaville_setting_change(s->key, s->values[v]);
+        if (!i && !v)
+            ImGui::SetItemDefaultFocus();
         if (ImGui::IsItemFocused())
         {
             /* the keys' or the controller's place in the menu, for a test,
@@ -365,23 +375,12 @@ static int menu_kind_list(const char **kinds, int max)
     return n;
 }
 
-static void menu_draw(void)
+static void menu_settings(void)
 {
-    const ImGuiViewport *view = ImGui::GetMainViewport();
     const AlphavilleSettingInfo *focus;
     const char *kinds[32];
     int kind_count = menu_kind_list(kinds, 32);
-    bool open = true;
     int i, k;
-
-    ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f,
-                                   view->WorkPos.y + view->WorkSize.y * 0.5f),
-                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(view->WorkSize.x * 0.8f, view->WorkSize.y * 0.85f), ImGuiCond_Appearing);
-    if (menu_opening)
-        ImGui::SetNextWindowFocus();
-    menu_opening = 0;
-    ImGui::Begin("Alphaville: settings", &open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
 
     ImGui::BeginChild("list", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 4.5f), ImGuiChildFlags_NavFlattened);
     for (k = 0; k < kind_count; k++)
@@ -422,6 +421,39 @@ static void menu_draw(void)
         ImGui::TextWrapped("Changes are saved to alphaville.cfg and take effect at once, but for those "
                            "marked after a restart.");
     ImGui::EndChild();
+}
+
+static void menu_draw(void)
+{
+    const ImGuiViewport *view = ImGui::GetMainViewport();
+    bool open = true;
+
+    ImGui::SetNextWindowPos(ImVec2(view->WorkPos.x + view->WorkSize.x * 0.5f,
+                                   view->WorkPos.y + view->WorkSize.y * 0.5f),
+                            ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(view->WorkSize.x * 0.8f, view->WorkSize.y * 0.85f), ImGuiCond_Appearing);
+    if (menu_opening)
+        ImGui::SetNextWindowFocus();
+    menu_opening = 0;
+    ImGui::Begin("Alphaville: settings", &open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
+    if (!tab_draw)
+        menu_settings();
+    else if (ImGui::BeginTabBar("pages"))
+    {
+        if (ImGui::BeginTabItem("Settings"))
+        {
+            menu_settings();
+            ImGui::EndTabItem();
+        }
+        if (ImGui::BeginTabItem(tab_name))
+        {
+            ImGui::BeginChild("tools", ImVec2(0, -ImGui::GetFrameHeightWithSpacing()), ImGuiChildFlags_NavFlattened);
+            tab_draw();
+            ImGui::EndChild();
+            ImGui::EndTabItem();
+        }
+        ImGui::EndTabBar();
+    }
     if (ImGui::Button("Close"))
         open = false;
 

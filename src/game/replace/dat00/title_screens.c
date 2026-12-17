@@ -61,6 +61,7 @@ REPLACES(title_screen_update)
 
 #include "dat00/opt.h"
 #include "extras.h"
+#include "../../../platform/overlay.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
@@ -350,6 +351,10 @@ void title_screen_update(void)
     if (extras_viewer)
         extras_viewer_frame();
 
+    /* The overlay takes the input. Don't start the attract demo while
+       the player is editing a save or choosing a mission. */
+    if (title_screen == 0 && alphaville_overlay_menu_open())
+        title_idle_timer = 0;
     BELLISSIMA(title_screen_update)();
 
 #ifdef ALPHAVILLE_DEVELOPMENT

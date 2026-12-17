@@ -68,6 +68,10 @@ static void flight_log(void)
         digest = 2166136261u; /* a new flight */
     frame_logged = frame;
 
+    if ((alphaville_develop_log & ALPHAVILLE_LOG_HUD) && !frames_demo && flt_phase == 1)
+        printf("alphaville: supplies: frame %d hp %d fuel %d missiles %d flying %d\n",
+               frame, plr_actor->hp, hud_data->fuel, plr_actor->missiles, plr_actor->missiles_out);
+
     if (alphaville_develop_log & ALPHAVILLE_LOG_STATE)
     {
         /* FNV-1a of each actor's first words (flags to the motion state,

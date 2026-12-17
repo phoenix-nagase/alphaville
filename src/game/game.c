@@ -11,6 +11,7 @@
 #include "../platform/trace.h"
 
 #include "assets.h"
+#include "cheats.h"
 #include "config.h"
 #include "controls.h"
 #include "extras.h"
@@ -64,6 +65,7 @@ void alphaville_game_register(void)
     alphaville_controls_register();
     alphaville_overlay_kinds(game_kinds, COUNT(game_kinds));
     alphaville_extras_menu_register();
+    alphaville_overlay_tab("Cheats", alphaville_cheats_menu);
     alphaville_trace_names(game_trace_names, COUNT(game_trace_names));
 #ifdef ALPHAVILLE_DEVELOPMENT
     /* --press and --script (develop.c) */

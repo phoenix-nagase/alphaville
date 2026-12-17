@@ -4,9 +4,41 @@
    nose, and these stay where the game puts them on the screen (hud_init.c,
    alphaville_hud_keep). */
 REPLACES(hud_msg_draw_box)
+REPLACES(hud_banner_add_text)
 REPLACES(hud_banner_draw)
 REPLACES(hud_update_readouts)
 REPLACES(hud_phase_events)
+REPLACES(hud_update)
+REPLACES(hud_update_alerts)
+
+#include "cheats.h"
+
+/* Bellissima places the banner after five missile target IDs in the
+   same buffer. Rapid fire can use all 16 slots. Keep the letters apart
+   even after the switch is off, until the last missile has expired. */
+void hud_banner_add_text(int kind, int x, int y, char *text)
+{
+    static BannerLetter letters[30]; /* hud_banner_add_text's limit */
+
+    hud_banner_letters = (u8 *)letters;
+    BELLISSIMA(hud_banner_add_text)(kind, x, y, text);
+}
+
+/* Fuel runs out at a frame number. Advance that deadline only when
+   the mission clock advances, leaving scripted time limits alone. */
+void hud_update(void)
+{
+    if ((alphaville_cheats.fuel || alphaville_cheats.never_fail) && flt_phase == 1 && !sys_paused)
+        hud_data->fuel_frames++;
+    BELLISSIMA(hud_update)();
+}
+
+int hud_update_alerts(int a)
+{
+    if ((alphaville_cheats.fuel || alphaville_cheats.never_fail) && flt_phase == 1)
+        hud_data->fuel = 0x1000;
+    return BELLISSIMA(hud_update_alerts)(a);
+}
 
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
@@ -199,6 +231,27 @@ static void radio_events(int msg_hold, int alarm_delay, int alarm_hold)
 }
 #endif
 
+/* The HUD itself ends a sortie outside the map or when mission 25's
+   deadline passes. Keep its message and banner updates, but undo the
+   transition before the failure phase can run, including between steps. */
+static void phase_events(void)
+{
+    int protect = alphaville_cheats.never_fail && flt_phase == 1;
+    int phase_time = flt_phase_time, stage_time = plr_stage_time;
+    int stage = plr_stage, ending = flt_ending, events = hud_data->event_flags;
+
+    BELLISSIMA(hud_phase_events)();
+    if (protect && flt_phase == 0x10)
+    {
+        flt_phase = 1;
+        flt_phase_time = phase_time;
+        plr_stage_time = stage_time;
+        plr_stage = stage;
+        flt_ending = ending;
+        hud_data->event_flags = events;
+    }
+}
+
 void hud_phase_events(void)
 {
     int msg_hold = hud_msg_hold, alarm_delay = hud_alarm_delay, alarm_hold = hud_alarm_hold;
@@ -206,7 +259,7 @@ void hud_phase_events(void)
 
     if (!alphaville_drawing_between)
     {
-        BELLISSIMA(hud_phase_events)();
+        phase_events();
 #ifdef ALPHAVILLE_DEVELOPMENT
         radio_events(msg_hold, alarm_delay, alarm_hold);
 #endif
@@ -215,7 +268,7 @@ void hud_phase_events(void)
     flt_phase_time = -1;
     plr_stage_time = -1;
     hud_msg_hold = hud_alarm_delay = hud_alarm_hold = 0;
-    BELLISSIMA(hud_phase_events)();
+    phase_events();
     if (flt_phase_time == -1)
         flt_phase_time = phase_time;
     if (plr_stage_time == -1)

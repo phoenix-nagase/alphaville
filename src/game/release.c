@@ -79,6 +79,11 @@ int alphaville_hud_locked(void)
     return alphaville_release->dat00_part->hud_locked();
 }
 
+const char *alphaville_save_edit(AlphavilleSaveEdit *edit, int write)
+{
+    return alphaville_release->dat00_part->save_edit(edit, write);
+}
+
 #ifdef ALPHAVILLE_DEVELOPMENT
 int alphaville_develop_steer(double stick[2], double at[3], int *target)
 {

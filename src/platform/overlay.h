@@ -42,6 +42,9 @@ void alphaville_overlay_kinds(const char *const *kinds, int count);
    settings of its kind, under the kind's heading even when it has none. */
 void alphaville_overlay_group(const char *kind, void (*draw)(void));
 
+/* An optional game tab beside Settings, with its own scrolling content. */
+void alphaville_overlay_tab(const char *name, void (*draw)(void));
+
 /* For a group's item just drawn (ImGui's last): under the keys' or the
    controller's focus, or the pointer, `help` is shown below the list; when
    the focus comes to it, the log says "menu: at NAME" (for a test). */

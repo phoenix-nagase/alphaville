@@ -14,6 +14,8 @@
 #ifndef ALPHAVILLE_RELEASE_H
 #define ALPHAVILLE_RELEASE_H
 
+#include "cheats.h"
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -38,6 +40,7 @@ typedef struct
     int (*extras_mission_reached)(int mission);
     int (*extras_aircraft_offered)(int aircraft);
     int (*hud_locked)(void);
+    const char *(*save_edit)(AlphavilleSaveEdit *edit, int write);
     int (*develop_steer)(double stick[2], double at[3], int *target);
 } AlphavilleDat00Part;
 
