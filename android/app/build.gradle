@@ -23,7 +23,9 @@ android {
         externalNativeBuild {
             cmake {
                 arguments '-DANDROID_STL=c++_static',
-                    "-DALPHAVILLE_VERSION=${project.findProperty('alphavilleVersion') ?: ''}"
+                    "-DALPHAVILLE_VERSION=${project.findProperty('alphavilleVersion') ?: ''}",
+                    // -PalphavilleDevelopment: a development build's switches (--mission, --shots...)
+                    "-DALPHAVILLE_DEVELOPMENT=${project.hasProperty('alphavilleDevelopment') ? 'ON' : 'OFF'}"
                 targets 'main', 'alphaville', 'SDL2'
             }
         }

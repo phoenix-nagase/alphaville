@@ -1,6 +1,7 @@
 package io.github.phoenix_nagase.alphaville;
 
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,6 +30,11 @@ public class GameActivity extends SDLActivity {
 
     static final String EXTRA_URIS = "uris";
     static final String EXTRA_REFUSED = "refused";
+    /**
+     * A debuggable APK's switches for the game, from adb (am start -n .../.DiscActivity --es args
+     * "--mission 15 --fly"), separated by spaces: a development build's (docs/android.md)
+     */
+    static final String EXTRA_ARGS = "args";
     /** The result when the game refused the image: EXTRA_REFUSED says why. */
     static final int RESULT_REFUSED = RESULT_FIRST_USER;
 
@@ -94,6 +100,13 @@ public class GameActivity extends SDLActivity {
         if (main >= 0) {
             args.add("--disc");
             args.add(disc.names.get(main));
+        }
+        String more = intent == null ? null : intent.getStringExtra(EXTRA_ARGS);
+        if (more != null && (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            for (String a : more.trim().split("\\s+"))
+                if (!a.isEmpty())
+                    args.add(a);
+            Log.i(TAG, "switches from the intent: " + more);
         }
         return args.toArray(new String[0]);
     }
