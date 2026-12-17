@@ -208,7 +208,9 @@ with what was uploaded, which a development build does at the end of a
 flight (the log's `read back from the GPU` line): uploaded into the one
 texture drawn from, 690 of 764 copies were lost so on that GPU; through
 the ring, none of some 2,400 in each of four flights, nor on a Mac's OpenGL and
-OpenGL ES. A
+OpenGL ES. `mesh-gpu` does the same without the disc: copies made anew at
+each of 120 frames, read back after (an upload left out on purpose fails
+it). A
 face that finds none free is drawn with the nearest texel (none in the
 tests' flights). `--log cost` counts the copies made a frame
 (`farcopies`), and `frame-cost` and `frame-cost-horizon` keep them within

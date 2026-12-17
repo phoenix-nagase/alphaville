@@ -88,6 +88,22 @@ if(ALPHAVILLE_UBSAN)
     add_compile_options(-fsanitize=undefined -fno-sanitize=alignment -fno-omit-frame-pointer)
     add_link_options(-fsanitize=undefined)
 endif()
+# Poison (docs/testing.md, "With poison"): what is read before it is written
+# reads the same wrong bytes on every platform, not zeros on one and old
+# memory on another. Locals not given a value start as a pattern (clang's
+# and GCC's -ftrivial-auto-var-init=pattern); PsyCross fills every texture
+# and buffer it makes without contents with a pattern (PsyX_SetPoison, from
+# main.c and the mesh test); and the tests run with the C library's or
+# AddressSanitizer's allocations filled likewise (tests/CMakeLists.txt). A
+# test whose trace or picture then changes has read something unwritten.
+option(ALPHAVILLE_POISON "Poison what is read before it is written: locals, allocations, GPU textures (tests)" OFF)
+if(ALPHAVILLE_POISON)
+    if(MSVC)
+        message(FATAL_ERROR "ALPHAVILLE_POISON needs clang or GCC (-ftrivial-auto-var-init)")
+    endif()
+    add_compile_options(-ftrivial-auto-var-init=pattern)
+    add_compile_definitions(ALPHAVILLE_POISON)
+endif()
 # A release build's debug information, for a crash's stack in the log
 # (src/platform/log.c): MSVC's in a .pdb beside the program.
 # CI's compiler cache sets CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded (/Z7,
