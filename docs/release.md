@@ -78,10 +78,11 @@ log (and the standard error) for every `SECONDS` of the frames drawn,
 wherever they are (the title, the menus, a flight; `src/game/frame_report.c`):
 
 ```
-alphaville: frame report: 2560x1080, preset=custom drawdistance=farther mipmapping=on msaa=on vertices=native bilinear=off pixellighting=on depthbuffer=on framerate=deltatime widescreen=on trace=off; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
+alphaville: frame report: 2560x1080 drawn at 2560x1080, preset=custom resolution=100 upscale=sharp drawdistance=farther mipmapping=on msaa=on vertices=native bilinear=off pixellighting=on depthbuffer=on framerate=deltatime widescreen=on trace=off; 600 frames in 5.0 s, 120.0 a second, 0 in the menus; frame median 8.33 90% 8.39; cpu median 1.71 90% 2.10; gpu median 5.70 90% 5.82; game median 0.61 90% 0.63; parse median 0.44 90% 0.47; far median 0.00 90% 0.33; upload median 0.05 90% 0.07; draw median 0.18 90% 0.20; vram median 0.00 90% 0.03; readback median 0.00 90% 0.00; swap median 6.82 90% 6.90; draws median 57 90% 63; vertices median 23976 90% 24099; farcopies 2706
 ```
 
-The window's drawing size in pixels; the preset (`custom` once a setting
+The window's drawing size in pixels and the size the screen is drawn at
+(the setting `resolution`); the preset (`custom` once a setting
 is changed from it) and the settings that change what a frame
 costs, as they are in effect at the line's end (`alphaville.cfg`'s names); the frames, the
 frames a second and how many of them were the title's or the menus'

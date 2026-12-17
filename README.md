@@ -80,7 +80,9 @@ model viewer ([docs/extras.md](docs/extras.md)).
 Alphaville writes what goes wrong to `Alphaville.log` in the same folder,
 and where it was if it crashes. Attach that file to an
 [issue](https://github.com/phoenix-nagase/alphaville/issues) when you
-report a problem. If a setting makes the game slow, start it with
+report a problem. On a slow GPU (an older phone or tablet), the setting
+`resolution` draws the screen at 75, 50 or 25 percent of the window, or at
+the PlayStation's own, and scales it up. If a setting makes the game slow, start it with
 `--frame-report 5`: every five seconds the log has a line of what the
 frames cost and the settings they were drawn with
 ([docs/release.md](docs/release.md#what-the-frames-cost-from-a-player---frame-report)).

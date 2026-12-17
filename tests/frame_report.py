@@ -19,26 +19,50 @@ import re
 import sys
 
 LINE = re.compile(
-    r"alphaville: frame report: (\d+)x(\d+), (.*); (\d+) frames in ([\d.]+) s, ([\d.]+) a second, "
+    r"alphaville: frame report: (\d+)x(\d+)(?: drawn at \d+x\d+)?, (.*); (\d+) frames in ([\d.]+) s, ([\d.]+) a second, "
     r"(\d+) in the menus; frame median ([\d.]+) 90% ([\d.]+); cpu median ([\d.]+) 90% ([\d.]+); "
     r"gpu median ([\d.]+) 90% ([\d.]+);((?: \w+ median [\d.]+ 90% [\d.]+;)*) draws median (\d+) 90% (\d+); "
     r"vertices median (\d+) 90% (\d+); farcopies (\d+)$")
 PART = re.compile(r" (\w+) median ([\d.]+) 90% ([\d.]+);")
-SETTINGS = ("preset", "drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer",
+SETTINGS = ("preset", "resolution", "upscale", "drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer",
             "framerate", "widescreen", "trace")
 PARTS = ("game", "parse", "far", "upload", "draw", "vram", "readback", "swap")
 
 
+DRAWN = re.compile(r"frame report: \d+x\d+ drawn at (\d+x\d+),")
+
+
 def main():
-    work = sys.argv[1]
+    # [--drawn WxH] [--setting KEY=VALUE ...] WORK: the screen drawn at that
+    # size and those settings in every line; without --setting, the
+    # frame-report test's drawdistance=farther
+    args = sys.argv[1:]
+    work = args.pop()
+    want_drawn = None
+    want = {}
+    while args:
+        flag = args.pop(0)
+        if flag == "--drawn":
+            want_drawn = args.pop(0)
+        elif flag == "--setting":
+            key, value = args.pop(0).split("=", 1)
+            want[key] = value
+        else:
+            print("frame-report: unknown argument %s" % flag)
+            return 2
+    if not want:
+        want = {"drawdistance": "farther"}
     lines = []
     with open(os.path.join(work, "output.txt")) as f:
         for text in f:
             if "frame report:" in text:
                 lines.append(text.rstrip("\n"))
-    ok = len(lines) >= 2
+    # two lines at least; one for --drawn, whose flight a fast computer may
+    # fly in a second of the report's
+    least = 1 if want_drawn else 2
+    ok = len(lines) >= least
     if not ok:
-        print("frame-report: %d lines, fewer than 2" % len(lines))
+        print("frame-report: %d lines, fewer than %d" % (len(lines), least))
     drawn = 0
     for text in lines:
         m = LINE.search(text)
@@ -47,8 +71,12 @@ def main():
             ok = False
             continue
         values = dict(kv.split("=", 1) for kv in m.group(3).split())
-        if tuple(values) != SETTINGS or "?" in values.values() or values["drawdistance"] != "farther":
+        if tuple(values) != SETTINGS or "?" in values.values() or any(values[k] != v for k, v in want.items()):
             print("frame-report: the settings: %s" % m.group(3))
+            ok = False
+        d = DRAWN.search(text)
+        if want_drawn and (not d or d.group(1) != want_drawn):
+            print("frame-report: drawn at %s, not %s" % (d.group(1) if d else "?", want_drawn))
             ok = False
         if int(m.group(4)) == 0:
             print("frame-report: no frames: %s" % text)

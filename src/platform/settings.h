@@ -27,7 +27,7 @@ int alphaville_setting_set(const char *key, const char *value);
 void alphaville_settings_apply(void);
 
 /* The settings a player chooses (docs/settings.md): all but `disc`. */
-#define ALPHAVILLE_SETTING_VALUES 4
+#define ALPHAVILLE_SETTING_VALUES 5
 
 /* When a change takes effect. */
 enum

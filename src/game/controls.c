@@ -103,6 +103,8 @@ static const AlphavilleHotkey controls_hotkeys[] = {
     { "pixellighting", "" },
     { "sharpbilinear", "" },
     { "drawdistance", "" },
+    { "resolution", "" },
+    { "upscale", "" },
     { "retarget", "" },
     { "resample", "" },
     { "trace", "" },

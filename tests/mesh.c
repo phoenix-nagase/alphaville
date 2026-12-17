@@ -2500,6 +2500,103 @@ static int test_gpu(void)
     }
     else
         printf("mesh: gpu: no sharp 2D here\n");
+    /* The screen's resolution (PsyX_SetScreenResolution) and its upscale to
+       the window (PsyX_SetScreenUpscale): a checker of single texels, black
+       and white, on a quad a texel a console's pixel, drawn at 100, 75 and
+       50 of the window's pixels each way with each filter, and the target
+       made at 25 and at the console's own. The target is that share of the
+       window; the console's has its 240 rows. At 100 the three filters
+       give the same picture, without a pixel between black and white. At
+       50 (two of the window's pixels a target's, each way) nearest and
+       sharp give the same picture, blocks of black and white, and bilinear
+       pixels between along the texels' edges. At 75 (a scale of 4/3)
+       nearest still gives none between, its blocks uneven; sharp some, at
+       a block's sides; bilinear more. */
+    {
+        static u_short checker2[64 * 64];
+        static const int percents[5] = { 100, 75, 50, 25, 0 };
+        static const int kinds[3] = { PSYX_UPSCALE_NEAREST, PSYX_UPSCALE_SHARP, PSYX_UPSCALE_BILINEAR };
+        static const char *const kind_names[3] = { "nearest", "sharp", "bilinear" };
+        POLY_FT4 *const q = &arena.quads[0];
+        RECT16 at = { 768, 256, 64, 64 };
+        unsigned char *shot[3][3] = { { NULL } };
+        long between[3][3] = { { 0 } };
+        int sizes[5][2], ww, wh, p, k, pass;
+
+        for (y = 0; y < 64; y++)
+            for (x = 0; x < 64; x++)
+                checker2[y * 64 + x] = (u_short)(((x + y) & 1) ? 0x7FFF : 0x8000);
+        LoadImage(&at, (u_long *)checker2);
+        PsyX_SetScreenSamples(1);
+        PsyX_GetScreenSize(&ww, &wh);
+        for (p = 0; p < 5; p++)
+            for (k = 0; k < 3; k++)
+            {
+                if (p >= 3 && k > 0)
+                    break;
+                PsyX_SetScreenResolution(percents[p]);
+                PsyX_SetScreenUpscale(kinds[k]);
+                /* twice: the window shows the second scene drawn since the
+                   target was made */
+                for (pass = 0; pass < 2; pass++)
+                {
+                    ClearOTag(arena.ot[1], OT_SLOTS);
+                    setPolyFT4(q);
+                    setShadeTex(q, 1);
+                    setRGB0(q, 128, 128, 128);
+                    q->tpage = (u_short)getTPage(2, 0, 768, 256);
+                    setXY4(q, 128, 88, 192, 88, 128, 152, 192, 152);
+                    setUVWH(q, 0, 0, 64, 64);
+                    addPrim(arena.ot[1], q);
+                    frame(arena.ot[1]);
+                    DrawSync(0);
+                    PsyX_EndScene();
+                }
+                PsyX_GetScreenTargetSize(&sizes[p][0], &sizes[p][1]);
+                if (p >= 3)
+                    continue;
+                shot[p][k] = shown(&w, &h);
+                /* the quad's inside in the window, a pixel of the console's in */
+                for (y = 89 * h / SCREEN_H; y < 151 * h / SCREEN_H; y++)
+                    for (x = 129 * w / SCREEN_W; x < 191 * w / SCREEN_W; x++)
+                    {
+                        const unsigned char *px = shot[p][k] + ((size_t)(h - 1 - y) * w + x) * 4;
+
+                        between[p][k] += px[0] > 24 && px[0] < 224;
+                    }
+            }
+        PsyX_SetScreenResolution(100);
+        PsyX_SetScreenUpscale(PSYX_UPSCALE_SHARP);
+        printf("mesh: gpu: the screen's resolution in a window of %dx%d: 100 %dx%d, 75 %dx%d, 50 %dx%d, 25 %dx%d, "
+               "console %dx%d\n",
+               ww, wh, sizes[0][0], sizes[0][1], sizes[1][0], sizes[1][1], sizes[2][0], sizes[2][1], sizes[3][0],
+               sizes[3][1], sizes[4][0], sizes[4][1]);
+        for (p = 0; p < 3; p++)
+            printf("mesh: gpu: upscaled from %d: pixels between black and white: %s %ld, %s %ld, %s %ld\n",
+                   percents[p], kind_names[0], between[p][0], kind_names[1], between[p][1], kind_names[2],
+                   between[p][2]);
+        CHECK(sizes[0][0] == ww && sizes[0][1] == wh);
+        CHECK(sizes[1][0] == ww * 75 / 100 && sizes[1][1] == wh * 75 / 100);
+        CHECK(sizes[2][0] == ww / 2 && sizes[2][1] == wh / 2);
+        CHECK(sizes[3][1] >= SCREEN_H && sizes[4][1] >= SCREEN_H);
+        if (ww * 3 == wh * 4 && wh >= SCREEN_H * 4)
+        {
+            /* a window of 4:3: the console's is 320x240, as is a quarter of
+               four times it */
+            CHECK(sizes[4][0] == SCREEN_W && sizes[4][1] == SCREEN_H);
+            CHECK(sizes[3][0] == ww / 4 && sizes[3][1] == wh / 4);
+        }
+        CHECK(between[0][0] == 0 && between[0][1] == 0 && between[0][2] == 0);
+        CHECK(memcmp(shot[0][0], shot[0][1], (size_t)w * h * 4) == 0);
+        CHECK(memcmp(shot[0][0], shot[0][2], (size_t)w * h * 4) == 0);
+        CHECK(between[2][0] == 0 && between[2][1] == 0 && between[2][2] > 0);
+        CHECK(memcmp(shot[2][0], shot[2][1], (size_t)w * h * 4) == 0);
+        CHECK(between[1][0] == 0 && between[1][1] > 0 && between[1][2] > between[1][1]);
+        for (p = 0; p < 3; p++)
+            for (k = 0; k < 3; k++)
+                free(shot[p][k]);
+    }
+
     return 1;
 }
 #endif
