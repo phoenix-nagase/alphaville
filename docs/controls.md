@@ -67,8 +67,7 @@ MODE. After MODE is changed with a game controller, the game asks to
 calibrate its sticks, as it did for an analog controller: move both to the
 top, the bottom, the left and the right, release them, and press Start.
 
-Hold △ and press Start or ✕ to pass the opening briefing, as on the
-console.
+Press Start to skip the opening briefing. Holding △ and pressing ✕ also works.
 
 ## The look and the target view
 

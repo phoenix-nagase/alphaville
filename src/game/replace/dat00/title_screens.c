@@ -58,6 +58,7 @@
    on, flown at once with --fly, taken at the first frame of the title's
    top menu. */
 REPLACES(title_screen_update)
+REPLACES(title_story_frame)
 
 #include "dat00/opt.h"
 #include "extras.h"
@@ -98,6 +99,21 @@ static unsigned char extras_progress[EXTRAS_PROGRESS];
 /* The viewer was entered from the Extras; what it last said of its turn. */
 static int extras_viewer;
 static int extras_viewer_said[4];
+
+/* The opening and ending share the same story player. Satisfy its
+   Triangle modifier for a fresh Start press only in the opening, so
+   the game still stops the narration and finishes the scene itself. */
+int title_story_frame(int ending)
+{
+    int held = pad_held;
+    int result;
+
+    if (!ending && (pad_pressed & 0x02000000))
+        pad_held |= 0x08000000;
+    result = BELLISSIMA(title_story_frame)(ending);
+    pad_held = held;
+    return result;
+}
 
 const char *alphaville_extras_mission_name(int mission)
 {

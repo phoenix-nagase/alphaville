@@ -89,6 +89,13 @@ if(Python3_FOUND AND ALPHAVILLE_CLANG)
         --bellissima ${BELLISSIMA_DIR})
 endif()
 
+# Start alone skips the opening. Without it the briefing lasts over a minute.
+add_test(NAME opening-skip COMMAND ${CMAKE_COMMAND}
+    -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/opening-skip
+    "-DARGS=--press;cross:3,start:5;--quit;45"
+    "-DEXPECT=mission 1 flies"
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
 # The campaign from a fresh start, nobody at the keys: every flight won five
 # seconds in, the first choice of every menu. Its first branches give these
 # missions, the landings of 15 and 30, then the ending, the title and a new
@@ -171,7 +178,7 @@ if(Python3_FOUND)
     endforeach()
 
     # The menus in a wide view: the campaign's start, from the boot through
-    # the title, the opening briefing, the hangar, mission 1 and its
+    # the title, skipping the opening briefing, to the hangar, mission 1 and its
     # debriefing, in a window of each shape, with widescreen=on and off
     # (tests/menus_wide.py); in the wide windows the hangar's frames traced,
     # its stat bars checked, with hud=center and (menus-bars-*) hud=edges.
@@ -182,7 +189,7 @@ if(Python3_FOUND)
         list(GET _shape 1 _size)
         list(GET _shape 2 _kind)
         list(GET _shape 3 _hud)
-        set(_menus "--window;${_size};--finish;won:5;--press;cross:3,start:5;--quit;125")
+        set(_menus "--window;${_size};--finish;won:5;--press;cross:3,start:5;--quit;65")
         set(_test menus-wide-${_name})
         set(_args "${_menus}")
         set(_base "${_menus}")
@@ -191,8 +198,8 @@ if(Python3_FOUND)
             if(_hud STREQUAL "edges")
                 set(_test menus-bars-${_name})
             endif()
-            set(_args "${_menus};--trace-menus;--trace-motion;${_work}/${_test}/motion.txt:5000:400")
-            set(_base "${_menus};--trace-menus;--trace-motion;${_work}/${_test}/baseline-motion.txt:5000:400")
+            set(_args "${_menus};--trace-menus;--trace-motion;${_work}/${_test}/motion.txt:1400:400")
+            set(_base "${_menus};--trace-menus;--trace-motion;${_work}/${_test}/baseline-motion.txt:1400:400")
             set(_check "${_kind};${_hud}")
         else()
             set(_hud center)
@@ -211,7 +218,7 @@ if(Python3_FOUND)
     # over the bars' packets, with hud=edges and center, at framerate=console
     # and display (120 a second), the hangar's frames traced: the bars steady
     # where the hud setting puts them (tests/hangar_bars.py).
-    foreach(_case edges:console:8200:250 center:console:8200:250 edges:display:16450:400 center:display:16450:400)
+    foreach(_case edges:console:4600:250 center:console:4600:250 edges:display:9250:400 center:display:9250:400)
         string(REPLACE ":" ";" _case ${_case})
         list(GET _case 0 _hud)
         list(GET _case 1 _rate)
@@ -225,7 +232,7 @@ if(Python3_FOUND)
         endif()
         add_test(NAME ${_test} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/${_test}
-            "-DARGS=--window;1280x720;--finish;won:5;--press;cross:3,start:5;--quit;189;${_extra}--trace-menus;--trace-motion;${_work}/${_test}/motion.txt:${_start}:${_count}"
+            "-DARGS=--window;1280x720;--finish;won:5;--press;cross:3,start:5;--quit;129;${_extra}--trace-menus;--trace-motion;${_work}/${_test}/motion.txt:${_start}:${_count}"
             "-DSETTINGS=widescreen=on;hud=${_hud};framerate=${_rate}"
             "-DEXPECT=mission 3 flies"
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/hangar_bars.py;${_hud};1280x720"
@@ -237,7 +244,7 @@ if(Python3_FOUND)
     # against framerate=console; and the motion of the menus' frames at 120
     # against the console's over the same time, and their frames between
     # against the updates' (tests/menus_rate.py).
-    set(_menus "--finish;won:5;--press;cross:3,start:5;--quit;125")
+    set(_menus "--finish;won:5;--press;cross:3,start:5;--quit;65")
     foreach(_rate 60 120 144)
         add_test(NAME menus-rate-${_rate} COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-rate-${_rate}
@@ -248,12 +255,14 @@ if(Python3_FOUND)
             "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;${_rate}"
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
+    # Change aircraft during the motion trace so it covers the hangar.
+    set(_hangar "--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;43")
     add_test(NAME menus-rate-motion COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-rate-motion
-        "-DARGS=${_menus};--menus-rate;120;--trace-menus;--trace-motion;${_work}/menus-rate-motion/motion.txt:7000:600"
-        "-DBASELINE=${_menus};--trace-menus;--trace-motion;${_work}/menus-rate-motion/baseline-motion.txt:3500:300"
+        "-DARGS=${_hangar};--menus-rate;120;--trace-menus;--trace-motion;${_work}/menus-rate-motion/motion.txt:3200:600"
+        "-DBASELINE=${_hangar};--trace-menus;--trace-motion;${_work}/menus-rate-motion/baseline-motion.txt:1600:300"
         "-DSETTINGS=framerate=interpolation" "-DBASELINE_SETTINGS=framerate=console"
-        "-DEXPECT=mission 1 ends as won"
+        "-DEXPECT=s: quit"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_rate.py;motion"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # The title's OPTION menu at 240 a second, its highlight moving through
@@ -272,8 +281,8 @@ if(Python3_FOUND)
     # next, against depthbuffer=off's, the game's order (tests/menus_models.py).
     add_test(NAME menus-models-hangar COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/menus-models-hangar
-        "-DARGS=--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;101;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/motion.txt:20800:1200"
-        "-DBASELINE=--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/menus-hangar.txt;--quit;101;--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/baseline-motion.txt:20800:1200"
+        "-DARGS=${_hangar};--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/motion.txt:6600:1200"
+        "-DBASELINE=${_hangar};--menus-rate;240;--trace-menus;--trace-motion;${_work}/menus-models-hangar/baseline-motion.txt:6600:1200"
         "-DSETTINGS=framerate=interpolation;depthbuffer=on" "-DBASELINE_SETTINGS=framerate=interpolation;depthbuffer=off"
         "-DEXPECT=s: quit"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/menus_models.py;hangar"
@@ -1688,7 +1697,7 @@ if(Python3_FOUND)
                 "-DCHECK=${_check};fly;${n};${_r}"
                 -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
         endforeach()
-        set(_menus "--window;1280x720;--finish;won:5;--press;${_choose}:3,start:5;--quit;140")
+        set(_menus "--window;1280x720;--finish;won:5;--press;${_choose}:3,start:5;--quit;80")
         add_test(NAME release-${_r}-campaign COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-${_r}-campaign -DDISC=${_disc}
             "-DARGS=${_menus}" "-DBASELINE=${_menus}"
@@ -1711,7 +1720,7 @@ if(Python3_FOUND)
     # (as menus-rate-120); mission 4's combat on a display whose rate
     # changes, jittered (as logic-display-rates); the game's events and the
     # amounts per step with steps of 5/24 (as events-144 and fine-144).
-    set(_menus "--finish;won:5;--press;circle:3,start:5;--quit;125")
+    set(_menus "--finish;won:5;--press;circle:3,start:5;--quit;65")
     add_test(NAME release-eur-menus-rate-120 COMMAND ${CMAKE_COMMAND}
         -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-eur-menus-rate-120 -DDISC=EUR
         "-DARGS=${_menus};--menus-rate;120"
