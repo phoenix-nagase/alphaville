@@ -155,9 +155,8 @@ static const char *develop_option(int argc, char **argv, const char *name)
     return NULL;
 }
 
-#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
-/* Whether the text is a number of seconds (--shots'). */
-/* Whether TEXT is a number of digits, up to the next colon or its end */
+/* Whether TEXT is a number of digits, up to the next colon or its end
+   (--trace-motion's, on every host) */
 static int develop_digits(const char *text)
 {
     const char *c = text;
@@ -167,6 +166,8 @@ static int develop_digits(const char *text)
     return c > text && (*c == 0 || *c == ':');
 }
 
+#if !defined(__EMSCRIPTEN__) && !defined(__ANDROID__)
+/* Whether the text is a number of seconds (--shots'). */
 static int develop_timed_number(const char *text)
 {
     char *end;
@@ -1182,6 +1183,15 @@ void alphaville_develop_vsync(void)
                 PsyX_Mesh_FarCounts(&found, &missed, &made);
                 printf("alphaville: develop: mipmapped polygons from the copies %u, none free %u; copies made %u\n",
                        found, missed, made);
+            }
+            {
+                unsigned int switches, waits, checked, differ;
+                const int textures = PsyX_Mesh_FarRing(&switches, &waits);
+
+                PsyX_Mesh_FarCheck(&checked, &differ);
+                printf("alphaville: develop: the copies' ring of %d textures, %u switches, %u waits; copies read "
+                       "back from the GPU: %u differ of %u\n",
+                       textures, switches, waits, differ, checked);
             }
             printf("alphaville: develop: %u faces of the models given as meshes, %u without a packet\n",
                    alphaville_model_faces, alphaville_model_full);

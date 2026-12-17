@@ -186,10 +186,29 @@ colour. A copy is made on the CPU from its copy of VRAM and uploaded (some
 0.03 ms), when a face first needs it and again when the words it was made
 from change: the sea's palette, changed at every step of the game's, makes
 18 copies a step in mission 1 (none in the frames between); the first
-frame of a flight with `farther` some 800. 1,024 copies are kept, 22 MB of
-the GPU's memory in `GL_RGBA8`, the one format every driver (OpenGL 3.3,
-OpenGL ES 3.0, WebGL 2) stores and filters alike, cleared when the texture
-is made, and one drawn in the last 16 frames is not given to another. A
+frame of a flight with `farther` some 800. 1,024 copies are kept, 22 MB a
+texture in `GL_RGBA8`, the one format every driver (OpenGL 3.3, OpenGL ES
+3.0, WebGL 2) stores and filters alike, cleared when the texture is made,
+and one drawn in the last 16 frames is not given to another.
+
+The copies are never uploaded into a texture the GPU may still be drawing
+from. There are three textures of them, and the frames are drawn from one
+at a time. The copies made are kept on the CPU (22 MB) and uploaded into
+the next texture the GPU is done with, which a fence after the last
+frame drawn from each says (OpenGL 3.2's and ES 3.0's). That texture is
+given every copy made since it was last drawn from, and the frames then
+go on drawing from it; where all three are still drawn from, the game
+waits for the one drawn from longest ago. A GL keeps writes into a texture
+in use apart from the frames still to be drawn from it itself, but an
+Adreno 740's driver (Android, OpenGL ES 3.2 V@0676.53) lost some, the
+first level of a copy, with no error: that copy's undrawn texels, none of
+the sea's colour, left squares of the background's colour in the far sea.
+`PsyX_Mesh_FarCheck` reads every copy back from the GPU and compares it
+with what was uploaded, which a development build does at the end of a
+flight (the log's `read back from the GPU` line): uploaded into the one
+texture drawn from, 690 of 764 copies were lost so on that GPU; through
+the ring, none of some 2,400 in each of four flights, nor on a Mac's OpenGL and
+OpenGL ES. A
 face that finds none free is drawn with the nearest texel (none in the
 tests' flights). `--log cost` counts the copies made a frame
 (`farcopies`), and `frame-cost` and `frame-cost-horizon` keep them within

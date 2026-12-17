@@ -60,6 +60,14 @@ their ES form beside them. What differs:
   or showing static; where a driver still refuses, the copies get fewer
   layers, or none and the far ground is the nearest texel, and the log
   says so;
+- the mipmapped copies are uploaded only into a texture the GPU is done
+  drawing from (a ring of three, each fenced after the frames drawn from
+  it): an Adreno 740's driver (OpenGL ES 3.2 V@0676.53) lost uploads into
+  the texture while frames still to be drawn read it, the first level of a
+  copy, with no error, and the far sea showed as squares of the
+  background's colour; read back from the GPU, 690 of 764 copies were so
+  in a flight uploaded that way, and none of 2,420 through the ring
+  ([draw distance](draw-distance.md#the-meshes-mipmapped-copies));
 - reading the screen back (pictures, the frame report) is a plain
   `glReadPixels`, without pixel buffers;
 - the frame report's GPU times use `GL_EXT_disjoint_timer_query` where the
@@ -277,9 +285,23 @@ said why after half its wait (three minutes).
 Runs with the disc are local only. On an emulator or a device with
 developer options, after `adb push`ing the image to `Download/` and choosing
 it in the first screen, the game's log is read with
-`adb logcat -s alphaville PsyX` or from the app's folder; a development
-build's switches (`--log`, `--frame-times`) are not reachable from the
-launcher yet.
+`adb logcat -s alphaville PsyX` or from the app's folder.
+
+A development build's switches reach the game from adb. Gradle builds one
+with `-PalphavilleDevelopment` (`ALPHAVILLE_DEVELOPMENT`); a debuggable
+APK's first screen passes the launch's `args` extra on to the game after
+`--disc`:
+
+```bash
+adb shell am start -n io.github.phoenix_nagase.alphaville/.DiscActivity --es args "'--mission 15 --fly --quit 40 --script /storage/emulated/0/Android/data/io.github.phoenix_nagase.alphaville/files/dive.txt'"
+```
+
+The log says `switches from the intent: ...`. The game runs in its own
+process (`io.github.phoenix_nagase.alphaville:game`), which ends with
+`--quit`; the first screen then says the game stopped unexpectedly. What a
+development build writes to its standard output (`--log`'s reports, the end
+of a flight's counts) goes nowhere on Android; PsyCross's own lines are in
+the log. `--shots` is not there.
 
 `tests/android_context.py APK CUE` tests the context lost in the
 background with the disc: it copies the image into the app's own folder

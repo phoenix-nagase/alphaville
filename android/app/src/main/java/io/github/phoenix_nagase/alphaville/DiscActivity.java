@@ -173,6 +173,10 @@ public class DiscActivity extends Activity {
     private void play(Disc disc) {
         Intent intent = new Intent(this, GameActivity.class);
         intent.putExtra(GameActivity.EXTRA_URIS, disc.toExtra());
+        // a debuggable APK's switches, given to this screen by adb: passed on to the game
+        Intent started = getIntent();
+        if (started != null && started.hasExtra(GameActivity.EXTRA_ARGS))
+            intent.putExtra(GameActivity.EXTRA_ARGS, started.getStringExtra(GameActivity.EXTRA_ARGS));
         startActivityForResult(intent, PLAY);
     }
 
