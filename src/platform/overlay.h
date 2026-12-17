@@ -22,6 +22,12 @@ void alphaville_overlay_init(void);
 /* The note shown over the picture for two seconds, in place of the last. */
 void alphaville_overlay_note(const char *text);
 
+/* For a test's script: the menu's pointer at (x, y), the window's
+   coordinates, from the next frame on, whatever the system's pointer does
+   (ImGui's SDL backend otherwise takes the system's while the window has
+   the keyboard and not the pointer). */
+void alphaville_overlay_pointer(float x, float y);
+
 /* The settings menu opened (1) or closed (0); whether it is open. While it
    is, it has the keys and the controller, and the game is given nothing. */
 void alphaville_overlay_menu(int open);

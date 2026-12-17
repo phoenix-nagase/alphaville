@@ -193,6 +193,7 @@ def menu_test(work, out):
             "menu: at bilinear off", "menu: at bilinear on", "setting: bilinear=on",
             "menu: closed", "menu: opened", "menu: at preset modern", "menu: closed"]
     check(seq == want, "the keys and the menu: " + "; ".join(seq))
+    check("has no description" not in out, "every setting has its description")
     log_repeats(out)
     cfg = open(os.path.join(work, "prefs", "alphaville.cfg")).read()
     check("bilinear=on\n" in cfg and "dithering=on\n" in cfg, "alphaville.cfg has the menu's change")

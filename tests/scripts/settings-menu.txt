@@ -8,6 +8,7 @@
 6 key 8                 # dither's key: off
 6.5 key 8               # and back: console
 7 key F1                # the menu
+7.1 mouse 0.33 0.434     # the pointer on mipmapping's first value: the focus is said once
 7.3 pad righttrigger 1  # full throttle, which the game must not see
 7.4 key Down            # from the first setting (preset) down
 7.5 key Down            # past vertices and perspective
