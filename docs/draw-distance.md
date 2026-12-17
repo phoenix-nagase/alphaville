@@ -178,8 +178,14 @@ a wide window on a fast GPU had 240 with the console's distance, 76 with
 Now a face's part of the texture (any size, up to the page's 256 texels;
 the ground's tiles are 32 and 64) is copied once, through its palette,
 into a layer of an array texture of 64 by 64 (a larger part averaged down
-to it), with its mipmaps, each level's texel the mean of four of the level
-before, and the GPU samples those (a few lookups a pixel at any distance):
+to it), with its mipmaps. A part a texel short of a power of two, as a
+quarter of the ground's faces are (63 or 31 of a tile's 64 or 32 texels),
+is copied with the texel past it: then each level's texel is whole texels
+of the console's, where a copy of 63 stretched to 64 had texels of two
+mixed in its smaller levels, and with `bilinear=off` the ground changed
+from the console's texels to those, a line following the aircraft where a
+pixel covers a texel. Each level's texel is the mean of four of the
+level before, and the GPU samples those (a few lookups a pixel at any distance):
 with `bilinear=on` trilinear and anisotropic; with `off` each level's
 nearest texel, the two levels about the pixel's size blended, so a texel
 stays square as the console's are, with no line across the ground where

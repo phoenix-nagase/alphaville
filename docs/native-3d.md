@@ -579,7 +579,7 @@ polygon's part of the texture, through its palette, made ahead of time
 ([draw distance](draw-distance.md#the-meshes-mipmapped-copies)). The GPU
 samples those as `bilinear` says: with `on` trilinear and anisotropic, the
 checker changing by 22 a pixel; with `off` each level's nearest texel, the
-two levels about the pixel's size blended, 10 a pixel (1.0.2 filtered them
+two levels about the pixel's size blended, 15 a pixel (1.0.2 filtered them
 whatever `bilinear` said). A texture larger than a copy (over 64 texels
 either way, few of the ground's) is averaged as above.
 
