@@ -226,6 +226,9 @@ int main(int argc, char **argv)
         return 1;
 
     alphaville_game_window(&width, &height);
+#ifdef ALPHAVILLE_POISON
+    PsyX_SetPoison(1); /* every texture and buffer made without contents a pattern (CMakeLists.txt) */
+#endif
     PsyX_Initialise("Alphaville", width, height, 0);
     set_window_title();
     PsyX_SetContextHook(context_made);

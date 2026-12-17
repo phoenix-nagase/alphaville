@@ -140,7 +140,7 @@ jobs:
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
           -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
           -DALPHAVILLE_DEVELOPMENT=ON -DCMAKE_EXPORT_COMPILE_COMMANDS=ON
-          -DALPHAVILLE_ASAN=ON -DALPHAVILLE_UBSAN=ON
+          -DALPHAVILLE_ASAN=ON -DALPHAVILLE_UBSAN=ON -DALPHAVILLE_POISON=ON
           $LAUNCHER
       - name: Build
         run: cmake --build build
@@ -182,7 +182,7 @@ jobs:
       - name: Configure
         run: >
           cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-          -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_GLES=ON
+          -DALPHAVILLE_DEVELOPMENT=ON -DALPHAVILLE_GLES=ON -DALPHAVILLE_POISON=ON
           $LAUNCHER
       - name: Build
         run: cmake --build build

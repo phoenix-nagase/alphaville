@@ -52,8 +52,9 @@ void alphaville_develop_started(int n, const char *name);
 /* Says that the player starts flying mission n (the flight's own number,
    as --mission numbers it), once a flight (develop/dat00/flt_main.c), and
    the mission's targets as the debriefing will look its kills up in them
-   (menu_targets' 16 bytes; "no targets" when it has none). */
-void alphaville_develop_flies(int n, const unsigned char *targets);
+   (menu_targets' row: count bytes, 16, the table's last 8; "no targets"
+   when it has none). */
+void alphaville_develop_flies(int n, const unsigned char *targets, int count);
 /* With it, and as the flight's end has set them, the game's results
    (game_state): the stage, the mission's time, the player's hit points at
    its end, the events, whether it went well, the rank, and digests of the

@@ -216,7 +216,7 @@ void alphaville_develop_saved(int status, unsigned int digest)
            develop_ms() / 1000.0, status, digest);
 }
 
-void alphaville_develop_flies(int n, const unsigned char *targets)
+void alphaville_develop_flies(int n, const unsigned char *targets, int count)
 {
     int i;
 
@@ -226,7 +226,7 @@ void alphaville_develop_flies(int n, const unsigned char *targets)
     else
     {
         printf("its targets");
-        for (i = 0; i < 16; i++)
+        for (i = 0; i < count; i++)
             printf(" %02x", targets[i]);
     }
     printf("\n");
