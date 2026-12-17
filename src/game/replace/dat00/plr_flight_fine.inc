@@ -704,7 +704,8 @@ int flt_update(void)
     int stock = 0;
 
     fine_step_before();
-    protected_hp = flt_phase == 1 && alphaville_cheats.health ? plr_actor->hp : 0;
+    protected_hp = flt_phase == 1 && (alphaville_cheats.health || alphaville_cheats.never_fail)
+                       ? plr_actor->hp : 0;
     flying_missiles = 0;
     if (unlimited)
     {

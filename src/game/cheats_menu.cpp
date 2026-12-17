@@ -220,6 +220,7 @@ void alphaville_cheats_menu(void)
     cheat("Unlimited fuel", &alphaville_cheats.fuel, "Stops fuel use. Mission timers still run.");
     cheat("Infinite health", &alphaville_cheats.health, "Ignore gun and missile damage. Crashes are separate.");
     cheat("Crash protection", &alphaville_cheats.ground, "Survive terrain and building collisions during flight.");
+    cheat("Never fail", &alphaville_cheats.never_fail, "Keep flying through damage, crashes, altitude limits, timeouts and failed objectives. Landings are separate.");
     cheat("Infinite money", &alphaville_cheats.money, "Keep campaign credits at 9,999,990 in mission menus.");
     if (ImGui::Button("Disable all"))
         alphaville_cheats = {};

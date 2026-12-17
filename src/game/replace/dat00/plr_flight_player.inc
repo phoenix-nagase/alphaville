@@ -550,6 +550,15 @@ void plr_update_matrices(PS *p)
     }
 }
 
+/* Keep the player inside hud_phase_events' horizontal limits even if
+   they keep flying straight after the boundary warning. */
+static int flight_bound(int position)
+{
+    const int limit = 0x95000 << 11;
+
+    return position > limit ? limit : position < -limit ? -limit : position;
+}
+
 void plr_update_ground(Actor *a, Motion *m)
 {
     PS *p = (PS *)a;
@@ -570,11 +579,22 @@ void plr_update_ground(Actor *a, Motion *m)
             player_summed = 0;
         }
     }
-    if (p == plr_actor && flt_phase == 1 && alphaville_cheats.ground && a->hp > 0)
+    if (p == plr_actor && flt_phase == 1 && (alphaville_cheats.ground || alphaville_cheats.never_fail) && a->hp > 0)
     {
         int hp = a->hp, accel = a->accel;
+        int flags = flt_mission_flags;
 
+        /* Only the ground step uses this bit to kill the player above
+           the ceiling or fail mission 16 on crossing its entry line. */
+        if (alphaville_cheats.never_fail)
+            flt_mission_flags &= ~0x400;
         BELLISSIMA(plr_update_ground)(a, m);
+        flt_mission_flags = flags;
+        if (alphaville_cheats.never_fail)
+        {
+            m->pos.vx = flight_bound(m->pos.vx);
+            m->pos.vz = flight_bound(m->pos.vz);
+        }
         if (a->hp == -1 && (a->accel & 4))
         {
             a->hp = hp;

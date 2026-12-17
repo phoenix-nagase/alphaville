@@ -1,0 +1,12 @@
+# Keep missiles in flight as the mission accomplished banner appears.
+4 key F1
+4.2 key Up
+4.4 key Right
+4.6 key Space
+4.9 key Down
+5.1 key Space
+5.3 key Down
+5.5 key Space
+6.5 key Escape
+7 pad b 1
+15 pad b 0

@@ -9,7 +9,7 @@ extern "C" {
 
 typedef struct
 {
-    int missiles, rapid, fuel, health, ground, money;
+    int missiles, rapid, fuel, health, ground, never_fail, money;
 } AlphavilleCheats;
 
 extern AlphavilleCheats alphaville_cheats;

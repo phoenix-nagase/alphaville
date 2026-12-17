@@ -14,7 +14,12 @@ to reach the switches. Pause with Start first if you need time during a flight.
 | Unlimited fuel | Keeps the gauge full. Mission time limits still apply. |
 | Infinite health | Prevents damage from gunfire and missiles. |
 | Crash protection | Survive collisions with terrain and buildings during flight. |
+| Never fail | Keep flying through damage, collisions, altitude restrictions, timeouts and scripted mission failures. Includes unlimited fuel. |
 | Infinite money | Keeps campaign credits at 9,999,990 in mission menus. |
+
+**Never fail** keeps you inside the map at its edge. It does not complete
+objectives or bring back lost targets. If an objective becomes impossible,
+restart the mission. Optional landings still play normally.
 
 Use **Disable all** to turn off every switch. All switches reset when you
 quit. Money, purchases and records can still carry over in a campaign save.

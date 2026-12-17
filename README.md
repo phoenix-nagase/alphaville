@@ -76,7 +76,7 @@ settings and a new install's, or `console`, the PlayStation's picture and
 behaviour ([docs/settings.md](docs/settings.md)).
 The menu's Extras start any mission from the title, and open the game's
 model viewer ([docs/extras.md](docs/extras.md)).
-The [Cheats tab](docs/cheats.md) has six switches for the current session
+The [Cheats tab](docs/cheats.md) has seven switches for the current session
 and a save editor at the title screen. It backs up the save before writing.
 
 Alphaville writes what goes wrong to `Alphaville.log` in the same folder,

@@ -1593,6 +1593,18 @@ if(Python3_FOUND)
         "-DEXPECT=mission 1 flies"
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/cheats.py;flight"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME cheats-never-fail COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/cheats-never-fail
+        "-DARGS=--mission;6;--fly;--window;960x720;--log;events,player;--finish;won:14;--quit;20;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/cheats-never-fail.txt"
+        "-DEXPECT=mission 6 ends as won"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/cheats.py;never-fail"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    add_test(NAME cheats-banner COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/cheats-banner -DFRESH=ON
+        "-DARGS=--mission;1;--fly;--window;960x720;--log;events,hud;--finish;won:9;--quit;16;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/cheats-banner.txt"
+        "-DEXPECT=event: banner 21:"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/cheats.py;banner"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     # Quit with the confirmation open. Neither the save nor a backup
     # should be written by the editor before confirmation.
     add_test(NAME cheats-draft COMMAND ${CMAKE_COMMAND}

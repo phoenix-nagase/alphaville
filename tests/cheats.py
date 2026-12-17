@@ -68,7 +68,19 @@ def flight(work):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "flight":
+    if sys.argv[1] == "never-fail":
+        log = (Path(sys.argv[2]) / "output.txt").read_text(errors="replace")
+        check("cheats: Never fail on" in log, "Never fail was not enabled")
+        heights = re.findall(r"player: frame \d+: place -?\d+ (-?\d+)", log)
+        check(any(int(y) < -4500 * 2048 for y in heights), "did not cross mission 6's ceiling")
+        check("event: banner 21:" in log, "missing mission accomplished banner")
+    elif sys.argv[1] == "banner":
+        log = (Path(sys.argv[2]) / "output.txt").read_text(errors="replace")
+        before, _, after = log.partition("event: banner 21:")
+        counts = re.findall(r"supplies: .* flying (\d+)", before)
+        check(counts and int(counts[-1]) > 5, "too few missiles at mission end")
+        check("hud: frame 380:" in after, "HUD stopped before the salvo expired")
+    elif sys.argv[1] == "flight":
         flight(Path(sys.argv[2]))
     else:
         save(Path(sys.argv[2]), sys.argv[1])

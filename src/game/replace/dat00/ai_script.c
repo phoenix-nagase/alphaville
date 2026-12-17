@@ -8,11 +8,28 @@
    of 1 the time lies in the game's own step, and tgt_frame logs it as on
    the console. */
 REPLACES(tgt_frame)
+REPLACES(evt_run)
+
+#include "cheats.h"
 
 #include "timed.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
+
+/* Groups recurse through evt_run. Skip only failure counts (4) and
+   explicit losses (6), leaving sibling actions and victories intact. */
+void evt_run(int index)
+{
+    if (alphaville_cheats.never_fail && (flt_phase == 1 || flt_phase == 2))
+    {
+        const EvtEntry *e = &evt_table[index];
+
+        if (!e->act.group && (e->act.kind == 4 || e->act.kind == 6))
+            return;
+    }
+    BELLISSIMA(evt_run)(index);
+}
 
 void alphaville_track_timed(void)
 {
