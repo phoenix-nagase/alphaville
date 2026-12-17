@@ -1704,6 +1704,12 @@ if(Python3_FOUND)
 endif()
 
 get_property(_tests DIRECTORY PROPERTY TESTS)
+# Poison (CMakeLists.txt): every allocation filled with 0xA5 by macOS's
+# malloc, glibc's, or AddressSanitizer's (to any size: its own stops at 4 KB)
+if(ALPHAVILLE_POISON)
+    set_tests_properties(${_tests} PROPERTIES ENVIRONMENT
+        "MallocPreScribble=1;MallocScribble=1;MALLOC_PERTURB_=165;ASAN_OPTIONS=malloc_fill_byte=165:max_malloc_fill_size=2147483647")
+endif()
 list(REMOVE_ITEM _tests unit unit-clean mesh-work mesh mesh-gpu)
 set_tests_properties(${_tests} PROPERTIES
     SKIP_REGULAR_EXPRESSION "alphaville-test: skipped"

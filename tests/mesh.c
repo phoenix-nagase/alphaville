@@ -904,6 +904,9 @@ static int test_gpu(void)
     SDL_DestroyWindow(probe);
 
     PsyX_SetVirtualTime(1); /* the window hidden, no sound */
+#ifdef ALPHAVILLE_POISON
+    PsyX_SetPoison(1);
+#endif
     PsyX_Initialise("mesh", 1280, 960, 0);
     if (!SDL_GL_GetCurrentContext())
     {
@@ -1350,6 +1353,60 @@ static int test_gpu(void)
         CHECK(found2 > found1);
         CHECK(missed2 == missed1);
         CHECK(wide_white * 10 >= wide_all * 9);
+    }
+
+    /* The mipmapped copies made again at every frame, as the sea's are at
+       every step of the game's, while the frames before are still being
+       drawn: 64 small quads, each from a rectangle of 8 texels of its own,
+       their texels written anew before each of 120 frames, drawn and shown
+       one after another without waiting for the GPU. Then every copy the
+       GPU holds is read back and compared with what was uploaded
+       (PsyX_Mesh_FarCheck): an Adreno 740's driver lost a copy's first
+       level now and then, written into the texture the frames still to be
+       drawn read, with no error (docs/draw-distance.md). */
+    {
+        static u_short stream_tex[64 * 64];
+        RECT16 at = { TEX_X + 192, TEX_Y, 64, 64 };
+        const int tpage = getTPage(2, 0, TEX_X, TEX_Y);
+        unsigned int made0, made1, switches0, switches1, checked, differ;
+        int f, q;
+
+        PsyX_Mesh_FarCounts(NULL, NULL, &made0);
+        PsyX_Mesh_FarRing(&switches0, NULL);
+        PsyX_Mesh_SetAverage(1);
+        for (f = 0; f < 120; f++)
+        {
+            MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+            for (i = 0; i < 64 * 64; i++)
+                stream_tex[i] = (u_short)(((i * 7 + f * 13) & 0x7FFF) | 0x0421);
+            LoadImage(&at, (u_long *)stream_tex);
+            SetRotMatrix(&id);
+            SetTransMatrix(&id);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            for (q = 0; q < 64; q++)
+            {
+                const int x0 = 32 + (q % 16) * 16, y0 = 40 + (q / 16) * 16;
+                const int u0 = 192 + (q % 8) * 8, v0 = (q / 8) * 8;
+
+                facing_quad(v, x0, y0, x0 + 3, y0 + 3, u0, v0, u0 + 7, v0 + 7);
+                PsyX_Mesh_Polygon(&arena.mesh[q], 0x2D, tpage, 0, v);
+                addPrim(arena.ot[1], &arena.mesh[q]);
+            }
+            frame(arena.ot[1]);
+            PsyX_EndScene();
+        }
+        PsyX_Mesh_FarCounts(NULL, NULL, &made1);
+        PsyX_Mesh_FarRing(&switches1, NULL);
+        PsyX_Mesh_FarCheck(&checked, &differ);
+        PsyX_Mesh_SetAverage(0);
+        printf("mesh: gpu: the mipmapped copies made at every frame: %u made in 120 frames, %u switches of the "
+               "ring; read back from the GPU, %u of %u not as uploaded\n",
+               made1 - made0, switches1 - switches0, differ, checked);
+        CHECK(made1 - made0 >= 64 * 100);
+        CHECK(switches1 - switches0 >= 100);
+        CHECK(checked >= 64);
+        CHECK(differ == 0);
     }
 
     /* The mipmapped copies' smallest levels, those of the farthest ground: the
