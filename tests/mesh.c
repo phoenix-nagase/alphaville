@@ -1191,8 +1191,8 @@ static int test_gpu(void)
        texel, or the filtered four, glitter (a pixel white, then nothing);
        averaged, little changes. The checker's rectangle has a mipmapped copy
        (PsyX_Mesh_FarCounts), so averaged it is drawn from it, filtered or
-       not: the same, and under a quarter of the nearest texel's (22 of
-       103). */
+       not (its nearest texels, or trilinear): under a quarter of the
+       nearest texel's (10 and 22 of 103). */
     {
         static const struct { int average, filter; const char *name; } modes[] = {
             { 0, 0, "the nearest texel" }, { 0, 1, "filtered" }, { 1, 0, "averaged" },
@@ -1251,8 +1251,73 @@ static int test_gpu(void)
                change[0], modes[0].name, change[1], modes[1].name, change[2], modes[2].name, change[3],
                modes[3].name);
         CHECK(change[2] * 4 < change[0]);
-        CHECK(change[3] <= change[2]);
         CHECK(change[3] * 4 < change[1]);
+    }
+
+    /* The mipmapped copies sampled as the meshes' textures are
+       (PsyX_Mesh_SetFilter): a checker of blocks of 8 texels, white and not
+       drawn, 64 square, on a quad facing the camera 52 pixels wide, so that
+       a pixel covers 1.23 texels and the quad is drawn from the copy.
+       Unfiltered, the nearest texel of the levels about that size: a block
+       is white or nothing in each (the levels' texels lie within a block),
+       so no pixel is between; filtered, trilinear, a block's sides are. */
+    {
+        static u_short blocks[64 * 64];
+        RECT16 at = { TEX_X + 64, TEX_Y, 64, 64 };
+        long between[2] = { 0, 0 }, white[2] = { 0, 0 };
+        int pass;
+        MATRIX id = { { { 4096, 0, 0 }, { 0, 4096, 0 }, { 0, 0, 4096 } }, { 0, 0, 0 } };
+
+        for (y = 0; y < 64; y++)
+            for (x = 0; x < 64; x++)
+                blocks[y * 64 + x] = (((x >> 3) ^ (y >> 3)) & 1) ? 0xFFFF : 0;
+        LoadImage(&at, (u_long *)blocks);
+        DrawSync(0);
+        SetRotMatrix(&id);
+        SetTransMatrix(&id);
+        PsyX_Mesh_SetAverage(1);
+        for (pass = 0; pass < 2; pass++)
+        {
+            const float unit = 1000.0f / GEOM_H / 4.0f, half_side = 26.0f * unit;
+            int x0, y0;
+
+            PsyX_Mesh_SetFilter(pass);
+            ClearOTag(arena.ot[1], OT_SLOTS);
+            memset(v, 0, sizeof v);
+            for (i = 0; i < 4; i++)
+            {
+                v[i].x = (i & 1) ? half_side : -half_side;
+                v[i].y = (i & 2) ? half_side : -half_side;
+                v[i].z = 1000.0f;
+                v[i].r = v[i].g = v[i].b = 255;
+                v[i].u = (unsigned char)((i & 1) ? 128 : 64);
+                v[i].v = (unsigned char)((i & 2) ? 64 : 0);
+            }
+            PsyX_Mesh_Polygon(&arena.mesh[0], 0x2D, getTPage(2, 0, TEX_X, TEX_Y), 0, v);
+            addPrim(arena.ot[1], &arena.mesh[0]);
+            frame(arena.ot[1]);
+            a = picture(&w, &h);
+            PsyX_EndScene();
+            /* within the quad, its edges' two pixels left out */
+            x0 = w / 2 - 24;
+            y0 = h / 2 - 24;
+            for (y = y0; y < y0 + 48; y++)
+                for (x = x0; x < x0 + 48; x++)
+                {
+                    const unsigned char q = a[((size_t)y * w + x) * 4];
+
+                    white[pass] += q > 215;
+                    between[pass] += q > 40 && q <= 215;
+                }
+            free(a);
+        }
+        PsyX_Mesh_SetAverage(0);
+        PsyX_Mesh_SetFilter(0);
+        printf("mesh: gpu: a checker of blocks drawn from the mipmapped copy at 1.23 texels a pixel: %ld pixels white "
+               "and %ld between unfiltered, %ld and %ld filtered\n",
+               white[0], between[0], white[1], between[1]);
+        CHECK(white[0] > 48 * 48 / 3 && between[0] == 0);
+        CHECK(between[1] > 48 * 4);
     }
 
     /* The mipmapped copies (PsyX_Mesh_FarCounts): the checker's far

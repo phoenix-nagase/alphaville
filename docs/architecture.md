@@ -1936,8 +1936,9 @@ mipmaps, the share of its texels the console draws as each texel's alpha
 ([draw distance](draw-distance.md#the-meshes-mipmapped-copies)). The
 fragment shader takes how far the place in the texture moves from a pixel
 to the next, across and down, before anything is discarded; where either
-is more than a texel it is the GPU's filtering of the copy (`textureGrad`,
-trilinear and anisotropic), the colour over the share and the fragment's
+is more than a texel it is the GPU's sampling of the copy (`textureGrad`;
+with `bilinear=on` trilinear and anisotropic, else `GL_NEAREST_MIPMAP_LINEAR`
+without anisotropy), the colour over the share and the fragment's
 alpha the share, by which the pixel is blended over what is there (a blend
 of its own, for polygons that are not see-through); else the console's
 texel, filtered with `bilinear=on`. Every texel of VRAM is read as the

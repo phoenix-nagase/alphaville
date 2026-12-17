@@ -179,8 +179,11 @@ Now a face's part of the texture (any size, up to the page's 256 texels;
 the ground's tiles are 32 and 64) is copied once, through its palette,
 into a layer of an array texture of 64 by 64 (a larger part averaged down
 to it), with its mipmaps, each level's texel the mean of four of the level
-before, and the GPU filters those (trilinear, anisotropic: a few lookups a
-pixel at any distance). Each texel keeps the share of its texels the
+before, and the GPU samples those (a few lookups a pixel at any distance):
+with `bilinear=on` trilinear and anisotropic; with `off` each level's
+nearest texel, the two levels about the pixel's size blended, so a texel
+stays square as the console's are, with no line across the ground where
+one level gives way to the next. Each texel keeps the share of its texels the
 console draws as its alpha, so undrawn texels still have no part in the
 colour. A copy is made on the CPU from its copy of VRAM and uploaded (some
 0.03 ms), when a face first needs it and again when the words it was made
