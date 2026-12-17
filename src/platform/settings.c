@@ -7,6 +7,7 @@
 #include <PsyX/PsyX_public.h>
 #include <PsyX/PsyX_audio.h>
 
+#include "log.h"
 #include "prefs.h"
 #include "settings.h"
 #include "touch.h"
@@ -349,6 +350,9 @@ static void settings_add(const AlphavilleSettingInfo *s)
     for (i = 0; i < settings_rows; i++)
         if (strcmp(settings_table[i]->key, s->key) == 0)
             return;
+    /* every row has its description, which the menu shows under the cursor */
+    if (!s->help)
+        alphaville_error("setting %s has no description", s->key);
     if (settings_rows < SETTINGS_ROWS)
         settings_table[settings_rows++] = s;
 }

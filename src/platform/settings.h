@@ -44,7 +44,7 @@ typedef struct
     const char *values[ALPHAVILLE_SETTING_VALUES]; /* the first the default; NULL after the last */
     int when;                                      /* ALPHAVILLE_SETTING_* */
     void (*apply)(void);                           /* puts the values in effect into the port, or NULL */
-    const char *help;                              /* what it does, for a menu */
+    const char *help;                              /* what it does, for a menu; every row has one */
 } AlphavilleSettingInfo;
 
 /* The game's rows, in the order the menu lists them: kept, not copied. A

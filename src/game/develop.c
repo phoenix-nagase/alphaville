@@ -30,6 +30,7 @@
 #include "memory.h"
 #include "../platform/input.h"
 #include "../platform/log.h"
+#include "../platform/overlay.h"
 #include "../platform/settings.h"
 #include "../platform/touch.h"
 #include "../platform/trace.h"
@@ -1314,6 +1315,8 @@ typedef struct
     float touch_x, touch_y; /* where, as fractions of the window, or */
     char *touch_name; /* the middle of the touch control of that name (touch.h) */
     int lose;         /* "context lose": the GL context lost and made again */
+    int mouse;        /* "mouse": 1 the pointer moved to mouse_x, mouse_y, 0 none */
+    float mouse_x, mouse_y; /* as fractions of the window */
 } ScriptLine;
 
 static ScriptLine script[SCRIPT_MAX];
@@ -1712,6 +1715,20 @@ static int develop_script_args(const char *path)
             else
                 goto bad;
         }
+        else if (strcmp(word, "mouse") == 0)
+        {
+            char *end;
+
+            if (words != 4)
+                goto bad;
+            l->mouse = 1;
+            l->mouse_x = strtof(list, &end);
+            if (*end)
+                goto bad;
+            l->mouse_y = strtof(value, &end);
+            if (*end || l->mouse_x < 0 || l->mouse_x > 1 || l->mouse_y < 0 || l->mouse_y > 1)
+                goto bad;
+        }
         else if (strcmp(word, "context") == 0)
         {
             if (words != 3 || strcmp(list, "lose") != 0)
@@ -2004,8 +2021,9 @@ static int shots_count;
 
 /* A script's "window" lines: the window resized as a player resizes it,
    the renderer told as by the window system. Its "key" lines: the key
-   pressed and let go, as the window system tells it; its "touch" lines, a
-   finger as a touch screen tells it. */
+   pressed and let go, as the window system tells it; its "mouse" lines, the
+   menu's pointer moved to a place given as fractions of the window
+   (alphaville_overlay_pointer), there from then on; its "touch" lines, a finger as a touch screen tells it. */
 static void develop_window_lines(void)
 {
     static int next;
@@ -2035,6 +2053,16 @@ static void develop_window_lines(void)
                loses it does: every object made again (PsyX_LoseContext) */
             if (!PsyX_LoseContext())
                 alphaville_error("--script: the GL context could not be lost and made again");
+            continue;
+        }
+        if (script[next].mouse)
+        {
+            int w = 0, h = 0;
+
+            if (!window)
+                continue;
+            SDL_GetWindowSize(window, &w, &h);
+            alphaville_overlay_pointer(script[next].mouse_x * (float)w, script[next].mouse_y * (float)h);
             continue;
         }
         if (script[next].key)

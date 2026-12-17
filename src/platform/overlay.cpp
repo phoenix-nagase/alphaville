@@ -35,7 +35,13 @@ static int style_height; /* the window's height the style was scaled for */
 /* The setting the menu last had under the cursor or the keys' focus: its
    help is shown below the list. */
 static int menu_focus = -1;
-static int menu_focus_value = -1;
+/* The keys' or the controller's place the log last said (menu: at): its
+   own, not menu_focus, which the pointer moves too; a row under the pointer
+   and another under the keys' focus took menu_focus from each other at
+   every frame, and the focused one said its place again each time. */
+static int menu_said = -1;
+static int menu_said_value = -1;
+static const char *menu_said_item; /* a group's item's (alphaville_overlay_item) */
 static int menu_opening; /* its first frame: the window given the focus */
 /* Opened: the game controller is ImGui's once nothing on it is held
    (alphaville_input_pad_idle), so that what opened the menu (a chord, the
@@ -129,6 +135,16 @@ static void overlay_scale(void)
     style->FontScaleMain = scale;
 }
 
+static int pointer_scripted;
+static float pointer_x, pointer_y;
+
+void alphaville_overlay_pointer(float x, float y)
+{
+    pointer_scripted = 1;
+    pointer_x = x;
+    pointer_y = y;
+}
+
 void alphaville_overlay_note(const char *text)
 {
     snprintf(note_text, sizeof note_text, "%s", text);
@@ -144,6 +160,9 @@ void alphaville_overlay_menu(int open)
     menu_open = open;
     menu_opening = open;
     menu_pad_wait = open;
+    /* each opening says where the focus is */
+    menu_said = menu_said_value = -1;
+    menu_said_item = NULL;
     alphaville_input_block(open);
     alphaville_touch_menu(open);
     /* ImGui sees nothing while the menu is closed: what it had held is let
@@ -265,11 +284,15 @@ static void menu_setting(int i)
         ImGui::SameLine(v == 0 ? ImGui::GetFontSize() * 7.0f : 0.0f);
         if (ImGui::RadioButton(s->values[v], s->values[v] == saved))
             alphaville_setting_change(s->key, s->values[v]);
-        if (ImGui::IsItemFocused() && (menu_focus != i || menu_focus_value != v))
+        if (ImGui::IsItemFocused())
         {
-            /* the keys' or the controller's place in the menu, for a test */
-            printf("alphaville: menu: at %s %s\n", s->key, s->values[v]);
-            menu_focus_value = v;
+            /* the keys' or the controller's place in the menu, for a test,
+               said once each time it comes to a value */
+            if (menu_said != i || menu_said_value != v)
+                printf("alphaville: menu: at %s %s\n", s->key, s->values[v]);
+            menu_said = i;
+            menu_said_value = v;
+            menu_said_item = NULL;
             menu_focus = i;
         }
         else if (ImGui::IsItemHovered())
@@ -299,14 +322,13 @@ static void menu_setting(int i)
 
 void alphaville_overlay_item(const char *name, const char *help)
 {
-    static const char *said;
-
     if (ImGui::IsItemFocused())
     {
         /* the keys' or the controller's place in the menu, for a test */
-        if (!said || strcmp(said, name) != 0)
+        if (!menu_said_item || strcmp(menu_said_item, name) != 0)
             printf("alphaville: menu: at %s\n", name);
-        said = name;
+        menu_said_item = name;
+        menu_said = menu_said_value = -1;
         menu_focus = FOCUS_ITEM;
         menu_focus_help = help;
     }
@@ -392,8 +414,10 @@ static void menu_draw(void)
     ImGui::BeginChild("help", ImVec2(0, -ImGui::GetFrameHeightWithSpacing() * 1.2f));
     if (menu_focus == FOCUS_ITEM && menu_focus_help)
         ImGui::TextWrapped("%s", menu_focus_help);
-    else if (focus)
+    else if (focus && focus->help)
         ImGui::TextWrapped("%s: %s", focus->key, focus->help);
+    else if (focus)
+        ImGui::TextUnformatted(focus->key);
     else
         ImGui::TextWrapped("Changes are saved to alphaville.cfg and take effect at once, but for those "
                            "marked after a restart.");
@@ -551,6 +575,10 @@ static void overlay_draw(void)
 
     ImGui_ImplOpenGL3_NewFrame();
     ImGui_ImplSDL2_NewFrame();
+    /* a script's pointer after the backend's, which is then the one ImGui
+       has */
+    if (pointer_scripted)
+        ImGui::GetIO().AddMousePosEvent(pointer_x, pointer_y);
     ImGui::NewFrame();
     if (touch)
         touch_draw();
