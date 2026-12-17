@@ -765,8 +765,9 @@ void obj_draw_exhaust(PS *o, int k, Scratch3F24 *w)
 
    A frame between is the game's frame with its update left out, as when
    paused (sys_paused, which the HUD's counters and blinking heed too), but
-   without the pause's menu; with no button new (pad_pressed, which pauses;
-   pad_raw_repeat, which moves the pause menu's cursor); the camera where
+   showing the pause menu only if already paused; with no button new
+   (pad_pressed, which pauses; pad_raw_repeat, which moves the cursor;
+   pad_raw_pressed, which toggles the selected option); the camera where
    the update left it (fx_spawn.c, cam_follow); and the BIOS's random numbers,
    which the radar's jamming noise draws from, put back after, as are the
    HUD's targeting results (below). The game
@@ -2844,6 +2845,7 @@ static void flight_between(void)
 {
     int paused = sys_paused;
     int pressed = pad_pressed;
+    int raw_pressed = pad_raw_pressed;
     int repeat = pad_raw_repeat;
     unsigned int seed = psx_rand_seed();
     int screen_dist = hud_target_screen_dist;
@@ -2862,11 +2864,13 @@ static void flight_between(void)
     if (paused == 0)
         sys_paused = 2;
     pad_pressed = 0;
+    pad_raw_pressed = 0;
     pad_raw_repeat = 0;
     BELLISSIMA(flt_frame)();
     alphaville_hud_lock_keep(1);
     sys_paused = paused;
     pad_pressed = pressed;
+    pad_raw_pressed = raw_pressed;
     pad_raw_repeat = repeat;
     psx_srand(seed);
     hud_target_screen_dist = screen_dist;

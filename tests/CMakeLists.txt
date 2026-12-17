@@ -1091,6 +1091,13 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/presets.py;1.0-8"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    add_test(NAME pause-hud COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/pause-hud
+        "-DARGS=--mission;1;--fly;--window;640x480;--draws;2;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/pause-hud.txt;--shots;${_work}/pause-hud/shots:1;--quit;6.8"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/pause_hud.py"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The HUD's corner elements: with hud=center (the default) where the
     # console draws them; with hud=edges in the corners of a 16:9 and a tall
     # window (tests/hud_edges.py).

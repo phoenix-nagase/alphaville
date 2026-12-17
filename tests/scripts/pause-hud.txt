@@ -1,0 +1,12 @@
+# Pause Free Mission 1 and wrap from TARGET AIR to HUD. Each press
+# should toggle the HUD once, even with two draws per game step.
+4.0 pad start 1
+4.1 pad start 0
+4.4 pad dpup 1
+4.5 pad dpup 0
+4.8 pad dpright 1
+4.9 pad dpright 0
+5.6 pad dpleft 1
+5.7 pad dpleft 0
+6.4 pad start 1
+6.5 pad start 0
