@@ -294,6 +294,7 @@ int alphaville_setting_set(const char *key, const char *value)
    platform and PsyCross do. */
 
 static void apply_edges(void);
+static void apply_resolution(void);
 static void apply_dither(void);
 static void apply_sprites(void);
 static void apply_resample(void);
@@ -301,6 +302,12 @@ static void apply_trace(void);
 static void apply_touch(void);
 
 static const AlphavilleSettingInfo platform_rows[] = {
+    { "resolution", "Graphics", { "100", "75", "50", "25", "console" }, ALPHAVILLE_SETTING_FRAME, apply_resolution,
+      "Rendering resolution, as a percentage of the window. Lower is faster on a weak GPU. "
+      "console: the PSX's own. Never lower than the PSX's 240 lines." },
+    { "upscale", "Graphics", { "sharp", "nearest", "bilinear" }, ALPHAVILLE_SETTING_FRAME, apply_resolution,
+      "How a resolution below 100 is scaled to the window. sharp: even pixels, soft edges. "
+      "nearest: blocky. bilinear: smooth." },
     { "msaa", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_edges,
       "4x multisample anti-aliasing." },
     { "dithering", "Graphics", { "off", "on" }, ALPHAVILLE_SETTING_FRAME, apply_dither,
@@ -665,6 +672,25 @@ static void apply_edges(void)
        anything else (smooth, the default), four. The target is made again
        at the next frame. */
     PsyX_SetScreenSamples(alphaville_setting_is("msaa", "off") ? 1 : 4);
+}
+
+static void apply_resolution(void)
+{
+    /* resolution=100 (the default): the screen drawn at the window's
+       pixels; 75, 50 or 25: that share of them each way, never fewer rows
+       than the console's 240; console: the console's own. upscale: how it
+       is shown in the window (PsyX_SetScreenUpscale). The target is made
+       again at the next frame. */
+    const char *const shares[] = { "100", "75", "50", "25" };
+    int i, percent = 0;
+
+    for (i = 0; i < 4; i++)
+        if (alphaville_setting_is("resolution", shares[i]))
+            percent = atoi(shares[i]);
+    PsyX_SetScreenResolution(alphaville_setting_is("resolution", "console") ? 0 : percent ? percent : 100);
+    PsyX_SetScreenUpscale(alphaville_setting_is("upscale", "nearest")    ? PSYX_UPSCALE_NEAREST
+                          : alphaville_setting_is("upscale", "bilinear") ? PSYX_UPSCALE_BILINEAR
+                                                                         : PSYX_UPSCALE_SHARP);
 }
 
 static void apply_dither(void)

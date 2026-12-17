@@ -53,7 +53,7 @@ OLD = dict(MODERN, perspective="on", dithering="off", drawdistance="far", framer
            retarget="original")
 
 FRAME = re.compile(r"alphaville: settings: frame (\d+) at ([\d.]+) s: (.*?); ")
-REPORT = re.compile(r"alphaville: frame report: \d+x\d+, (.*?); ")
+REPORT = re.compile(r"alphaville: frame report: \d+x\d+(?: drawn at \d+x\d+)?, (.*?); ")
 
 failures = []
 

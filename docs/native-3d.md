@@ -436,6 +436,26 @@ few tenths of a millisecond, and a row within that of the default's
   2560x1920**: with them the heaviest scene is 15 ms at 2560x1920, less
   than its frame cost without them before, and within a 60 Hz frame.
 
+**A weaker GPU: the resolution.** On an Android tablet of 2000x1200
+with an Adreno 618 (OpenGL ES 3.2), mission 1 level over the sea at the
+modern preset's settings (`--frame-report 5`, its medians): the GPU is the
+limit at the screen's whole size, its time falling with the pixels the
+setting `resolution` draws ([settings](settings.md)); the game's own work
+is some 2 ms a frame. At 25 and `console` the display's 60 a second is
+the limit.
+
+| `resolution` | drawn at | frames a second | frame | cpu | gpu |
+|---|---|---|---|---|---|
+| `100` | 2000x1200 | 16.8 | 58.3 | 13.6 | 38.3 |
+| `75` | 1500x900 | 26.4 | 37.3 | 13.2 | 25.5 |
+| `50` | 1000x600 | 56.8 | 17.8 | 7.9 | 13.2 |
+| `25` | 500x300 | 59.9 | 16.7 | 8.4 | 10.8 |
+| `console` | 400x240 | 59.7 | 16.7 | 8.5 | 10.4 |
+
+At 100, `msaa=off` gave 25.6 a second (its resolve is not in the GPU's
+time), `pixellighting=off` none faster, and the console preset 30, its
+GPU 28 ms a frame.
+
 ### The CPU waiting for the GPU
 
 PsyCross kept a copy of VRAM on the CPU and a texture of it on the GPU,

@@ -1028,6 +1028,27 @@ if(Python3_FOUND)
         "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_report.py"
         -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
 
+    # The screen's resolution never below the console's 240 rows
+    # (docs/settings.md): 25 in a window of 1280x720 would be 320x180, and
+    # is drawn at 240 rows, as wide as the window's shape makes them; the
+    # frame report says the setting.
+    add_test(NAME resolution-floor COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/resolution-floor
+        "-DARGS=--mission;1;--fly;--quit;40;--window;1280x720;--frame-report;1"
+        "-DSETTINGS=resolution=25;upscale=nearest"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_report.py;--drawn;427x240;--setting;resolution=25;--setting;upscale=nearest"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # resolution=console, the setting's fifth value: the console's 240 rows
+    # in the same window
+    add_test(NAME resolution-console COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/resolution-console
+        "-DARGS=--mission;1;--fly;--quit;40;--window;1280x720;--frame-report;1"
+        "-DSETTINGS=resolution=console"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/frame_report.py;--drawn;427x240;--setting;resolution=console;--setting;upscale=sharp"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The presets (tests/presets.py), from 1.0's own defaults (FRESH): a new
     # install's flight, modern; the console preset chosen in it, then one of
     # its settings changed (custom); and 0.7's alphaville.cfg, its older

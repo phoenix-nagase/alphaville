@@ -39,7 +39,7 @@ static double report_cpu_before;
 /* the preset, and the settings that change what a frame costs, as
    alphaville.cfg names them: their values in effect */
 static const char *const report_settings[] = {
-    "preset", "drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer",
+    "preset", "resolution", "upscale", "drawdistance", "mipmapping", "msaa", "vertices", "bilinear", "pixellighting", "depthbuffer",
     "framerate", "widescreen",
     "trace",
 };
@@ -117,9 +117,14 @@ static void report_line(double seconds)
     unsigned int i;
     SDL_Window *window = SDL_GL_GetCurrentWindow();
 
+    int tw = 0, th = 0;
+
     if (window)
         SDL_GL_GetDrawableSize(window, &w, &h);
-    at += (size_t)snprintf(line + at, sizeof line - at, "frame report: %dx%d,", w, h);
+    /* the window's pixels, and the screen's render target's (the setting
+       resolution) */
+    PsyX_GetScreenTargetSize(&tw, &th);
+    at += (size_t)snprintf(line + at, sizeof line - at, "frame report: %dx%d drawn at %dx%d,", w, h, tw, th);
     for (i = 0; i < sizeof report_settings / sizeof report_settings[0] && at < sizeof line; i++)
     {
         const AlphavilleSettingInfo *s = alphaville_settings_find(report_settings[i]);

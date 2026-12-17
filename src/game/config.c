@@ -98,6 +98,8 @@ static const AlphavilleSettingInfo config_rows[] = {
       "on: proper 3D draw order. off: original game behavior" },
     { "pixellighting", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_geometry,
       "Per-pixel lighting. on: smooth lighting. off: per-poly lighting." },
+    ALPHAVILLE_SETTING_PLATFORM("resolution"),
+    ALPHAVILLE_SETTING_PLATFORM("upscale"),
     ALPHAVILLE_SETTING_PLATFORM("msaa"),
     ALPHAVILLE_SETTING_PLATFORM("dithering"),
     { "thinlines", "Graphics", { "on", "off" }, ALPHAVILLE_SETTING_FRAME, apply_lines,
