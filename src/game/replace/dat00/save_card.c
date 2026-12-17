@@ -7,8 +7,16 @@ REPLACES(card_dir_count)
 REPLACES(card_read_file)
 REPLACES(card_write_file)
 REPLACES(card_format)
+REPLACES(menu_frame_hook)
 
 #include "../card.inc"
+#include "cheats.h"
+
+void menu_frame_hook(void)
+{
+    if (alphaville_cheats.money && sys_mode == 3 && save_slot_rec == &game_state->slot)
+        save_slot_rec->money = ALPHAVILLE_MAX_MONEY;
+}
 
 /* The model viewer's file loaded (the game's MODEL DISPLAY, which the
    Extras open: src/game/replace/dat00/title_screens.c), waiting for the
@@ -56,3 +64,5 @@ void viewer_draw_model(void)
     BELLISSIMA(viewer_draw_model)();
     alphaville_mmdl_end();
 }
+
+#include "save_editor.inc"

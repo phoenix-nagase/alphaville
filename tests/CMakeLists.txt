@@ -1587,6 +1587,21 @@ if(Python3_FOUND)
             -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
     endforeach()
 
+    add_test(NAME cheats-flight COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/cheats-flight
+        "-DARGS=--mission;1;--fly;--window;960x720;--log;hud;--quit;18;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/cheats-flight.txt"
+        "-DEXPECT=mission 1 flies"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/cheats.py;flight"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+    # Quit with the confirmation open. Neither the save nor a backup
+    # should be written by the editor before confirmation.
+    add_test(NAME cheats-draft COMMAND ${CMAKE_COMMAND}
+        -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/cheats-draft
+        "-DARGS=--title;--save-title;--window;960x720;--quit;8.4;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/cheats-save.txt"
+        "-DEXPECT=the save written at the title"
+        "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/cheats.py;draft"
+        -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
+
     # The Extras (docs/extras.md). The level select by the settings menu's
     # keys from the title's menu (--title), missions 1, 16 and 33 flown at
     # once, won, and the title again: the game's state the same as with
@@ -1640,6 +1655,12 @@ if(Python3_FOUND)
         list(GET _release 1 _disc)
         list(GET _release 2 _choose)
         set(_check ${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/releases.py)
+        add_test(NAME cheats-save-${_r} COMMAND ${CMAKE_COMMAND}
+            -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/cheats-save-${_r} -DDISC=${_disc}
+            "-DARGS=--title;--save-title;--window;960x720;--quit;10;--script;${CMAKE_CURRENT_SOURCE_DIR}/scripts/cheats-save.txt"
+            "-DEXPECT=the save written at the title"
+            "-DCHECK=${Python3_EXECUTABLE};${CMAKE_CURRENT_SOURCE_DIR}/cheats.py;${_r}"
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/run.cmake)
         add_test(NAME release-${_r}-title COMMAND ${CMAKE_COMMAND}
             -DALPHAVILLE=$<TARGET_FILE:alphaville> -DWORK=${_work}/release-${_r}-title -DDISC=${_disc}
             "-DARGS=--press;start:5;--quit;25"

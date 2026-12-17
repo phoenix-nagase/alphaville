@@ -83,6 +83,7 @@ the platform keeps the mechanism:
 | its settings' rows, in the menu's order (`src/game/config.c`) | `alphaville_settings_register` | reading, saving and changing them; its own rows `edges`, `dithering`, `sharpbilinear`, `resample` and `trace`, placed among the game's by `ALPHAVILLE_SETTING_PLATFORM` |
 | its buttons, analog inputs, numbers, presets, the settings' keys and `controls.cfg`'s comments on them (`src/game/controls.c`) | `alphaville_input_register` | parsing and writing `controls.cfg`, `mode` and `rumble`, the record, the menu's button |
 | the menu's kinds, and its groups of rows (the Extras, `src/game/extras_menu.cpp`) and an event hook | `alphaville_overlay_kinds`, `alphaville_overlay_group`, `alphaville_overlay_events` | the menu, the notes, the settings' keys |
+| the [Cheats tab](cheats.md) and save editor (`src/game/cheats_menu.cpp`) | `alphaville_overlay_tab` | the tab bar |
 | the motion trace's groups and lists by name | `alphaville_trace_names` | `trace=on`, F9, the file |
 | a development build's scripted buttons and controller | `alphaville_input_scripted` | asking them at each read |
 

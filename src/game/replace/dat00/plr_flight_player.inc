@@ -512,6 +512,9 @@ void plr_update_attitude(PS *p)
 {
     if (p == plr_actor)
     {
+        /* Gunfire and missiles have landed. Terrain is tested later. */
+        if (protected_hp > 0)
+            p->hp = protected_hp;
         player_attitude = 1;
         player_kicked = (p->flags & 0x1000) != 0;
         player_take(p, &player_entry);
@@ -522,6 +525,24 @@ void plr_update_attitude(PS *p)
 void plr_update_matrices(PS *p)
 {
     BELLISSIMA(plr_update_matrices)(p);
+    if (p == plr_actor && flt_phase == 1 && alphaville_cheats.rapid && ((pad_held | pad_pressed) & 0x800))
+    {
+        /* Both the launcher and its transform test the number in flight.
+           Ignore the rail limit for this shot, preserving the real count
+           for when each missile expires. Never fire into a full pool. */
+        int i;
+
+        for (i = 0; i < 16 && (wpn_missiles[i].flags & 0x100); i++)
+            ;
+        if (i < 16)
+        {
+            flying_missiles = p->missiles_out;
+            p->missiles_out = 0;
+            pad_pressed |= 0x800;
+        }
+        else
+            pad_pressed &= ~0x800;
+    }
     if (p == plr_actor && player_attitude)
     {
         player_attitude = 0;
@@ -549,7 +570,21 @@ void plr_update_ground(Actor *a, Motion *m)
             player_summed = 0;
         }
     }
-    BELLISSIMA(plr_update_ground)(a, m);
+    if (p == plr_actor && flt_phase == 1 && alphaville_cheats.ground && a->hp > 0)
+    {
+        int hp = a->hp, accel = a->accel;
+
+        BELLISSIMA(plr_update_ground)(a, m);
+        if (a->hp == -1 && (a->accel & 4))
+        {
+            a->hp = hp;
+            a->accel = accel;
+            if (m->pos.vy >= a->ground_y)
+                m->pos.vy = a->ground_y - 0x20000;
+        }
+    }
+    else
+        BELLISSIMA(plr_update_ground)(a, m);
 }
 
 /* The game's step has run (flt_update): the record it left is the base of

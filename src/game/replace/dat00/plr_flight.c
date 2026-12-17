@@ -19,6 +19,7 @@ REPLACES(plr_update_matrices)
 REPLACES(plr_update_ground)
 
 #include <stddef.h>
+#include "cheats.h"
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"
 #endif
@@ -73,6 +74,10 @@ void plr_throttle(PS *o)
     else
         plr_thrust_brake(o);
 }
+
+/* A game step resolves weapons before it moves the player. These values
+   survive just that part of the step, never a frame drawn between steps. */
+static int protected_hp, flying_missiles;
 
 #include "plr_flight_fine.inc"
 #include "plr_flight_player.inc"

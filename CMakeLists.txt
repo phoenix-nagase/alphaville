@@ -235,6 +235,7 @@ endif()
 # tools/shinonome.py writes.
 target_sources(alphaville PRIVATE
     src/game/game.c src/game/config.c src/game/controls.c src/game/extras_menu.cpp
+    src/game/cheats_menu.cpp
     src/game/memory.c src/game/programs.c src/game/cd.c src/game/frame.c src/game/clock.c src/game/extras.c
     src/game/models.c src/game/cgltf.c src/game/png.c src/game/timed.c src/game/fine.c src/game/turn.c src/game/fmath.c src/game/view.c src/game/assets.c src/game/music.c src/game/movie.c
     src/game/frame_report.c src/game/release.c ${GAME_BINARY_DIR}/game_releases.c

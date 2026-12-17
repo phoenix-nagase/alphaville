@@ -123,7 +123,8 @@ given them.
 capture button, where it has one), back and start held together half a
 second (Select and Start; the game is given neither), or the system's
 Back (Android's back button and back gesture) opens the settings menu
-over the game, and closes it again. It lists the settings by their kind (Graphics,
+over the game, and closes it again. The [Cheats tab](cheats.md) also
+includes a save editor at the title screen. The Settings tab lists the settings by their kind (Graphics,
 Sound, Quality of life, Gameplay, Extras), each with its values, the one chosen marked; the help of the
 setting under the pointer, the keys' or the controller's focus is below
 the list. Under Extras are also the level select and the game's model

@@ -7,6 +7,26 @@ REPLACES(hud_msg_draw_box)
 REPLACES(hud_banner_draw)
 REPLACES(hud_update_readouts)
 REPLACES(hud_phase_events)
+REPLACES(hud_update)
+REPLACES(hud_update_alerts)
+
+#include "cheats.h"
+
+/* Fuel runs out at a frame number. Advance that deadline only when
+   the mission clock advances, leaving scripted time limits alone. */
+void hud_update(void)
+{
+    if (alphaville_cheats.fuel && flt_phase == 1 && !sys_paused)
+        hud_data->fuel_frames++;
+    BELLISSIMA(hud_update)();
+}
+
+int hud_update_alerts(int a)
+{
+    if (alphaville_cheats.fuel && flt_phase == 1)
+        hud_data->fuel = 0x1000;
+    return BELLISSIMA(hud_update_alerts)(a);
+}
 
 #ifdef ALPHAVILLE_DEVELOPMENT
 #include "develop.h"

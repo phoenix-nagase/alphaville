@@ -1,0 +1,24 @@
+# Edit the first slot. Home goes to Back, then down to the slot and credits.
+2 key F1
+2.2 key Up
+2.4 key Right
+2.6 key Space           # Cheats
+2.75 key Down
+2.9 key End
+3.2 key Space           # Edit card 1
+3.6 key Home
+4.2 key Down
+4.4 key Down
+4.6 key Right
+5.2 key Space           # Max credits
+5.5 key Down
+5.7 key Down
+6.2 key Space           # Grant all aircraft
+6.5 key End
+6.8 key Space           # Free Mission aircraft
+7.1 key Up
+7.4 key Space           # Free Mission list
+7.7 key Home
+8.1 key Space           # Save changes
+8.6 key Right
+9.2 key Space           # Back up and save

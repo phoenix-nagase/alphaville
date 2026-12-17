@@ -1,0 +1,19 @@
+# Enable the five flight switches, fire a salvo and dive into the sea.
+4 key F1
+4.2 key Up
+4.4 key Right
+4.6 key Space
+4.9 key Down
+5.1 key Space
+5.3 key Down
+5.5 key Space
+5.7 key Down
+5.9 key Space
+6.1 key Down
+6.3 key Space
+6.5 key Down
+6.7 key Space
+7.0 key Escape
+7.4 pad b 1
+8.5 pad b 0
+9 pad lefty -1

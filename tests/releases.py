@@ -154,4 +154,5 @@ def main():
         sys.exit("releases: %d failed" % len(failures))
 
 
-main()
+if __name__ == "__main__":
+    main()

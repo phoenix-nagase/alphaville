@@ -174,11 +174,24 @@ int alphaville_card_read(int port, int slot, const char *name, void *buf, int si
     return ok ? 0 : -1;
 }
 
-int alphaville_card_write(int port, int slot, const char *name, const void *buf,
-                          int size, int create)
+int alphaville_card_block(const char *name, void *block)
 {
-    char *path = card_file(port, slot, name, "");
-    char *temp = card_file(port, slot, name, CARD_NEW);
+    char *path = card_file(0, 0, name, "");
+    FILE *f = path ? fopen(path, "rb") : NULL;
+    int ok = 0;
+
+    free(path);
+    if (f)
+    {
+        ok = fread(block, 1, ALPHAVILLE_CARD_BLOCK, f) == ALPHAVILLE_CARD_BLOCK &&
+             fgetc(f) == EOF && !ferror(f);
+        fclose(f);
+    }
+    return ok;
+}
+
+static int card_write(char *path, char *temp, const void *buf, int size, int create)
+{
     struct stat st;
     FILE *f;
     int ok = 0;
@@ -210,4 +223,18 @@ int alphaville_card_write(int port, int slot, const char *name, const void *buf,
     free(path);
     free(temp);
     return ok ? 0 : -1;
+}
+
+int alphaville_card_write(int port, int slot, const char *name, const void *buf,
+                          int size, int create)
+{
+    return card_write(card_file(port, slot, name, ""), card_file(port, slot, name, CARD_NEW),
+                      buf, size, create);
+}
+
+int alphaville_card_backup(const char *name, const void *block)
+{
+    return strlen(name) == ALPHAVILLE_CARD_NAME &&
+           card_write(card_file(0, 0, name, ".bak"), card_file(0, 0, name, ".bak" CARD_NEW),
+                      block, ALPHAVILLE_CARD_BLOCK, 1) == 0;
 }

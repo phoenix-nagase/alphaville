@@ -699,8 +699,27 @@ static void fine_step_after(void)
 
 int flt_update(void)
 {
+    int pressed = pad_pressed;
+    int unlimited = flt_phase == 1 && alphaville_cheats.missiles;
+    int stock = 0;
+
     fine_step_before();
+    protected_hp = flt_phase == 1 && alphaville_cheats.health ? plr_actor->hp : 0;
+    flying_missiles = 0;
+    if (unlimited)
+    {
+        /* Keep at least one full set of rails, even if enabled at zero. */
+        if (plr_actor->missiles < plr_actor->missile_rails)
+            plr_actor->missiles = plr_actor->missile_rails;
+        stock = plr_actor->missiles;
+    }
     BELLISSIMA(flt_update)();
+    if (unlimited)
+        plr_actor->missiles = stock;
+    if (flying_missiles)
+        plr_actor->missiles_out += flying_missiles;
+    if (alphaville_cheats.rapid)
+        pad_pressed = (pad_pressed & ~0x800) | (pressed & 0x800);
     rounds_seat();
     missiles_seat();
     debris_seat();

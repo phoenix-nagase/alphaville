@@ -41,6 +41,11 @@ int alphaville_card_read(int port, int slot, const char *name, void *buf, int si
 int alphaville_card_write(int port, int slot, const char *name, const void *buf,
                           int size, int create);
 
+/* Editor operations on one existing block. The backup beside a full-length
+   card name is too long to be listed by the game's card directory. */
+int alphaville_card_block(const char *name, void *block);
+int alphaville_card_backup(const char *name, const void *block);
+
 #ifdef __cplusplus
 }
 #endif

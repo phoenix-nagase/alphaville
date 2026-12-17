@@ -76,6 +76,8 @@ settings and a new install's, or `console`, the PlayStation's picture and
 behaviour ([docs/settings.md](docs/settings.md)).
 The menu's Extras start any mission from the title, and open the game's
 model viewer ([docs/extras.md](docs/extras.md)).
+The [Cheats tab](docs/cheats.md) has six switches for the current session
+and a save editor at the title screen. It backs up the save before writing.
 
 Alphaville writes what goes wrong to `Alphaville.log` in the same folder,
 and where it was if it crashes. Attach that file to an
@@ -107,6 +109,7 @@ commands (Windows, 32-bit Linux, the web) and the development build.
 - [Controls](docs/controls.md): the keys and buttons, and `controls.cfg`.
 - [Settings](docs/settings.md): `alphaville.cfg`.
 - [Extras](docs/extras.md): the level select and the model viewer.
+- [Cheats and save editor](docs/cheats.md)
 - [Architecture](docs/architecture.md): how the game's C runs on a host.
 - [Android](docs/android.md): the APK, and what is left to do.
 - [Releases and development builds](docs/release.md): the packages, and

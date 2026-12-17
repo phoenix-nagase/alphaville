@@ -34,6 +34,7 @@ const AlphavilleDat00Part ALPHAVILLE_PART = {
     alphaville_extras_mission_reached,
     alphaville_extras_aircraft_offered,
     alphaville_hud_locked,
+    alphaville_save_edit,
 #ifdef ALPHAVILLE_DEVELOPMENT
     alphaville_develop_steer,
 #else

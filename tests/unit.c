@@ -215,6 +215,13 @@ static void test_card(void)
 
     CHECK(alphaville_card_read(0, 0, "BASLUS-00404NOSUCH", in, 16) == -1);
     CHECK(alphaville_card_read(0, 0, "BASLUS-00404ACECMBT2", in, sizeof in + 1) == -1);
+    CHECK(!alphaville_card_block("BASLUS-00404ACECMBT2", in)); /* two blocks */
+    CHECK(alphaville_card_write(0, 0, "BASLUS-00404ACECMBT2", out, ALPHAVILLE_CARD_BLOCK, 0) == 0);
+    CHECK(alphaville_card_block("BASLUS-00404ACECMBT2", in));
+    CHECK(alphaville_card_backup("BASLUS-00404ACECMBT2", in));
+    CHECK(alphaville_card_dir(0, 0, files, 4) == 1); /* backup outside the card directory listing */
+    CHECK(alphaville_card_write(0, 0, "BASLUS-00404ACECMBT2", out, ALPHAVILLE_CARD_BLOCK - 1, 0) == 0);
+    CHECK(!alphaville_card_block("BASLUS-00404ACECMBT2", in));
     CHECK(alphaville_card_dir(1, 0, files, 4) == 0);
 }
 
